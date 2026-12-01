@@ -375,6 +375,7 @@ target_type is player, npc, or mover; npc and mover require target with a VOb na
 | waynet_unavailable | The current world's WayNet is unavailable. |
 | waypoint_not_found | The waypoint was not found. |
 | object_not_mover | The requested VOb is not a zCMover. |
+| event_manager_unavailable | The engine does not expose the event queue required by the interaction. |
 | input_unavailable | The game input system is unavailable for player control. |
 | operation_busy | Another monitoring or player-control operation is active. |
 | target_not_found | The monitored target disappeared. |
@@ -425,7 +426,7 @@ Set `allow_save_operations:true` in local configuration. `save_create` uses the 
 
 `player_state` and `npc_inspect` distinguish an active dialogue from a `talkOther` link alone. `dialogue.active` is confirmed when the character participates in the active manager, or when a conversation view is visible and a participant link exists. `participant_link_active` retains the raw link information.
 
-`npc_interact` submits a request to start a normal conversation through Gothic's mechanisms when the NPC can talk, is in range, and has line of sight. A response with `status:"submitted"` and `result_confirmed:false` only means the action was sent; the client must check whether `dialogue_state` became active. It requires both `allow_dialogue_control:true` and `allow_world_interactions:true`. The command does not bypass story conditions or the NPC's AI state.
+`npc_interact` checks whether a conversation is possible and sends `EV_ASK` to the selected NPC's event queue through `target->GetEM()`, with the controlled player as the source. A response with `status:"submitted"` and `result_confirmed:false` only means the action was sent; even a `talkOther` participant link does not confirm a dialogue. The client must check whether `dialogue_state` became active. It requires both `allow_dialogue_control:true` and `allow_world_interactions:true`. The command does not bypass story conditions or the NPC's AI state.
 
 `vob_focus`, `vob_interact`, and `item_pickup` require a `vob_id` returned by current diagnostics. The handle is scoped to the current world and invalidated when the world changes; a VOb name is not used as the sole identifier. Interactions use normal engine messages and methods, but a response with `status:"submitted"` does not confirm that a door opened or an item reached inventory. Read the object state or `inventory_list` again.
 

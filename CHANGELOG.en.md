@@ -4,17 +4,19 @@
 
 ## 0.3.0 candidate — local, unpublished
 
-- Started expanding the API from 31 to 57 commands while preserving protocol 1 and existing request formats.
+- Expanded the API from 31 to 57 commands while preserving protocol 1 and existing request formats.
 - Added game-state diagnostics outside a world, language-independent menu inspection and control, save metadata and operations, dialogue inspection/control, world and inventory interactions, and a bounded runtime event buffer.
 - New state-changing operations require separate local permissions, disabled by default; loading and overwriting a slot require confirmation of the slot number.
 - Added local PowerShell scripts to capture snapshots and compare state before and after a load. Unavailable data is reported separately from differences.
 - Improved detection of a visible dialogue view, blocking interactions when player movement is locked, validation of paging parameters and event cursors, and the cost of sampling dialogue text while recording is disabled.
 - Aligned the top-level `ok` field in save-operation responses with their status and limited `menu_back` to active menus after an Escape request from gameplay timed out.
-- Final local candidate DLL: SHA-256 `F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B`. Protocol and client tests passed all 31 existing and 26 new command routes, JSON payload preservation, deadlines, cancellation, and ping after cancellation.
-- In a running Gothic, tests confirmed ping v0.3.0/protocol 1, recognition of the German menu and stable-ID navigation to the load screen, loading an existing save, and creating and reloading a separate test save without changing the prior user save. Actual forward movement was 143.49 units in 615 ms, and input was released. Snapshot comparison after reload returned 142 matches, 16 satisfied expectations, and zero differences or unavailable fields. Monitoring collected 24 samples over 5.966 s.
-- With the default configuration, ping confirmed menu, dialogue, save, and world-interaction permissions disabled. Dialogue diagnostics did not report an active conversation during a no-dialogue check.
-- Starting an NPC conversation or a world interaction was not confirmed: `npc_interact` remained unconfirmed, `item_pickup` did not add the item, and the engine rejected the tested `vob_interact`. `menu_back` has not been runtime-confirmed after its scope was narrowed; lateral movement was not rerun with the final hash.
-- Indicative final-process sample: 10.043 s idle used 6.797 s CPU and 435.5 MiB working set; a 5.966 s monitoring sample used 5.5 s CPU and 435.7 MiB. These include the game, renderer, and client and do not isolate plugin overhead.
+- Optimized VOb search: names are converted only when a name filter is present, and distance is calculated only for matching objects. The local DLL scanned 23,605 nodes without hitting its time budget.
+- Routed interaction messages through Gothic event queues. `npc_interact` sends `EV_ASK` to the NPC queue; its response still means only that the action was submitted, not that a dialogue began.
+- Latest local candidate DLL: SHA-256 `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. Protocol and client tests passed all 31 existing and 26 new command names, JSON payload types, deadlines, cancellation, and ping after cancellation.
+- In a running Gothic, the existing `DevBridge-Control-Test` save was loaded through `Spiel laden` and `savegame1`; no new game was started and no save was written. On this DLL, actual game input took the player through 22 consecutive WayNet nodes; every segment returned `target_reached` and `input_released:true`. Monitoring collected 24 samples over 5.956 s without detecting a stall. The user's save remained unchanged.
+- `npc_interact` at 191.8 units established a participant link, but `dialogue_state` remained inactive while Xardas was in `ZS_READ_BOOKSTAND`. A nearby `vob_interact` returned `interaction_unavailable` from the engine. Pickup of `ITPL_MUSHROOM_01` was confirmed on intermediate build 977E; its handler did not change in 0A74, but the operation was not repeated on the latest hash. Snapshot results and a separate test save belong to earlier build F087 and remain historical.
+- No comparable CPU/memory benchmark was collected for DLL 0A74; earlier measurements belong only to F087 and include the whole game process, renderer, and client, not plugin overhead. `menu_back`, lateral movement, and item use lack runtime confirmation on 0A74.
+- The candidate remains unpublished. See the [testbed report](docs/TESTBED-STATUS.en.md) for module results and limitations.
 - The candidate remains unpublished. See the [testbed report](docs/TESTBED-STATUS.en.md) for module results and limitations.
 
 ## 0.2.0 — 2026-11-27 (pre-release)

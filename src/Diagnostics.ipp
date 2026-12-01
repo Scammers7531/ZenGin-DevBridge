@@ -267,14 +267,19 @@ json vobSearch(const json& request, zCWorld* world) {
         }
         zCVob* vob = vobs[scanned++];
         if (vob) {
-            const std::string name = vobNameUtf8(vob);
-            const std::string type = className(vob);
-            const bool nameMatches = (nameExact.empty() || name == nameExact) &&
-                (nameContains.empty() || name.find(nameContains) != std::string::npos);
-            const bool typeMatches = classContains.empty() || type.find(classContains) != std::string::npos;
-            const float distance = hasCenter ? distanceBetween(vobPosition(vob), center) : 0.0f;
-            if (nameMatches && typeMatches && (!request.contains("radius") || distance <= radius))
-                matches.push_back(Match{vob, distance});
+            bool nameMatches = true;
+            if (!nameExact.empty() || !nameContains.empty()) {
+                const std::string name = vobNameUtf8(vob);
+                nameMatches = (nameExact.empty() || name == nameExact) &&
+                    (nameContains.empty() || name.find(nameContains) != std::string::npos);
+            }
+            const bool typeMatches = classContains.empty() ||
+                className(vob).find(classContains) != std::string::npos;
+            if (nameMatches && typeMatches) {
+                const float distance = hasCenter ? distanceBetween(vobPosition(vob), center) : 0.0f;
+                if (!request.contains("radius") || distance <= radius)
+                    matches.push_back(Match{vob, distance});
+            }
         }
     }
     if (sortBy == "distance")

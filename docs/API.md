@@ -375,6 +375,7 @@ target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOb
 | waynet_unavailable | WayNet bieżącego świata nie jest dostępny. |
 | waypoint_not_found | Nie znaleziono waypointa. |
 | object_not_mover | Wskazany VOb nie jest zCMover. |
+| event_manager_unavailable | Silnik nie udostępnia kolejki zdarzeń wymaganej przez interakcję. |
 | input_unavailable | System wejścia gry nie jest dostępny dla sterowania bohaterem. |
 | operation_busy | Inna operacja monitorowania lub sterowania jest aktywna. |
 | target_not_found | Zniknął monitorowany cel. |
@@ -425,7 +426,7 @@ Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa me
 
 `player_state` i `npc_inspect` rozróżniają aktywny dialog od samego powiązania `talkOther`. Pole `dialogue.active` jest potwierdzone, gdy postać uczestniczy w aktywnym menedżerze albo gdy widok rozmowy jest widoczny i istnieje powiązanie uczestników. `participant_link_active` zachowuje surową informację o takim powiązaniu.
 
-`npc_interact` wysyła żądanie rozpoczęcia zwykłej rozmowy przez mechanizmy Gothica, jeśli NPC może rozmawiać, jest w zasięgu i ma widoczność. Odpowiedź `status:"submitted"` i `result_confirmed:false` oznaczają tylko wysłanie działania; klient musi sprawdzić, czy `dialogue_state` stał się aktywny. Wymaga to jednocześnie `allow_dialogue_control:true` i `allow_world_interactions:true`. Komenda nie omija warunków fabularnych ani stanu AI NPC.
+`npc_interact` sprawdza możliwość rozmowy i wysyła `EV_ASK` do kolejki zdarzeń wskazanego NPC przez `target->GetEM()`, ze sterowanym bohaterem jako źródłem. Odpowiedź `status:"submitted"` i `result_confirmed:false` oznaczają tylko wysłanie działania; nawet ustawione łącze `talkOther` nie potwierdza dialogu. Klient musi sprawdzić, czy `dialogue_state` stał się aktywny. Wymaga to jednocześnie `allow_dialogue_control:true` i `allow_world_interactions:true`. Komenda nie omija warunków fabularnych ani stanu AI NPC.
 
 `vob_focus`, `vob_interact` i `item_pickup` wymagają `vob_id` zwróconego przez bieżącą diagnostykę. Uchwyt jest ograniczony do świata i unieważniany po jego zmianie; nazwa VOba nie jest używana jako jedyny identyfikator. Interakcje korzystają z normalnych wiadomości i metod silnika, lecz odpowiedź `status:"submitted"` nie potwierdza, że drzwi się otworzyły lub przedmiot trafił do ekwipunku. Ponownie odczytaj stan obiektu lub `inventory_list`.
 

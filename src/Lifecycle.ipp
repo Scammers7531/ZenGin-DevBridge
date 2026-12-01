@@ -934,9 +934,11 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     if (!target->CanBeTalkedTo() || !target->CanTalk() || !playerNpc->FreeLineOfSight(target))
         fail("interaction_unavailable", "engine reports that this NPC cannot currently be talked to");
     if (distance > 300.0f) fail("target_too_far", "NPC is outside the normal interaction distance");
+    zCEventManager* eventManager = target->GetEM();
+    if (!eventManager) fail("event_manager_unavailable", "NPC target event manager is unavailable");
     playerNpc->StartTalkingWith(target);
     oCMsgConversation* message = zNEW(oCMsgConversation(oCMsgConversation::EV_ASK, static_cast<zCVob*>(target)));
-    playerNpc->OnMessage(message, playerNpc);
+    eventManager->OnMessage(message, playerNpc);
     appendRuntimeEvent("dialogue.interaction_submitted", {{"target_vob_id", request["vob_id"]},
         {"target_name", vobNameUtf8(target)}, {"distance", distance}});
     return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
@@ -975,10 +977,12 @@ json vobInteractResponse(const json& request, zCWorld* world) {
     if (!std::isfinite(distance)) fail("interaction_unavailable", "mob distance is unavailable");
     if (distance > 300.0f) fail("target_too_far", "interactive mob is outside normal interaction range");
     if (!mob->CanInteractWith(playerNpc)) fail("interaction_unavailable", "engine rejected interaction with this mob");
+    zCEventManager* eventManager = playerNpc->GetEM();
+    if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
     playerNpc->SetFocusVob(mob);
     playerNpc->SetInteractMob(mob);
     oCMsgManipulate* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_USEMOB, static_cast<zCVob*>(mob)));
-    playerNpc->OnMessage(message, playerNpc);
+    eventManager->OnMessage(message, playerNpc);
     appendRuntimeEvent("world.vob_interaction_submitted", {{"vob_id", request["vob_id"]},
         {"name", vobNameUtf8(mob)}, {"distance", distance}, {"result_confirmed", false}});
     return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
@@ -1002,9 +1006,11 @@ json itemPickupResponse(const json& request, zCWorld* world) {
     if (!playerNpc->FreeLineOfSight(item)) fail("interaction_unavailable", "item is not reachable through normal line of sight");
     const std::string instanceName = transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8);
     const int amountBefore = item->amount;
+    zCEventManager* eventManager = playerNpc->GetEM();
+    if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
     playerNpc->SetFocusVob(item);
     oCMsgManipulate* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_TAKEVOB, static_cast<zCVob*>(item)));
-    playerNpc->OnMessage(message, playerNpc);
+    eventManager->OnMessage(message, playerNpc);
     appendRuntimeEvent("world.item_pickup_submitted", {{"vob_id", request["vob_id"]},
         {"instance", instanceName}, {"amount_before", amountBefore},
         {"distance", distance}, {"result_confirmed", false}});

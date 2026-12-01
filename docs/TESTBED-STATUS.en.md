@@ -2,31 +2,28 @@
 
 # Isolated Runtime Testbed
 
-## v0.3.0 candidate — final local verification
+## v0.3.0 candidate — local build 0A74, unpublished
 
-The final local candidate DLL has SHA-256 `F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B` (858,624 bytes). It reports version `0.3.0` and protocol `1`. It is unpublished. All game files, saves, and snapshots used below remain in the isolated `build/testbed`.
+The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. It is unpublished. All game files, saves, and results remain in the isolated `build/testbed`.
 
 ### API, client, and in-game results
 
-- Protocol and client tests passed for all 31 existing and 26 new command routes, JSON payload types, request deadlines, cancellation, and the ability to issue another `ping`.
-- In a running Gothic II, tests confirmed `ping`, `game_state` outside a world, the German main menu, and stable-ID navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to the save list. An existing save was loaded by slot ID and the active `NEWWORLD`, living player (40/40 HP), and absence of an active dialogue or movement lock were confirmed. No new game was started. All six files in the user's existing save retained their recorded SHA-256 values.
-- A separate local test save was created in an unused slot, the player was moved through actual gameplay input, that slot was reloaded, and snapshots were compared. The comparison reported `matched`: 142 matching fields, 16 satisfied expectations, zero differences, and zero unavailable fields. Position returned within a tolerance of 1 world unit; health, world, journal, and selected test data matched expectations.
-- On the final DLL, `forward` moved the player 143.49 units in 615 ms; the response reported `reason: duration_elapsed`, `input_released: true`, and 37 control AI frames. A second attempt moved 228.53 units in 907 ms and also released input. This confirms forward movement in this save, not traversability of arbitrary routes.
-- Monitoring collected 24 samples over 5.966 s and ended at `sample_limit` without reporting a stall. The event buffer was started, read, and stopped; it recorded runtime initialization and submission of an item-pickup request, not a successful pickup.
-- After restoring the default configuration, `ping` reported `config_valid: true`; `player_control_enabled`, `menu_control_enabled`, `dialogue_control_enabled`, `save_operations_enabled`, and `world_interactions_enabled` were disabled. Read-only calls remained available.
+- Protocol and client tests passed for all 31 existing and 26 new command names, JSON value types, request deadlines, cancellation, and a subsequent `ping`.
+- On this DLL, tests confirmed `ping` v0.3.0/protocol 1, the German menu, and stable navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to `MENU_SAVEGAME_LOAD`. The list showed slot 1 as `DevBridge-Control-Test`; `save_load` confirmed `NEWWORLD`, a living player (40/40 HP), no active dialogue, and no control blockers. No new game was selected and no save was written.
+- The movement hook worked on this DLL: actual game input took the player through 22 consecutive WayNet nodes, from `NW_XARDAS_TOWER_03` to `NW_XARDAS_TOWER_IN1_28`. Every request ended with `target_reached` and `input_released:true`; segment movement ranged from 91 to 1,492 world units. This confirms that route and the hook, not arbitrary world traversability.
+- `vob_search` scanned 23,605 nodes and found a nearby `oCMobInter`; the response was neither time-limited nor truncated. `monitor` collected 24 samples in 5.956 s, ended at `sample_limit`, and detected no stall.
+- `npc_interact` for Xardas at 191.8 units returned `submitted`, `result_confirmed:false`. After `EV_ASK` was sent to the NPC event queue, dialogue remained inactive, there were no choices, and the NPC AI remained in `ZS_READ_BOOKSTAND`; a `talkOther` link alone does not confirm a conversation.
+- `vob_interact` on a nearby piece of furniture returned `interaction_unavailable` because the engine rejected `CanInteractWith`. On earlier build 977E, pickup of `ITPL_MUSHROOM_01` was confirmed in inventory; the `item_pickup` handler did not change in build 0A74, but that trial was not repeated.
+- Snapshot comparison, creation/reload of a separate test save, and a short movement test from other runs belong to build F087 and remain historical; they are not attributed to the new hash.
 
-### Failed or unconfirmed behavior
+### Limitations and measurement
 
-- `npc_interact` returned `submitted`, `result_confirmed: false`; no active dialogue manager or confirmed conversation view appeared. Starting a conversation is not considered working. The corrected dialogue-state distinction did not report an active conversation in a no-dialogue scene, but a visible dialogue with a stale participant link was not reproduced as a separate test.
-- `item_pickup` started the pickup animation, but the item remained in the world and inventory did not change. The engine rejected `vob_interact` on the tested piece of furniture as unavailable. Inventory use was not tested because the player had no safe test item.
-- `menu_back` timed out from gameplay in an earlier iteration. After narrowing the command to active menus, runtime behavior was not retested, so the current result is unconfirmed. Lateral movement was not rerun with the final hash; earlier candidate attempts showed no measurable displacement.
-- Screenshot capture was not repeated on the final DLL because that code path did not change after an earlier checked iteration. The complete dialogue, interaction, and item-use demonstration was not completed.
+- The NPC conversation did not start in this scenario despite range, line of sight, and an `EV_ASK` submission. A `talkOther` state does not prove a dialogue. `vob_interact` depends on the engine's decision. `inventory_use`, `menu_back` after its scope change, and lateral movement have no runtime confirmation on DLL 0A74.
+- Screenshot capture was checked in an earlier iteration whose code path was identical. No comparable CPU/memory benchmark was collected for DLL 0A74: an attempted process counter read returned a zero CPU delta and was discarded as unreliable. Earlier process measurements on F087 are historical only and include the game, renderer, and client.
 
-### Measurement and testbed restoration
+### Testbed restoration
 
-Indicative samples from the same game process: a 10.043 s idle sample used 6.797 s CPU (67.68% of one logical core) and 435.5 MiB working set. A 5.966 s monitoring sample used 5.5 s CPU (74.64% of one core) and 435.7 MiB. This includes the game, renderer, and client communication; it does not isolate plugin overhead and is not a comparative benchmark.
-
-The running Gothic process was closed after verification. The user's original save remained unchanged. The default configuration and v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`); a process check confirmed that no testbed process remains. No testbed file belongs in the repository or release package.
+After verification, Gothic PID 4496 was closed after normal shutdown attempts failed. The default config and baseline v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). All 12 files in saves `savegame1` and `savegame5` retained their original sizes and SHA-256 values; no game save was written. A process check confirmed no Gothic or GothicStarter process from the testbed remains. No testbed file belongs in the repository or package.
 
 Verification date: 2026-12-01
 

@@ -191,6 +191,29 @@ try {
         throw 'save_status must report menus as open only when the corresponding menu is active.'
     }
 
+    foreach ($functionName in @('npcInteractResponse', 'vobInteractResponse', 'itemPickupResponse')) {
+        $nextFunction = switch ($functionName) {
+            'npcInteractResponse' { 'vobFocusResponse' }
+            'vobInteractResponse' { 'itemPickupResponse' }
+            'itemPickupResponse' { 'inventoryListResponse' }
+        }
+        $interactionBody = [regex]::Match($lifecycleSource,
+            "json $functionName\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson $nextFunction\(")
+        $eventManagerOwner = if ($functionName -eq 'npcInteractResponse') { 'target' } else { 'playerNpc' }
+        if (-not $interactionBody.Success -or
+            $interactionBody.Groups['body'].Value -notmatch "$eventManagerOwner->GetEM\(\)" -or
+            $interactionBody.Groups['body'].Value -notmatch 'eventManager->OnMessage\(message, playerNpc\)' -or
+            $interactionBody.Groups['body'].Value -match 'playerNpc->OnMessage\(') {
+            throw "$functionName must submit interaction messages through the intended NPC event manager."
+        }
+    }
+    $vobSearchBody = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw),
+        'json vobSearch\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobHierarchy\(')
+    if (-not $vobSearchBody.Success -or
+        $vobSearchBody.Groups['body'].Value -notmatch 'if \(!nameExact\.empty\(\) \|\| !nameContains\.empty\(\)\)') {
+        throw 'VOb search must avoid converting every VOb name when no name filter is requested.'
+    }
+
     $payloadPath = Join-Path $testRoot 'payload'
     [void][IO.Directory]::CreateDirectory($payloadPath)
     $payloadJob = Start-MockBridge $payloadPath 'ping'
