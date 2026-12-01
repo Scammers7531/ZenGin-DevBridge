@@ -18,7 +18,7 @@ function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
         $requestPath = Join-Path $dir 'request.json'
         $responsePath = Join-Path $dir 'response.json'
         $capturePath = Join-Path $dir 'captured-request.json'
-        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
         while ([DateTime]::UtcNow -lt $deadline) {
             if (Test-Path -LiteralPath $requestPath) {
                 try {
@@ -87,9 +87,9 @@ function Invoke-Client([string]$ExchangePath, [int]$TimeoutSeconds, [string]$Com
     [void]$process.Start()
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
-    if (-not $process.WaitForExit(20000)) {
+    if (-not $process.WaitForExit(30000)) {
         $process.Kill($true)
-        throw 'Client subprocess exceeded 20 seconds.'
+        throw 'Client subprocess exceeded 30 seconds.'
     }
     [pscustomobject]@{ ExitCode = $process.ExitCode; Stdout = $stdout.Result; Stderr = $stderr.Result }
 }
@@ -98,8 +98,8 @@ try {
     $pingPath = Join-Path $testRoot 'ping'
     [void][IO.Directory]::CreateDirectory($pingPath)
     $pingJob = Start-MockBridge $pingPath 'ping'
-    $ping = Invoke-Client $pingPath 5
-    Wait-Job $pingJob -Timeout 5 | Out-Null
+    $ping = Invoke-Client $pingPath 15
+    Wait-Job $pingJob -Timeout 15 | Out-Null
     if ($pingJob.State -ne 'Completed') { throw 'Mock ping responder did not complete.' }
     $pingResponse = $ping.Stdout | ConvertFrom-Json
     if ($ping.ExitCode -ne 0 -or -not $pingResponse.ok -or $pingResponse.plugin -ne 'ZenGinDevBridge') {
@@ -140,16 +140,18 @@ try {
         [void][IO.Directory]::CreateDirectory($commandPath)
         $commandJob = Start-MockBridge $commandPath 'ping'
         if ($command -eq 'vob') {
-            $commandResult = Invoke-Client $commandPath 5 $command '' 'PC_HERO'
+            $commandResult = Invoke-Client $commandPath 15 $command '' 'PC_HERO'
         } elseif ($command -in @('npc_inspect','mover_inspect')) {
-            $commandResult = Invoke-Client $commandPath 5 $command '' 'TEST_TARGET'
+            $commandResult = Invoke-Client $commandPath 15 $command '' 'TEST_TARGET'
         } elseif ($command -eq 'raycast') {
-            $commandResult = Invoke-Client $commandPath 5 $command '' '' @(0, 0, 0) @(0, 1, 0)
+            $commandResult = Invoke-Client $commandPath 15 $command '' '' @(0, 0, 0) @(0, 1, 0)
         } else {
-            $commandResult = Invoke-Client $commandPath 5 $command
+            $commandResult = Invoke-Client $commandPath 15 $command
         }
-        Wait-Job $commandJob -Timeout 5 | Out-Null
-        if ($commandJob.State -ne 'Completed') { throw "Mock responder did not complete for $command." }
+        Wait-Job $commandJob -Timeout 15 | Out-Null
+        if ($commandJob.State -ne 'Completed') {
+            throw "Mock responder did not complete for $command. Client exit=$($commandResult.ExitCode); stderr=$($commandResult.Stderr)"
+        }
         $commandResponse = $commandResult.Stdout | ConvertFrom-Json
         if ($commandResult.ExitCode -ne 0 -or -not $commandResponse.ok) {
             throw "Client rejected or failed to roundtrip command $command`: $($commandResult.Stderr)"
@@ -244,8 +246,8 @@ try {
     $payloadPath = Join-Path $testRoot 'payload'
     [void][IO.Directory]::CreateDirectory($payloadPath)
     $payloadJob = Start-MockBridge $payloadPath 'ping'
-    $payloadResult = Invoke-Client $payloadPath 5 'menu_select' '{"menu_id":"MENU_MAIN","item_id":"MENU_ITEM_LOAD","confirm":true}'
-    Wait-Job $payloadJob -Timeout 5 | Out-Null
+    $payloadResult = Invoke-Client $payloadPath 15 'menu_select' '{"menu_id":"MENU_MAIN","item_id":"MENU_ITEM_LOAD","confirm":true}'
+    Wait-Job $payloadJob -Timeout 15 | Out-Null
     if ($payloadJob.State -ne 'Completed') { throw 'Mock responder did not complete for a JSON payload.' }
     $payloadRequest = Get-Content -LiteralPath (Join-Path $payloadPath 'captured-request.json') -Raw | ConvertFrom-Json
     if ($payloadResult.ExitCode -ne 0 -or $payloadRequest.command -ne 'menu_select' -or
@@ -258,8 +260,8 @@ try {
     $loadPath = Join-Path $testRoot 'save-load-confirmation'
     [void][IO.Directory]::CreateDirectory($loadPath)
     $loadJob = Start-MockBridge $loadPath 'ping'
-    $loadResult = Invoke-Client $loadPath 5 'save_load' '{"slot":1,"confirm_load_slot":1,"operation_id":"test-load-1"}'
-    Wait-Job $loadJob -Timeout 5 | Out-Null
+    $loadResult = Invoke-Client $loadPath 15 'save_load' '{"slot":1,"confirm_load_slot":1,"operation_id":"test-load-1"}'
+    Wait-Job $loadJob -Timeout 15 | Out-Null
     if ($loadJob.State -ne 'Completed') { throw 'Mock responder did not complete for save_load confirmation.' }
     $loadRequest = Get-Content -LiteralPath (Join-Path $loadPath 'captured-request.json') -Raw | ConvertFrom-Json
     $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw

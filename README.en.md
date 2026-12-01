@@ -4,11 +4,11 @@
 
 A local diagnostics and automation plugin for **Gothic II: Night of the Raven (x86)**. It exposes live ZenGin engine data through Union API so modders, scripts and AI agents can inspect the game world and run controlled gameplay tests. Communication uses local JSON files; the plugin opens no network listener and sends no telemetry.
 
-**Current release: v0.2.0 (Pre-release) · 31 API commands · protocol 1 · MIT license**
+**Current release: v0.3.0 (Pre-release) · 57 API commands · protocol 1 · MIT license**
 
-The locally developed v0.3.0 candidate is unpublished and is not included in the public v0.2.0 package.
+Release v0.3.0 preserves the 31 commands from v0.2.0 and adds 26. State-changing operations require separate permissions, disabled by default.
 
-[Download ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt)
+[Download ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt)
 
 ## Capabilities
 
@@ -35,7 +35,7 @@ Example uses include diagnosing stair and platform collisions, inspecting NPC an
 
 ## Quick start
 
-1. Download and extract [v0.2.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip).
+1. Download and extract [v0.3.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip).
 2. Close the game and back up the Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `<game-root>\System\Autorun\`.
 4. Start the game and load a world. Wait for the exchange folder `<game-root>\ZenGinDevBridge\` to appear.
@@ -103,15 +103,14 @@ Check actual distance and `input_released`; a completed request does not prove m
 
 - `player_walk_to` does not avoid obstacles; WayNet routes and collision probes do not guarantee physical traversal.
 - Forward walking and target arrival were confirmed. Lateral control remains experimental: in the tested configuration plugin input did not change X/Z, although ordinary keyboard input worked.
-- Starting a conversation still depends on normal engine conditions and NPC availability. In the local v0.3.0 candidate, response selection, text reading, and dialogue history were confirmed; a bed's sleep-time choice view is currently classified by the dialogue API as a view associated with `PC_HERO`.
-- Some scans have a bounded time budget and may return incomplete results. Mover inspection is passive; non-empty VOb hierarchy relationships were not confirmed in the tested scene.
-- The final v0.2.0 DLL passed 11/11 runtime checks and 7/7 compatibility checks in an isolated environment. The final local v0.3.0 candidate DLL received in-game dialogue and object-interaction regression checks; no comparable performance benchmark was taken.
+- Starting a conversation depends on normal engine conditions and NPC availability. In v0.3.0, response selection, text reading, and dialogue history were confirmed; a bed sleep-time choice view is currently classified by the dialogue API as a view associated with `PC_HERO`.
+- Some scans have a bounded time budget and may return incomplete results. Mover inspection is passive; non-empty VOb hierarchy relationships were not confirmed in the tested scene. The event buffer does not yet reliably track deaths and damage for all NPCs, triggers, mover changes, or journal changes.
 
-## Local v0.3.0 candidate scope
+## v0.3.0 release
 
-The candidate adds 26 API commands while preserving the 31 existing commands and protocol 1. It extends game-state reporting outside a world, language-independent menu control, safe save inspection and management, dialogue and its history, world and inventory interactions, and a bounded runtime event buffer. Local PowerShell tools were added to capture and compare snapshots before and after loading.
+The release adds 26 API commands while preserving the 31 existing commands and protocol 1. It extends game-state reporting outside a world, language-independent menu control, safe save inspection and management, dialogue and its history, world and inventory interactions, and a bounded runtime event buffer. It includes PowerShell tools to capture and compare snapshots before and after loading.
 
-New state-changing commands require separate permissions, disabled by default. The 57-command protocol test passed on earlier build 0A74; the full suite was not repeated on final candidate DLL `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. In isolated Gothic, the existing `DevBridge-Control-Test` save in `savegame1` was loaded through the API, without starting a new game or saving. `npc_interact` started a real conversation with Xardas through standard `GAME_ACTION` input; engine choices and text were read, responses selected, stale choice IDs rejected, and history recorded the start, utterances, and end without reporting a selected player response again as an NPC utterance. Selecting `ENDE` ended the session and restored control. A real bed interaction was also performed: the engine bound the player to the object and changed the player's body state; exiting the sleep menu restored control. The plugin supplies `GAME_ACTION` through the normal player AI hook without forcing object state. The sleep choice menu is currently detected by the dialogue API as a view associated with `PC_HERO`. Earlier performance samples from DLL `0A74...` are historical and do not describe the final DLL; plugin lateral movement remains experimental. The candidate is local and unpublished. See the [local API candidate documentation](docs/API.en.md) and [test report](docs/TESTBED-STATUS.en.md) for details.
+State-changing operations require separate permissions, disabled by default. The protocol test using the bundled client passed all 57 command names, payload fields, JSON types, slot confirmation, request deadline, cancellation, and a subsequent `ping`. The mock test checks client acceptance and command routing, not the full in-engine behavior of all 57 commands. Seven compatibility checks used the ZIP client; a separate lock test checked competing clients. Running-Gothic checks covered installation, `ping`, menus, test-save inspection and operations, a Xardas conversation, and restored control. A 22-segment WayNet route was verified on earlier DLL 0A74; it was not repeated on the final DLL. DLL SHA-256: `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. No benchmark was taken for this build; earlier measurements describe only an older build. Lateral movement remains experimental. This release is a pre-release.
 
 ## Build from source
 
@@ -120,7 +119,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.2.0
+git checkout v0.3.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
@@ -129,20 +128,23 @@ git submodule update --init --recursive
   -NinjaPath 'C:\Program Files\CMake\bin\ninja.exe'
 ```
 
-Output: `build\g2a-release\ZenGinDevBridge.dll`. The script does not install the DLL. Protocol checks:
+Output: `build\g2a-release\ZenGinDevBridge.dll`. The script does not install the DLL. Protocol and client checks:
 
 ```powershell
 pwsh -NoProfile -File .\tests\Invoke-MockProtocolTests.ps1
 pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
 ```
 
+`Invoke-MockProtocolTests.ps1` reads source files under `src/*.ipp`, so it requires a full repository checkout and cannot run from the binary ZIP alone. The client-lock test uses the bundled PowerShell client and can be run from an extracted package.
+
 Run runtime and player-control tests only in an isolated game installation, after scenes that block movement have ended. See the [test report](docs/TESTBED-STATUS.en.md).
 
 ## Documentation and license
 
 - [Full API and configuration](docs/API.en.md)
+- [v0.3.0 release notes](RELEASE-NOTES.md)
 - [Changelog](CHANGELOG.en.md)
 - [Test environment and results](docs/TESTBED-STATUS.en.md)
 - [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.en.md)
 
-The v0.2.0 source tag still points to historical commit `117160a7042729dda08cd4f48e87b41f6f901267` and is not rewritten. Documentation on `main` may be newer than the tagged snapshot; download the current package from the [release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0) and verify its ZIP using the [SHA-256 file](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt).
+The v0.2.0 source tag still points to historical commit `117160a7042729dda08cd4f48e87b41f6f901267` and is unchanged. The v0.3.0 code, documentation, tag, and 29-file package are published as one release. Download the current package from the [v0.3.0 release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0) and verify it using [SHA256SUMS-v0.3.0.txt](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt).

@@ -117,7 +117,7 @@ Example response with default configuration:
 
     {
       "plugin": "ZenGinDevBridge",
-      "plugin_version": "0.2.0",
+      "plugin_version": "0.3.0",
       "protocol_version": 1,
       "world_ready": true,
       "capabilities": {
@@ -391,9 +391,9 @@ target_type is player, npc, or mover; npc and mover require target with a VOb na
 | screenshot_capture_failed | The frame buffer could not be copied or prepared. |
 | screenshot_save_failed | A valid, non-empty TGA could not be written. |
 | screenshot_failed | An unexpected screenshot error occurred. |
-## v0.3.0 candidate commands — local, unpublished
+## Commands added in v0.3.0
 
-The public release remains v0.2.0. The following 26 commands are being developed locally for the v0.3.0 candidate; they are not available in the public v0.2.0 package. The candidate preserves all 31 existing commands and protocol 1, for 57 command names with the additions enabled.
+This section describes the 26 commands added in the public [v0.3.0 pre-release](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0). The release preserves the 31 commands from v0.2.0 and protocol 1, for 57 commands in total.
 
 ### Game state and menus
 
@@ -430,7 +430,7 @@ Set `allow_save_operations:true` in local configuration. `save_create` uses the 
 
 `vob_focus`, `vob_interact`, and `item_pickup` require a `vob_id` returned by current diagnostics. The handle is scoped to the current world and invalidated when the world changes; a VOb name is not used as the sole identifier. `vob_interact` requires a class derived from `oCMobInter`, a distance of at most 300 world units, and approval from the engine's `CanInteractWith`. It then focuses the target and supplies standard `GAME_ACTION` input for one AI frame through the `oCAIHuman::DoAI` hook, restoring the previous input state afterward. It does not send `EV_USEMOB` directly, call script functions, or force the object's state. An engine refusal from `CanInteractWith` returns `interaction_unavailable` before input is sent. A response with `status:"submitted"` only means the attempt was submitted; a later `world.vob_interaction_confirmed` or `world.vob_interaction_unconfirmed` event reports the result observed in the engine. Confirmation can come from an object-state change, player-to-object binding, or player body-state change. No confirmation within 3 seconds means the engine did not start a detectable interaction. `item_pickup` also uses the normal engine path, and its effect must be confirmed with `inventory_list`.
 
-In the local v0.3.0 candidate, a real bed interaction was confirmed through a player body-state change and binding to the object, even though the bed's numeric state did not change. The sleep-time choice view was exposed through the dialogue API as a view associated with `PC_HERO`; current diagnostics do not yet distinguish this object menu from an NPC conversation.
+During v0.3.0 release testing, a real bed interaction was confirmed through a player body-state change and binding to the object, even though the bed's numeric state did not change. The sleep-time choice view was exposed through the dialogue API as a view associated with `PC_HERO`; current diagnostics do not yet distinguish this object menu from an NPC conversation.
 
 `inventory_list` returns a paged inventory view (`offset` 0–100000, `limit` 1–100). `inventory_use` identifies an item by `instance_id`, optionally with `name_id` to reduce the chance of using the wrong item. It requires `allow_world_interactions:true`; the engine's acceptance or rejection is reported, but the effect must be confirmed by reading state again. `journal_read` pages actual journal entries (`offset` 0–100000, `limit` 1–64; up to 512 topics and 128 entries per topic) and supports `section:"all"`, `"missions"`, or `"notes"`.
 
@@ -444,11 +444,11 @@ In the local v0.3.0 candidate, a real bed interaction was confirmed through a pl
 
 ### Runtime events
 
-`events_start` begins in-memory recording, `events_read` returns up to 128 events after a non-negative `after_id` (optionally filtered by an exact `type` of up to 64 characters), and `events_stop` ends recording. The buffer holds at most 256 entries; the response provides the ID range and an `overflow` flag if older entries were evicted. Events include `event_id`, `time_unix_ms`, `type`, available world context, and details. The current candidate records observed world, player, player-health and player-death, pause, menu, dialogue, and save/load changes, as well as API-submitted interaction attempts. VOb interaction results are recorded as `world.vob_interaction_confirmed` or `world.vob_interaction_unconfirmed`; `submitted` alone does not confirm engine action. It does not yet reliably monitor deaths and damage for all NPCs, triggers, mover changes, or journal changes. Recording does not write to disk.
+`events_start` begins in-memory recording, `events_read` returns up to 128 events after a non-negative `after_id` (optionally filtered by an exact `type` of up to 64 characters), and `events_stop` ends recording. The buffer holds at most 256 entries; the response provides the ID range and an `overflow` flag if older entries were evicted. Events include `event_id`, `time_unix_ms`, `type`, available world context, and details. The current implementation records observed world, player, player-health and player-death, pause, menu, dialogue, and save/load changes, as well as API-submitted interaction attempts. VOb interaction results are recorded as `world.vob_interaction_confirmed` or `world.vob_interaction_unconfirmed`; `submitted` alone does not confirm engine action. It does not yet reliably monitor deaths and damage for all NPCs, triggers, mover changes, or journal changes. Recording does not write to disk.
 
-### Candidate permissions and error codes
+### v0.3.0 permissions and error codes
 
-New local permissions are disabled by default: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control`, and `allow_world_interactions`. The v0.2.0 permissions do not enable them. Configuration is cached after game startup; restart the game after changing it.
+Permissions added in v0.3.0 are disabled by default: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control`, and `allow_world_interactions`. They are separate from v0.2.0 permissions. Configuration is cached after game startup; restart the game after changing it.
 
 | Error code | Meaning |
 | --- | --- |

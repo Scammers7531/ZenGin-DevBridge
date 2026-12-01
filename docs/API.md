@@ -117,7 +117,7 @@ Przykładowa odpowiedź przy domyślnej konfiguracji:
 
     {
       "plugin": "ZenGinDevBridge",
-      "plugin_version": "0.2.0",
+      "plugin_version": "0.3.0",
       "protocol_version": 1,
       "world_ready": true,
       "capabilities": {
@@ -391,9 +391,9 @@ target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOb
 | screenshot_capture_failed | Nie udało się skopiować albo przygotować bufora klatki. |
 | screenshot_save_failed | Nie udało się zapisać poprawnego, niepustego pliku TGA. |
 | screenshot_failed | Nieoczekiwany błąd screenshotu. |
-## Komendy kandydata v0.3.0 — wersja lokalna, nieopublikowana
+## Komendy dodane w v0.3.0
 
-Publicznym wydaniem pozostaje v0.2.0. Poniższe 26 komend jest rozwijanych lokalnie w kandydacie v0.3.0; nie są dostępne w publicznej paczce v0.2.0. Kandydat zachowuje 31 dotychczasowych komend i protokół 1, co daje 57 nazw komend po włączeniu nowych funkcji.
+Ta sekcja opisuje 26 komend dodanych w publicznym wydaniu [v0.3.0 (Pre-release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0). Wydanie zachowuje 31 komend z v0.2.0 i protokół 1, łącznie 57 komend.
 
 ### Stan gry i menu
 
@@ -430,7 +430,7 @@ Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa me
 
 `vob_focus`, `vob_interact` i `item_pickup` wymagają `vob_id` zwróconego przez bieżącą diagnostykę. Uchwyt jest ograniczony do świata i unieważniany po jego zmianie; nazwa VOba nie jest używana jako jedyny identyfikator. `vob_interact` wymaga obiektu pochodnego od `oCMobInter`, odległości do 300 jednostek oraz zgody `CanInteractWith` silnika. Następnie ustawia cel i przez hook `oCAIHuman::DoAI` podaje standardowe wejście `GAME_ACTION` przez jedną klatkę AI, po czym przywraca poprzedni stan wejścia. Nie wysyła bezpośrednio `EV_USEMOB`, nie wywołuje funkcji skryptowych i nie wymusza stanu obiektu. Odmowa `CanInteractWith` zwraca `interaction_unavailable` przed wysłaniem wejścia. Odpowiedź `status:"submitted"` oznacza tylko próbę; późniejsze `world.vob_interaction_confirmed` albo `world.vob_interaction_unconfirmed` opisuje wynik obserwowany w silniku. Potwierdzenie może wynikać ze zmiany stanu obiektu, powiązania gracza z obiektem albo stanu ciała gracza. Brak potwierdzenia po 3 sekundach oznacza, że silnik nie rozpoczął wykrywalnej interakcji. `item_pickup` także korzysta ze zwykłej ścieżki silnika, a efekt należy potwierdzić przez `inventory_list`.
 
-W lokalnym kandydacie v0.3.0 rzeczywistą interakcję z łóżkiem potwierdzono przez zmianę stanu ciała gracza i powiązanie z obiektem, mimo że liczbowy stan łóżka pozostał bez zmian. Widok wyboru pory snu został udostępniony przez API dialogów jako widok związany z `PC_HERO`; obecna diagnostyka nie odróżnia jeszcze takiego menu obiektu od rozmowy z NPC.
+W testach wydania v0.3.0 rzeczywistą interakcję z łóżkiem potwierdzono przez zmianę stanu ciała gracza i powiązanie z obiektem, mimo że liczbowy stan łóżka pozostał bez zmian. Widok wyboru pory snu został udostępniony przez API dialogów jako widok związany z `PC_HERO`; obecna diagnostyka nie odróżnia jeszcze takiego menu obiektu od rozmowy z NPC.
 
 `inventory_list` zwraca stronicowany odczyt przedmiotów (`offset` 0–100000, `limit` 1–100). `inventory_use` wskazuje `instance_id`, a opcjonalnie `name_id`, by ograniczyć ryzyko użycia niewłaściwego przedmiotu. Wymaga `allow_world_interactions:true`; wynik silnika jest raportowany jako przyjęty lub odrzucony, ale efekt należy potwierdzić ponownym odczytem. `journal_read` stronicuje rzeczywiście zapisane wpisy (`offset` 0–100000, `limit` 1–64; do 512 tematów i 128 pozycji na temat) i obsługuje `section:"all"`, `"missions"` lub `"notes"`.
 
@@ -444,11 +444,11 @@ W lokalnym kandydacie v0.3.0 rzeczywistą interakcję z łóżkiem potwierdzono 
 
 ### Zdarzenia runtime
 
-`events_start` rozpoczyna rejestrowanie w pamięci, `events_read` zwraca do 128 zdarzeń po nieujemnym `after_id` (opcjonalnie z dokładnym filtrem `type` do 64 znaków), a `events_stop` kończy rejestrowanie. Bufor przechowuje najwyżej 256 wpisów; odpowiedź zawiera zakres ID i `overflow`, jeśli starsze wpisy wypadły. Zdarzenie zawiera `event_id`, `time_unix_ms`, `type`, dostępny kontekst świata oraz szczegóły. Obecny kandydat rejestruje obserwowane zmiany świata, gracza, zdrowia i śmierci gracza, pauzy, menu, dialogu, operacji zapisu/odczytu, a także wysłane przez API próby interakcji. Dla interakcji VObów wynik jest rejestrowany jako `world.vob_interaction_confirmed` albo `world.vob_interaction_unconfirmed`; samo zdarzenie `submitted` nie potwierdza działania silnika. Nie monitoruje jeszcze niezawodnie śmierci i obrażeń wszystkich NPC, triggerów, zmian moverów ani dziennika. Rejestracja nie zapisuje danych na dysk.
+`events_start` rozpoczyna rejestrowanie w pamięci, `events_read` zwraca do 128 zdarzeń po nieujemnym `after_id` (opcjonalnie z dokładnym filtrem `type` do 64 znaków), a `events_stop` kończy rejestrowanie. Bufor przechowuje najwyżej 256 wpisów; odpowiedź zawiera zakres ID i `overflow`, jeśli starsze wpisy wypadły. Zdarzenie zawiera `event_id`, `time_unix_ms`, `type`, dostępny kontekst świata oraz szczegóły. Obecna implementacja rejestruje obserwowane zmiany świata, gracza, zdrowia i śmierci gracza, pauzy, menu, dialogu, operacji zapisu/odczytu, a także wysłane przez API próby interakcji. Dla interakcji VObów wynik jest rejestrowany jako `world.vob_interaction_confirmed` albo `world.vob_interaction_unconfirmed`; samo zdarzenie `submitted` nie potwierdza działania silnika. Nie monitoruje jeszcze niezawodnie śmierci i obrażeń wszystkich NPC, triggerów, zmian moverów ani dziennika. Rejestracja nie zapisuje danych na dysk.
 
-### Uprawnienia i kody błędów kandydata
+### Uprawnienia i kody błędów v0.3.0
 
-Nowe uprawnienia lokalne są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Nie są włączane przez uprawnienia v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.
+Uprawnienia dodane w v0.3.0 są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Są odrębne od uprawnień v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.
 
 | Kod błędu | Znaczenie |
 | --- | --- |

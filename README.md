@@ -4,11 +4,11 @@
 
 Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)**. Udostępnia dane działającego silnika ZenGin przez Union API, pozwalając modderom, skryptom i agentom AI obserwować świat gry oraz wykonywać kontrolowane testy rozgrywki. Komunikacja odbywa się przez lokalne pliki JSON; plugin nie otwiera portu sieciowego ani nie wysyła telemetrii.
 
-**Aktualne wydanie: v0.2.0 (Pre-release) · 31 komend API · protokół 1 · licencja MIT**
+**Aktualne wydanie: v0.3.0 (Pre-release) · 57 komend API · protokół 1 · licencja MIT**
 
-Lokalnie rozwijany kandydat v0.3.0 nie jest opublikowany i nie jest częścią publicznej paczki v0.2.0.
+Wydanie v0.3.0 zachowuje 31 komend dostępnych w v0.2.0 i dodaje 26 nowych. Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych.
 
-[Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt)
+[Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt)
 
 ## Możliwości
 
@@ -35,7 +35,7 @@ Przykładowe zastosowania: diagnozowanie kolizji schodów i platform, sprawdzani
 
 ## Szybki start
 
-1. Pobierz i rozpakuj [wydanie v0.2.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip).
+1. Pobierz i rozpakuj [wydanie v0.3.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip).
 2. Zamknij grę i wykonaj kopię zapasową konfiguracji Union oraz dotychczasowej DLL, jeśli istnieje.
 3. Skopiuj `ZenGinDevBridge.dll` do `<game-root>\System\Autorun\`.
 4. Uruchom grę i wczytaj świat. Zaczekaj na utworzenie katalogu wymiany `<game-root>\ZenGinDevBridge\`.
@@ -103,15 +103,14 @@ Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oz
 
 - `player_walk_to` nie omija przeszkód; trasy WayNetu i sondy kolizji nie gwarantują fizycznej przechodniości.
 - Chodzenie do przodu i dojście do celów potwierdzono. Sterowanie boczne pozostaje eksperymentalne: w sprawdzonej konfiguracji wejście pluginu nie zmieniało X/Z, choć klawiatura działała.
-- Rozpoczęcie rozmowy nadal zależy od zwykłych warunków silnika i dostępności NPC. W lokalnym kandydacie v0.3.0 potwierdzono wybór odpowiedzi, odczyt tekstu i historię dialogu; widok wyboru pory snu z łóżka jest obecnie klasyfikowany przez API dialogów jako widok związany z `PC_HERO`.
-- Część skanów ma ograniczony budżet czasu i może zwrócić niepełne wyniki. Inspekcja moverów jest pasywna; niepotwierdzona pozostaje niepusta hierarchia VObów w testowanej scenie.
-- Finalna DLL v0.2.0 przeszła 11/11 kontroli runtime i 7/7 kontroli zgodności w izolowanym środowisku. Dla finalnej lokalnej DLL kandydata v0.3.0 wykonano regresję dialogu i interakcji z obiektem w Gothicu; nie wykonano porównywalnego benchmarku wydajności.
+- Rozpoczęcie rozmowy zależy od zwykłych warunków silnika i dostępności NPC. W v0.3.0 potwierdzono wybór odpowiedzi, odczyt tekstu i historię dialogu; widok wyboru pory snu z łóżka jest obecnie klasyfikowany przez API dialogów jako widok związany z `PC_HERO`.
+- Część skanów ma ograniczony budżet czasu i może zwrócić niepełne wyniki. Inspekcja moverów jest pasywna; niepotwierdzona pozostaje niepusta hierarchia VObów w testowanej scenie. Bufor zdarzeń nie śledzi jeszcze niezawodnie śmierci i obrażeń wszystkich NPC, triggerów, zmian moverów ani zmian dziennika.
 
-## Zakres lokalnego kandydata v0.3.0
+## Wydanie v0.3.0
 
-Kandydat dodaje 26 komend API przy zachowaniu 31 dotychczasowych komend i protokołu 1. Rozszerza stan gry poza światem, niezależną od języka obsługę menu, odczyt i bezpieczne zarządzanie zapisami, dialogi i ich historię, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime. Dodano lokalne narzędzia PowerShell do tworzenia i porównywania snapshotów przed i po wczytaniu.
+Wydanie dodaje 26 komend API przy zachowaniu 31 dotychczasowych komend i protokołu 1. Rozszerza stan gry poza światem, niezależną od języka obsługę menu, odczyt i bezpieczne zarządzanie zapisami, dialogi i ich historię, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime. Zawiera narzędzia PowerShell do tworzenia i porównywania snapshotów przed i po wczytaniu.
 
-Nowe komendy zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych. Test protokołu dla 57 nazw komend zaliczył wcześniejszy build 0A74; pełnego zestawu nie powtarzano na finalnej DLL kandydata `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. W izolowanym Gothicu wczytano przez API istniejący zapis `DevBridge-Control-Test` z `savegame1`, bez rozpoczynania nowej gry i bez zapisywania. `npc_interact` rzeczywiście rozpoczęło rozmowę z Xardasem przez standardowe wejście `GAME_ACTION`; odczytano wybory i tekst silnika, wybrano odpowiedzi, odrzucono nieaktualne identyfikatory, a historia zarejestrowała rozpoczęcie, wypowiedzi i zakończenie bez ponownego raportowania odpowiedzi gracza jako wypowiedzi NPC. Wybór `ENDE` zakończył sesję i przywrócił sterowanie. Wykonano też rzeczywistą interakcję z łóżkiem: silnik powiązał bohatera z obiektem i zmienił jego stan ciała; wyjście z menu snu przywróciło sterowanie. Plugin podaje `GAME_ACTION` przez zwykły hook AI gracza, bez bezpośredniego wymuszania stanu. Menu wyboru snu jest obecnie wykrywane przez API dialogów jako widok związany z `PC_HERO`. Wcześniejsze pomiary wydajności z DLL `0A74...` są historyczne i nie opisują finalnej DLL; ruch boczny pluginem pozostaje eksperymentalny. Kandydat jest lokalny i nieopublikowany. Szczegóły opisują [lokalną dokumentację API](docs/API.md) i [raport testów](docs/TESTBED-STATUS.md).
+Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych. Test protokołu z klientem z paczki zaliczył wszystkie 57 nazw komend, pola payloadu, typy JSON, potwierdzenie slotu, termin żądania, anulowanie i kolejny `ping`. Test mock sprawdza akceptację i routing komend, nie pełne działanie wszystkich 57 funkcji w silniku. Siedem kontroli zgodności wykonano klientem z ZIP-a; osobny test blokady sprawdził współbieżną pracę klientów. W uruchomionym Gothicu zweryfikowano instalację, `ping`, menu, odczyt i operacje na zapisach testowych, rozmowę z Xardasem i odzyskanie sterowania. Trasę 22 segmentów WayNetu zweryfikowano na wcześniejszej DLL 0A74; nie powtarzano jej na finalnej DLL. SHA-256 DLL: `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Dla tej kompilacji nie wykonano benchmarku; wcześniejsze pomiary dotyczą wyłącznie starszego buildu. Ruch boczny pozostaje eksperymentalny. Wydanie ma status Pre-release.
 
 ## Kompilacja ze źródeł
 
@@ -120,7 +119,7 @@ Wymaga Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninj
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.2.0
+git checkout v0.3.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
@@ -129,20 +128,23 @@ git submodule update --init --recursive
   -NinjaPath 'C:\Program Files\CMake\bin\ninja.exe'
 ```
 
-Wynik: `build\g2a-release\ZenGinDevBridge.dll`. Skrypt nie instaluje DLL. Testy protokołu:
+Wynik: `build\g2a-release\ZenGinDevBridge.dll`. Skrypt nie instaluje DLL. Testy protokołu i klienta:
 
 ```powershell
 pwsh -NoProfile -File .\tests\Invoke-MockProtocolTests.ps1
 pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
 ```
 
+`Invoke-MockProtocolTests.ps1` czyta pliki źródłowe `src/*.ipp`, dlatego wymaga pełnego checkoutu repozytorium i nie uruchomi się z samego binarnego ZIP-a. Test blokady klienta korzysta z dołączonego klienta PowerShell i można go uruchomić z rozpakowanej paczki.
+
 Testy runtime i sterowania wykonuj tylko w odizolowanej instalacji gry, po zakończeniu scen blokujących ruch. Szczegóły w [raporcie testów](docs/TESTBED-STATUS.md).
 
 ## Dokumentacja i licencja
 
 - [Pełne API i konfiguracja](docs/API.md)
+- [Informacje o wydaniu v0.3.0](RELEASE-NOTES.md)
 - [Dziennik zmian](CHANGELOG.md)
 - [Środowisko testowe i wyniki](docs/TESTBED-STATUS.md)
 - [Licencja MIT](LICENSE) i [informacje o zależnościach](THIRD_PARTY_NOTICES.md)
 
-Tag źródłowy v0.2.0 nadal wskazuje na historyczny commit `117160a7042729dda08cd4f48e87b41f6f901267` i nie jest przepisywany. Dokumentacja na `main` może być nowsza niż zawartość tagu; aktualną paczkę pobierz z [wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0), a jej sumę ZIP sprawdź w [pliku SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt).
+Tag źródłowy v0.2.0 nadal wskazuje historyczny commit `117160a7042729dda08cd4f48e87b41f6f901267` i nie jest przepisywany. Kod, dokumentacja, tag i 29-plikowa paczka v0.3.0 są publikowane w ramach jednego wydania. Aktualną paczkę pobierz ze [strony v0.3.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0), a jej sumę sprawdź w [SHA256SUMS-v0.3.0.txt](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt).

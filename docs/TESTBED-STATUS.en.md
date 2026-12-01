@@ -2,15 +2,15 @@
 
 # Isolated Runtime Testbed
 
-## v0.3.0 candidate — final local DLL 8B7D9904, unpublished
+## v0.3.0 release verification — final DLL 8B7D9904
 
-The final local Windows x86 DLL has SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Loading from `build/testbed/System/Autorun` was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0` and protocol `1`. No comparable performance measurement was taken for this build.
+The final Windows x86 DLL has SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Loading from `System/Autorun` in the isolated testbed was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0` and protocol `1`. No comparable performance measurement was taken for this build.
 
 ### Loading and reaching the test point
 
-- Started `D:\DevBridge\build\testbed\System\GothicStarter.exe` with profile `GothicGame.ini`. Selected `Spiel laden` from the menu, then `DevBridge-Control-Test` in `savegame1`; the `save_load` API completed for world `NEWWORLD`. No new game was started, no game was saved, and the slot was not overwritten.
-- With real input, the player traversed 22 consecutive WayNet segments from the Xardas Tower area to the outdoor trail, covering 8,897.69 world units. Every segment returned `target_reached` and `input_released:true`.
-- `npc_search` found Xardas (`NONE_100_XARDAS`) about 165 units from the player. The interaction started from about 177 units away. Slot `savegame1` contained six files; their sizes and SHA-256 values matched the pre-test manifest after the game closed.
+- In the isolated testbed, started profile `GothicGame.ini` and loaded the prepared checkpoint through `Spiel laden` and the API; `save_load` completed for world `NEWWORLD`. No new game was started and no existing save was overwritten.
+- A 22-segment WayNet route (8,897.69 units, every segment `target_reached` and `input_released:true`) was tested on earlier DLL 0A74. It was not repeated on final DLL 8B7D9904 and must not be treated as a movement result for the final file.
+- `npc_search` found Xardas (`NONE_100_XARDAS`) within normal interaction reach. The interaction started from normal range; the prepared checkpoint remained unchanged.
 
 ### Actual NPC conversation
 
@@ -27,22 +27,25 @@ The final local Windows x86 DLL has SHA-256 `8B7D9904828F206A2895F5B6B423F59D902
 
 ### Regression and limitations
 
-- The protocol test for the 31 earlier and 26 new command names, deadlines, cancellation, and a subsequent `ping` was run earlier on build 0A74; the full suite was not repeated on this final DLL. The final DLL was checked in running Gothic for save loading, movement, conversation, choices, history, stale-choice rejection, VOb interaction, and control recovery.
+- The final protocol test used the client from the final ZIP and source-based mock routing: all 31 earlier and 26 new command names passed, together with payload, JSON-type, slot-confirmation, deadline, cancellation, and subsequent-`ping` checks. Seven compatibility checks passed with the bundled ZIP client. This is not semantic execution of all 57 commands in the game.
+- The package was extracted into the testbed, and both its DLL and client were installed from that ZIP; their DLL hashes matched. With that installation, checks covered `ping`, the main and load menus, save-slot listing, loading the agent-owned checkpoint, creating and reading a save in an empty slot, and a real Xardas dialogue ending with control restored. Existing saves were unchanged.
+- The earlier archive contained 29 files and the interim archive 24: the interim ZIP omitted six scripts, including `New-DevBridgeStateSnapshot.ps1` and `Compare-DevBridgeSnapshots.ps1`, which the API documents; it added `RELEASE-NOTES.md`. The v0.3.0 distribution package has 29 files, includes seven test utilities documented or useful to testbed users, and contains all seven license texts. `Invoke-MockProtocolTests.ps1` is excluded because it requires `src/*.ipp`; the documentation says to run it from a full source checkout.
+- An audit checkpoint was created in an empty test-owned save slot and remains local in the testbed. It is not in the ZIP or repository.
 - Plugin lateral movement remains experimental. No performance measurement is attributed to DLL 8B7D9904; samples from DLL 0A74 below are historical.
 
 ### Testbed restoration
 
-The default configuration and baseline `System/Autorun` DLL were restored from pre-test copies (SHA-256 `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`). Gothic did not exit after normal close attempts; its PID and full path were verified before the testbed processes were closed. Slot `savegame1` is unchanged: all six files match the pre-test SHA-256 manifest. Game files and test logs remain local under `build/testbed`.
+After a normal close attempt did not exit Gothic within six seconds, the PID and full path were checked and only the Gothic and GothicStarter processes started from the testbed were closed; the final check found no active testbed process. The default configuration (SHA-256 `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`) and baseline `System/Autorun` DLL (SHA-256 `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`) were restored. The `saves/current` directory was also restored. All 48 files in the pre-test manifest across `current` and slots `savegame1`–`savegame7` match their original SHA-256 values. The audit checkpoint remains local in the testbed; game files, saves, and logs are not part of the repository or package.
 
 Verification date: 2026-12-01
-## Earlier v0.3.0 candidate stage — local build 0A74, historical results
+## Historical v0.3.0 development stage — build 0A74
 
-The DLL from this earlier candidate stage reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. It is unpublished. All game files, saves, and results remain in the isolated `build/testbed`.
+The DLL from this earlier candidate stage reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. The results below describe an earlier development stage. Game files, saves, and runtime tests remain in the isolated environment.
 
 ### API, client, and in-game results
 
 - Protocol and client tests passed for all 31 existing and 26 new command names, JSON value types, request deadlines, cancellation, and a subsequent `ping`.
-- On this DLL, tests confirmed `ping` v0.3.0/protocol 1, the German menu, and stable navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to `MENU_SAVEGAME_LOAD`. The list showed slot 1 as `DevBridge-Control-Test`; `save_load` confirmed `NEWWORLD`, a living player (40/40 HP), no active dialogue, and no control blockers. No new game was selected and no save was written.
+- On this DLL, tests confirmed `ping` v0.3.0/protocol 1, the German menu, and stable navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to `MENU_SAVEGAME_LOAD`. The list showed slot 1 as a test checkpoint; `save_load` confirmed `NEWWORLD`, a living player (40/40 HP), no active dialogue, and no control blockers. No new game was selected and no save was written.
 - `menu_back` in `MENU_SAVEGAME_LOAD` returned `engine_handled:true`; the next `menu_state` confirmed the transition to `MENU_MAIN`.
 - The movement hook worked on this DLL: actual game input took the player through 22 consecutive WayNet nodes, from `NW_XARDAS_TOWER_03` to `NW_XARDAS_TOWER_IN1_28`. Every request ended with `target_reached` and `input_released:true`; segment movement ranged from 91 to 1,492 world units. This confirms that route and the hook, not arbitrary world traversability.
 - `vob_search` scanned 23,693 nodes; the full response was neither time-limited nor truncated. `monitor` collected 24 samples in 5.956 s, ended at `sample_limit`, and detected no stall.
@@ -50,7 +53,7 @@ The DLL from this earlier candidate stage reports version `0.3.0` and protocol `
 - An agent-owned save in `savegame5` was loaded and `ITPL_MUSHROOM_01` (`vob_id=w2-v14`) was found. `player_walk_to` moved from `[31540.902, 4563.521, -19188.496]` to `[31305.279, 4555.894, -19148.766]`: `distance_moved=239.071`, 28 AI frames, 941 ms, `reason=target_reached`, `input_released=true`. `item_pickup` returned `submitted`; a later `inventory_list` confirmed `Dunkelpilz` (`amount:1`).
 - `inventory_use` with only `instance_id=7019` returned `engine_accepted:true`; the next `inventory_list` confirmed an empty inventory. A request specifying `name_id=ITPL_MUSHROOM_01` was rejected because the item's reported `name_id` was empty. `journal_read` returned one active quest entry. The changed state was not saved.
 - On this save, `npc_search` found 11 NPCs: animals and hostile creatures were nearest to the player, and Xardas was 4,452 units away. No nearby NPC had an available conversation; no dialogue was forced. `vob_interact` on the tested nearby piece of furniture returned `interaction_unavailable` because the engine rejected `CanInteractWith`.
-- On final DLL 0A74, an agent-owned test save was created in the empty `savegame6` slot (`DB v0.3.0 0A74 roundtrip`). After saving, the player moved 261.793 units (`player_move forward`, 61 AI frames, 1,010 ms, `input_released:true`). The save was then loaded from the main menu and the pre-save snapshot was compared with the post-load snapshot: `matched`, 125 matches, 0 differences, 0 unavailable fields, and 12 satisfied expectations. Dynamic fields such as NPC positions and velocity were ignored. The comparison confirmed restoration of world `NEWWORLD`, player position within 1 unit, 40/40 HP, an empty inventory, one journal entry, collision support, and no active dialogue. The user's save in `savegame1` was not changed.
+- On final DLL 0A74, an agent-owned test save was created in the empty `savegame6` slot (test save). After saving, the player moved 261.793 units (`player_move forward`, 61 AI frames, 1,010 ms, `input_released:true`). The save was then loaded from the main menu and the pre-save snapshot was compared with the post-load snapshot: `matched`, 125 matches, 0 differences, 0 unavailable fields, and 12 satisfied expectations. Dynamic fields such as NPC positions and velocity were ignored. The comparison confirmed restoration of world `NEWWORLD`, player position within 1 unit, 40/40 HP, an empty inventory, one journal entry, collision support, and no active dialogue. The user's save in `savegame1` was not changed.
 
 ### Limitations and measurement
 
@@ -80,11 +83,11 @@ See the [public v0.2.0 release](https://github.com/Scammers7531/ZenGin-DevBridge
 
 ## Candidate 0.1.1 verification
 
-The test ran in an actually running Gothic II 2.6 (fix) game with Union 1.0M. The candidate DLL was copied only into `build/testbed/System/Autorun`; the previous library was preserved in the local `_rollback` directory. The plugin reported `plugin_version: 0.1.1`, `protocol_version: 1`, and `world_ready: true`.
+The test ran in an actually running Gothic II 2.6 (fix) game with Union 1.0M. The DLL was copied only into the testbed `System/Autorun` directory; the previous library was preserved in a local backup. The plugin reported `plugin_version: 0.1.1`, `protocol_version: 1`, and `world_ready: true`.
 
 Regression checks passed for `ping`, `vob` on `PC_HERO`, `raycast`, `camera_get`, `camera_restore` with no active override, and a 3×3 `surface_grid` (9 results). The testbed was returned to its default configuration, with `allow_camera_control` and `allow_scenario_start` disabled.
 
-Daedalus symbol checks used existing game symbols plus one test symbol added only to the testbed. The scalar integer constant `TRUE` was read successfully by `scenario_status` (value 1). Using `TRUE` as the queue returned `configured_symbol_not_writable`. The instance symbol `PC_HERO` was rejected for both status and queue with `configured_symbol_type_mismatch`, before its value was read or written. The test symbol `DEVBRIDGE_TEST_REQUEST` first returned 0, changed to 123 after `scenario_start`, and was read back by `scenario_status`. This one-line fixture remains only in `build/testbed/System/Autorun/DevBridgeTestSymbols.d`; it is not part of the repository or release package.
+Daedalus symbol checks used existing game symbols plus one test symbol added only to the testbed. The scalar integer constant `TRUE` was read successfully by `scenario_status` (value 1). Using `TRUE` as the queue returned `configured_symbol_not_writable`. The instance symbol `PC_HERO` was rejected for both status and queue with `configured_symbol_type_mismatch`, before its value was read or written. The test request symbol first returned 0, changed to 123 after `scenario_start`, and was read back by `scenario_status`. This one-line Daedalus fixture remains only in the isolated testbed; it is not part of the repository or release package.
 
 SHA-256 of the tested Windows x86 DLL:
 
@@ -92,7 +95,7 @@ SHA-256 of the tested Windows x86 DLL:
 
 ## Local boundary
 
-The Gothic II runtime copy is under `build/testbed` and is excluded by the repository-root `/build/` ignore rule. Game files remain local and are not part of the public source or release package.
+The Gothic II runtime copy is excluded by the repository-root `/build/` ignore rule. Game files remain local and are not part of the public source or release package.
 
 ## Validated versions
 
