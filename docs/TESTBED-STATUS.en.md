@@ -22,7 +22,7 @@ The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256
 ### Limitations and measurement
 
 - The NPC conversation did not start: in the Xardas attempt, `talkOther` did not lead to an active dialogue, and the separate save had no nearby NPC with an available conversation. `vob_interact` depends on the engine's decision and was rejected in the tested case. Plugin lateral movement has no runtime confirmation on DLL 0A74.
-- Screenshot capture was checked in an earlier iteration whose code path was identical. No comparable CPU/memory benchmark was collected for DLL 0A74: an attempted process counter read returned a zero CPU delta and was discarded as unreliable. Earlier process measurements on F087 are historical only and include the game, renderer, and client.
+- Screenshot capture was checked in an earlier iteration whose code path was identical. One paired sample was taken in the main menu after a 30-second warmup: without the DLL, the Gothic process used 2.203 s CPU over 30.005 s (7.34% of one logical core); with DLL 0A74, it used 2.375 s over 30.002 s (7.92%). The increase was 0.172 s CPU per 30 s, or 0.58 percentage points of one core. Private bytes changed from 218,611,712 to 218,456,064 without the DLL, and from 224,100,352 to 223,866,880 with it; the final value with the DLL was 5,410,816 bytes higher. This is a single whole-game process sample in the menu; it does not isolate plugin cost or measure active monitoring. An earlier, unwarmed pair was discarded because game initialization was still changing memory. Older F087 measurements remain historical.
 
 ### Testbed restoration
 

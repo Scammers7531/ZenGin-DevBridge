@@ -22,7 +22,7 @@ Najnowsza lokalna DLL kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-2
 ### Ograniczenia i pomiar
 
 - Rozmowa z NPC nie została uruchomiona: w próbie z Xardasem `talkOther` nie przełożyło się na aktywny dialog, a osobny zapis nie zawierał w pobliżu dostępnego rozmówcy. `vob_interact` zależy od decyzji silnika i w przetestowanym przypadku zostało odrzucone. Ruch boczny pluginem nie ma potwierdzenia runtime na DLL 0A74.
-- Screenshot sprawdzono w poprzedniej iteracji, w której ta ścieżka kodu była identyczna. Dla DLL 0A74 nie wykonano porównywalnego benchmarku CPU/pamięci; próba pobrania licznika procesu zwróciła zerową zmianę CPU i została odrzucona jako niemiarodajna. Wcześniejsze pomiary procesu na F087 są wyłącznie historyczne i obejmują grę, renderer oraz klienta.
+- Screenshot sprawdzono w poprzedniej iteracji, w której ta ścieżka kodu była identyczna. W menu głównym wykonano jedną parę próbek po 30 s rozgrzewki: bez DLL proces Gothica zużył 2,203 s CPU w 30,005 s (7,34% jednego logicznego rdzenia), a z DLL 0A74 — 2,375 s w 30,002 s (7,92%). Przyrost wyniósł 0,172 s CPU na 30 s, czyli 0,58 punktu procentowego jednego rdzenia. Private bytes zmieniły się odpowiednio z 218 611 712 do 218 456 064 oraz z 224 100 352 do 223 866 880; końcowa wartość z DLL była większa o 5 410 816 bajtów. To pojedynczy pomiar całego procesu gry w menu, nie izoluje kosztu pluginu i nie mierzy aktywnego monitorowania. Pierwsza, nierozgrzana para została odrzucona, bo inicjalizacja gry nadal zmieniała pamięć. Wcześniejsze pomiary F087 pozostają historyczne.
 
 ### Przywrócenie testbedu
 
