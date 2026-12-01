@@ -17,7 +17,7 @@ The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256
 - An agent-owned save in `savegame5` was loaded and `ITPL_MUSHROOM_01` (`vob_id=w2-v14`) was found. `player_walk_to` moved from `[31540.902, 4563.521, -19188.496]` to `[31305.279, 4555.894, -19148.766]`: `distance_moved=239.071`, 28 AI frames, 941 ms, `reason=target_reached`, `input_released=true`. `item_pickup` returned `submitted`; a later `inventory_list` confirmed `Dunkelpilz` (`amount:1`).
 - `inventory_use` with only `instance_id=7019` returned `engine_accepted:true`; the next `inventory_list` confirmed an empty inventory. A request specifying `name_id=ITPL_MUSHROOM_01` was rejected because the item's reported `name_id` was empty. `journal_read` returned one active quest entry. The changed state was not saved.
 - On this save, `npc_search` found 11 NPCs: animals and hostile creatures were nearest to the player, and Xardas was 4,452 units away. No nearby NPC had an available conversation; no dialogue was forced. `vob_interact` on the tested nearby piece of furniture returned `interaction_unavailable` because the engine rejected `CanInteractWith`.
-- Snapshot comparison, creation/reload of a separate test save, and a short movement test from other runs belong to build F087 and remain historical; they are not attributed to the new hash.
+- On final DLL 0A74, an agent-owned test save was created in the empty `savegame6` slot (`DB v0.3.0 0A74 roundtrip`). After saving, the player moved 261.793 units (`player_move forward`, 61 AI frames, 1,010 ms, `input_released:true`). The save was then loaded from the main menu and the pre-save snapshot was compared with the post-load snapshot: `matched`, 125 matches, 0 differences, 0 unavailable fields, and 12 satisfied expectations. Dynamic fields such as NPC positions and velocity were ignored. The comparison confirmed restoration of world `NEWWORLD`, player position within 1 unit, 40/40 HP, an empty inventory, one journal entry, collision support, and no active dialogue. The user's save in `savegame1` was not changed.
 
 ### Limitations and measurement
 
@@ -26,7 +26,7 @@ The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256
 
 ### Testbed restoration
 
-After verification, the Gothic process started for the test was closed; the final check found no Gothic or GothicStarter process from the testbed. The default config and baseline v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). All 12 files in saves `savegame1` and `savegame5` retained their original sizes and SHA-256 values; no game save was written. No testbed file belongs in the repository or package.
+After verification, the Gothic process started for the test was closed; the final check found no Gothic or GothicStarter process from the testbed. The default config and baseline v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). All 30 files in saves `savegame1`–`savegame5` retained their original sizes and SHA-256 values. The agent-owned test save in `savegame6` was intentionally retained locally. No testbed file belongs in the repository or package.
 
 Verification date: 2026-12-01
 

@@ -17,7 +17,7 @@ Najnowsza lokalna DLL kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-2
 - Wczytano osobny, agentowy zapis `savegame5` i znaleziono `ITPL_MUSHROOM_01` (`vob_id=w2-v14`). `player_walk_to` przeszedł od `[31540.902, 4563.521, -19188.496]` do `[31305.279, 4555.894, -19148.766]`: `distance_moved=239.071`, 28 klatek AI, 941 ms, `reason=target_reached`, `input_released=true`. `item_pickup` zwróciło `submitted`, a późniejszy `inventory_list` potwierdził `Dunkelpilz` (`amount:1`).
 - `inventory_use` z samym `instance_id=7019` zwróciło `engine_accepted:true`; następny `inventory_list` potwierdził pusty ekwipunek. Żądanie z `name_id=ITPL_MUSHROOM_01` odrzucono, ponieważ odczyt przedmiotu zwracał pusty `name_id`. `journal_read` zwrócił jeden aktywny wpis zadania. Nie zapisano zmienionego stanu.
 - W tym zapisie `npc_search` znalazło 11 NPC: najbliższe po bohaterze były zwierzęta i wrogie stworzenia, a Xardas znajdował się 4452 jednostki dalej. Nie było w pobliżu NPC z dostępną rozmową; dialogu nie wymuszano. Testowany `vob_interact` na pobliskim meblu zwrócił `interaction_unavailable` — silnik odrzucił `CanInteractWith`.
-- Wyniki porównania snapshotów, utworzenia i wczytania osobnego zapisu testowego oraz krótkiego ruchu z odrębnych prób dotyczą buildu F087 i pozostają historyczne; nie przypisujemy ich nowemu hash sha.
+- Na finalnej DLL 0A74 utworzono własny zapis testowy w pustym `savegame6` (`DB v0.3.0 0A74 roundtrip`). Po zapisaniu bohater przeszedł 261,793 jednostki (`player_move forward`, 61 klatek AI, 1010 ms, `input_released:true`). Następnie zapis wczytano przez menu główne i porównano snapshot sprzed zapisu z odczytem po wczytaniu: `matched`, 125 zgodności, 0 różnic, 0 niedostępnych pól i 12 spełnionych oczekiwań. Porównanie pomijało pola dynamiczne, takie jak pozycje NPC i prędkość. Potwierdzono przywrócenie świata `NEWWORLD`, pozycji bohatera w tolerancji 1 jednostki, HP 40/40, pustego ekwipunku, jednego wpisu dziennika, podparcia kolizji oraz braku aktywnego dialogu. Zapis użytkownika w `savegame1` nie był zmieniany.
 
 ### Ograniczenia i pomiar
 
@@ -26,7 +26,7 @@ Najnowsza lokalna DLL kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-2
 
 ### Przywrócenie testbedu
 
-Po weryfikacji zamknięto uruchomiony na potrzeby testu proces Gothica; końcowa kontrola nie wykazała procesów Gothica ani GothicStarter z testbedu. Przywrócono domyślny plik konfiguracji oraz bazową DLL testbedu v0.2.0 (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). Wszystkie 12 plików w zapisach `savegame1` i `savegame5` zachowało pierwotne rozmiary i sumy SHA-256; nie wykonano zapisu gry. Żaden plik testbedu nie należy do repozytorium ani paczki.
+Po weryfikacji zamknięto uruchomiony na potrzeby testu proces Gothica; końcowa kontrola nie wykazała procesów Gothica ani GothicStarter z testbedu. Przywrócono domyślny plik konfiguracji oraz bazową DLL testbedu v0.2.0 (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). Wszystkie 30 plików w zapisach `savegame1`–`savegame5` zachowało pierwotne rozmiary i sumy SHA-256. Agentowy zapis testowy w `savegame6` celowo pozostał lokalnie. Żaden plik testbedu nie należy do repozytorium ani paczki.
 
 Data weryfikacji: 2026-12-01
 
