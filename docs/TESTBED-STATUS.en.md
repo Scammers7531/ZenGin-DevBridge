@@ -10,20 +10,22 @@ The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256
 
 - Protocol and client tests passed for all 31 existing and 26 new command names, JSON value types, request deadlines, cancellation, and a subsequent `ping`.
 - On this DLL, tests confirmed `ping` v0.3.0/protocol 1, the German menu, and stable navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to `MENU_SAVEGAME_LOAD`. The list showed slot 1 as `DevBridge-Control-Test`; `save_load` confirmed `NEWWORLD`, a living player (40/40 HP), no active dialogue, and no control blockers. No new game was selected and no save was written.
+- `menu_back` in `MENU_SAVEGAME_LOAD` returned `engine_handled:true`; the next `menu_state` confirmed the transition to `MENU_MAIN`.
 - The movement hook worked on this DLL: actual game input took the player through 22 consecutive WayNet nodes, from `NW_XARDAS_TOWER_03` to `NW_XARDAS_TOWER_IN1_28`. Every request ended with `target_reached` and `input_released:true`; segment movement ranged from 91 to 1,492 world units. This confirms that route and the hook, not arbitrary world traversability.
 - `vob_search` scanned 23,605 nodes and found a nearby `oCMobInter`; the response was neither time-limited nor truncated. `monitor` collected 24 samples in 5.956 s, ended at `sample_limit`, and detected no stall.
 - `npc_interact` for Xardas at 191.8 units returned `submitted`, `result_confirmed:false`. After `EV_ASK` was sent to the NPC event queue, dialogue remained inactive, there were no choices, and the NPC AI remained in `ZS_READ_BOOKSTAND`; a `talkOther` link alone does not confirm a conversation.
-- `vob_interact` on a nearby piece of furniture returned `interaction_unavailable` because the engine rejected `CanInteractWith`. On earlier build 977E, pickup of `ITPL_MUSHROOM_01` was confirmed in inventory; the `item_pickup` handler did not change in build 0A74, but that trial was not repeated.
+- An agent-owned save in `savegame5` was loaded and `ITPL_MUSHROOM_01` (`vob_id=w2-v4`) was found. `player_walk_to` moved from `[31540.902, 4563.460, -19188.496]` to `[31303.682, 4555.930, -19148.369]`: `distance_moved=240.708`, 28 AI frames, 945 ms, `reason=target_reached`, `input_released=true`. `item_pickup` returned `submitted`; a later `inventory_list` confirmed `Dunkelpilz` (`amount:1`). The post-pickup state was not saved.
+- `vob_interact` on a nearby piece of furniture returned `interaction_unavailable` because the engine rejected `CanInteractWith`. `inventory_use` was not tested.
 - Snapshot comparison, creation/reload of a separate test save, and a short movement test from other runs belong to build F087 and remain historical; they are not attributed to the new hash.
 
 ### Limitations and measurement
 
-- The NPC conversation did not start in this scenario despite range, line of sight, and an `EV_ASK` submission. A `talkOther` state does not prove a dialogue. `vob_interact` depends on the engine's decision. `inventory_use`, `menu_back` after its scope change, and lateral movement have no runtime confirmation on DLL 0A74.
+- The NPC conversation did not start in this scenario despite range, line of sight, and an `EV_ASK` submission. A `talkOther` state does not prove a dialogue. `vob_interact` depends on the engine's decision. `inventory_use` and plugin lateral movement have no runtime confirmation on DLL 0A74.
 - Screenshot capture was checked in an earlier iteration whose code path was identical. No comparable CPU/memory benchmark was collected for DLL 0A74: an attempted process counter read returned a zero CPU delta and was discarded as unreliable. Earlier process measurements on F087 are historical only and include the game, renderer, and client.
 
 ### Testbed restoration
 
-After verification, Gothic PID 4496 was closed after normal shutdown attempts failed. The default config and baseline v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). All 12 files in saves `savegame1` and `savegame5` retained their original sizes and SHA-256 values; no game save was written. A process check confirmed no Gothic or GothicStarter process from the testbed remains. No testbed file belongs in the repository or package.
+After verification, the Gothic process started for the test was closed; the final check found no Gothic or GothicStarter process from the testbed. The default config and baseline v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). All 12 files in saves `savegame1` and `savegame5` retained their original sizes and SHA-256 values; no game save was written. No testbed file belongs in the repository or package.
 
 Verification date: 2026-12-01
 

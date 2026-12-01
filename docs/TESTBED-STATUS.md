@@ -10,20 +10,22 @@ Najnowsza lokalna DLL kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-2
 
 - Test protokołu i klienta przeszedł dla wszystkich 31 dotychczasowych i 26 nowych nazw komend, zachowania typów JSON, terminów żądań, anulowania oraz kolejnego `ping`.
 - W tej DLL potwierdzono `ping` v0.3.0/protokół 1, niemieckie menu i stabilne przejście `MENUITEM_MAIN_SAVEGAME_LOAD` → `MENU_SAVEGAME_LOAD`. Lista pokazała slot 1 jako `DevBridge-Control-Test`; `save_load` potwierdziło wczytanie `NEWWORLD`, żywego bohatera (40/40 HP), brak dialogu i brak blokad sterowania. Nie wybrano nowej gry ani nie zapisano gry.
+- `menu_back` w `MENU_SAVEGAME_LOAD` zwróciło `engine_handled:true`; kolejny `menu_state` potwierdził przejście do `MENU_MAIN`.
 - Hook ruchu działał w tej DLL: bohater przeszedł rzeczywistym wejściem po 22 kolejnych węzłach WayNetu, od `NW_XARDAS_TOWER_03` do `NW_XARDAS_TOWER_IN1_28`. Każde żądanie zakończyło się `target_reached` i `input_released:true`; odcinki miały od 91 do 1492 jednostek rzeczywistego ruchu. Potwierdza to tę trasę i sam hook, nie dowolną przechodniość świata.
 - `vob_search` przeszukało 23 605 węzłów i znalazło pobliski `oCMobInter`; odpowiedź nie była ograniczona czasem ani ucięta. `monitor` zebrał 24 próbki w 5,956 s, zakończył się przez `sample_limit` i nie wykrył zastoju.
 - `npc_interact` dla Xardasa w odległości 191,8 jednostki zwróciło `submitted`, `result_confirmed:false`. Po wysłaniu `EV_ASK` do kolejki NPC dialog nadal był nieaktywny, lista wyborów była pusta, a AI NPC pozostawało w `ZS_READ_BOOKSTAND`; sam łącznik `talkOther` nie stanowi potwierdzenia rozmowy.
-- Testowany `vob_interact` na pobliskim meblu zwrócił `interaction_unavailable` — silnik odrzucił `CanInteractWith`. Na wcześniejszym buildzie 977E podniesienie `ITPL_MUSHROOM_01` zostało potwierdzone w ekwipunku; obsługa `item_pickup` nie zmieniła się w buildzie 0A74, ale nie powtórzono tej próby.
+- Wczytano osobny, agentowy zapis `savegame5` i znaleziono `ITPL_MUSHROOM_01` (`vob_id=w2-v4`). `player_walk_to` przeszedł od `[31540.902, 4563.460, -19188.496]` do `[31303.682, 4555.930, -19148.369]`: `distance_moved=240.708`, 28 klatek AI, 945 ms, `reason=target_reached`, `input_released=true`. `item_pickup` zwróciło `submitted`, a późniejszy `inventory_list` potwierdził `Dunkelpilz` (`amount:1`). Nie zapisano stanu po podniesieniu.
+- Testowany `vob_interact` na pobliskim meblu zwrócił `interaction_unavailable` — silnik odrzucił `CanInteractWith`. `inventory_use` nie testowano.
 - Wyniki porównania snapshotów, utworzenia i wczytania osobnego zapisu testowego oraz krótkiego ruchu z odrębnych prób dotyczą buildu F087 i pozostają historyczne; nie przypisujemy ich nowemu hash sha.
 
 ### Ograniczenia i pomiar
 
-- Rozmowa z NPC nie została uruchomiona w tym scenariuszu mimo prawidłowego zasięgu, widoczności i wysłania `EV_ASK`. Stan `talkOther` sam nie potwierdza dialogu. `vob_interact` zależy od decyzji silnika. `inventory_use`, `menu_back` po zmianie zakresu oraz ruch boczny nie mają potwierdzenia runtime na DLL 0A74.
+- Rozmowa z NPC nie została uruchomiona w tym scenariuszu mimo prawidłowego zasięgu, widoczności i wysłania `EV_ASK`. Stan `talkOther` sam nie potwierdza dialogu. `vob_interact` zależy od decyzji silnika. `inventory_use` i ruch boczny pluginem nie mają potwierdzenia runtime na DLL 0A74.
 - Screenshot sprawdzono w poprzedniej iteracji, w której ta ścieżka kodu była identyczna. Dla DLL 0A74 nie wykonano porównywalnego benchmarku CPU/pamięci; próba pobrania licznika procesu zwróciła zerową zmianę CPU i została odrzucona jako niemiarodajna. Wcześniejsze pomiary procesu na F087 są wyłącznie historyczne i obejmują grę, renderer oraz klienta.
 
 ### Przywrócenie testbedu
 
-Po weryfikacji zamknięto proces Gothica o PID 4496 po nieudanych próbach zamknięcia go normalnie. Przywrócono domyślny plik konfiguracji oraz bazową DLL testbedu v0.2.0 (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). Wszystkie 12 plików w zapisach `savegame1` i `savegame5` zachowało pierwotne rozmiary i sumy SHA-256; nie wykonano zapisu gry. Kontrola potwierdziła brak procesów Gothica i GothicStarter uruchomionych z testbedu. Żaden plik testbedu nie należy do repozytorium ani paczki.
+Po weryfikacji zamknięto uruchomiony na potrzeby testu proces Gothica; końcowa kontrola nie wykazała procesów Gothica ani GothicStarter z testbedu. Przywrócono domyślny plik konfiguracji oraz bazową DLL testbedu v0.2.0 (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`). Wszystkie 12 plików w zapisach `savegame1` i `savegame5` zachowało pierwotne rozmiary i sumy SHA-256; nie wykonano zapisu gry. Żaden plik testbedu nie należy do repozytorium ani paczki.
 
 Data weryfikacji: 2026-12-01
 
