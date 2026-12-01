@@ -79,6 +79,60 @@ std::string vobNameUtf8(zCVob* vob) {
     return vob ? transcode(vob->GetObjectName().ToChar(), 1250, CP_UTF8) : std::string{};
 }
 
+struct VobHandleRegistry {
+    std::uint64_t worldGeneration = 1;
+    std::uint64_t nextHandle = 1;
+    std::unordered_map<std::string, zCVob*> byId;
+    std::unordered_map<zCVob*, std::string> byPointer;
+    std::deque<std::string> insertionOrder;
+};
+VobHandleRegistry vobHandleRegistry;
+
+void advanceVobHandleGeneration() {
+    ++vobHandleRegistry.worldGeneration;
+    if (vobHandleRegistry.worldGeneration == 0) vobHandleRegistry.worldGeneration = 1;
+    vobHandleRegistry.nextHandle = 1;
+    vobHandleRegistry.byId.clear();
+    vobHandleRegistry.byPointer.clear();
+    vobHandleRegistry.insertionOrder.clear();
+}
+
+std::string vobHandle(zCVob* vob) {
+    if (!vob) return {};
+    const auto existing = vobHandleRegistry.byPointer.find(vob);
+    if (existing != vobHandleRegistry.byPointer.end()) return existing->second;
+    const std::string id = "w" + std::to_string(vobHandleRegistry.worldGeneration) +
+        "-v" + std::to_string(vobHandleRegistry.nextHandle++);
+    vobHandleRegistry.byPointer.emplace(vob, id);
+    vobHandleRegistry.byId.emplace(id, vob);
+    vobHandleRegistry.insertionOrder.push_back(id);
+    while (vobHandleRegistry.insertionOrder.size() > 4096) {
+        const std::string oldest = std::move(vobHandleRegistry.insertionOrder.front());
+        vobHandleRegistry.insertionOrder.pop_front();
+        const auto found = vobHandleRegistry.byId.find(oldest);
+        if (found != vobHandleRegistry.byId.end()) {
+            vobHandleRegistry.byPointer.erase(found->second);
+            vobHandleRegistry.byId.erase(found);
+        }
+    }
+    return id;
+}
+
+zCVob* resolveVobHandle(const std::string& id, zCWorld* world) {
+    if (!world || id.size() > 64) return nullptr;
+    const auto found = vobHandleRegistry.byId.find(id);
+    if (found == vobHandleRegistry.byId.end()) return nullptr;
+    zCVob* candidate = found->second;
+    zCArray<zCVob*> liveVobs;
+    if (!zCVob::classDef) return nullptr;
+    world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
+    for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
+        if (liveVobs[i] == candidate) return candidate;
+    vobHandleRegistry.byId.erase(found);
+    vobHandleRegistry.byPointer.erase(candidate);
+    return nullptr;
+}
+
 zVEC3 vobPosition(zCVob* vob) {
     return vob ? vob->trafoObjToWorld.GetTranslation() : zVEC3(0, 0, 0);
 }
@@ -107,6 +161,7 @@ json vobSummary(zCVob* vob) {
                      vob->bbox3D.maxs.n[1] - vob->bbox3D.mins.n[1],
                      vob->bbox3D.maxs.n[2] - vob->bbox3D.mins.n[2]);
     json result = {
+        {"vob_id", vobHandle(vob)},
         {"name", vobNameUtf8(vob)},
         {"class", className(vob)},
         {"position", vec(position)},
@@ -300,7 +355,8 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     const zSTRING aiState = npc->state.GetStateInfo();
     const zSTRING routine = npc->state.GetRoutineName();
     json result = {
-        {"ok", true}, {"name", vobNameUtf8(npc)}, {"instance", transcode(instanceName.ToChar(), 1250, CP_UTF8)},
+        {"ok", true}, {"vob_id", vobHandle(npc)}, {"name", vobNameUtf8(npc)},
+        {"instance", transcode(instanceName.ToChar(), 1250, CP_UTF8)},
         {"position", vec(position)}, {"orientation", json{{"right", vec(npc->GetRightVectorWorld())},
             {"up", vec(npc->GetUpVectorWorld())}, {"at", vec(npc->GetAtVectorWorld())}}},
         {"matrix", matrixJson(npc->trafoObjToWorld)},
@@ -325,9 +381,7 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
                             {"body_visual", transcode(npc->body_visualName.ToChar(), 1250, CP_UTF8)},
                             {"head_visual", transcode(npc->head_visualName.ToChar(), 1250, CP_UTF8)},
                             {"controller_available", npc->GetAnictrl() != nullptr}}},
-        {"dialogue", json{{"active", npc->talkOther != nullptr}, {"talking_to", vobReference(npc->talkOther)},
-                           {"can_talk_value", std::isfinite(npc->canTalk) ? json(npc->canTalk) : json(nullptr)},
-                           {"info_available", npc->info != nullptr}}},
+        {"dialogue", npcDialogueStatus(npc)},
         {"inventory", json{{"packed_item_count", std::max(0, npc->inventory2.GetNumItemsInPackString())},
                             {"packed_items", json::array()},
                             {"equipped_weapon", nullptr}}}
@@ -446,6 +500,7 @@ json npcSearch(const json& request, zCWorld* world) {
         const zSTRING instance = npc->GetInstanceName();
         const zSTRING guild = npc->GetGuildName();
         json row = {{"name", vobNameUtf8(npc)}, {"class", className(npc)},
+            {"vob_id", vobHandle(npc)},
             {"instance", transcode(instance.ToChar(), 1250, CP_UTF8)},
             {"position", vec(vobPosition(npc))}, {"health", npc->GetAttribute(NPC_ATR_HITPOINTS)},
             {"health_max", npc->GetAttribute(NPC_ATR_HITPOINTSMAX)},

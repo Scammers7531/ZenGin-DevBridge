@@ -6,6 +6,8 @@ Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)*
 
 **Aktualne wydanie: v0.2.0 (Pre-release) · 31 komend API · protokół 1 · licencja MIT**
 
+Lokalnie rozwijany kandydat v0.3.0 nie jest opublikowany i nie jest częścią publicznej paczki v0.2.0.
+
 [Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt)
 
 ## Możliwości
@@ -104,6 +106,12 @@ Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oz
 - `dialogue.active` może być fałszywe podczas widocznego dialogu. Obsługa menu, zapisywanie/wczytywanie i wybór dialogów nie należą do tego wydania.
 - Część skanów ma ograniczony budżet czasu i może zwrócić niepełne wyniki. Inspekcja moverów jest pasywna; niepotwierdzona pozostaje niepusta hierarchia VObów w testowanej scenie.
 - Finalna DLL przeszła 11/11 kontroli runtime i 7/7 kontroli zgodności w izolowanym środowisku. Nie wykonano porównywalnego benchmarku wydajności finalnej DLL ani testów wszystkich konfiguracji Union.
+
+## Zakres lokalnego kandydata v0.3.0
+
+Kandydat dodaje 26 komend API przy zachowaniu 31 dotychczasowych komend i protokołu 1. Rozszerza stan gry poza światem, niezależną od języka obsługę menu, odczyt i bezpieczne zarządzanie zapisami, dialogi i ich historię, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime. Dodano lokalne narzędzia PowerShell do tworzenia i porównywania snapshotów przed i po wczytaniu.
+
+Nowe komendy zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych. Lokalna DLL kandydata (`F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B`) została zbudowana i sprawdzona w testbedzie: potwierdzono ping i menu niemieckie, wczytanie istniejącego zapisu, utworzenie i ponowne wczytanie osobnego zapisu testowego, rzeczywisty ruch do przodu, porównanie snapshotów oraz monitorowanie stanu. Nie potwierdzono rozpoczęcia rozmowy z NPC ani skutecznego podniesienia/użycia obiektu; `vob_interact` odrzucił testowany obiekt. `menu_back` i ruch boczny nie mają pełnego potwierdzenia runtime na tej finalnej DLL. Pomiar wydajności obejmuje renderer gry i klienta, więc nie określa samego narzutu pluginu. To nadal lokalny kandydat, nie wydanie. Szczegóły opisują [lokalna dokumentacja API](docs/API.md#komendy-kandydata-v030--wersja-lokalna-nieopublikowana) i [raport testów](docs/TESTBED-STATUS.md).
 
 ## Kompilacja ze źródeł
 

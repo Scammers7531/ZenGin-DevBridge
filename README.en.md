@@ -6,6 +6,8 @@ A local diagnostics and automation plugin for **Gothic II: Night of the Raven (x
 
 **Current release: v0.2.0 (Pre-release) · 31 API commands · protocol 1 · MIT license**
 
+The locally developed v0.3.0 candidate is unpublished and is not included in the public v0.2.0 package.
+
 [Download ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/ZenGinDevBridge-0.2.0-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.2.0) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.2.0/SHA256SUMS-v0.2.0.txt)
 
 ## Capabilities
@@ -104,6 +106,12 @@ Check actual distance and `input_released`; a completed request does not prove m
 - `dialogue.active` can be false during a visible dialogue. Menu control, save/load operations and dialogue choice selection are not included in this release.
 - Some scans have a bounded time budget and may return incomplete results. Mover inspection is passive; non-empty VOb hierarchy relationships were not confirmed in the tested scene.
 - The final DLL passed 11/11 runtime checks and 7/7 compatibility checks in an isolated environment. No comparable performance benchmark was obtained for the final DLL, and not all Union configurations were tested.
+
+## Local v0.3.0 candidate scope
+
+The candidate adds 26 API commands while preserving the 31 existing commands and protocol 1. It extends game-state reporting outside a world, language-independent menu control, safe save inspection and management, dialogue and its history, world and inventory interactions, and a bounded runtime event buffer. Local PowerShell tools were added to capture and compare snapshots before and after loading.
+
+New state-changing commands require separate permissions, disabled by default. The local candidate DLL (`F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B`) was built and checked in the testbed: ping and the German menu, loading an existing save, creating and reloading a separate test save, actual forward movement, snapshot comparison, and state monitoring were confirmed. Starting an NPC conversation and successfully picking up or using an object were not confirmed; `vob_interact` rejected the tested object. `menu_back` and lateral movement lack full runtime confirmation on this final DLL. The performance sample includes the game renderer and client, so it does not isolate plugin overhead. This remains a local candidate, not a release. See the [local API candidate documentation](docs/API.en.md#v030-candidate-commands--local-unpublished) and [test report](docs/TESTBED-STATUS.en.md) for details.
 
 ## Build from source
 

@@ -281,11 +281,13 @@ name wskazuje dokładny VOb. children_depth ma zakres 0–8 (domyślnie 2), max_
 
     {"command":"npc_search","name_contains":"GUARD","instance_contains":"MIL","guild_contains":"GUARD","center_vob":"PC_HERO","radius":5000,"limit":25,"offset":0,"scan_limit":20000}
 
-npc_search filtruje po name_contains, instance_contains i guild_contains. center albo center_vob uruchamia sortowanie wyników według odległości; radius (0–100000) wymaga jednego z tych pól. limit 1–100, offset 0–100000, scan_limit 1–200000; filtr ma najwyżej 128 znaków. Skan ma limit czasu 15 ms. Odpowiedź sygnalizuje częściowy skan polami scan_truncated i scan_time_limited.
+npc_search filtruje po name_contains, instance_contains i guild_contains. Wyniki zawierają bieżący, niepowtarzalny `vob_id`, którego używają komendy interakcji. center albo center_vob uruchamia sortowanie wyników według odległości; radius (0–100000) wymaga jednego z tych pól. limit 1–100, offset 0–100000, scan_limit 1–200000; filtr ma najwyżej 128 znaków. Skan ma limit czasu 15 ms. Odpowiedź sygnalizuje częściowy skan polami scan_truncated i scan_time_limited.
 
     {"command":"npc_inspect","name":"NPC_VOB_NAME","inventory_limit":8}
 
 npc_inspect przyjmuje nazwę VOba NPC i inventory_limit 0–16 (domyślnie 8). Zwraca dostępne informacje o instancji, pozycji i orientacji, zdrowiu, stanie życia, gildii, AI, rutynie i bieżącej czynności, celu ruchu, walce, waypointcie, animacji, dialogu i ekwipunku. Informacje opcjonalne są pomijane albo oznaczane jako niedostępne; plugin nie wyprowadza ich z przypuszczeń.
+
+W obiekcie `dialogue` pole `active` oznacza udział NPC w aktywnym menedżerze dialogów albo w widocznym widoku rozmowy. `participant_link_active` osobno pokazuje, czy `talkOther` wskazuje inną postać; samo takie powiązanie nie dowodzi trwającej rozmowy. `manager_active` i `conversation_view_visible` ujawniają źródła potwierdzenia.
 
 ### Stan bohatera i diagnostyka kolizji
 
@@ -388,6 +390,97 @@ target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOb
 | screenshot_capture_failed | Nie udało się skopiować albo przygotować bufora klatki. |
 | screenshot_save_failed | Nie udało się zapisać poprawnego, niepustego pliku TGA. |
 | screenshot_failed | Nieoczekiwany błąd screenshotu. |
+## Komendy kandydata v0.3.0 — wersja lokalna, nieopublikowana
+
+Publicznym wydaniem pozostaje v0.2.0. Poniższe 26 komend jest rozwijanych lokalnie w kandydacie v0.3.0; nie są dostępne w publicznej paczce v0.2.0. Kandydat zachowuje 31 dotychczasowych komend i protokół 1, co daje 57 nazw komend po włączeniu nowych funkcji.
+
+### Stan gry i menu
+
+`game_state` działa bez aktywnego świata, jeśli hook menu lub renderera jest dostępny. Zwraca `world_ready`, `world_name`, stany gry, menu, dialogu, sceny, ekwipunku, zapisu/odczytu, zmiany świata, śmierci i blokady wejścia. Każdy stan ma oznaczenie `confirmed`, `likely`, `unknown` lub `unavailable`; pola `control_blockers` wyjaśniają, dlaczego zwykłe sterowanie może być niedostępne. Brak aktywnego dialogu sam w sobie nie potwierdza dostępności sterowania.
+
+`menu_state` opisuje aktywne menu i zaznaczoną pozycję. `menu_list` zwraca stronę pozycji z wewnętrznymi identyfikatorami, widocznym tekstem, typem i akcją, dostępnością, widocznością i stanem zaznaczenia. `offset` ma zakres 0–150, a `limit` 1–100. Identyfikatory silnika nie zależą od języka interfejsu; tekst wyświetlany może być niemiecki lub polski.
+
+Wymagana jest konfiguracja `allow_menu_control:true`. Najpierw odczytaj listę, następnie wybierz element przez `menu_select`, a do aktywacji użyj `menu_open` z `confirm_item_id` równym stabilnemu ID zaznaczonej pozycji. Działania rozpoznane po ID jako nowa gra, wyjście, usunięcie lub zapis wymagają dodatkowo `confirm_destructive:true`; pozycja wczytywania nie jest traktowana jak zapis/nadpisanie. `menu_back` wysyła Escape przez obsługę silnika tylko wtedy, gdy aktywne jest menu; bez menu zwraca `menu_unavailable` i nie otwiera pauzy z poziomu rozgrywki. Odpowiedź aktywacji potwierdza przyjęcie przez silnik, a nie końcowy rezultat; stan menu odczytaj ponownie.
+
+    {"command":"menu_select","menu_id":"<menu_id>","item_id":"<item_id>"}
+    {"command":"menu_open","confirm_item_id":"<selected_item_id>"}
+    {"command":"menu_open","confirm_item_id":"<destructive_item_id>","confirm_destructive":true}
+
+### Zapisy gry
+
+`save_list` zwraca strony slotów aktywnego moda (`offset` 0–100, `limit` 1–100), a `save_inspect` odczytuje metadane jednego slotu (slot 0–99). Dostępność zależy od inicjalizacji menedżera zapisów silnika; plugin nie zakłada wspólnej ścieżki `saves` dla różnych profili.
+
+Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa mechanizmu zapisu silnika i zapisuje wyłącznie w slocie menedżera bieżącego moda. Zajęty slot wymaga jednocześnie `overwrite:true` i `confirm_overwrite_slot` równemu jego numerowi. `save_load` wymaga `confirm_load_slot` równego `slot`, otwartego menu wczytywania zapisów silnika oraz istniejącego, zgodnego zapisu. Wskazany slot musi mieć widoczny i wybieralny wiersz; plugin wybiera go i aktywuje standardową obsługą menu silnika. Gdy menu wczytywania nie jest aktywne, najpierw otwórz je przez `menu_select` i `menu_open`. Odpowiedzi `save_create` i `save_load` zawierają główne pole `ok`: ma ono wartość `true` dla statusów `running`, `loading` i `completed`, a `false` dla statusów `failed` i `unconfirmed`. Anulowanie żądania nie przerywa trwającego zapisu na dysk. `operation_id` pozwala powtórnie odczytać wynik tej samej operacji; `save_status` udostępnia ostatni status. Stan `loading` ani samo zaobserwowanie przejścia silnika nie są sukcesem: wynik jest potwierdzany dopiero, gdy ładowanie zakończy się aktywnym światem i zmianą kontekstu świata lub bohatera. Brak takiej zmiany po 120 sekundach zwraca `unconfirmed`; odpowiedź zawiera też `transition_observed`.
+
+    {"command":"save_list","offset":0,"limit":100}
+    {"command":"save_inspect","slot":1}
+    {"command":"save_create","slot":2,"name":"DevBridge regression"}
+    {"command":"save_create","slot":2,"overwrite":true,"confirm_overwrite_slot":2,"name":"DevBridge regression"}
+    {"command":"save_load","slot":1,"confirm_load_slot":1,"operation_id":"load-test-001"}
+    {"command":"save_status"}
+
+### Dialogi i interakcje ze światem
+
+`dialogue_state` łączy stan menedżera rozmów z widocznością widoku dialogu. Może więc zgłosić aktywny widok, gdy menedżer nie udostępnia aktualnych opcji lub tekstu. `dialogue_choices` zwraca tylko bieżące wybory silnika; `dialogue_select` wymaga aktualnego `choice_id` (opcjonalnie także `topic`) i odrzuca identyfikatory nieaktualne po zmianie rozmowy. `dialogue_advance` przechodzi dalej tylko wtedy, gdy silnik nie oczekuje wyboru. `dialogue_history` filtruje bufor zdarzeń do zdarzeń `dialogue.*`; tekst wypowiedzi jest rejestrowany wyłącznie, gdy silnik udostępnia go w widoku rozmowy. Tożsamość mówiącego może być niedostępna i nie jest zgadywana.
+
+`player_state` i `npc_inspect` rozróżniają aktywny dialog od samego powiązania `talkOther`. Pole `dialogue.active` jest potwierdzone, gdy postać uczestniczy w aktywnym menedżerze albo gdy widok rozmowy jest widoczny i istnieje powiązanie uczestników. `participant_link_active` zachowuje surową informację o takim powiązaniu.
+
+`npc_interact` wysyła żądanie rozpoczęcia zwykłej rozmowy przez mechanizmy Gothica, jeśli NPC może rozmawiać, jest w zasięgu i ma widoczność. Odpowiedź `status:"submitted"` i `result_confirmed:false` oznaczają tylko wysłanie działania; klient musi sprawdzić, czy `dialogue_state` stał się aktywny. Wymaga to jednocześnie `allow_dialogue_control:true` i `allow_world_interactions:true`. Komenda nie omija warunków fabularnych ani stanu AI NPC.
+
+`vob_focus`, `vob_interact` i `item_pickup` wymagają `vob_id` zwróconego przez bieżącą diagnostykę. Uchwyt jest ograniczony do świata i unieważniany po jego zmianie; nazwa VOba nie jest używana jako jedyny identyfikator. Interakcje korzystają z normalnych wiadomości i metod silnika, lecz odpowiedź `status:"submitted"` nie potwierdza, że drzwi się otworzyły lub przedmiot trafił do ekwipunku. Ponownie odczytaj stan obiektu lub `inventory_list`.
+
+`inventory_list` zwraca stronicowany odczyt przedmiotów (`offset` 0–100000, `limit` 1–100). `inventory_use` wskazuje `instance_id`, a opcjonalnie `name_id`, by ograniczyć ryzyko użycia niewłaściwego przedmiotu. Wymaga `allow_world_interactions:true`; wynik silnika jest raportowany jako przyjęty lub odrzucony, ale efekt należy potwierdzić ponownym odczytem. `journal_read` stronicuje rzeczywiście zapisane wpisy (`offset` 0–100000, `limit` 1–64; do 512 tematów i 128 pozycji na temat) i obsługuje `section:"all"`, `"missions"` lub `"notes"`.
+
+    {"command":"dialogue_choices"}
+    {"command":"dialogue_select","choice_id":"<choice_id>","topic":"<topic>"}
+    {"command":"npc_interact","vob_id":"<vob_id>"}
+    {"command":"item_pickup","vob_id":"<vob_id>"}
+    {"command":"inventory_list","offset":0,"limit":100}
+    {"command":"inventory_use","instance_id":1001,"name_id":"ITFO_POTION"}
+    {"command":"journal_read","section":"missions","offset":0,"limit":25}
+
+### Zdarzenia runtime
+
+`events_start` rozpoczyna rejestrowanie w pamięci, `events_read` zwraca do 128 zdarzeń po nieujemnym `after_id` (opcjonalnie z dokładnym filtrem `type` do 64 znaków), a `events_stop` kończy rejestrowanie. Bufor przechowuje najwyżej 256 wpisów; odpowiedź zawiera zakres ID i `overflow`, jeśli starsze wpisy wypadły. Zdarzenie zawiera `event_id`, `time_unix_ms`, `type`, dostępny kontekst świata oraz szczegóły. Obecny kandydat rejestruje obserwowane zmiany świata, gracza, zdrowia i śmierci gracza, pauzy, menu, dialogu, operacji zapisu/odczytu, a także wysłane przez API próby interakcji. Nie monitoruje jeszcze niezawodnie śmierci i obrażeń wszystkich NPC, triggerów, zmian moverów ani dziennika. Rejestracja nie zapisuje danych na dysk.
+
+### Uprawnienia i kody błędów kandydata
+
+Nowe uprawnienia lokalne są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Nie są włączane przez uprawnienia v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.
+
+| Kod błędu | Znaczenie |
+| --- | --- |
+| game_state_blocked | Operacja nie jest dozwolona w bieżącym stanie świata, menu, pauzy, dialogu, sceny lub blokady sterowania. |
+| menu_unavailable | Brak aktywnego menu. |
+| menu_item_not_found / ambiguous_menu_item | ID pozycji nie istnieje w aktywnym menu albo nie jest unikalne. |
+| stale_menu | Menu zmieniło się od czasu odczytu. |
+| menu_item_unavailable / menu_selection_failed | Pozycja jest ukryta, wyłączona lub silnik nie przyjął zaznaczenia. |
+| menu_action_confirmation_required / destructive_confirmation_required | Brakuje jawnego potwierdzenia wskazanego elementu lub działania potencjalnie destrukcyjnego. |
+| save_manager_unavailable / save_slot_unavailable | Menedżer albo slot nie jest dostępny w aktywnym profilu. |
+| save_not_found / save_incompatible | Zapis nie istnieje w bieżącym profilu albo silnik oznaczył go jako niezgodny. |
+| overwrite_confirmation_required / load_confirmation_required | Brakuje potwierdzenia wskazującego dokładnie slot, który ma zostać zmieniony lub wczytany. |
+| operation_in_progress | Trwa już obserwowana operacja wczytywania. |
+| dialogue_not_active / dialogue_not_waiting_for_choice / dialogue_choice_required / dialogue_view_unavailable | Menedżer dialogu nie jest w stanie wymaganym do odczytu, wyboru lub przejścia dalej. |
+| stale_dialogue_choice | Wybór pochodzi z poprzedniego tematu lub sesji dialogowej. |
+| stale_vob_id / invalid_target | Uchwyt jest nieaktualny albo wskazuje niewłaściwą klasę celu. |
+| target_too_far / interaction_unavailable | Silnik lub ograniczenia normalnej interakcji nie pozwalają wykonać działania. |
+| inventory_item_not_found | Wskazany przedmiot nie znajduje się już w ekwipunku. |
+| world_changed | Świat zmienił się w trakcie żądania. |
+
+### Porównanie stanu przed i po wczytaniu
+
+`tests/New-DevBridgeStateSnapshot.ps1` zapisuje snapshot API do JSON; można podać nazwy NPC, VObów, moverów i symboli Daedalusa do porównania. `tests/Compare-DevBridgeSnapshots.ps1` porównuje snapshoty, obsługuje `ignore_paths`, `numeric_tolerance`, tolerancje per ścieżka oraz `expected_values`. Raport oddziela dopasowania, różnice i dane niedostępne. Skrypty wymagają PowerShell 7 i nie zapisują danych gry w repozytorium.
+
+    pwsh -NoProfile -File .\tests\New-DevBridgeStateSnapshot.ps1 -GameRoot 'C:\Games\Gothic II' -NpcNames NPC_VOB_NAME -MoverNames MOVER_VOB_NAME -DaedalusSymbols GLOBAL_SYMBOL -OutputPath .\before.json
+    pwsh -NoProfile -File .\tests\Compare-DevBridgeSnapshots.ps1 -BeforePath .\before.json -AfterPath .\after.json -RulesPath .\comparison-rules.json -ReportPath .\comparison-report.json
+
+Przykładowy plik reguł pozwala pominąć czas wykonania, ustawić tolerancje pozycji i wskazać oczekiwany świat oraz zdrowie bohatera:
+
+    {
+      "ignore_paths": ["captured_at_utc", "player.ai.action_elapsed"],
+      "tolerances": {"player.position.x": 25, "player.position.z": 25},
+      "expected_values": {"world.name": "NEWWORLD.ZEN", "player.health.current": 100}
+    }
+
 ## Konfiguracja lokalna
 
 Mapowanie scenario_dispatch.request_symbol musi wskazywać zapisywalną, skalarną globalną zmienną int. Każdy element status_symbols musi być skalarnym globalnym int; stała jest dopuszczalna dla odczytu statusu, lecz nie dla kolejki. Zmienne klasowe, tablice i typy inne niż int są odrzucane przed GetValue lub SetValue kodem configured_symbol_type_mismatch. Stała kolejka zwraca configured_symbol_not_writable. daedalus_read może odczytać stałe, ale nie odczytuje wartości zmiennych klasowych bez kontekstu instancji.
@@ -400,6 +493,10 @@ Utwórz `<game-root>\ZenGinDevBridge.config.json` tylko wtedy, gdy potrzebujesz 
       "allow_camera_control": false,
       "allow_scenario_start": false,
       "allow_player_control": false,
+      "allow_menu_control": false,
+      "allow_save_operations": false,
+      "allow_dialogue_control": false,
+      "allow_world_interactions": false,
       "scenario_dispatch": {
         "request_symbol": "BRIDGE_SCENARIO_REQUEST",
         "scenarios": {"example_step": 1},

@@ -2,6 +2,21 @@
 
 # Dziennik zmian
 
+## Kandydat 0.3.0 — lokalny, nieopublikowany
+
+- Rozpoczęto rozszerzenie API z 31 do 57 komend, zachowując protokół 1 i formaty dotychczasowych żądań.
+- Dodano diagnostykę stanu gry poza światem, niezależne od języka odczyty i sterowanie menu, obsługę metadanych i operacji zapisów, odczyt/obsługę dialogów, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime.
+- Nowe operacje zmieniające stan wymagają osobnych lokalnych uprawnień, domyślnie wyłączonych; ładowanie i nadpisywanie slotu wymagają potwierdzenia numeru slotu.
+- Dodano lokalne skrypty PowerShell do zbierania snapshotów i porównywania stanu przed i po wczytaniu. Dane niedostępne są raportowane osobno od różnic.
+- Poprawiono rozpoznawanie widocznego widoku dialogu, blokadę interakcji przy zablokowanym ruchu gracza, walidację parametrów stron i kursora zdarzeń oraz koszt próbkowania tekstu dialogu, gdy rejestrowanie jest wyłączone.
+- Ujednolicono pole `ok` odpowiedzi operacji zapisu z ich statusem i ograniczono `menu_back` do aktywnych menu po timeoutcie próby wysłania Escape w rozgrywce.
+- Finalna lokalna DLL kandydata: SHA-256 `F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B`. Test protokołu i klienta zaliczył wszystkie 31 dotychczasowych i 26 nowych tras komend, zachowanie payloadów JSON, termin żądania, anulowanie i ping po anulowaniu.
+- W działającym Gothicu potwierdzono ping v0.3.0/protokół 1, rozpoznanie niemieckiego menu i stabilne otwarcie ekranu wczytywania, wczytanie istniejącego zapisu oraz utworzenie i ponowne wczytanie osobnego zapisu testowego bez naruszenia wcześniejszego zapisu użytkownika. Rzeczywisty ruch do przodu wyniósł 143,49 jednostki w 615 ms; wejście zwolniono. Porównanie snapshotów po wczytaniu zwróciło 142 zgodności, 16 spełnionych oczekiwań i zero rozbieżności lub danych niedostępnych. Monitor zebrał 24 próbki przez 5,966 s.
+- Przy domyślnej konfiguracji ping potwierdził wyłączone uprawnienia sterowania menu, dialogiem, zapisami i interakcjami ze światem. Rozpoznawanie dialogu nie zgłosiło aktywnej rozmowy podczas testu bez dialogu.
+- Nie potwierdzono rozpoczęcia rozmowy z NPC ani udanej interakcji ze światem: `npc_interact` pozostało niepotwierdzonym żądaniem, `item_pickup` nie dodało przedmiotu, a testowane `vob_interact` otrzymało odrzucenie silnika. `menu_back` po zawężeniu warunków nie ma ponownego potwierdzenia runtime; ruch boczny nie został powtórzony na finalnym hashu.
+- Orientacyjny pomiar finalnego procesu: spoczynkowa próbka 10,043 s zużyła 6,797 s CPU i 435,5 MiB working set; próbka monitorowania 5,966 s zużyła 5,5 s CPU i 435,7 MiB. Obejmuje to grę, renderer i klienta, więc nie jest pomiarem samego narzutu pluginu.
+- Kandydat pozostaje nieopublikowany. Szczegóły modułów i ograniczeń znajdują się w [raporcie środowiska testowego](docs/TESTBED-STATUS.md).
+
 ## 0.2.0 — 2026-11-27 (wydanie przedpremierowe)
 
 - Rozszerzono API o limitowane wyszukiwanie i hierarchię VObów, diagnostykę NPC oraz szczegółowy stan bohatera i jego kolizji.

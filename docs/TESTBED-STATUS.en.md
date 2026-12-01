@@ -2,7 +2,33 @@
 
 # Isolated Runtime Testbed
 
-Verification dates: 2026-11-26–27
+## v0.3.0 candidate — final local verification
+
+The final local candidate DLL has SHA-256 `F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B` (858,624 bytes). It reports version `0.3.0` and protocol `1`. It is unpublished. All game files, saves, and snapshots used below remain in the isolated `build/testbed`.
+
+### API, client, and in-game results
+
+- Protocol and client tests passed for all 31 existing and 26 new command routes, JSON payload types, request deadlines, cancellation, and the ability to issue another `ping`.
+- In a running Gothic II, tests confirmed `ping`, `game_state` outside a world, the German main menu, and stable-ID navigation through `MENUITEM_MAIN_SAVEGAME_LOAD` to the save list. An existing save was loaded by slot ID and the active `NEWWORLD`, living player (40/40 HP), and absence of an active dialogue or movement lock were confirmed. No new game was started. All six files in the user's existing save retained their recorded SHA-256 values.
+- A separate local test save was created in an unused slot, the player was moved through actual gameplay input, that slot was reloaded, and snapshots were compared. The comparison reported `matched`: 142 matching fields, 16 satisfied expectations, zero differences, and zero unavailable fields. Position returned within a tolerance of 1 world unit; health, world, journal, and selected test data matched expectations.
+- On the final DLL, `forward` moved the player 143.49 units in 615 ms; the response reported `reason: duration_elapsed`, `input_released: true`, and 37 control AI frames. A second attempt moved 228.53 units in 907 ms and also released input. This confirms forward movement in this save, not traversability of arbitrary routes.
+- Monitoring collected 24 samples over 5.966 s and ended at `sample_limit` without reporting a stall. The event buffer was started, read, and stopped; it recorded runtime initialization and submission of an item-pickup request, not a successful pickup.
+- After restoring the default configuration, `ping` reported `config_valid: true`; `player_control_enabled`, `menu_control_enabled`, `dialogue_control_enabled`, `save_operations_enabled`, and `world_interactions_enabled` were disabled. Read-only calls remained available.
+
+### Failed or unconfirmed behavior
+
+- `npc_interact` returned `submitted`, `result_confirmed: false`; no active dialogue manager or confirmed conversation view appeared. Starting a conversation is not considered working. The corrected dialogue-state distinction did not report an active conversation in a no-dialogue scene, but a visible dialogue with a stale participant link was not reproduced as a separate test.
+- `item_pickup` started the pickup animation, but the item remained in the world and inventory did not change. The engine rejected `vob_interact` on the tested piece of furniture as unavailable. Inventory use was not tested because the player had no safe test item.
+- `menu_back` timed out from gameplay in an earlier iteration. After narrowing the command to active menus, runtime behavior was not retested, so the current result is unconfirmed. Lateral movement was not rerun with the final hash; earlier candidate attempts showed no measurable displacement.
+- Screenshot capture was not repeated on the final DLL because that code path did not change after an earlier checked iteration. The complete dialogue, interaction, and item-use demonstration was not completed.
+
+### Measurement and testbed restoration
+
+Indicative samples from the same game process: a 10.043 s idle sample used 6.797 s CPU (67.68% of one logical core) and 435.5 MiB working set. A 5.966 s monitoring sample used 5.5 s CPU (74.64% of one core) and 435.7 MiB. This includes the game, renderer, and client communication; it does not isolate plugin overhead and is not a comparative benchmark.
+
+The running Gothic process was closed after verification. The user's original save remained unchanged. The default configuration and v0.2.0 testbed DLL were restored (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`); a process check confirmed that no testbed process remains. No testbed file belongs in the repository or release package.
+
+Verification date: 2026-12-01
 
 ## v0.2.0 release verification (2026-11-27)
 

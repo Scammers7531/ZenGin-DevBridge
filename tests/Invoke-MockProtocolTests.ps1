@@ -58,16 +58,32 @@ function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
     }
 }
 
-function Invoke-Client([string]$ExchangePath, [int]$TimeoutSeconds) {
-    $start = [Diagnostics.ProcessStartInfo]::new($powerShell)
-    $start.UseShellExecute = $false
-    $start.RedirectStandardOutput = $true
-    $start.RedirectStandardError = $true
-    foreach ($argument in @('-NoProfile', '-File', $ClientScript, '-ExchangeDirectory', $ExchangePath, '-Command', 'ping', '-TimeoutSeconds', "$TimeoutSeconds")) {
-        [void]$start.ArgumentList.Add($argument)
+function ConvertTo-PsLiteral([string]$Value) {
+    return "'" + $Value.Replace("'", "''") + "'"
+}
+
+function Invoke-Client([string]$ExchangePath, [int]$TimeoutSeconds, [string]$Command = 'ping', [string]$PayloadJson = '',
+    [string]$Name = '', [double[]]$Start = $null, [double[]]$Direction = $null, [int]$Flags = 0) {
+    $psi = [Diagnostics.ProcessStartInfo]::new($powerShell)
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    if ($null -ne $Start -or $null -ne $Direction) {
+        if ($Start.Count -ne 3 -or $Direction.Count -ne 3) { throw 'Raycast test vectors must contain three numbers.' }
+        $startLiteral = '@(' + (($Start | ForEach-Object { ([double]$_).ToString([Globalization.CultureInfo]::InvariantCulture) }) -join ',') + ')'
+        $directionLiteral = '@(' + (($Direction | ForEach-Object { ([double]$_).ToString([Globalization.CultureInfo]::InvariantCulture) }) -join ',') + ')'
+        $query = "& $(ConvertTo-PsLiteral $ClientScript) -ExchangeDirectory $(ConvertTo-PsLiteral $ExchangePath) -Command $(ConvertTo-PsLiteral $Command) -Start $startLiteral -Direction $directionLiteral -Flags $Flags -TimeoutSeconds $TimeoutSeconds"
+        $arguments = @('-NoProfile', '-Command', $query)
+    } else {
+        $arguments = @('-NoProfile', '-File', $ClientScript, '-ExchangeDirectory', $ExchangePath, '-Command', $Command, '-TimeoutSeconds', "$TimeoutSeconds")
+        if ($PayloadJson) { $arguments += @('-PayloadJson', $PayloadJson) }
+        if ($Name) { $arguments += @('-Name', $Name) }
+    }
+    foreach ($argument in $arguments) {
+        [void]$psi.ArgumentList.Add($argument)
     }
     $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $start
+    $process.StartInfo = $psi
     [void]$process.Start()
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
@@ -95,6 +111,115 @@ try {
     }
     Remove-Job $pingJob -Force
 
+    $legacyCommands = @(
+        'vob', 'raycast', 'raycast_batch', 'surface_grid', 'scenario_start', 'scenario_status',
+        'camera_get', 'camera_set', 'camera_restore', 'vob_search', 'vob_hierarchy',
+        'npc_search', 'npc_inspect', 'player_state', 'player_collision', 'waypoint_search',
+        'waypoint_inspect', 'waynet_nearest', 'waynet_local_graph', 'waynet_check', 'waynet_route',
+        'daedalus_search', 'daedalus_read', 'mover_inspect', 'player_teleport', 'player_turn',
+        'player_move', 'player_walk_to', 'screenshot', 'monitor'
+    )
+    $newCommands = @(
+        'game_state', 'menu_state', 'menu_list', 'menu_select', 'menu_open', 'menu_back',
+        'save_list', 'save_inspect', 'save_create', 'save_load', 'save_status',
+        'dialogue_state', 'dialogue_choices', 'dialogue_select', 'dialogue_advance',
+        'dialogue_history', 'npc_interact', 'vob_focus', 'vob_interact', 'item_pickup',
+        'inventory_list', 'inventory_use', 'journal_read', 'events_start', 'events_read', 'events_stop'
+    )
+    $pluginSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw
+    $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw
+    $clientSource = Get-Content -LiteralPath $ClientScript -Raw
+    foreach ($command in @($legacyCommands + $newCommands)) {
+        if ($clientSource -notmatch [regex]::Escape("'$command'")) {
+            throw "Client ValidateSet is missing $command."
+        }
+        if ($pluginSource -notmatch [regex]::Escape("command == `"$command`"")) {
+            throw "Plugin dispatch is missing $command."
+        }
+        $commandPath = Join-Path $testRoot $command
+        [void][IO.Directory]::CreateDirectory($commandPath)
+        $commandJob = Start-MockBridge $commandPath 'ping'
+        if ($command -eq 'vob') {
+            $commandResult = Invoke-Client $commandPath 5 $command '' 'PC_HERO'
+        } elseif ($command -in @('npc_inspect','mover_inspect')) {
+            $commandResult = Invoke-Client $commandPath 5 $command '' 'TEST_TARGET'
+        } elseif ($command -eq 'raycast') {
+            $commandResult = Invoke-Client $commandPath 5 $command '' '' @(0, 0, 0) @(0, 1, 0)
+        } else {
+            $commandResult = Invoke-Client $commandPath 5 $command
+        }
+        Wait-Job $commandJob -Timeout 5 | Out-Null
+        if ($commandJob.State -ne 'Completed') { throw "Mock responder did not complete for $command." }
+        $commandResponse = $commandResult.Stdout | ConvertFrom-Json
+        if ($commandResult.ExitCode -ne 0 -or -not $commandResponse.ok) {
+            throw "Client rejected or failed to roundtrip command $command`: $($commandResult.Stderr)"
+        }
+        $captured = Get-Content -LiteralPath (Join-Path $commandPath 'captured-request.json') -Raw | ConvertFrom-Json
+        if ($captured.command -ne $command) { throw "Client changed the command name for $command." }
+        if ($command -in @('vob','npc_inspect','mover_inspect') -and $captured.name -ne $(if ($command -eq 'vob') { 'PC_HERO' } else { 'TEST_TARGET' })) {
+            throw "Client did not pass the -Name value for $command."
+        }
+        Remove-Job $commandJob -Force
+    }
+    if ($lifecycleSource -notmatch 'loadAction' -or $lifecycleSource -notmatch 'confirm_destructive') {
+        throw 'Menu activation must distinguish loading a save from destructive save operations.'
+    }
+    if ($lifecycleSource -notmatch 'menu_back requires an active engine menu' -or
+        $lifecycleSource -match 'gameMan->HandleEvent\(KEY_ESCAPE\)') {
+        throw 'menu_back must not inject Escape into gameplay without an active menu.'
+    }
+    if ($lifecycleSource -notmatch 'operation\["ok"\] = status == "running" \|\| status == "loading" \|\| status == "completed"') {
+        throw 'Save operation responses must include a top-level ok field derived from operation status.'
+    }
+    if ($lifecycleSource -notmatch 'void storeSaveOperation\(json& operation\)') {
+        throw 'Save operation storage must update the response object returned to the caller.'
+    }
+    $saveLoadBody = [regex]::Match($lifecycleSource, 'json saveLoadResponse\(const json& request\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson saveListResponse')
+    if (-not $saveLoadBody.Success -or
+        $saveLoadBody.Groups['body'].Value -notmatch 'active engine savegame-load menu' -or
+        $saveLoadBody.Groups['body'].Value -notmatch 'GetMenuItemSlotNr\(item\)' -or
+        $saveLoadBody.Groups['body'].Value -notmatch 'HandleEvent\(direction\)' -or
+        $saveLoadBody.Groups['body'].Value -notmatch 'GetSelectedSlot\(\) != slot' -or
+        $saveLoadBody.Groups['body'].Value -notmatch 'HandleEvent\(KEY_RETURN\)' -or
+        $saveLoadBody.Groups['body'].Value -match 'Read_Savegame\(') {
+        throw 'save_load must activate the confirmed slot through the active savegame-load menu, not bypass the menu.'
+    }
+    $saveStatusBody = [regex]::Match($lifecycleSource, 'json saveStatusResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson dialogueStateResponse')
+    if (-not $saveStatusBody.Success -or
+        $saveStatusBody.Groups['body'].Value -notmatch 'activeMenu\(\) == gameMan->menu_save_savegame' -or
+        $saveStatusBody.Groups['body'].Value -notmatch 'activeMenu\(\) == gameMan->menu_load_savegame') {
+        throw 'save_status must report menus as open only when the corresponding menu is active.'
+    }
+
+    $payloadPath = Join-Path $testRoot 'payload'
+    [void][IO.Directory]::CreateDirectory($payloadPath)
+    $payloadJob = Start-MockBridge $payloadPath 'ping'
+    $payloadResult = Invoke-Client $payloadPath 5 'menu_select' '{"menu_id":"MENU_MAIN","item_id":"MENU_ITEM_LOAD","confirm":true}'
+    Wait-Job $payloadJob -Timeout 5 | Out-Null
+    if ($payloadJob.State -ne 'Completed') { throw 'Mock responder did not complete for a JSON payload.' }
+    $payloadRequest = Get-Content -LiteralPath (Join-Path $payloadPath 'captured-request.json') -Raw | ConvertFrom-Json
+    if ($payloadResult.ExitCode -ne 0 -or $payloadRequest.command -ne 'menu_select' -or
+        $payloadRequest.menu_id -ne 'MENU_MAIN' -or $payloadRequest.item_id -ne 'MENU_ITEM_LOAD' -or
+        $payloadRequest.confirm -ne $true) {
+        throw 'Client did not preserve the structured JSON payload.'
+    }
+    Remove-Job $payloadJob -Force
+
+    $loadPath = Join-Path $testRoot 'save-load-confirmation'
+    [void][IO.Directory]::CreateDirectory($loadPath)
+    $loadJob = Start-MockBridge $loadPath 'ping'
+    $loadResult = Invoke-Client $loadPath 5 'save_load' '{"slot":1,"confirm_load_slot":1,"operation_id":"test-load-1"}'
+    Wait-Job $loadJob -Timeout 5 | Out-Null
+    if ($loadJob.State -ne 'Completed') { throw 'Mock responder did not complete for save_load confirmation.' }
+    $loadRequest = Get-Content -LiteralPath (Join-Path $loadPath 'captured-request.json') -Raw | ConvertFrom-Json
+    $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw
+    if ($loadResult.ExitCode -ne 0 -or $loadRequest.command -ne 'save_load' -or
+        $loadRequest.slot -ne 1 -or $loadRequest.confirm_load_slot -ne 1 -or
+        $lifecycleSource -notmatch 'load_confirmation_required') {
+        throw 'save_load confirmation payload or plugin guard is missing.'
+    }
+    Remove-Job $loadJob -Force
+
     $cancelPath = Join-Path $testRoot 'cancel'
     [void][IO.Directory]::CreateDirectory($cancelPath)
     $cancelJob = Start-MockBridge $cancelPath 'cancel'
@@ -108,6 +233,12 @@ try {
     Remove-Job $cancelJob -Force
 
     'PASS: protocol version and expiry roundtrip'
+    'PASS: all 31 legacy and 26 new command names are accepted by the client and routed by the plugin'
+    'PASS: client passes target names for VOb, NPC, and mover inspection commands'
+    'PASS: structured command payload fields and JSON value types are preserved'
+    'PASS: save_load carries a matching slot confirmation and the plugin requires it'
+    'PASS: save_load selects the exact slot and uses the engine load-menu activation path'
+    'PASS: save_status reports only an actually active save/load menu'
     'PASS: client timeout sends cancellation and accepts the cancellation response'
 } finally {
     Get-Job | Where-Object { $_.State -in @('Running','NotStarted') } | Stop-Job -ErrorAction SilentlyContinue

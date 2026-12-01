@@ -3,12 +3,15 @@
 #endif
 #include "json.hpp"
 #include <windows.h>
+#include "../third_party/gothic-api/ZenGin/Gothic_II_Addon/API/oLogManager.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -52,6 +55,10 @@ struct BridgeSettings {
     bool allowCameraControl = false;
     bool allowScenarioStart = false;
     bool allowPlayerControl = false;
+    bool allowMenuControl = false;
+    bool allowSaveOperations = false;
+    bool allowDialogueControl = false;
+    bool allowWorldInteractions = false;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
@@ -64,6 +71,9 @@ BridgeSettings& bridgeSettings() {
     static BridgeSettings value;
     return value;
 }
+
+bool validRequestId(const std::string& id);
+void advanceVobHandleGeneration();
 
 std::uint64_t unixTimeMs() {
     FILETIME fileTime{};
@@ -142,6 +152,10 @@ void loadBridgeSettings() {
         settings.allowCameraControl = config.value("allow_camera_control", false);
         settings.allowScenarioStart = config.value("allow_scenario_start", false);
         settings.allowPlayerControl = config.value("allow_player_control", false);
+        settings.allowMenuControl = config.value("allow_menu_control", false);
+        settings.allowSaveOperations = config.value("allow_save_operations", false);
+        settings.allowDialogueControl = config.value("allow_dialogue_control", false);
+        settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         if (config.contains("scenario_dispatch")) {
             const auto& dispatch = config["scenario_dispatch"];
             if (!dispatch.is_object())
@@ -178,6 +192,10 @@ void loadBridgeSettings() {
         settings.allowCameraControl = false;
         settings.allowScenarioStart = false;
         settings.allowPlayerControl = false;
+        settings.allowMenuControl = false;
+        settings.allowSaveOperations = false;
+        settings.allowDialogueControl = false;
+        settings.allowWorldInteractions = false;
         settings.configError = error.what();
     }
 }
@@ -709,10 +727,12 @@ void observeWorldChange() {
     if (!observedWorldInitialized) {
         observedWorld = world;
         observedWorldInitialized = true;
+        advanceVobHandleGeneration();
         return;
     }
     if (world != observedWorld) {
         releaseCameraOverride(false);
+        advanceVobHandleGeneration();
         cameraControl.lastScenarioDispatched = 0;
         cameraControl.lastScenarioName.clear();
         observedWorld = world;
@@ -724,7 +744,12 @@ json bridgeCapabilities() {
     const BridgeSettings& settings = bridgeSettings();
     json readOnly = {
         {"ping", true}, {"vob", true}, {"raycast", true}, {"raycast_batch", true},
-        {"surface_grid", true}, {"camera_get", true}, {"vob_search", true},
+        {"surface_grid", true}, {"camera_get", true}, {"game_state", true},
+        {"menu_state", true}, {"menu_list", true}, {"save_list", true},
+        {"save_inspect", true}, {"save_status", true}, {"dialogue_state", true},
+        {"dialogue_choices", true}, {"dialogue_history", true}, {"inventory_list", true},
+        {"journal_read", true}, {"events_read", true},
+        {"vob_search", true},
         {"vob_hierarchy", true}, {"npc_search", true}, {"npc_inspect", true},
         {"player_state", true}, {"player_collision", true}, {"waypoint_search", true},
         {"waypoint_inspect", true}, {"waynet_local_graph", true}, {"waynet_nearest", true},
@@ -741,19 +766,38 @@ json bridgeCapabilities() {
         {"player_move", settings.configValid && settings.allowPlayerControl},
         {"player_walk_to", settings.configValid && settings.allowPlayerControl},
         {"player_control", settings.configValid && settings.allowPlayerControl},
-        {"camera_restore", true}
+        {"camera_restore", true}, {"events_start", true}, {"events_stop", true},
+        {"menu_select", settings.configValid && settings.allowMenuControl},
+        {"menu_open", settings.configValid && settings.allowMenuControl},
+        {"menu_back", settings.configValid && settings.allowMenuControl},
+        {"save_create", settings.configValid && settings.allowSaveOperations},
+        {"save_load", settings.configValid && settings.allowSaveOperations},
+        {"dialogue_select", settings.configValid && settings.allowDialogueControl},
+        {"dialogue_advance", settings.configValid && settings.allowDialogueControl},
+        {"npc_interact", settings.configValid && settings.allowDialogueControl &&
+            settings.allowWorldInteractions},
+        {"vob_focus", settings.configValid && settings.allowWorldInteractions},
+        {"vob_interact", settings.configValid && settings.allowWorldInteractions},
+        {"item_pickup", settings.configValid && settings.allowWorldInteractions},
+        {"inventory_use", settings.configValid && settings.allowWorldInteractions}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
                    {"config_valid", settings.configValid},
                    {"camera_control_enabled", settings.configValid && settings.allowCameraControl},
                    {"player_control_enabled", settings.configValid && settings.allowPlayerControl},
+                   {"menu_control_enabled", settings.configValid && settings.allowMenuControl},
+                   {"save_operations_enabled", settings.configValid && settings.allowSaveOperations},
+                   {"dialogue_control_enabled", settings.configValid && settings.allowDialogueControl},
+                   {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
     return result;
 }
 
+json npcDialogueStatus(oCNpc* npc);
 #include "Diagnostics.ipp"
+#include "Lifecycle.ipp"
 
 bool validRequestId(const std::string& id) {
     if (id.empty() || id.size() > 80 || id == "." || id == "..") return false;
@@ -882,6 +926,58 @@ void processRequest() {
                 result["world_ready"] = world != nullptr;
                 result["stage"] = 2;
                 result["capabilities"] = bridgeCapabilities();
+            } else if (command == "game_state") {
+                result = gameStateResponse(world);
+            } else if (command == "menu_state") {
+                result = menuStateResponse();
+            } else if (command == "menu_list") {
+                result = menuListResponse(request);
+            } else if (command == "menu_select") {
+                result = menuSelectResponse(request);
+            } else if (command == "menu_open") {
+                result = menuOpenResponse(request);
+            } else if (command == "menu_back") {
+                result = menuBackResponse();
+            } else if (command == "save_list") {
+                result = saveListResponse(request);
+            } else if (command == "save_inspect") {
+                result = saveInspectResponse(request);
+            } else if (command == "save_create") {
+                result = saveCreateResponse(request);
+            } else if (command == "save_load") {
+                result = saveLoadResponse(request);
+            } else if (command == "save_status") {
+                result = saveStatusResponse();
+            } else if (command == "dialogue_state") {
+                result = dialogueStateResponse();
+            } else if (command == "dialogue_choices") {
+                result = dialogueChoicesResponse();
+            } else if (command == "dialogue_select") {
+                result = dialogueSelectResponse(request);
+            } else if (command == "dialogue_advance") {
+                result = dialogueAdvanceResponse();
+            } else if (command == "dialogue_history") {
+                result = dialogueHistoryResponse(request);
+            } else if (command == "npc_interact") {
+                result = npcInteractResponse(request, world);
+            } else if (command == "vob_focus") {
+                result = vobFocusResponse(request, world);
+            } else if (command == "vob_interact") {
+                result = vobInteractResponse(request, world);
+            } else if (command == "item_pickup") {
+                result = itemPickupResponse(request, world);
+            } else if (command == "inventory_list") {
+                result = inventoryListResponse(request);
+            } else if (command == "inventory_use") {
+                result = inventoryUseResponse(request);
+            } else if (command == "journal_read") {
+                result = journalReadResponse(request);
+            } else if (command == "events_start") {
+                result = eventsStartResponse(request);
+            } else if (command == "events_read") {
+                result = eventsReadResponse(request);
+            } else if (command == "events_stop") {
+                result = eventsStopResponse();
             } else if (command == "vob_search") {
                 result = vobSearch(request, world);
             } else if (command == "vob_hierarchy") {
@@ -1147,9 +1243,49 @@ void processRequest() {
         requestState = RequestState{};
 }
 
+void pumpBridgeRuntime() {
+    static thread_local bool inBridgeRuntimePump = false;
+    static DWORD lastRequestPoll = 0;
+    if (inBridgeRuntimePump) return;
+    inBridgeRuntimePump = true;
+    struct PumpExitGuard {
+        bool& active;
+        ~PumpExitGuard() { active = false; }
+    } pumpExitGuard{inBridgeRuntimePump};
+
+    writeHookHeartbeat();
+    try {
+        observeWorldChange();
+        sampleLifecycleEvents();
+        if (pendingScan.active) {
+            processPendingScan();
+        } else if (pendingPlayerControl.active) {
+            processPendingPlayerControl();
+        } else if (pendingMonitor.active) {
+            processPendingMonitor();
+        } else {
+            const DWORD now = GetTickCount();
+            if (!pendingScreenshot.active && static_cast<DWORD>(now - lastRequestPoll) >= 200) {
+                lastRequestPoll = now;
+                processRequest();
+            }
+        }
+    } catch (...) {
+        writeDiagnostic("runtime_hook_processing_error");
+    }
+}
+
 void __fastcall BridgeRenderBlit(oCGame* self, void* vtable);
 auto RenderBlitHook = Union::CreateHook(
     SIGNATURE_OF(&oCGame::RenderBlit), &BridgeRenderBlit, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMenuHandleFrame(zCMenu* self, void* edx, int frameTime);
+auto MenuHandleFrameHook = Union::CreateHook(
+    SIGNATURE_OF(&zCMenu::HandleFrame), &BridgeMenuHandleFrame, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMenuRender(zCMenu* self, void* edx);
+auto MenuRenderHook = Union::CreateHook(
+    SIGNATURE_OF(&zCMenu::Render), &BridgeMenuRender, Union::HookType::Hook_Detours);
 
 void __fastcall BridgeCameraActivate(zCCamera* self, void* edx);
 auto CameraActivateHook = Union::CreateHook(
@@ -1172,31 +1308,58 @@ void __fastcall BridgeCameraActivate(zCCamera* self, void* edx) {
 }
 
 void __fastcall BridgeRenderBlit(oCGame* self, void* vtable) {
-    writeHookHeartbeat();
-    try {
-        observeWorldChange();
-        if (pendingScan.active) {
-            processPendingScan();
-        } else if (pendingPlayerControl.active) {
-            processPendingPlayerControl();
-        } else if (pendingMonitor.active) {
-            processPendingMonitor();
-        } else {
-            static DWORD lastPoll = 0;
-            const DWORD now = GetTickCount();
-            if (!pendingScreenshot.active && static_cast<DWORD>(now - lastPoll) >= 200) {
-                lastPoll = now;
-                processRequest();
-            }
-        }
-    } catch (...) {
-        writeDiagnostic("render_hook_processing_error");
+    static thread_local bool inBridgeRenderBlit = false;
+    if (inBridgeRenderBlit) {
+        RenderBlitHook(self, vtable);
+        return;
     }
+    inBridgeRenderBlit = true;
+    struct HookExitGuard {
+        bool& active;
+        ~HookExitGuard() { active = false; }
+    } hookExitGuard{inBridgeRenderBlit};
+    pumpBridgeRuntime();
     RenderBlitHook(self, vtable);
     try {
         capturePendingScreenshot();
     } catch (...) {
         writeDiagnostic("screenshot_hook_error");
+    }
+}
+
+void __fastcall BridgeMenuHandleFrame(zCMenu* self, void* edx, int frameTime) {
+    static thread_local bool inBridgeMenuHandleFrame = false;
+    if (inBridgeMenuHandleFrame) {
+        MenuHandleFrameHook(self, edx, frameTime);
+        return;
+    }
+    inBridgeMenuHandleFrame = true;
+    struct MenuFrameExitGuard {
+        bool& active;
+        ~MenuFrameExitGuard() { active = false; }
+    } menuFrameExitGuard{inBridgeMenuHandleFrame};
+
+    MenuHandleFrameHook(self, edx, frameTime);
+    pumpBridgeRuntime();
+}
+
+void __fastcall BridgeMenuRender(zCMenu* self, void* edx) {
+    static thread_local bool inBridgeMenuRender = false;
+    if (inBridgeMenuRender) {
+        MenuRenderHook(self, edx);
+        return;
+    }
+    inBridgeMenuRender = true;
+    struct MenuRenderExitGuard {
+        bool& active;
+        ~MenuRenderExitGuard() { active = false; }
+    } menuRenderExitGuard{inBridgeMenuRender};
+
+    MenuRenderHook(self, edx);
+    try {
+        capturePendingScreenshot();
+    } catch (...) {
+        writeDiagnostic("menu_screenshot_hook_error");
     }
 }
 }

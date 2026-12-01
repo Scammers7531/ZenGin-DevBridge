@@ -2,7 +2,33 @@
 
 # Odizolowane środowisko testowe
 
-Daty weryfikacji: 2026-11-26–27
+## Kandydat v0.3.0 — końcowa weryfikacja lokalna
+
+Finalna lokalna DLL kandydata ma SHA-256 `F087A6291409CEC358288BD511E0D5780058FE7E7ECE43E2A35BF2F09ED8F06B` (858 624 bajty). Zgłasza wersję `0.3.0` i protokół `1`. Nie jest opublikowana. Wszystkie dane gry, zapisy i snapshoty użyte poniżej pozostają w izolowanym `build/testbed`.
+
+### Wyniki API, klienta i testów w grze
+
+- Testy protokołu i klienta przeszły dla 31 dotychczasowych oraz 26 nowych tras komend, zachowania typów payloadu JSON, terminów żądań, anulowania i możliwości wykonania kolejnego `ping`.
+- W rzeczywiście uruchomionym Gothic II potwierdzono `ping`, `game_state` poza światem, niemieckie menu główne oraz nawigację stabilnym identyfikatorem `MENUITEM_MAIN_SAVEGAME_LOAD` do listy zapisów. Wczytano istniejący zapis przez identyfikator slotu i potwierdzono aktywny świat `NEWWORLD`, żywego bohatera (40/40 HP) oraz brak aktywnego dialogu i blokady ruchu. Nie rozpoczęto nowej gry. Sześć plików istniejącego zapisu użytkownika zachowało zapisane wcześniej SHA-256.
+- Utworzono osobny, lokalny zapis testowy w wolnym slocie, wykonano rzeczywisty ruch bohatera, wczytano ten slot i porównano snapshoty. Raport porównania: `matched`, 142 pola zgodne, 16 oczekiwań spełnionych, 0 rozbieżności i 0 pól niedostępnych. Pozycja wróciła z tolerancją 1 jednostki; zdrowie, świat, dziennik i wybrane dane testowe zgadzały się z oczekiwaniami.
+- Ruch `forward` na finalnej DLL przesunął bohatera o 143,49 jednostki w 615 ms; odpowiedź podała `reason: duration_elapsed`, `input_released: true` i 37 klatek sterowania AI. Druga próba przesunęła go o 228,53 jednostki w 907 ms i również zwolniła wejście. To potwierdza ruch do przodu w tym zapisie, nie przechodniość dowolnej trasy.
+- Monitor zebrał 24 próbki w 5,966 s i zakończył się przy `sample_limit`, bez zgłoszenia zastoju. Bufor zdarzeń uruchomiono, odczytano i zatrzymano; odnotował inicjalizację runtime oraz wysłanie żądania podniesienia przedmiotu, nie jego powodzenie.
+- Po przywróceniu domyślnej konfiguracji `ping` zwrócił `config_valid: true`; `player_control_enabled`, `menu_control_enabled`, `dialogue_control_enabled`, `save_operations_enabled` i `world_interactions_enabled` były wyłączone. Odczyty pozostawały dostępne.
+
+### Niezaliczone lub niepotwierdzone zachowania
+
+- `npc_interact` zwróciło `submitted`, `result_confirmed: false`; nie pojawił się aktywny menedżer ani potwierdzony widok rozmowy. Nie uznajemy rozpoczęcia dialogu za działające. Poprawione rozróżnienie stanu dialogu nie zgłosiło aktywnej rozmowy w scenie bez dialogu, lecz nie odtworzono widocznego dialogu ze starym łączem uczestników jako osobnego testu.
+- `item_pickup` uruchomiło animację podnoszenia, lecz przedmiot pozostał w świecie, a ekwipunek się nie zmienił. `vob_interact` dla testowanego mebla zostało odrzucone przez silnik jako niedostępne. Użycia przedmiotu z ekwipunku nie testowano, ponieważ postać nie miała bezpiecznego przedmiotu testowego.
+- `menu_back` wygasło w wcześniejszej iteracji z rozgrywki. Po zmianie ograniczającej komendę do aktywnych menu nie powtórzono testu runtime, więc aktualne zachowanie pozostaje niepotwierdzone. Ruch boczny nie został powtórzony na finalnym hashu; wcześniejsze próby na kandydatach nie wykazały mierzalnego przesunięcia.
+- Testy zrzutu ekranu na finalnej DLL nie powtarzano, ponieważ nie zmieniono kodu tej ścieżki od wcześniej sprawdzonej iteracji. Pełny scenariusz dialogu, interakcji i użycia przedmiotu nie został zrealizowany.
+
+### Pomiar i przywrócenie testbedu
+
+Orientacyjny pomiar tego samego procesu gry: próbka spoczynkowa 10,043 s zużyła 6,797 s CPU (67,68% jednego logicznego rdzenia) i 435,5 MiB pamięci roboczej. Próbka monitorowania 5,966 s zużyła 5,5 s CPU (74,64% jednego rdzenia) i 435,7 MiB. Pomiar obejmuje grę, renderer oraz komunikację klienta; nie izoluje narzutu pluginu i nie jest benchmarkiem porównawczym.
+
+Po weryfikacji zamknięto uruchomiony proces Gothica. Oryginalny zapis użytkownika pozostał niezmieniony. Przywrócono konfigurację domyślną oraz testbedową DLL v0.2.0 (SHA-256 `B28E10A4441DA8DE7687C60AF2E99B27B1B7F3B0A8F21E063A737032216D4CC4`); kontrola potwierdziła brak uruchomionych procesów testbedu. Żaden plik testbedu nie należy do repozytorium ani paczki.
+
+Data weryfikacji: 2026-12-01
 
 ## Weryfikacja wydania v0.2.0 (2026-11-27)
 
