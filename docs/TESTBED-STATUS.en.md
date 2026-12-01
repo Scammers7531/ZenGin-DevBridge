@@ -2,7 +2,36 @@
 
 # Isolated Runtime Testbed
 
-## v0.3.0 candidate — local build 0A74, unpublished
+## v0.3.0 candidate — final local build E356, unpublished
+
+The final local Windows x86 DLL has SHA-256 `E356C43677ADA84DB9992AB669EE85DDD7F0F84CF930E08FAC1F5B37D3595D91`. Loading from `build/testbed/System/Autorun` was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0`, protocol `1`, and a ready world. Results below apply to this DLL unless stated otherwise.
+
+### Actual NPC conversation
+
+- The agent-owned checkpoint in `savegame7` was loaded through the menu and `save_load` API; no new game was started and no game was saved. The user's save in `savegame1` was not loaded during this final attempt.
+- `npc_search` found Xardas (`NONE_100_XARDAS`, `w2-v2`) 164.25 units from the player. `npc_interact` supplied standard `GAME_ACTION` input through `oCAIHuman::DoAI` without calling script functions. `dialogue.interaction_confirmed` recorded one AI frame and `input_released:true`; `dialogue.started` then confirmed session `d1`.
+- `dialogue_choices` returned four actual entries from the engine choice view. After a question was selected, the engine displayed three Xardas utterances; `dialogue_history` recorded them from `game_conversation_view`, with speaker `Xardas` and the same `dialogue_id`.
+- Selecting `ENDE` was handled by the engine. After the short asynchronous shutdown, `dialogue_state` confirmed `active:false`, `game_state` returned an empty `control_blockers` list, and history contained `dialogue.ended` for `d1`. No synthetic utterance appeared after the dialogue ended.
+- Current choices and text read from `DlgChoice` and the engine conversation view worked in this complete run. Rejection of stale and unavailable choice identifiers had been checked at an earlier candidate stage, but was not repeated in this final session after switching to the engine choice view.
+
+### Object interaction
+
+- `vob_search` scanned 23,688 VObs without a time limit and found 17 interactive mobs within 1,800 units. The nearest `oCMobInter` was `w2-v3`, visual `BOOK_NW_CITY_CUPBOARD_01.ASC`, at 221.08 units.
+- `vob_interact` on that target returned `interaction_unavailable`: the engine's `CanInteractWith` check refused the interaction. The code did not send `EV_USEMOB` and did not change the object's state. A successful object interaction was not confirmed in this scene.
+- An attempt to load another save after the menu was closed returned `menu_unavailable` from `menu_select`; it did not change game or save state. The attempt was not repeated by starting a new game automatically.
+
+### Other limitations
+
+- Plugin lateral movement remains experimental. No new performance measurement was taken on final build E356; results from 0A74 below are historical and do not describe this DLL.
+- The full 57-command suite and save/load regression were not repeated in this final attempt. Those results are from earlier build 0A74 and remain historical.
+
+### Testbed restoration
+
+After final verification, the default configuration and plugin files were restored from the pre-test copies. The test checkpoint was retained. User-save manifests were checked against the pre-test copies. Testbed processes were closed; details of the checks are in the local progress log outside the public repository.
+
+Verification date: 2026-12-01
+
+## Earlier v0.3.0 candidate stage — local build 0A74, historical results
 
 The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. It is unpublished. All game files, saves, and results remain in the isolated `build/testbed`.
 

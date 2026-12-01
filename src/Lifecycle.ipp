@@ -15,6 +15,8 @@ struct LifecycleSample {
     bool dialogue = false;
     std::string dialogueTopic;
     std::string dialogueText;
+    std::string dialogueSpeaker;
+    std::string dialogueTextSource;
     std::string dialogueSessionId;
     std::string dialogueNpc;
     std::string dialoguePlayer;
@@ -39,6 +41,9 @@ oCInformationManager* observedDialogueManager = nullptr;
 oCInfo* observedDialogueInfo = nullptr;
 oCNpc* observedDialogueNpc = nullptr;
 bool observedDialogueActive = false;
+std::uint64_t dialogueInactiveCandidateTick = 0;
+std::string lastDialogueChoiceText;
+std::string lastDialogueChoiceSession;
 
 zCMenu* activeMenu() {
     return zCMenu::GetActive();
@@ -55,52 +60,107 @@ oCInformationManager* activeInformationManager() {
     return &oCInformationManager::GetInformationManager();
 }
 
-bool dialogueIsActive(oCInformationManager* manager) {
+bool dialogueManagerInfoActive(oCInformationManager* manager) {
     return manager && manager->Info && !manager->IsDone;
 }
 
+bool dialogueManagerSessionActive(oCInformationManager* manager) {
+    if (dialogueManagerInfoActive(manager)) return true;
+    return manager && !manager->IsDone &&
+        (manager->IsWaitingForEnd || manager->IsWaitingForScript || manager->IsWaitingForOpen ||
+         manager->IsWaitingForClose || manager->IsWaitingForSelection);
+}
+
+bool dialogueStatusViewActive(oCInformationManager* manager) {
+    zCViewDialogChoice* view = manager ? manager->DlgStatus : nullptr;
+    return view && view->IsActive() && view->ListTextLines.numInArray > 0;
+}
+
+bool dialogueChoiceViewActive(oCInformationManager* manager) {
+    zCViewDialogChoice* view = manager ? manager->DlgChoice : nullptr;
+    return view && view->IsActive() && manager->IsWaitingForSelection &&
+        view->Choices > 0 && view->ListTextLines.numInArray > 0;
+}
+
+bool dialogueEngineSessionActive(oCInformationManager* manager) {
+    return dialogueManagerSessionActive(manager) ||
+        dialogueStatusViewActive(manager) || dialogueChoiceViewActive(manager);
+}
+
+bool dialogueIsActive(oCInformationManager* manager) {
+    const bool active = dialogueEngineSessionActive(manager);
+    if (active) {
+        dialogueInactiveCandidateTick = 0;
+        return true;
+    }
+    if (observedDialogueActive) {
+        const std::uint64_t now = GetTickCount64();
+        if (dialogueInactiveCandidateTick == 0) dialogueInactiveCandidateTick = now;
+        if (now - dialogueInactiveCandidateTick < 500) return true;
+    }
+    dialogueInactiveCandidateTick = 0;
+    return false;
+}
+
 bool conversationViewVisible() {
-    return ogame && ogame->array_view_visible[oCGame::GAME_VIEW_CONVERSATION] != 0;
+    oCInformationManager* manager = activeInformationManager();
+    if (dialogueManagerInfoActive(manager)) return true;
+    return dialogueStatusViewActive(manager) || dialogueChoiceViewActive(manager);
 }
 
 json npcDialogueStatus(oCNpc* npc) {
     oCInformationManager* manager = activeInformationManager();
-    const bool managerActive = dialogueIsActive(manager);
+    const bool managerActive = dialogueManagerSessionActive(manager);
+    const bool infoActive = dialogueManagerInfoActive(manager);
     const bool viewVisible = conversationViewVisible();
     const bool participantLink = npc && npc->talkOther != nullptr;
-    const bool participant = npc && managerActive && (manager->Npc == npc || manager->Player == npc);
-    return { {"active", participant || (viewVisible && participantLink)},
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    const bool aiParticipant = npc && player && npc->state.parOther == player;
+    const bool participant = npc && ((managerActive && (manager->Npc == npc || manager->Player == npc)) ||
+                                     (viewVisible && (participantLink || aiParticipant)));
+    zCVob* talkingTo = npc ? npc->talkOther : nullptr;
+    if (!talkingTo && aiParticipant) talkingTo = npc->state.parOther;
+    return { {"active", participant},
              {"manager_active", managerActive},
+             {"manager_info_active", infoActive},
              {"conversation_view_visible", viewVisible},
              {"participant_link_active", participantLink},
-             {"talking_to", npc ? vobReference(npc->talkOther) : json(nullptr)},
+             {"ai_participant_active", aiParticipant},
+             {"talking_to", talkingTo ? vobReference(talkingTo) : json(nullptr)},
              {"can_talk_value", npc && std::isfinite(npc->canTalk) ? json(npc->canTalk) : json(nullptr)},
              {"info_available", npc && npc->info != nullptr} };
 }
 
 std::uint64_t observeDialogueSession(oCInformationManager* manager) {
-    const bool active = dialogueIsActive(manager);
-    oCInfo* info = active ? manager->Info : nullptr;
-    oCNpc* npc = active ? manager->Npc : nullptr;
-    if (active && (!observedDialogueActive || manager != observedDialogueManager ||
-                   info != observedDialogueInfo || npc != observedDialogueNpc)) {
-        ++dialogueSessionGeneration;
-        if (dialogueSessionGeneration == 0) ++dialogueSessionGeneration;
+    const bool live = dialogueEngineSessionActive(manager);
+    if (live) {
+        oCInfo* info = dialogueManagerInfoActive(manager) ? manager->Info : nullptr;
+        oCNpc* npc = manager ? manager->Npc : nullptr;
+        if (!observedDialogueActive || manager != observedDialogueManager ||
+            info != observedDialogueInfo || npc != observedDialogueNpc) {
+            ++dialogueSessionGeneration;
+            if (dialogueSessionGeneration == 0) ++dialogueSessionGeneration;
+        }
+        observedDialogueActive = true;
+        observedDialogueManager = manager;
+        observedDialogueInfo = info;
+        observedDialogueNpc = npc;
+    } else if (observedDialogueActive && !dialogueIsActive(manager)) {
+        observedDialogueActive = false;
+        observedDialogueManager = nullptr;
+        observedDialogueInfo = nullptr;
+        observedDialogueNpc = nullptr;
     }
-    observedDialogueActive = active;
-    observedDialogueManager = manager;
-    observedDialogueInfo = info;
-    observedDialogueNpc = npc;
     return dialogueSessionGeneration;
 }
 
 std::string dialogueTopicName(oCInformationManager* manager) {
-    if (!dialogueIsActive(manager)) return {};
+    if (!dialogueManagerInfoActive(manager)) return {};
     return transcode(manager->Info->name.ToChar(), 1250, CP_UTF8);
 }
 
 std::string dialogueDescription(oCInformationManager* manager) {
-    if (!dialogueIsActive(manager)) return {};
+    if (!dialogueManagerInfoActive(manager)) return {};
     return transcode(manager->Info->pd.description.ToChar(), 1250, CP_UTF8);
 }
 
@@ -108,32 +168,52 @@ json dialogueChoiceRows(oCInformationManager* manager) {
     json rows = json::array();
     if (!dialogueIsActive(manager)) return rows;
     const std::uint64_t session = observeDialogueSession(manager);
-    oCInfo* info = manager->Info;
-    zCList<oCInfoChoice>* node = &info->listChoices;
-    int index = 0;
-    while (node && index < INF_ANSWER_MAX) {
-        if (node->data) {
-            const std::string topic = transcode(info->name.ToChar(), 1250, CP_UTF8);
-            const std::string text = transcode(node->data->Text.ToChar(), 1250, CP_UTF8);
-            const int function = node->data->Function;
-            rows.push_back({{"choice_id", "d" + std::to_string(session) + ":" + topic + ":" +
-                                std::to_string(index) + ":" + std::to_string(function)},
-                            {"index", index}, {"text", text}, {"function", function}});
-            ++index;
+    if (dialogueManagerInfoActive(manager)) {
+        oCInfo* info = manager->Info;
+        zCList<oCInfoChoice>* node = &info->listChoices;
+        int index = 0;
+        while (node && index < INF_ANSWER_MAX) {
+            if (node->data) {
+                const std::string topic = dialogueTopicName(manager);
+                const std::string text = transcode(node->data->Text.ToChar(), 1250, CP_UTF8);
+                const int function = node->data->Function;
+                rows.push_back({{"choice_id", "d" + std::to_string(session) + ":" + topic + ":" +
+                                    std::to_string(index) + ":" + std::to_string(function)},
+                                {"index", index}, {"text", text}, {"function", function},
+                                {"source", "information_manager"}});
+                ++index;
+            }
+            node = node->next;
         }
-        node = node->next;
+        return rows;
+    }
+
+    zCViewDialogChoice* view = manager->DlgChoice;
+    if (!view || !view->IsActive()) return rows;
+    const int lineCount = std::clamp(view->ListTextLines.numInArray, 0, 64);
+    const int choiceCount = std::clamp(view->Choices, 0, INF_ANSWER_MAX);
+    int firstLine = std::clamp(view->LineStart, 0, lineCount);
+    if (firstLine + choiceCount > lineCount && choiceCount <= lineCount)
+        firstLine = lineCount - choiceCount;
+    for (int index = 0; index < choiceCount; ++index) {
+        const int lineIndex = firstLine + index;
+        std::string text;
+        if (lineIndex >= 0 && lineIndex < lineCount && view->ListTextLines.parray[lineIndex])
+            text = transcode(view->ListTextLines.parray[lineIndex]->Text.ToChar(), 1250, CP_UTF8);
+        rows.push_back({{"choice_id", "d" + std::to_string(session) + ":view:" +
+                            std::to_string(index) + ":" + text},
+                        {"index", index}, {"text", text}, {"function", nullptr},
+                        {"source", "engine_choice_view"}});
     }
     return rows;
 }
 
-std::string dialogueViewText(oCInformationManager* manager) {
-    if (!dialogueIsActive(manager)) return {};
-    zCViewDialogChoice* textView = manager->DlgStatus ? manager->DlgStatus : manager->DlgChoice;
-    if (!textView) return {};
+std::string dialogueViewLines(zCViewDialogChoice* view) {
+    if (!view) return {};
     std::string result;
-    const int count = std::clamp(textView->ListTextLines.numInArray, 0, 64);
+    const int count = std::clamp(view->ListTextLines.numInArray, 0, 64);
     for (int i = 0; i < count; ++i) {
-        zCViewText2* line = textView->ListTextLines.parray[i];
+        zCViewText2* line = view->ListTextLines.parray[i];
         if (!line) continue;
         const std::string text = transcode(line->Text.ToChar(), 1250, CP_UTF8);
         if (text.empty()) continue;
@@ -145,6 +225,127 @@ std::string dialogueViewText(oCInformationManager* manager) {
         }
     }
     return result;
+}
+
+json dialogueScreenTextLines() {
+    json rows = json::array();
+    if (!screen) return rows;
+    zCList<zCViewText>* node = &screen->textLines;
+    int index = 0;
+    while (node && index < 64) {
+        zCViewText* line = node->data;
+        if (line && line->timed) {
+            const std::string text = transcode(line->text.ToChar(), 1250, CP_UTF8);
+            if (!text.empty())
+                rows.push_back({{"index", index}, {"text", text.substr(0, 512)},
+                                {"x", line->posx}, {"y", line->posy},
+                                {"timer", std::isfinite(line->timer) ? json(line->timer) : json(nullptr)},
+                                {"in_print_window", line->inPrintWin != 0},
+                                {"colored", line->colored != 0}});
+        }
+        node = node->next;
+        ++index;
+    }
+    return rows;
+}
+
+json dialogueGameConversationTextLines() {
+    json rows = json::array();
+    zCView* view = ogame ? ogame->array_view[oCGame::GAME_VIEW_CONVERSATION] : nullptr;
+    if (!view) return rows;
+    zCList<zCViewText>* node = &view->textLines;
+    int index = 0;
+    while (node && index < 64) {
+        zCViewText* line = node->data;
+        if (line) {
+            const std::string text = transcode(line->text.ToChar(), 1250, CP_UTF8);
+            if (!text.empty())
+                rows.push_back({{"index", index}, {"text", text.substr(0, 512)},
+                                {"x", line->posx}, {"y", line->posy},
+                                {"timer", std::isfinite(line->timer) ? json(line->timer) : json(nullptr)},
+                                {"timed", line->timed != 0},
+                                {"in_print_window", line->inPrintWin != 0}});
+        }
+        node = node->next;
+        ++index;
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const json& left, const json& right) {
+        return left.value("y", 0) < right.value("y", 0);
+    });
+    return rows;
+}
+
+std::string dialogueGameConversationSpeaker(oCInformationManager* manager) {
+    const json lines = dialogueGameConversationTextLines();
+    if (lines.size() < 2) return {};
+    const std::string firstLine = lines.front().value("text", std::string{});
+    if (firstLine.empty()) return {};
+    oCNpc* npc = manager ? manager->Npc : nullptr;
+    if (!npc && oCNpc::player) npc = oCNpc::player->state.parOther;
+    if (npc) {
+        for (int nameIndex = 0; nameIndex < 2; ++nameIndex) {
+            const zSTRING displayName = npc->GetName(nameIndex);
+            const std::string localizedName = transcode(displayName.ToChar(), 1250, CP_UTF8);
+            if (!localizedName.empty() && localizedName == firstLine) return firstLine;
+        }
+    }
+    return {};
+}
+
+std::string dialogueGameConversationText(oCInformationManager* manager) {
+    const json lines = dialogueGameConversationTextLines();
+    const bool hasSpeaker = !dialogueGameConversationSpeaker(manager).empty();
+    std::string result;
+    for (std::size_t index = hasSpeaker ? 1 : 0; index < lines.size(); ++index) {
+        const json& line = lines[index];
+        const std::string text = line.value("text", std::string{});
+        if (text.empty()) continue;
+        if (!result.empty()) result.push_back('\n');
+        result += text;
+        if (result.size() > 2048) {
+            result.resize(2048);
+            break;
+        }
+    }
+    return result;
+}
+
+std::string dialogueScreenText() {
+    const json lines = dialogueScreenTextLines();
+    std::string result;
+    for (const json& line : lines) {
+        const std::string text = line.value("text", std::string{});
+        if (text.empty()) continue;
+        if (!result.empty()) result.push_back('\n');
+        result += text;
+        if (result.size() > 2048) {
+            result.resize(2048);
+            break;
+        }
+    }
+    return result;
+}
+
+std::string dialogueViewText(oCInformationManager* manager) {
+    if (!dialogueIsActive(manager) || !manager) return {};
+    if (!manager->IsWaitingForSelection && manager->DlgStatus &&
+        manager->DlgStatus->ListTextLines.numInArray > 0) {
+        const std::string statusText = dialogueViewLines(manager->DlgStatus);
+        if (!statusText.empty()) return statusText;
+    }
+    const std::string conversationText = dialogueGameConversationText(manager);
+    if (!conversationText.empty()) return conversationText;
+    return dialogueScreenText();
+}
+
+std::string dialogueViewTextSource(oCInformationManager* manager) {
+    if (!dialogueIsActive(manager) || !manager) return {};
+    if (!manager->IsWaitingForSelection && manager->DlgStatus &&
+        manager->DlgStatus->ListTextLines.numInArray > 0 &&
+        !dialogueViewLines(manager->DlgStatus).empty()) return "dialogue_status_view";
+    if (!dialogueGameConversationText(manager).empty()) return "game_conversation_view";
+    if (!dialogueScreenText().empty()) return "screen_timed_text";
+    return {};
 }
 
 void appendRuntimeEvent(const std::string& type, json details = json::object()) {
@@ -173,14 +374,34 @@ LifecycleSample captureLifecycleSample() {
     sample.transitioning = ogame && ogame->inLevelChange != 0;
     oCInformationManager* manager = activeInformationManager();
     const std::uint64_t session = observeDialogueSession(manager);
-    const bool managerDialogue = dialogueIsActive(manager);
-    sample.dialogue = managerDialogue || conversationViewVisible();
-    if (runtimeEventRecording && managerDialogue) {
+    const bool engineSessionActive = dialogueEngineSessionActive(manager);
+    sample.dialogue = dialogueIsActive(manager) || conversationViewVisible();
+    if (runtimeEventRecording && sample.dialogue) {
         sample.dialogueTopic = dialogueTopicName(manager);
-        sample.dialogueText = dialogueViewText(manager);
+        if (engineSessionActive) {
+            sample.dialogueText = dialogueViewText(manager);
+            sample.dialogueTextSource = dialogueViewTextSource(manager);
+            if (sample.dialogueTextSource == "game_conversation_view")
+                sample.dialogueSpeaker = dialogueGameConversationSpeaker(manager);
+        }
         sample.dialogueSessionId = "d" + std::to_string(session);
-        if (manager->Npc) sample.dialogueNpc = transcode(manager->Npc->GetObjectName().ToChar(), 1250, CP_UTF8);
-        if (manager->Player) sample.dialoguePlayer = transcode(manager->Player->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (manager && manager->Npc)
+            sample.dialogueNpc = transcode(manager->Npc->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (manager && manager->Player)
+            sample.dialoguePlayer = transcode(manager->Player->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (sample.dialogueNpc.empty() && sample.player && sample.player->state.parOther)
+            sample.dialogueNpc = transcode(sample.player->state.parOther->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (sample.dialoguePlayer.empty() && sample.player)
+            sample.dialoguePlayer = transcode(sample.player->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (!sample.dialogueText.empty() && sample.dialogueSpeaker.empty() &&
+            sample.dialogueSessionId == lastDialogueChoiceSession &&
+            sample.dialogueText == lastDialogueChoiceText) {
+            sample.dialogueText.clear();
+        } else if (!sample.dialogueText.empty() && sample.dialogueSessionId == lastDialogueChoiceSession &&
+                   sample.dialogueText != lastDialogueChoiceText) {
+            lastDialogueChoiceText.clear();
+            lastDialogueChoiceSession.clear();
+        }
     }
     return sample;
 }
@@ -239,10 +460,13 @@ void sampleLifecycleEvents() {
     if (current.dialogue != lastLifecycleSample.dialogue) {
         appendRuntimeEvent(current.dialogue ? "dialogue.started" : "dialogue.ended",
                            current.dialogue ? json{{"dialogue_id", current.dialogueSessionId.empty() ? json(nullptr) : json(current.dialogueSessionId)},
-                               {"manager_active", dialogueIsActive(activeInformationManager())},
+                               {"manager_active", dialogueManagerSessionActive(activeInformationManager())},
                                {"conversation_view_visible", conversationViewVisible()},
                                {"topic", current.dialogueTopic}, {"npc", current.dialogueNpc},
-                               {"player", current.dialoguePlayer}} : json::object());
+                               {"player", current.dialoguePlayer}} :
+                               json{{"dialogue_id", lastLifecycleSample.dialogueSessionId.empty() ? json(nullptr) : json(lastLifecycleSample.dialogueSessionId)},
+                                    {"npc", lastLifecycleSample.dialogueNpc},
+                                    {"player", lastLifecycleSample.dialoguePlayer}});
     }
     if (current.dialogue && current.dialogueTopic != lastLifecycleSample.dialogueTopic)
         appendRuntimeEvent("dialogue.topic", {{"dialogue_id", current.dialogueSessionId},
@@ -252,10 +476,54 @@ void sampleLifecycleEvents() {
         appendRuntimeEvent("dialogue.utterance", {{"dialogue_id", current.dialogueSessionId},
                            {"text", current.dialogueText}, {"npc", current.dialogueNpc},
                            {"player", current.dialoguePlayer},
-                           {"speaker", nullptr}, {"speaker_available", false},
-                           {"source", "engine_conversation_view"}});
+                           {"speaker", current.dialogueSpeaker.empty() ? json(nullptr) : json(current.dialogueSpeaker)},
+                           {"speaker_available", !current.dialogueSpeaker.empty()},
+                           {"source", current.dialogueTextSource.empty() ? "engine_conversation_view" : current.dialogueTextSource}});
     }
     lastLifecycleSample = std::move(current);
+}
+
+void processPendingNpcInteraction() {
+    if (!pendingNpcInteraction.active) return;
+
+    const std::uint64_t now = unixTimeMs();
+    zCWorld* world = currentWorld();
+    oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    const bool sameContext = world == pendingNpcInteraction.world &&
+        activePlayer == pendingNpcInteraction.player && activePlayer &&
+        !activePlayer->IsDead() && !activePlayer->IsUnconscious();
+
+    if (sameContext) {
+        oCInformationManager* manager = activeInformationManager();
+        const bool managerParticipants = manager && manager->Npc == pendingNpcInteraction.target &&
+            (!manager->Player || manager->Player == pendingNpcInteraction.player);
+        const bool targetInTalkState = pendingNpcInteraction.target &&
+            (pendingNpcInteraction.target->state.parOther == pendingNpcInteraction.player ||
+             pendingNpcInteraction.target->talkOther == pendingNpcInteraction.player);
+        if (dialogueIsActive(manager) && (managerParticipants || targetInTalkState)) {
+            appendRuntimeEvent("dialogue.interaction_confirmed", {
+                {"interaction_id", pendingNpcInteraction.interactionId},
+                {"target_vob_id", pendingNpcInteraction.targetVobId},
+                {"target_name", pendingNpcInteraction.targetName},
+                {"dialogue_id", "d" + std::to_string(observeDialogueSession(manager))},
+                {"input", "GAME_ACTION"}, {"control_ai_frames", pendingNpcInteraction.controlAiFrames},
+                {"input_released", true}});
+            pendingNpcInteraction = PendingNpcInteraction{};
+            return;
+        }
+    }
+
+    if (!sameContext || now >= pendingNpcInteraction.resultDeadlineMs) {
+        appendRuntimeEvent("dialogue.interaction_unconfirmed", {
+            {"interaction_id", pendingNpcInteraction.interactionId},
+            {"target_vob_id", pendingNpcInteraction.targetVobId},
+            {"target_name", pendingNpcInteraction.targetName},
+            {"reason", !sameContext ? "world_or_player_changed" :
+                (pendingNpcInteraction.inputInjected ? "engine_did_not_start_dialogue" : "player_ai_did_not_process_input")},
+            {"input", "GAME_ACTION"}, {"control_ai_frames", pendingNpcInteraction.controlAiFrames},
+            {"input_released", true}});
+        pendingNpcInteraction = PendingNpcInteraction{};
+    }
 }
 
 json gameStateResponse(zCWorld* world) {
@@ -793,29 +1061,57 @@ json saveStatusResponse() {
 
 json dialogueStateResponse() {
     oCInformationManager* manager = activeInformationManager();
-    const bool managerActive = dialogueIsActive(manager);
+    const bool managerActive = dialogueManagerSessionActive(manager);
+    const bool infoActive = dialogueManagerInfoActive(manager);
+    const bool statusViewActive = dialogueStatusViewActive(manager);
+    const bool choiceViewActive = dialogueChoiceViewActive(manager);
     const bool viewVisible = conversationViewVisible();
     if (!manager && !viewVisible)
         return {{"ok", true}, {"available", false}, {"active", false},
                 {"reason", "world or information manager is unavailable"}};
-    const bool active = managerActive || viewVisible;
+    const bool active = dialogueIsActive(manager) || viewVisible;
     json result = {{"ok", true}, {"available", true}, {"active", active},
-                   {"manager_active", managerActive}, {"conversation_view_visible", viewVisible}};
+                   {"manager_active", managerActive}, {"conversation_view_visible", viewVisible},
+                   {"manager_info_active", infoActive},
+                   {"status_view_active", statusViewActive}, {"choice_view_active", choiceViewActive}};
     if (manager) {
         result["waiting_for_end"] = manager->IsWaitingForEnd != 0;
         result["waiting_for_script"] = manager->IsWaitingForScript != 0;
         result["waiting_for_selection"] = manager->IsWaitingForSelection != 0;
         result["mode"] = static_cast<int>(manager->Mode);
+        result["choice_count"] = dialogueChoiceRows(manager).size();
+        if (manager->DlgStatus) {
+            result["status_view_is_active"] = manager->DlgStatus->IsActive() != 0;
+            result["status_view_is_activated"] = manager->DlgStatus->IsActivated != 0;
+            result["status_view_is_done"] = manager->DlgStatus->IsDone != 0;
+            result["status_view_line_count"] = std::clamp(manager->DlgStatus->ListTextLines.numInArray, 0, 64);
+            result["status_view_text"] = dialogueViewLines(manager->DlgStatus);
+        }
+        if (choiceViewActive) {
+            result["view_choice_count"] = std::clamp(manager->DlgChoice->Choices, 0, INF_ANSWER_MAX);
+            result["view_selected_index"] = manager->DlgChoice->ChoiceSelected;
+            result["view_line_start"] = manager->DlgChoice->LineStart;
+            result["view_line_count"] = std::clamp(manager->DlgChoice->ListTextLines.numInArray, 0, 64);
+        }
     }
-    if (managerActive) {
+    if (active) {
         result["topic"] = dialogueTopicName(manager);
         result["description"] = dialogueDescription(manager);
-        result["choice_count"] = dialogueChoiceRows(manager).size();
-        if (manager->Npc)
-            result["npc"] = transcode(manager->Npc->GetObjectName().ToChar(), 1250, CP_UTF8);
-        if (manager->Player)
-            result["player"] = transcode(manager->Player->GetObjectName().ToChar(), 1250, CP_UTF8);
+        oCNpc* npc = manager ? manager->Npc : nullptr;
+        oCNpc* player = manager ? manager->Player : nullptr;
+        if (!player && ogame) player = ogame->GetSelfPlayerVob();
+        if (!npc && player && player->state.parOther) npc = player->state.parOther;
+        if (npc)
+            result["npc"] = transcode(npc->GetObjectName().ToChar(), 1250, CP_UTF8);
+        if (player)
+            result["player"] = transcode(player->GetObjectName().ToChar(), 1250, CP_UTF8);
         result["engine_text"] = dialogueViewText(manager);
+        result["engine_text_source"] = dialogueViewTextSource(manager);
+        const std::string speaker = dialogueGameConversationSpeaker(manager);
+        result["engine_speaker"] = speaker.empty() ? json(nullptr) : json(speaker);
+        result["speaker_available"] = !speaker.empty();
+        result["conversation_view_text_lines"] = dialogueGameConversationTextLines();
+        result["screen_text_lines"] = dialogueScreenTextLines();
     }
     return result;
 }
@@ -889,15 +1185,36 @@ json dialogueSelectResponse(const json& request) {
             break;
         }
     if (choiceIndex < 0) fail("stale_dialogue_choice", "choice is unavailable in the current dialogue");
-    manager->OnChoice(choiceIndex);
-    const bool activeAfter = dialogueIsActive(manager);
+    std::string selectedText;
+    for (const json& choice : choices)
+        if (choice.value("index", -1) == choiceIndex) selectedText = choice.value("text", std::string{});
+    bool engineHandled = false;
+    if (dialogueManagerInfoActive(manager)) {
+        manager->OnChoice(choiceIndex);
+        engineHandled = true;
+    } else {
+        zCViewDialogChoice* view = manager->DlgChoice;
+        if (!view || !view->IsActive() || choiceIndex >= view->Choices)
+            fail("stale_dialogue_choice", "the engine choice view changed before selection");
+        view->Select(choiceIndex);
+        if (view->ChoiceSelected != choiceIndex)
+            fail("dialogue_selection_failed", "the engine did not select the requested choice row");
+        engineHandled = view->HandleEvent(KEY_RETURN) != 0;
+    }
+    lastDialogueChoiceText = selectedText;
+    lastDialogueChoiceSession = dialogueId;
+    const bool activeAfter = dialogueEngineSessionActive(manager);
     const std::string topicAfter = dialogueTopicName(manager);
     appendRuntimeEvent("dialogue.choice_selected", {{"dialogue_id", dialogueId},
         {"topic_before", topic}, {"choice_id", request["choice_id"]},
-        {"choice_index", choiceIndex}, {"topic_after", topicAfter}, {"active_after", activeAfter}});
-    return {{"ok", true}, {"choice_id", request["choice_id"]}, {"topic_before", topic},
+        {"choice_index", choiceIndex}, {"choice_text", selectedText}, {"topic_after", topicAfter},
+        {"source", dialogueManagerInfoActive(manager) ? "information_manager" : "engine_choice_view"},
+        {"engine_handled", engineHandled}, {"active_after", activeAfter}});
+    return {{"ok", true}, {"choice_id", request["choice_id"]}, {"choice_index", choiceIndex},
+            {"choice_text", selectedText}, {"engine_handled", engineHandled}, {"topic_before", topic},
             {"topic_after", topicAfter}, {"dialogue_active_after", activeAfter},
-            {"result_confirmed", !activeAfter || topicAfter != topic || manager->IsWaitingForSelection == 0}};
+            {"result_confirmed", engineHandled &&
+                (!activeAfter || topicAfter != topic || manager->IsWaitingForSelection == 0)}};
 }
 
 json dialogueAdvanceResponse() {
@@ -906,7 +1223,8 @@ json dialogueAdvanceResponse() {
     if (!manager || !dialogueIsActive(manager)) fail("dialogue_not_active", "there is no active dialogue");
     const std::string dialogueId = "d" + std::to_string(observeDialogueSession(manager));
     if (manager->IsWaitingForSelection) fail("dialogue_choice_required", "select an available choice before advancing");
-    zCViewDialogChoice* view = manager->DlgStatus ? manager->DlgStatus : manager->DlgChoice;
+    zCViewDialogChoice* view = dialogueStatusViewActive(manager) ? manager->DlgStatus :
+        (dialogueChoiceViewActive(manager) ? manager->DlgChoice : nullptr);
     if (!view || !view->IsActive()) fail("dialogue_view_unavailable", "engine dialogue view is unavailable");
     const std::string before = dialogueViewText(manager);
     const int handled = view->HandleEvent(KEY_RETURN);
@@ -926,6 +1244,8 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     zCWorld* current = nullptr;
     requireInteractivePlayer(playerNpc, current);
     if (current != world) fail("world_changed", "active world changed during the request");
+    if (pendingNpcInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
+        fail("operation_busy", "another player interaction, movement, or monitoring operation is active");
     zCVob* targetVob = requireVobHandle(request, world);
     if (!classIsOrDerives(targetVob, oCNpc::classDef)) fail("invalid_target", "vob_id does not identify an NPC");
     oCNpc* target = static_cast<oCNpc*>(targetVob);
@@ -934,16 +1254,27 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     if (!target->CanBeTalkedTo() || !target->CanTalk() || !playerNpc->FreeLineOfSight(target))
         fail("interaction_unavailable", "engine reports that this NPC cannot currently be talked to");
     if (distance > 300.0f) fail("target_too_far", "NPC is outside the normal interaction distance");
-    zCEventManager* eventManager = target->GetEM();
-    if (!eventManager) fail("event_manager_unavailable", "NPC target event manager is unavailable");
-    playerNpc->StartTalkingWith(target);
-    oCMsgConversation* message = zNEW(oCMsgConversation(oCMsgConversation::EV_ASK, static_cast<zCVob*>(target)));
-    eventManager->OnMessage(message, playerNpc);
+    if (!zinput) fail("input_unavailable", "game input system is unavailable");
+
+    PendingNpcInteraction interaction;
+    interaction.active = true;
+    interaction.interactionId = requestState.id;
+    interaction.targetVobId = request.at("vob_id").get<std::string>();
+    interaction.targetName = vobNameUtf8(target);
+    interaction.world = world;
+    interaction.player = playerNpc;
+    interaction.target = target;
+    interaction.startedMs = unixTimeMs();
+    interaction.resultDeadlineMs = interaction.startedMs + 3000;
+    playerNpc->SetFocusVob(target);
+    pendingNpcInteraction = interaction;
     appendRuntimeEvent("dialogue.interaction_submitted", {{"target_vob_id", request["vob_id"]},
-        {"target_name", vobNameUtf8(target)}, {"distance", distance}});
+        {"target_name", interaction.targetName}, {"distance", distance},
+        {"interaction_id", interaction.interactionId}, {"input", "GAME_ACTION"},
+        {"dispatch", "player_human_ai"}});
     return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
-            {"target_vob_id", request["vob_id"]}, {"target_name", vobNameUtf8(target)},
-            {"distance", distance}, {"dialogue_state", dialogueStateResponse()}};
+            {"target_vob_id", interaction.targetVobId}, {"target_name", interaction.targetName},
+            {"distance", distance}, {"input", "GAME_ACTION"}, {"dialogue_state", dialogueStateResponse()}};
 }
 
 json vobFocusResponse(const json& request, zCWorld* world) {

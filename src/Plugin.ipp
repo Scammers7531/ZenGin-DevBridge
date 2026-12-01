@@ -1257,6 +1257,7 @@ void pumpBridgeRuntime() {
     try {
         observeWorldChange();
         sampleLifecycleEvents();
+        processPendingNpcInteraction();
         if (pendingScan.active) {
             processPendingScan();
         } else if (pendingPlayerControl.active) {

@@ -21,27 +21,50 @@ struct PendingPlayerControl {
 };
 PendingPlayerControl pendingPlayerControl;
 
+struct PendingNpcInteraction {
+    bool active = false;
+    bool inputInjected = false;
+    std::string interactionId;
+    std::string targetVobId;
+    std::string targetName;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    oCNpc* target = nullptr;
+    std::uint64_t startedMs = 0;
+    std::uint64_t resultDeadlineMs = 0;
+    std::uint64_t controlAiFrames = 0;
+    unsigned short inputKey = GAME_ACTION;
+};
+PendingNpcInteraction pendingNpcInteraction;
+
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result);
 auto PlayerHumanDoAIHook = Union::CreateHook(
     SIGNATURE_OF(&oCAIHuman::DoAI), &BridgePlayerHumanDoAI, Union::HookType::Hook_Detours);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
-    const bool inject = pendingPlayerControl.active && self && vob && player &&
+    const bool injectMovement = pendingPlayerControl.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingPlayerControl.world && zinput;
-    if (!inject) {
+    const bool injectInteraction = pendingNpcInteraction.active && !pendingNpcInteraction.inputInjected &&
+        !injectMovement && self && vob && player && vob == player && player == pendingNpcInteraction.player &&
+        self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
+        currentWorld() == pendingNpcInteraction.world && zinput;
+    if (!injectMovement && !injectInteraction) {
         PlayerHumanDoAIHook(self, edx, vob, result);
         return;
     }
 
-    const unsigned short inputKey = pendingPlayerControl.inputKey;
+    const unsigned short inputKey = injectInteraction ? pendingNpcInteraction.inputKey : pendingPlayerControl.inputKey;
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     zinput->SetState(inputKey, 1);
-    ++pendingPlayerControl.controlAiFrames;
+    if (injectMovement) ++pendingPlayerControl.controlAiFrames;
+    if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     PlayerHumanDoAIHook(self, edx, vob, result);
     if (zinput) zinput->SetState(inputKey, savedState);
+    if (injectInteraction && pendingNpcInteraction.active)
+        pendingNpcInteraction.inputInjected = true;
 }
 
 struct PendingScreenshot {
@@ -631,7 +654,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     const BridgeSettings& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowPlayerControl)
         fail("capability_disabled", "player control is disabled in local configuration");
-    if (pendingPlayerControl.active) fail("operation_busy", "another player control operation is active");
+    if (pendingPlayerControl.active || pendingNpcInteraction.active)
+        fail("operation_busy", "another player control or NPC interaction operation is active");
     if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player) fail("player_unavailable", "player NPC is unavailable");

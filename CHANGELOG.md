@@ -2,7 +2,16 @@
 
 # Dziennik zmian
 
-## Kandydat 0.3.0 — lokalny, nieopublikowany
+## Kandydat v0.3.0 — finalna lokalna kompilacja E356, nieopublikowana
+
+- Finalna lokalna DLL Windows x86: SHA-256 `E356C43677ADA84DB9992AB669EE85DDD7F0F84CF930E08FAC1F5B37D3595D91`. W Gothicu 2.6 (fix) z Union 1.0M potwierdzono załadowanie z `System/Autorun` oraz `ping` z wersją `0.3.0` i protokołem `1`.
+- Poprawiono rozpoczęcie rozmowy: `npc_interact` ustawia NPC jako cel i podaje standardowe wejście `GAME_ACTION` przez `oCAIHuman::DoAI`, zamiast wysyłać bezpośrednio `EV_ASK`. Rozmowa z Xardasem rozpoczęła się w uruchomionym Gothicu z lokalnego zapisu kontrolnego `savegame7`; zdarzenia potwierdziły aktywną rozmowę i zwolnienie wejścia po jednej klatce AI.
+- `dialogue_choices` odczytało cztery rzeczywiste pozycje z widoku wyborów silnika. Po wybraniu pytania silnik wyświetlił trzy wypowiedzi Xardasa; historia zarejestrowała je jako `dialogue.utterance` ze źródłem `game_conversation_view`. Wybór `ENDE` zakończył tę samą sesję `d1`, a `game_state` potwierdził brak blokad sterowania. Zapis użytkownika w `savegame1` nie był ładowany ani modyfikowany podczas tej końcowej próby.
+- Wykrywanie rozmowy korzysta teraz także z widoków wyborów i tekstu silnika, oddziela krótkie opóźnienie wygaszania widoku od nowej sesji i nie rejestruje ponownie wybranej odpowiedzi gracza jako wypowiedzi NPC.
+- `vob_search` znalazło 17 mobilnych obiektów w promieniu 1800 jednostek. Najbliższy obiekt `oCMobInter` (`w2-v3`, 221,08 jednostki, `BOOK_NW_CITY_CUPBOARD_01.ASC`) został sprawdzony przez `vob_interact`; silnik odrzucił go przez `CanInteractWith` jako `interaction_unavailable`. Nie wymuszano stanu obiektu; udanej interakcji z obiektem w tej próbie nie potwierdzono.
+- Ruch boczny pozostaje eksperymentalny. Nie ma nowego pomiaru wydajności dla DLL E356; próbki z DLL 0A74 poniżej pozostają historyczne i nie są przypisywane tej kompilacji.
+
+## Wcześniejszy etap kandydata v0.3.0 — lokalny build 0A74, wyniki historyczne
 
 - Rozszerzono API z 31 do 57 komend, zachowując protokół 1 i formaty dotychczasowych żądań.
 - Dodano diagnostykę stanu gry poza światem, niezależne od języka odczyty i sterowanie menu, obsługę metadanych i operacji zapisów, odczyt/obsługę dialogów, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime.
@@ -11,7 +20,7 @@
 - Poprawiono rozpoznawanie widocznego widoku dialogu, blokadę interakcji przy zablokowanym ruchu gracza, walidację parametrów stron i kursora zdarzeń oraz koszt próbkowania tekstu dialogu, gdy rejestrowanie jest wyłączone.
 - Ujednolicono pole `ok` odpowiedzi operacji zapisu z ich statusem i ograniczono `menu_back` do aktywnych menu po timeoutcie próby wysłania Escape w rozgrywce.
 - Zoptymalizowano wyszukiwanie VObów: nazwy są konwertowane dopiero przy filtrze nazwy, a odległość obliczana dopiero dla pasujących obiektów. Na lokalnej DLL skan 23 605 węzłów nie przekroczył budżetu czasu.
-- Ujednolicono wysyłanie wiadomości interakcji przez kolejki zdarzeń Gothica. `npc_interact` wysyła `EV_ASK` do kolejki NPC; odpowiedź nadal oznacza tylko wysłanie działania, a nie rozpoczęcie dialogu.
+- W tym wcześniejszym buildzie `npc_interact` wysyłało `EV_ASK` do kolejki NPC, ale samo przyjęcie zdarzenia nie rozpoczynało dialogu. W finalnej kompilacji E356 zastąpiono ten mechanizm zwykłym wejściem `GAME_ACTION`; wynik opisano wyżej.
 - Najnowsza lokalna DLL kandydata: SHA-256 `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. Test protokołu i klienta zaliczył wszystkie 31 dotychczasowych i 26 nowych nazw komend, zachowanie typów payloadu JSON, termin żądania, anulowanie i ping po anulowaniu.
 - W działającym Gothicu wczytano istniejący zapis `DevBridge-Control-Test` przez `Spiel laden` i `savegame1`, bez rozpoczęcia nowej gry ani zapisywania. Na tej DLL rzeczywistym wejściem bohater dotarł do 22 kolejnych węzłów WayNetu; wszystkie odcinki zwróciły `target_reached` i `input_released:true`. Monitor zebrał 24 próbki przez 5,956 s; nie wykryto zastoju. Użytkownikowski zapis pozostał niezmieniony.
 - `menu_back` z menu wczytywania zwróciło `engine_handled:true`, a następny odczyt potwierdził powrót do `MENU_MAIN`. Wczytano agentowy zapis testowy w `savegame5`, przeprowadzono bohatera 240,708 jednostki do `ITPL_MUSHROOM_01`, a po `item_pickup` ekwipunek potwierdził `Dunkelpilz` (`amount:1`). Nie zapisano zmienionego stanu gry.

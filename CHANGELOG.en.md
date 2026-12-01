@@ -2,7 +2,16 @@
 
 # Changelog
 
-## 0.3.0 candidate — local, unpublished
+## v0.3.0 candidate — final local build E356, unpublished
+
+- Final local Windows x86 DLL: SHA-256 `E356C43677ADA84DB9992AB669EE85DDD7F0F84CF930E08FAC1F5B37D3595D91`. Loading from `System/Autorun` was confirmed in Gothic II 2.6 (fix) with Union 1.0M, as was `ping` reporting version `0.3.0` and protocol `1`.
+- Conversation startup was corrected: `npc_interact` focuses the NPC and supplies standard `GAME_ACTION` input through `oCAIHuman::DoAI` instead of directly sending `EV_ASK`. A conversation with Xardas started in the running game from the local checkpoint save `savegame7`; events confirmed the active conversation and input release after one AI frame.
+- `dialogue_choices` read four actual entries from the engine choice view. After a question was selected, the engine displayed three Xardas utterances; history recorded them as `dialogue.utterance` events from `game_conversation_view`. Selecting `ENDE` ended the same `d1` session, and `game_state` confirmed that no control blockers remained. The user's `savegame1` was not loaded or modified during this final attempt.
+- Dialogue detection now also uses the engine's choice and text views, distinguishes a short view-shutdown delay from a new session, and does not report a selected player response again as an NPC utterance.
+- `vob_search` found 17 interactive mobs within 1,800 world units. The nearest `oCMobInter` (`w2-v3`, 221.08 units, `BOOK_NW_CITY_CUPBOARD_01.ASC`) was tested with `vob_interact`; the engine rejected it through `CanInteractWith` as `interaction_unavailable`. No object state was forced; a successful object interaction was not confirmed in this attempt.
+- Lateral movement remains experimental. No new performance measurement was taken for DLL E356; samples from DLL 0A74 below remain historical and are not attributed to this build.
+
+## Earlier v0.3.0 candidate stage — local build 0A74, historical results
 
 - Expanded the API from 31 to 57 commands while preserving protocol 1 and existing request formats.
 - Added game-state diagnostics outside a world, language-independent menu inspection and control, save metadata and operations, dialogue inspection/control, world and inventory interactions, and a bounded runtime event buffer.
@@ -11,7 +20,7 @@
 - Improved detection of a visible dialogue view, blocking interactions when player movement is locked, validation of paging parameters and event cursors, and the cost of sampling dialogue text while recording is disabled.
 - Aligned the top-level `ok` field in save-operation responses with their status and limited `menu_back` to active menus after an Escape request from gameplay timed out.
 - Optimized VOb search: names are converted only when a name filter is present, and distance is calculated only for matching objects. The local DLL scanned 23,605 nodes without hitting its time budget.
-- Routed interaction messages through Gothic event queues. `npc_interact` sends `EV_ASK` to the NPC queue; its response still means only that the action was submitted, not that a dialogue began.
+- In this earlier build, `npc_interact` sent `EV_ASK` to the NPC queue, but accepting the event alone did not start a dialogue. The final E356 build replaced this mechanism with standard `GAME_ACTION` input; its result is described above.
 - Latest local candidate DLL: SHA-256 `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. Protocol and client tests passed all 31 existing and 26 new command names, JSON payload types, deadlines, cancellation, and ping after cancellation.
 - In a running Gothic, the existing `DevBridge-Control-Test` save was loaded through `Spiel laden` and `savegame1`; no new game was started and no save was written. On this DLL, actual game input took the player through 22 consecutive WayNet nodes; every segment returned `target_reached` and `input_released:true`. Monitoring collected 24 samples over 5.956 s without detecting a stall. The user's save remained unchanged.
 - `menu_back` from the save-load menu returned `engine_handled:true`, and the next read confirmed a return to `MENU_MAIN`. An agent-owned test save in `savegame5` was loaded; the player walked 240.708 units to `ITPL_MUSHROOM_01`, and after `item_pickup` the inventory confirmed `Dunkelpilz` (`amount:1`). No changed game state was saved.
