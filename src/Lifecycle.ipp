@@ -42,8 +42,6 @@ oCInfo* observedDialogueInfo = nullptr;
 oCNpc* observedDialogueNpc = nullptr;
 bool observedDialogueActive = false;
 std::uint64_t dialogueInactiveCandidateTick = 0;
-std::string lastDialogueChoiceText;
-std::string lastDialogueChoiceSession;
 
 zCMenu* activeMenu() {
     return zCMenu::GetActive();
@@ -393,15 +391,6 @@ LifecycleSample captureLifecycleSample() {
             sample.dialogueNpc = transcode(sample.player->state.parOther->GetObjectName().ToChar(), 1250, CP_UTF8);
         if (sample.dialoguePlayer.empty() && sample.player)
             sample.dialoguePlayer = transcode(sample.player->GetObjectName().ToChar(), 1250, CP_UTF8);
-        if (!sample.dialogueText.empty() && sample.dialogueSpeaker.empty() &&
-            sample.dialogueSessionId == lastDialogueChoiceSession &&
-            sample.dialogueText == lastDialogueChoiceText) {
-            sample.dialogueText.clear();
-        } else if (!sample.dialogueText.empty() && sample.dialogueSessionId == lastDialogueChoiceSession &&
-                   sample.dialogueText != lastDialogueChoiceText) {
-            lastDialogueChoiceText.clear();
-            lastDialogueChoiceSession.clear();
-        }
     }
     return sample;
 }
@@ -471,8 +460,24 @@ void sampleLifecycleEvents() {
     if (current.dialogue && current.dialogueTopic != lastLifecycleSample.dialogueTopic)
         appendRuntimeEvent("dialogue.topic", {{"dialogue_id", current.dialogueSessionId},
                                                 {"topic", current.dialogueTopic}});
+    bool selectedPlayerResponse = false;
+    if (current.dialogue && !current.dialogueText.empty() && current.dialogueSpeaker.empty()) {
+        const std::uint64_t now = unixTimeMs();
+        for (auto event = runtimeEvents.rbegin(); event != runtimeEvents.rend(); ++event) {
+            if (event->value("type", std::string{}) != "dialogue.choice_selected") continue;
+            const json details = event->value("details", json::object());
+            if (!details.is_object()) continue;
+            const std::uint64_t choiceTime = event->value("time_unix_ms", std::uint64_t{0});
+            if (details.value("dialogue_id", std::string{}) == current.dialogueSessionId &&
+                details.value("choice_text", std::string{}) == current.dialogueText &&
+                choiceTime != 0 && now >= choiceTime && now - choiceTime <= 30000) {
+                selectedPlayerResponse = true;
+                break;
+            }
+        }
+    }
     if (current.dialogue && !current.dialogueText.empty() &&
-        current.dialogueText != lastLifecycleSample.dialogueText) {
+        current.dialogueText != lastLifecycleSample.dialogueText && !selectedPlayerResponse) {
         appendRuntimeEvent("dialogue.utterance", {{"dialogue_id", current.dialogueSessionId},
                            {"text", current.dialogueText}, {"npc", current.dialogueNpc},
                            {"player", current.dialoguePlayer},
@@ -523,6 +528,68 @@ void processPendingNpcInteraction() {
             {"input", "GAME_ACTION"}, {"control_ai_frames", pendingNpcInteraction.controlAiFrames},
             {"input_released", true}});
         pendingNpcInteraction = PendingNpcInteraction{};
+    }
+}
+
+void processPendingVobInteraction() {
+    if (!pendingVobInteraction.active) return;
+
+    const std::uint64_t now = unixTimeMs();
+    zCWorld* world = currentWorld();
+    oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    const bool sameContext = world == pendingVobInteraction.world &&
+        activePlayer == pendingVobInteraction.player && activePlayer &&
+        !activePlayer->IsDead() && !activePlayer->IsUnconscious();
+
+    if (sameContext && pendingVobInteraction.target) {
+        oCMobInter* target = pendingVobInteraction.target;
+        const int mobState = target->GetState();
+        const int mobStateTarget = target->state_target;
+        const int bodyState = activePlayer->GetBodyState();
+        const int npcCount = target->npcsCurrent;
+        oCMobInter* interactMob = activePlayer->GetInteractMob();
+        const bool playerBoundToMob = interactMob == target || target->inUseVob == activePlayer;
+        const bool interactionObserved = mobState != pendingVobInteraction.initialMobState ||
+            mobStateTarget != pendingVobInteraction.initialMobStateTarget ||
+            npcCount != pendingVobInteraction.initialNpcCount ||
+            target->inUseVob != pendingVobInteraction.initialInUseVob ||
+            (interactMob == target && pendingVobInteraction.initialInteractMob != target) ||
+            (playerBoundToMob && bodyState != pendingVobInteraction.initialPlayerBodyState);
+        if (interactionObserved) {
+            appendRuntimeEvent("world.vob_interaction_confirmed", {
+                {"interaction_id", pendingVobInteraction.interactionId},
+                {"vob_id", pendingVobInteraction.targetVobId},
+                {"name", pendingVobInteraction.targetName},
+                {"input", "GAME_ACTION"},
+                {"control_ai_frames", pendingVobInteraction.controlAiFrames},
+                {"input_released", true},
+                {"mob_state_before", pendingVobInteraction.initialMobState},
+                {"mob_state_after", mobState},
+                {"mob_state_target_before", pendingVobInteraction.initialMobStateTarget},
+                {"mob_state_target_after", mobStateTarget},
+                {"player_body_state_before", pendingVobInteraction.initialPlayerBodyState},
+                {"player_body_state_after", bodyState},
+                {"player_bound_to_mob", playerBoundToMob},
+                {"in_use_vob_changed", target->inUseVob != pendingVobInteraction.initialInUseVob},
+                {"npcs_current_before", pendingVobInteraction.initialNpcCount},
+                {"npcs_current_after", npcCount}});
+            pendingVobInteraction = PendingVobInteraction{};
+            return;
+        }
+    }
+
+    if (!sameContext || now >= pendingVobInteraction.resultDeadlineMs) {
+        appendRuntimeEvent("world.vob_interaction_unconfirmed", {
+            {"interaction_id", pendingVobInteraction.interactionId},
+            {"vob_id", pendingVobInteraction.targetVobId},
+            {"name", pendingVobInteraction.targetName},
+            {"reason", !sameContext ? "world_or_player_changed" :
+                (pendingVobInteraction.inputInjected ? "engine_did_not_start_interaction" :
+                                                       "player_ai_did_not_process_input")},
+            {"input", "GAME_ACTION"},
+            {"control_ai_frames", pendingVobInteraction.controlAiFrames},
+            {"input_released", true}});
+        pendingVobInteraction = PendingVobInteraction{};
     }
 }
 
@@ -1188,27 +1255,30 @@ json dialogueSelectResponse(const json& request) {
     std::string selectedText;
     for (const json& choice : choices)
         if (choice.value("index", -1) == choiceIndex) selectedText = choice.value("text", std::string{});
+    const bool informationManagerChoice = dialogueManagerInfoActive(manager);
+    zCViewDialogChoice* view = nullptr;
+    if (!informationManagerChoice) {
+        view = manager->DlgChoice;
+        if (!view || !view->IsActive() || choiceIndex >= view->Choices)
+            fail("stale_dialogue_choice", "the engine choice view changed before selection");
+    }
+
     bool engineHandled = false;
-    if (dialogueManagerInfoActive(manager)) {
+    if (informationManagerChoice) {
         manager->OnChoice(choiceIndex);
         engineHandled = true;
     } else {
-        zCViewDialogChoice* view = manager->DlgChoice;
-        if (!view || !view->IsActive() || choiceIndex >= view->Choices)
-            fail("stale_dialogue_choice", "the engine choice view changed before selection");
         view->Select(choiceIndex);
         if (view->ChoiceSelected != choiceIndex)
             fail("dialogue_selection_failed", "the engine did not select the requested choice row");
         engineHandled = view->HandleEvent(KEY_RETURN) != 0;
     }
-    lastDialogueChoiceText = selectedText;
-    lastDialogueChoiceSession = dialogueId;
     const bool activeAfter = dialogueEngineSessionActive(manager);
     const std::string topicAfter = dialogueTopicName(manager);
     appendRuntimeEvent("dialogue.choice_selected", {{"dialogue_id", dialogueId},
         {"topic_before", topic}, {"choice_id", request["choice_id"]},
         {"choice_index", choiceIndex}, {"choice_text", selectedText}, {"topic_after", topicAfter},
-        {"source", dialogueManagerInfoActive(manager) ? "information_manager" : "engine_choice_view"},
+        {"source", informationManagerChoice ? "information_manager" : "engine_choice_view"},
         {"engine_handled", engineHandled}, {"active_after", activeAfter}});
     return {{"ok", true}, {"choice_id", request["choice_id"]}, {"choice_index", choiceIndex},
             {"choice_text", selectedText}, {"engine_handled", engineHandled}, {"topic_before", topic},
@@ -1244,7 +1314,7 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     zCWorld* current = nullptr;
     requireInteractivePlayer(playerNpc, current);
     if (current != world) fail("world_changed", "active world changed during the request");
-    if (pendingNpcInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
+    if (pendingNpcInteraction.active || pendingVobInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
         fail("operation_busy", "another player interaction, movement, or monitoring operation is active");
     zCVob* targetVob = requireVobHandle(request, world);
     if (!classIsOrDerives(targetVob, oCNpc::classDef)) fail("invalid_target", "vob_id does not identify an NPC");
@@ -1308,18 +1378,37 @@ json vobInteractResponse(const json& request, zCWorld* world) {
     if (!std::isfinite(distance)) fail("interaction_unavailable", "mob distance is unavailable");
     if (distance > 300.0f) fail("target_too_far", "interactive mob is outside normal interaction range");
     if (!mob->CanInteractWith(playerNpc)) fail("interaction_unavailable", "engine rejected interaction with this mob");
-    zCEventManager* eventManager = playerNpc->GetEM();
-    if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+    if (pendingVobInteraction.active || pendingNpcInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
+        fail("operation_busy", "another player interaction, movement, or monitoring operation is active");
+    if (!zinput) fail("input_unavailable", "game input system is unavailable");
+
+    PendingVobInteraction interaction;
+    interaction.active = true;
+    interaction.interactionId = requestState.id;
+    interaction.targetVobId = request.at("vob_id").get<std::string>();
+    interaction.targetName = vobNameUtf8(mob);
+    interaction.world = world;
+    interaction.player = playerNpc;
+    interaction.target = mob;
+    interaction.startedMs = unixTimeMs();
+    interaction.resultDeadlineMs = interaction.startedMs + 3000;
+    interaction.initialMobState = mob->GetState();
+    interaction.initialMobStateTarget = mob->state_target;
+    interaction.initialPlayerBodyState = playerNpc->GetBodyState();
+    interaction.initialNpcCount = mob->npcsCurrent;
+    interaction.initialInteractMob = playerNpc->GetInteractMob();
+    interaction.initialInUseVob = mob->inUseVob;
+
     playerNpc->SetFocusVob(mob);
-    playerNpc->SetInteractMob(mob);
-    oCMsgManipulate* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_USEMOB, static_cast<zCVob*>(mob)));
-    eventManager->OnMessage(message, playerNpc);
+    pendingVobInteraction = interaction;
     appendRuntimeEvent("world.vob_interaction_submitted", {{"vob_id", request["vob_id"]},
-        {"name", vobNameUtf8(mob)}, {"distance", distance}, {"result_confirmed", false}});
+        {"name", interaction.targetName}, {"distance", distance}, {"input", "GAME_ACTION"},
+        {"dispatch", "player_human_ai"}, {"result_confirmed", false}});
     return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
-            {"vob_id", request["vob_id"]}, {"name", vobNameUtf8(mob)},
+            {"vob_id", request["vob_id"]}, {"name", interaction.targetName},
             {"distance", distance}, {"state_before", mob->GetState()},
-            {"state_target", mob->state_target}, {"result_requires_observation", true}};
+            {"state_target", mob->state_target}, {"input", "GAME_ACTION"},
+            {"result_requires_observation", true}};
 }
 
 json itemPickupResponse(const json& request, zCWorld* world) {

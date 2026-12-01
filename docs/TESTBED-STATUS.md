@@ -2,38 +2,42 @@
 
 # Odizolowane środowisko testowe
 
-## Kandydat v0.3.0 — finalna lokalna kompilacja E356, nieopublikowana
+## Kandydat v0.3.0 — finalna lokalna DLL 8B7D9904, nieopublikowana
 
-Finalna lokalna DLL Windows x86 ma SHA-256 `E356C43677ADA84DB9992AB669EE85DDD7F0F84CF930E08FAC1F5B37D3595D91`. W Gothicu 2.6 (fix) z Union 1.0M potwierdzono jej załadowanie z `build/testbed/System/Autorun`; `ping` zgłosił wersję `0.3.0`, protokół `1` i gotowy świat. Wyniki poniżej dotyczą tej DLL, o ile nie zaznaczono inaczej.
+Finalna lokalna DLL Windows x86 ma SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. W Gothicu 2.6 (fix) z Union 1.0M potwierdzono jej załadowanie z `build/testbed/System/Autorun`; `ping` zgłosił wersję `0.3.0` i protokół `1`. Nie wykonano porównywalnego pomiaru wydajności dla tej kompilacji.
+
+### Wczytanie i dojście do punktu testowego
+
+- Uruchomiono `D:\DevBridge\build\testbed\System\GothicStarter.exe` z profilem `GothicGame.ini`. Z menu wybrano `Spiel laden`, a następnie `DevBridge-Control-Test` w slocie `savegame1`; `save_load` API zakończyło się ze statusem `completed` dla świata `NEWWORLD`. Nie uruchomiono nowej gry, nie zapisano gry ani nie nadpisano slotu.
+- Rzeczywistym wejściem bohater przeszedł trasę obejmującą 22 kolejne odcinki WayNetu od okolicy wieży Xardasa do zewnętrznego szlaku, łącznie 8897,69 jednostki. Każdy odcinek zakończył się `target_reached` i `input_released:true`.
+- `npc_search` znalazło Xardasa (`NONE_100_XARDAS`) około 165 jednostek od bohatera. Interakcję rozpoczęto z odległości około 177 jednostek. Slot `savegame1` zawierał sześć plików; po zamknięciu gry ich liczby bajtów i SHA-256 były identyczne z manifestem sprzed testu.
 
 ### Rzeczywista rozmowa z NPC
 
-- Przez menu i `save_load` API wczytano agentowy checkpoint w `savegame7`; nie rozpoczęto nowej gry ani nie zapisywano rozgrywki. Zapis użytkownika w `savegame1` nie był ładowany w tej końcowej próbie.
-- `npc_search` znalazło Xardasa (`NONE_100_XARDAS`, `w2-v2`) 164,25 jednostki od bohatera. `npc_interact` wysłało standardowe `GAME_ACTION` przez `oCAIHuman::DoAI`, nie wywołując funkcji skryptowych. `dialogue.interaction_confirmed` odnotowało jedną klatkę AI i `input_released:true`; następnie `dialogue.started` potwierdziło sesję `d1`.
-- `dialogue_choices` zwróciło cztery rzeczywiste pozycje z widoku wyborów silnika. Po wybraniu pytania silnik pokazał trzy wypowiedzi Xardasa; `dialogue_history` zarejestrowało je ze źródłem `game_conversation_view`, nazwą mówiącego `Xardas` i tym samym `dialogue_id`.
-- Wybranie `ENDE` było obsłużone przez silnik. Po krótkim asynchronicznym domknięciu `dialogue_state` potwierdziło `active:false`, `game_state` zwróciło puste `control_blockers`, a historia zawierała `dialogue.ended` dla `d1`. W buforze nie pojawiła się sztuczna wypowiedź po końcu dialogu.
-- Bieżące wybory i tekst odczytywane z `DlgChoice` oraz widoku rozmowy silnika działają w tym pełnym przebiegu. Odrzucenie nieaktualnych i niedostępnych identyfikatorów wyboru było sprawdzane na wcześniejszym etapie kandydata, ale nie powtórzono go w tej końcowej sesji po przejściu na widok wyborów silnika.
+- `npc_interact` rzeczywiście rozpoczęło rozmowę z Xardasem przez standardowe wejście `GAME_ACTION` przetworzone przez `oCAIHuman::DoAI`. `dialogue.interaction_confirmed` potwierdziło jedną klatkę AI i `input_released:true`; `dialogue.started` potwierdziło aktywną sesję `d1`. Nie wywoływano funkcji skryptowych ani nie omijano warunków fabularnych.
+- `dialogue_choices` odczytało bieżące wybory widoku silnika. Wybrano dwie odpowiedzi, a tekst wypowiedzi Xardasa odczytano z `game_conversation_view`. Nieistniejący identyfikator oraz identyfikator z poprzedniego widoku zostały odrzucone jako `stale_dialogue_choice`.
+- `dialogue_history` zarejestrowało rozpoczęcie, wybory, wypowiedzi i zakończenie sesji. Wybrane odpowiedzi gracza nie zostały ponownie zarejestrowane jako wypowiedzi NPC. Wybór `ENDE` zakończył sesję; `dialogue_state` potwierdziło `active:false`, a `game_state` zwróciło puste `control_blockers` i dostępne zwykłe sterowanie.
 
-### Interakcja z obiektem
+### Rzeczywista interakcja z obiektem
 
-- Skan `vob_search` objął 23 688 VObów bez limitu czasu i znalazł 17 obiektów mobilnych w promieniu 1800 jednostek. Najbliższym `oCMobInter` był `w2-v3` z wizualem `BOOK_NW_CITY_CUPBOARD_01.ASC`, w odległości 221,08 jednostki.
-- `vob_interact` na tym celu zwróciło `interaction_unavailable`: sprawdzenie `CanInteractWith` silnika odmówiło interakcji. Kod nie wysłał `EV_USEMOB` i nie zmienił stanu obiektu. Nie potwierdzono udanej interakcji z obiektem w tej scenie.
-- Próba wczytania kolejnego zapisu po zamknięciu menu zakończyła się `menu_unavailable` przy `menu_select`; nie zmieniła stanu gry ani zapisów. Nie powtarzano jej przez automatyczne otwieranie nowej gry.
+- `vob_interact` zadziałało na łóżku (`w2-v126`, wizual `BEDHIGH_NW_NORMAL_01.ASC`). Wydarzenie `world.vob_interaction_confirmed` wykazało zmianę stanu ciała bohatera z 0 do 12 oraz jego powiązanie z obiektem (`npcsCurrent` 0→1, `player_bound_to_mob:true`). Liczbowy stan łóżka pozostał 0; plugin nie wymuszał stanu obiektu.
+- Plugin ustawił cel i podał `GAME_ACTION` na jedną klatkę przez normalny hook AI gracza, a następnie zwolnił wejście. To odtwarza ścieżkę używaną przez zwykłą akcję gracza w silniku; w tej sesji nie wykonano osobnej ręcznej próby klawiaturą przy tym samym łóżku.
+- Łóżko wyświetliło wybór pory snu. Obecna diagnostyka przekazała go przez API dialogów jako widok związany z `PC_HERO`; wybór `ENDE` zamknął widok. `game_state` potwierdziło odzyskanie zwykłego sterowania. To znane ograniczenie klasyfikacji widoków, nie potwierdzenie rozmowy z NPC.
+- Wcześniejsza próba na szafce otrzymała `interaction_unavailable`, ponieważ `CanInteractWith` odmówiło jej w ówczesnym stanie. Nie był to dowód, że każda interakcja VObem jest niedostępna; udana próba z łóżkiem potwierdza normalną obsługę obiektu.
 
-### Pozostałe ograniczenia
+### Regresja i ograniczenia
 
-- Ruch boczny pluginem pozostaje eksperymentalny. W finalnym buildzie E356 nie wykonano nowego pomiaru wydajności; wyniki z 0A74 poniżej są historyczne i nie opisują tej DLL.
-- W tej końcowej próbie nie powtórzono pełnego zestawu 57 komend ani zapisu/odczytu regresyjnego. Te wyniki pochodzą z wcześniejszego buildu 0A74 i pozostają historyczne.
+- Test protokołu dla 31 wcześniejszych i 26 nowych nazw komend, terminów, anulowania i kolejnego `ping` wykonano wcześniej na buildzie 0A74; nie powtarzano całego zestawu na tej finalnej DLL. Finalną DLL sprawdzono w uruchomionym Gothicu pod kątem wczytywania zapisu, ruchu, rozmowy, wyborów, historii, odrzucania nieaktualnych odpowiedzi, interakcji z VObem i odzyskania sterowania.
+- Ruch boczny pluginem pozostaje eksperymentalny. Nie ma pomiaru wydajności przypisanego DLL 8B7D9904; próbki z DLL 0A74 poniżej są historyczne.
 
 ### Przywrócenie testbedu
 
-Po końcowej weryfikacji przywrócono domyślną konfigurację i pliki pluginu z kopii sprzed testu. Zachowano checkpoint testowy. Manifesty zapisów użytkownika sprawdzono względem kopii sprzed testu. Procesy testbedu zostały zamknięte; szczegóły kontroli zapisano w lokalnym dzienniku postępu poza publicznym repozytorium.
+Przywrócono domyślną konfigurację i bazową DLL `System/Autorun` z kopii sprzed testu (SHA-256 `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`). Po nieskutecznych próbach normalnego zamknięcia Gothica sprawdzono PID i pełne ścieżki, a następnie zamknięto procesy testbedu. Slot `savegame1` pozostał bez zmian: wszystkie sześć plików zgadza się z manifestem SHA-256 sprzed testu. Pliki gry i logi testowe pozostały lokalnie w `build/testbed`.
 
 Data weryfikacji: 2026-12-01
-
 ## Wcześniejszy etap kandydata v0.3.0 — build lokalny 0A74, wyniki historyczne
 
-Najnowsza lokalna DLL kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. Nie jest opublikowana. Wszystkie pliki gry, zapisy i wyniki pozostają w izolowanym `build/testbed`.
+DLL wcześniejszego etapu kandydata zgłasza wersję `0.3.0` i protokół `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. Nie jest opublikowana. Wszystkie pliki gry, zapisy i wyniki pozostają w izolowanym `build/testbed`.
 
 ### Wyniki API, klienta i testów w grze
 

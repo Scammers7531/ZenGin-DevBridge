@@ -2,38 +2,42 @@
 
 # Isolated Runtime Testbed
 
-## v0.3.0 candidate — final local build E356, unpublished
+## v0.3.0 candidate — final local DLL 8B7D9904, unpublished
 
-The final local Windows x86 DLL has SHA-256 `E356C43677ADA84DB9992AB669EE85DDD7F0F84CF930E08FAC1F5B37D3595D91`. Loading from `build/testbed/System/Autorun` was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0`, protocol `1`, and a ready world. Results below apply to this DLL unless stated otherwise.
+The final local Windows x86 DLL has SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Loading from `build/testbed/System/Autorun` was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0` and protocol `1`. No comparable performance measurement was taken for this build.
+
+### Loading and reaching the test point
+
+- Started `D:\DevBridge\build\testbed\System\GothicStarter.exe` with profile `GothicGame.ini`. Selected `Spiel laden` from the menu, then `DevBridge-Control-Test` in `savegame1`; the `save_load` API completed for world `NEWWORLD`. No new game was started, no game was saved, and the slot was not overwritten.
+- With real input, the player traversed 22 consecutive WayNet segments from the Xardas Tower area to the outdoor trail, covering 8,897.69 world units. Every segment returned `target_reached` and `input_released:true`.
+- `npc_search` found Xardas (`NONE_100_XARDAS`) about 165 units from the player. The interaction started from about 177 units away. Slot `savegame1` contained six files; their sizes and SHA-256 values matched the pre-test manifest after the game closed.
 
 ### Actual NPC conversation
 
-- The agent-owned checkpoint in `savegame7` was loaded through the menu and `save_load` API; no new game was started and no game was saved. The user's save in `savegame1` was not loaded during this final attempt.
-- `npc_search` found Xardas (`NONE_100_XARDAS`, `w2-v2`) 164.25 units from the player. `npc_interact` supplied standard `GAME_ACTION` input through `oCAIHuman::DoAI` without calling script functions. `dialogue.interaction_confirmed` recorded one AI frame and `input_released:true`; `dialogue.started` then confirmed session `d1`.
-- `dialogue_choices` returned four actual entries from the engine choice view. After a question was selected, the engine displayed three Xardas utterances; `dialogue_history` recorded them from `game_conversation_view`, with speaker `Xardas` and the same `dialogue_id`.
-- Selecting `ENDE` was handled by the engine. After the short asynchronous shutdown, `dialogue_state` confirmed `active:false`, `game_state` returned an empty `control_blockers` list, and history contained `dialogue.ended` for `d1`. No synthetic utterance appeared after the dialogue ended.
-- Current choices and text read from `DlgChoice` and the engine conversation view worked in this complete run. Rejection of stale and unavailable choice identifiers had been checked at an earlier candidate stage, but was not repeated in this final session after switching to the engine choice view.
+- `npc_interact` started a real conversation with Xardas through standard `GAME_ACTION` input processed by `oCAIHuman::DoAI`. `dialogue.interaction_confirmed` recorded one AI frame and `input_released:true`; `dialogue.started` confirmed active session `d1`. No script functions were called and no story conditions were bypassed.
+- `dialogue_choices` read current engine-view choices. Two responses were selected, and Xardas's text was read from `game_conversation_view`. A nonexistent identifier and an identifier from the previous view were rejected as `stale_dialogue_choice`.
+- `dialogue_history` recorded the start, choices, utterances, and end of the session. Selected player responses were not recorded again as NPC utterances. Selecting `ENDE` ended the session; `dialogue_state` reported `active:false`, and `game_state` returned an empty `control_blockers` list with normal control available.
 
-### Object interaction
+### Actual object interaction
 
-- `vob_search` scanned 23,688 VObs without a time limit and found 17 interactive mobs within 1,800 units. The nearest `oCMobInter` was `w2-v3`, visual `BOOK_NW_CITY_CUPBOARD_01.ASC`, at 221.08 units.
-- `vob_interact` on that target returned `interaction_unavailable`: the engine's `CanInteractWith` check refused the interaction. The code did not send `EV_USEMOB` and did not change the object's state. A successful object interaction was not confirmed in this scene.
-- An attempt to load another save after the menu was closed returned `menu_unavailable` from `menu_select`; it did not change game or save state. The attempt was not repeated by starting a new game automatically.
+- `vob_interact` succeeded on a bed (`w2-v126`, visual `BEDHIGH_NW_NORMAL_01.ASC`). The `world.vob_interaction_confirmed` event showed the player's body state changing from 0 to 12 and binding to the object (`npcsCurrent` 0→1, `player_bound_to_mob:true`). The bed's numeric state remained 0; the plugin did not force object state.
+- The plugin focused the target and supplied `GAME_ACTION` for one frame through the normal player AI hook, then released input. This follows the engine path used by ordinary player action; a separate manual keyboard attempt at that same bed was not performed in this session.
+- The bed displayed a sleep-time choice menu. Current diagnostics exposed it through the dialogue API as a view associated with `PC_HERO`; selecting `ENDE` closed the view. `game_state` confirmed normal control was restored. This is a known view-classification limitation, not evidence of an NPC conversation.
+- An earlier attempt on a cupboard returned `interaction_unavailable` because `CanInteractWith` refused that target in that state. It did not show that all VOb interactions are unavailable; the successful bed attempt confirms normal object handling.
 
-### Other limitations
+### Regression and limitations
 
-- Plugin lateral movement remains experimental. No new performance measurement was taken on final build E356; results from 0A74 below are historical and do not describe this DLL.
-- The full 57-command suite and save/load regression were not repeated in this final attempt. Those results are from earlier build 0A74 and remain historical.
+- The protocol test for the 31 earlier and 26 new command names, deadlines, cancellation, and a subsequent `ping` was run earlier on build 0A74; the full suite was not repeated on this final DLL. The final DLL was checked in running Gothic for save loading, movement, conversation, choices, history, stale-choice rejection, VOb interaction, and control recovery.
+- Plugin lateral movement remains experimental. No performance measurement is attributed to DLL 8B7D9904; samples from DLL 0A74 below are historical.
 
 ### Testbed restoration
 
-After final verification, the default configuration and plugin files were restored from the pre-test copies. The test checkpoint was retained. User-save manifests were checked against the pre-test copies. Testbed processes were closed; details of the checks are in the local progress log outside the public repository.
+The default configuration and baseline `System/Autorun` DLL were restored from pre-test copies (SHA-256 `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`). Gothic did not exit after normal close attempts; its PID and full path were verified before the testbed processes were closed. Slot `savegame1` is unchanged: all six files match the pre-test SHA-256 manifest. Game files and test logs remain local under `build/testbed`.
 
 Verification date: 2026-12-01
-
 ## Earlier v0.3.0 candidate stage — local build 0A74, historical results
 
-The latest local candidate DLL reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. It is unpublished. All game files, saves, and results remain in the isolated `build/testbed`.
+The DLL from this earlier candidate stage reports version `0.3.0` and protocol `1`; SHA-256: `0A74B8CFEA964E71D9DE3BFE4293B21CAAA03DED559AA3FFA2BC9AA2A5EE1A82`. It is unpublished. All game files, saves, and results remain in the isolated `build/testbed`.
 
 ### API, client, and in-game results
 

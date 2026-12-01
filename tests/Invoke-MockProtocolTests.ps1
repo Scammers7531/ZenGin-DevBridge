@@ -191,21 +191,48 @@ try {
         throw 'save_status must report menus as open only when the corresponding menu is active.'
     }
 
-    foreach ($functionName in @('npcInteractResponse', 'vobInteractResponse', 'itemPickupResponse')) {
+    foreach ($functionName in @('itemPickupResponse')) {
         $nextFunction = switch ($functionName) {
-            'npcInteractResponse' { 'vobFocusResponse' }
-            'vobInteractResponse' { 'itemPickupResponse' }
             'itemPickupResponse' { 'inventoryListResponse' }
         }
         $interactionBody = [regex]::Match($lifecycleSource,
             "json $functionName\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson $nextFunction\(")
-        $eventManagerOwner = if ($functionName -eq 'npcInteractResponse') { 'target' } else { 'playerNpc' }
+        $eventManagerOwner = 'playerNpc'
         if (-not $interactionBody.Success -or
             $interactionBody.Groups['body'].Value -notmatch "$eventManagerOwner->GetEM\(\)" -or
             $interactionBody.Groups['body'].Value -notmatch 'eventManager->OnMessage\(message, playerNpc\)' -or
             $interactionBody.Groups['body'].Value -match 'playerNpc->OnMessage\(') {
             throw "$functionName must submit interaction messages through the intended NPC event manager."
         }
+    }
+    $npcInteractionBody = [regex]::Match($lifecycleSource,
+        'json npcInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobFocusResponse\(')
+    if (-not $npcInteractionBody.Success -or
+        $npcInteractionBody.Groups['body'].Value -notmatch 'target->CanBeTalkedTo\(\)' -or
+        $npcInteractionBody.Groups['body'].Value -notmatch 'target->CanTalk\(\)' -or
+        $npcInteractionBody.Groups['body'].Value -notmatch 'pendingNpcInteraction = interaction' -or
+        $npcInteractionBody.Groups['body'].Value -notmatch '"GAME_ACTION"') {
+        throw 'npc_interact must preserve engine availability checks and submit normal player GAME_ACTION input.'
+    }
+    $vobInteractionBody = [regex]::Match($lifecycleSource,
+        'json vobInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson itemPickupResponse\(')
+    if (-not $vobInteractionBody.Success -or
+        $vobInteractionBody.Groups['body'].Value -notmatch 'CanInteractWith\(playerNpc\)' -or
+        $vobInteractionBody.Groups['body'].Value -notmatch 'pendingVobInteraction = interaction' -or
+        $vobInteractionBody.Groups['body'].Value -notmatch '"GAME_ACTION"' -or
+        $vobInteractionBody.Groups['body'].Value -match 'EV_USEMOB|eventManager->OnMessage') {
+        throw 'vob_interact must use the normal player GAME_ACTION path and must not send EV_USEMOB directly.'
+    }
+    $lifecycleEventsBody = [regex]::Match($lifecycleSource,
+        'void sampleLifecycleEvents\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\nvoid processPendingNpcInteraction\(')
+    if (-not $lifecycleEventsBody.Success -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch 'runtimeEvents\.rbegin\(\)' -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch 'dialogue\.choice_selected' -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch 'dialogue_id.*current\.dialogueSessionId' -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch 'choice_text.*current\.dialogueText' -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch 'now - choiceTime <= 30000' -or
+        $lifecycleEventsBody.Groups['body'].Value -notmatch '!selectedPlayerResponse') {
+        throw 'Player response text must be filtered from utterance history by matching a recent dialogue.choice_selected event.'
     }
     $vobSearchBody = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw),
         'json vobSearch\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobHierarchy\(')
