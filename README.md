@@ -111,15 +111,15 @@ Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oz
 - Chodzenie do przodu i dojście do celów potwierdzono. Sterowanie boczne pozostaje eksperymentalne: w sprawdzonej konfiguracji wejście pluginu nie zmieniało X/Z, choć klawiatura działała.
 - Rozpoczęcie rozmowy zależy od zwykłych warunków silnika i dostępności NPC. W v0.3.0 potwierdzono wybór odpowiedzi, odczyt tekstu i historię dialogu; widok wyboru pory snu z łóżka jest obecnie klasyfikowany przez API dialogów jako widok związany z `PC_HERO`.
 - Część skanów ma ograniczony budżet czasu i może zwrócić niepełne wyniki. Inspekcja triggerów i moverów jest pasywna; nie ujawnia historii aktywacji ani nie uruchamia mechanizmów. Diagnostyka AI NPC opiera się na dostępnych polach `npc_inspect`; nie udostępnia pełnych kolejek percepcji i nawigacji.
-- Kandydat v0.4.0 nie implementuje transakcji kupna/sprzedaży ani działania wytrychem. `trade_state`, `lock_state` i nowe operacje ekwipunku raportują tylko pola dostępne w silniku; wysłanie działania nie potwierdza jego efektu.
-- Kontroler walki jest ograniczoną maszyną stanów, nie autonomicznym graczem. Nie potwierdzono trafienia, obrażeń ani pokonania przeciwnika w końcowym teście; test zakończył się bez prób ataku, ponieważ gracz nie miał broni. Nie potwierdzono blokowania, uniku ani anulowania trwającej walki.
-- Route helper wykonuje kolejno `player_walk_to` dla punktów grafowej trasy. Nie stosuje pathfindingu fizycznego ani omijania przeszkód. W końcowym teście odcinek do waypointu startowego zatrzymał się jako `movement_stalled`, a później gracza zabił pobliski goblin. Nie traktuj trasy grafowej jako bezpiecznej ani przechodniej.
+- Kandydat v0.4.0 nie implementuje transakcji kupna/sprzedaży ani działania wytrychem. `trade_state` i `lock_state` są diagnostyczne. W testbedzie potwierdzono wyposażenie, dobycie, schowanie, zdjęcie po schowaniu i upuszczenie sztyletu; `inventory_unequip` nie zdejmuje broni, gdy jest ona w dłoni.
+- Kontroler walki jest ograniczoną maszyną stanów, nie autonomicznym graczem. W teście zadał owcy jedno potwierdzone trafienie (5 HP), po czym zakończył się `no_progress`; pozostałe 5 HP odebrał YWOLF już po końcu kontrolera. Nie potwierdzono pokonania przeciwnika przez kontroler ani blokowania, uniku czy anulowania aktywnej walki. W oddzielnej próbie przeciw goblinowi kontroler nie wykonał ataku, a gracz zginął.
+- Route helper wykonuje kolejno `player_walk_to` dla punktów grafowej trasy. W jednym teście dwie kolejne sekcje WayNetu zostały osiągnięte (`target_reached`, `input_released:true`); osobna próba w rejonie wrogiego goblina zakończyła się `movement_stalled` i śmiercią gracza. Narzędzie nie stosuje pathfindingu fizycznego ani omijania przeszkód; trasa grafowa nie gwarantuje bezpiecznej ani fizycznej przechodniości.
 - Rejestrowanie zdarzeń jest częściowe. Hook `oCNpc::OnDamage` potwierdza zmianę HP uczestnika, ale wiele zmian świata jest wykrywanych okresowo albo raportowanych jako próba API; brak wpisu nie dowodzi, że zdarzenie nie zaszło. Nie wykonano testu przepełnienia bufora.
-- Watcher tylko obserwuje wybrany proces i znacznik pluginu. Timeout API nie dowodzi zawieszenia gry; narzędzie nie zamyka ani nie restartuje procesu. Nie wykonano benchmarku finalnej DLL.
+- Watcher obserwuje wskazany proces, jego zasoby, responsywność okna i znacznik pluginu; w sesji Gothica wykrył zamknięcie wybranego PID. Nie sprawdza samodzielnie komunikacji API ani nie diagnozuje timeoutów API jako zawieszenia. Nie zamyka ani nie restartuje procesu. Nie wykonano benchmarku finalnej DLL.
 
 ## Lokalny kandydat v0.4.0
 
-Kandydat zachowuje 57 dotychczasowych komend i protokół 1, dodając 18 nazw: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Automatyczny test protokołu sprawdza nazwy oraz routing wszystkich 75 komend, ale nie dowodzi semantycznego działania wszystkich funkcji w silniku.
+Kandydat zachowuje 57 dotychczasowych komend i protokół 1, dodając 18 nazw: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Automatyczny test protokołu sprawdza routing i zgodność wszystkich 75 nazw, ale nie dowodzi semantycznego działania wszystkich funkcji w silniku. Sekwencja odczytowa 7/7 przeszła w uruchomionym Gothicu, a osobny celowo niespełniony warunek poprawnie zwrócił `FAIL`.
 
 Nowe narzędzia to `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` i `Watch-DevBridgeSession.ps1`. Sekwencje przyjmują ograniczone pliki JSON z asercjami; komendy zmieniające stan wymagają `-AllowMutations`. Route helper domyślnie planuje bez ruchu; wykonanie wymaga `-Execute -AllowControl` oraz lokalnego `allow_player_control:true`.
 
@@ -129,7 +129,7 @@ pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeRoute.ps1 -Start 'WP_S
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30
 ```
 
-Pełne szczegóły kandydata, zakres testów oraz SHA-256 DLL zawiera [lokalny opis kandydata](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Kandydat nie ma publicznego taga ani publicznej paczki.
+Pełne szczegóły kandydata, zakres testów oraz SHA-256 DLL zawiera [lokalny opis kandydata](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Finalna DLL lokalnego kandydata ma SHA-256 `C3699B1BBA1DF56DEDC8412530061B87D587A3A05B2C119AA364563967A97C82`. Kandydat nie ma publicznego taga ani publicznej paczki.
 
 ## Publiczne wydanie v0.3.0
 

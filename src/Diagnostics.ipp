@@ -87,6 +87,8 @@ struct PendingCombatController {
     std::string targetVobId;
     std::string previousFocusVobId;
     bool previousFocusWasNull = true;
+    std::string previousEnemyVobId;
+    bool previousEnemyWasNull = true;
     std::string stopCondition;
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
@@ -118,6 +120,9 @@ struct PendingCombatController {
 };
 PendingCombatController pendingCombatController;
 json lastCombatResult = nullptr;
+
+zVEC3 vobPosition(zCVob* vob);
+bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit);
 
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
                              const oCNpc::oSDamageDescriptor& damage);
@@ -174,6 +179,15 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
+    if (injectMovement && pendingPlayerControl.walkTo) {
+        const zVEC3 currentPosition = vobPosition(player);
+        zVEC3 targetHeading;
+        if (unitHorizontalDirection(
+                zVEC3(pendingPlayerControl.targetPosition.n[0] - currentPosition.n[0], 0.0f,
+                      pendingPlayerControl.targetPosition.n[2] - currentPosition.n[2]), targetHeading)) {
+            player->SetHeadingAtWorld(targetHeading);
+        }
+    }
     if (injectMovement) ++pendingPlayerControl.controlAiFrames;
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
@@ -517,6 +531,31 @@ json vobReference(zCVob* vob) {
     return json{{"name", vobNameUtf8(vob)}, {"class", className(vob)}, {"position", vec(vobPosition(vob))}};
 }
 
+json vobHandReference(zCVob* vob) {
+    json reference = vobReference(vob);
+    if (!vob || !reference.is_object()) return reference;
+    reference["vob_id"] = vobHandle(vob);
+    if (classIsOrDerives(vob, oCItem::classDef)) {
+        oCItem* item = static_cast<oCItem*>(vob);
+        const zSTRING instance = item->GetInstanceName();
+        reference["instance"] = transcode(instance.ToChar(), 1250, CP_UTF8);
+        reference["amount"] = item->amount;
+    }
+    return reference;
+}
+
+oCItem* npcHeldWeapon(oCNpc* npc) {
+    if (!npc) return nullptr;
+    constexpr int weaponFlags[] = {ITM_FLAG_DAG, ITM_FLAG_SWD, ITM_FLAG_AXE,
+        ITM_FLAG_2HD_SWD, ITM_FLAG_2HD_AXE, ITM_FLAG_BOW, ITM_FLAG_CROSSBOW};
+    for (zCVob* hand : {npc->GetRightHand(), npc->GetLeftHand()}) {
+        if (!hand || !classIsOrDerives(hand, oCItem::classDef)) continue;
+        auto* item = static_cast<oCItem*>(hand);
+        for (const int flag : weaponFlags) if (item->HasFlag(flag)) return item;
+    }
+    return nullptr;
+}
+
 json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     if (!npc) fail("npc_not_found", "NPC was not found");
     const zVEC3 position = vobPosition(npc);
@@ -525,6 +564,10 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     const zSTRING bodyState = npc->GetBodyStateName();
     const zSTRING aiState = npc->state.GetStateInfo();
     const zSTRING routine = npc->state.GetRoutineName();
+    json hands = { {"right", vobHandReference(npc->GetRightHand())},
+                   {"left", vobHandReference(npc->GetLeftHand())} };
+    json inventory = { {"packed_item_count", std::max(0, npc->inventory2.GetNumItemsInPackString())},
+                       {"packed_items", json::array()}, {"equipped_weapon", nullptr}, {"hands", hands} };
     json result = {
         {"ok", true}, {"vob_id", vobHandle(npc)}, {"name", vobNameUtf8(npc)},
         {"instance", transcode(instanceName.ToChar(), 1250, CP_UTF8)},
@@ -553,9 +596,7 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
                             {"head_visual", transcode(npc->head_visualName.ToChar(), 1250, CP_UTF8)},
                             {"controller_available", npc->GetAnictrl() != nullptr}}},
         {"dialogue", npcDialogueStatus(npc)},
-        {"inventory", json{{"packed_item_count", std::max(0, npc->inventory2.GetNumItemsInPackString())},
-                            {"packed_items", json::array()},
-                            {"equipped_weapon", nullptr}}}
+        {"inventory", inventory}
     };
     const int packedCount = std::max(0, npc->inventory2.GetNumItemsInPackString());
     for (int slot = 0; slot < std::min(inventoryLimit, packedCount); ++slot) {
@@ -565,7 +606,10 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
             {"slot", slot}, {"name", transcode(packedName.ToChar(), 1250, CP_UTF8)}, {"amount", amount}});
     }
     result["inventory"]["packed_items_truncated"] = packedCount > inventoryLimit;
-    if (oCItem* weapon = npc->GetWeapon()) {
+    oCItem* weapon = npc->GetEquippedMeleeWeapon();
+    if (!weapon) weapon = npc->GetEquippedRangedWeapon();
+    if (!weapon && npc->GetWeaponMode() == WMODE_STAND) weapon = npcHeldWeapon(npc);
+    if (weapon) {
         const zSTRING weaponInstance = weapon->GetInstanceName();
         result["inventory"]["equipped_weapon"] = json{{"name", vobNameUtf8(weapon)},
             {"instance", transcode(weaponInstance.ToChar(), 1250, CP_UTF8)}, {"amount", weapon->amount}};

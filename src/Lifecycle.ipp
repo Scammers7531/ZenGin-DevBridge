@@ -361,7 +361,7 @@ json playerInventorySnapshot(oCNpc* player) {
     json items = json::object();
     int itemNodes = 0;
     bool truncated = false;
-    zCListSort<oCItem>* node = player->inventory2.GetContents();
+    zCListSort<oCItem>* node = &player->inventory2.inventory;
     for (int count = 0; node && count < 4096; ++count, node = node->next) {
         oCItem* item = node->data;
         if (!item) continue;
@@ -372,6 +372,19 @@ json playerInventorySnapshot(oCNpc* player) {
             continue;
         }
         items[key] = items.value(key, 0) + std::max(0, item->amount);
+    }
+    if (items.empty()) {
+        const int packedCount = std::clamp(player->inventory2.GetNumItemsInPackString(), 0, 4096);
+        for (int slot = 0; slot < packedCount; ++slot) {
+            zSTRING packedName;
+            const int amount = player->inventory2.GetPackedItemBySlot(slot, packedName);
+            const std::string instance = transcode(packedName.ToChar(), 1250, CP_UTF8);
+            if (instance.empty() || amount <= 0) continue;
+            const std::string key = "packed:" + std::to_string(slot) + ":" + instance;
+            if (items.size() >= 512) { truncated = true; break; }
+            items[key] = amount;
+            ++itemNodes;
+        }
     }
     const auto itemId = [](oCVob* vob) -> json {
         return vob && classIsOrDerives(vob, oCItem::classDef) ?
@@ -479,6 +492,13 @@ void recordPendingCombatActionCompletion() {
     };
     if (action.target && targetHealthAfter >= 0 && action.targetHealthBefore >= 0)
         lastCombatActionResult["hp_delta"] = action.targetHealthBefore - targetHealthAfter;
+    if (action.command == "weapon_draw")
+        lastCombatActionResult["effect_confirmed"] = weaponModeAfter == WMODE_STAND;
+    else if (action.command == "weapon_sheath")
+        lastCombatActionResult["effect_confirmed"] = weaponModeAfter == WMODE_NONE;
+    else if (action.command == "combat_attack")
+        lastCombatActionResult["effect_confirmed"] = targetHealthAfter >= 0 &&
+            action.targetHealthBefore > targetHealthAfter;
     appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
     pendingCombatAction = PendingCombatAction{};
 }
@@ -513,14 +533,15 @@ json combatNpcSummary(oCNpc* npc) {
     if (!npc) return nullptr;
     const zSTRING instance = npc->GetInstanceName();
     const zSTRING bodyState = npc->GetBodyStateName();
-    oCItem* weapon = npc->GetWeapon();
+    oCItem* weapon = npc->GetEquippedMeleeWeapon();
+    if (!weapon) weapon = npc->GetEquippedRangedWeapon();
+    if (!weapon && npc->GetWeaponMode() == WMODE_STAND) weapon = npcHeldWeapon(npc);
     oCAniCtrl_Human* animationController = npc->GetAnictrl();
     json weaponInfo = nullptr;
     json weaponDrawnEstimate = nullptr;
-    if (animationController) {
-        if (animationController->wmode == WMODE_NONE) weaponDrawnEstimate = false;
-        else if (animationController->wmode == WMODE_STAND) weaponDrawnEstimate = true;
-    }
+    const int weaponMode = npc->GetWeaponMode();
+    if (weaponMode == 0 || weaponMode == WMODE_NONE) weaponDrawnEstimate = false;
+    else if (weaponMode == WMODE_STAND) weaponDrawnEstimate = true;
     if (weapon) {
         const zSTRING weaponInstance = weapon->GetInstanceName();
         weaponInfo = json{{"name", vobNameUtf8(weapon)},
@@ -539,6 +560,8 @@ json combatNpcSummary(oCNpc* npc) {
         {"fight_move_id", npc->GetCurrentFightMove()}, {"defending", npc->isDefending != 0},
         {"body_state", transcode(bodyState.ToChar(), 1250, CP_UTF8)},
         {"movement_locked", npc->IsMovLock() != 0},
+        {"hands", json{{"right", vobHandReference(npc->GetRightHand())},
+                        {"left", vobHandReference(npc->GetLeftHand())}}},
         {"current_enemy", npc->enemy ? json(vobHandle(npc->enemy)) : json(nullptr)},
         {"focus_vob", npc->focus_vob ? json(vobHandle(npc->focus_vob)) : json(nullptr)}
     };
@@ -625,6 +648,13 @@ void finishCombatController(bool success, const std::string& reason) {
     oCNpc* target = targetVob && classIsOrDerives(targetVob, oCNpc::classDef) ? static_cast<oCNpc*>(targetVob) : nullptr;
     const int playerHealth = player ? player->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastPlayerHealth;
     const int targetHealth = target ? target->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastTargetHealth;
+    if (player && player->enemy == target) {
+        zCVob* previousEnemyVob = finished.previousEnemyWasNull ? nullptr :
+            resolveVobHandle(finished.previousEnemyVobId, finished.world);
+        oCNpc* previousEnemy = previousEnemyVob && classIsOrDerives(previousEnemyVob, oCNpc::classDef) ?
+            static_cast<oCNpc*>(previousEnemyVob) : nullptr;
+        player->SetEnemy(previousEnemy);
+    }
     if (player && player->GetFocusVob() == finished.target) {
         zCVob* previousFocus = finished.previousFocusWasNull ? nullptr :
             resolveVobHandle(finished.previousFocusVobId, finished.world);
@@ -685,6 +715,8 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     zCVob* previousFocus = player->GetFocusVob();
     controller.previousFocusWasNull = previousFocus == nullptr;
     controller.previousFocusVobId = previousFocus ? vobHandle(previousFocus) : std::string{};
+    controller.previousEnemyWasNull = player->enemy == nullptr;
+    controller.previousEnemyVobId = player->enemy ? vobHandle(player->enemy) : std::string{};
     controller.stopCondition = stopCondition;
     controller.world = world;
     controller.player = player;
@@ -705,7 +737,10 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.lastPlayerPosition = vobPosition(player);
     controller.lastTargetPosition = vobPosition(target);
     controller.lastDamageEventId = nextCombatDamageEventId - 1;
+    // Select the requested NPC through the engine's normal combat-target methods.
+    player->SetEnemy(target);
     player->SetFocusVob(target);
+    player->TurnToEnemy();
     pendingCombatController = controller;
     lastCombatResult = nullptr;
     appendRuntimeEvent("combat.controller_started", {{"combat_id", controller.combatId},
@@ -758,7 +793,8 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     if (!zinput || !player->human_ai) fail("input_unavailable", "player AI or game input is unavailable");
     oCNpc* target = nullptr;
     std::string targetId;
-    if (command == "combat_attack" || command == "combat_block" || command == "combat_dodge") {
+    if (command == "combat_attack" || command == "combat_block" || command == "combat_dodge" ||
+        (command == "weapon_draw" && request.contains("target_vob_id"))) {
         if (request.contains("target_vob_id")) {
             if (!request["target_vob_id"].is_string()) fail("invalid_request", "target_vob_id must be a string");
             targetId = request["target_vob_id"].get<std::string>();
@@ -773,20 +809,44 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         }
         if (!target) fail("combat_target_unavailable", "this action requires an NPC target from current diagnostics or the player's enemy focus");
         if (target->IsDead() || target->IsUnconscious()) fail("combat_target_unavailable", "target NPC is already dead or unconscious");
-        if (target != player->enemy && target != player->GetFocusVob())
+        if (request.contains("target_vob_id")) {
+            player->SetEnemy(target);
+            player->SetFocusVob(target);
+            player->TurnToEnemy();
+        } else if (target != player->enemy && target != player->GetFocusVob())
             fail("combat_target_not_focused", "single combat actions require the target to be the active enemy or current focus; use combat_engage to maintain a selected target");
     }
     unsigned short key = 0;
     unsigned short secondaryKey = 0;
     if (command == "weapon_draw" || command == "weapon_sheath") {
-        if (!player->GetWeapon()) fail("weapon_unavailable", "player has no equipped weapon for this action");
+        oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
+        if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
+        if (!equippedWeapon && player->GetWeaponMode() == WMODE_STAND) equippedWeapon = npcHeldWeapon(player);
+        if (!equippedWeapon) fail("weapon_unavailable", "player has no equipped weapon for this action");
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         if (!animationController) fail("input_unavailable", "player animation controller is unavailable");
-        if (command == "weapon_draw" && (animationController->wmode != WMODE_NONE || !player->CanDrawWeapon()))
-            fail("weapon_action_unavailable", "engine does not report that the equipped weapon can be drawn now");
-        if (command == "weapon_sheath" && animationController->wmode != WMODE_STAND)
+        const int weaponMode = player->GetWeaponMode();
+        if (command == "weapon_draw" && (weaponMode == WMODE_STAND || weaponMode == WMODE_CHOOSE))
+            fail("weapon_action_unavailable", "a weapon is drawn or its draw animation is already in progress");
+        if (command == "weapon_sheath" && weaponMode != WMODE_STAND)
             fail("weapon_action_unavailable", "player weapon animation mode is not the normal drawn-weapon stance");
-        key = GAME_WEAPON;
+        zCEventManager* eventManager = player->GetEM();
+        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+        const int weaponModeBefore = player->GetWeaponMode();
+        const int animationModeBefore = animationController->wmode;
+        const auto subtype = command == "weapon_draw" ? oCMsgWeapon::EV_DRAWWEAPON : oCMsgWeapon::EV_REMOVEWEAPON;
+        auto* message = zNEW(oCMsgWeapon(subtype, 0, 0));
+        eventManager->OnMessage(message, player);
+        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
+            {"source", command == "weapon_draw" ? "oCMsgWeapon::EV_DRAWWEAPON" : "oCMsgWeapon::EV_REMOVEWEAPON"},
+            {"message_submitted", true}, {"weapon_mode_before", weaponModeBefore},
+            {"animation_mode_before", animationModeBefore}, {"input_released", true}, {"effect_confirmed", false}};
+        appendRuntimeEvent("combat.weapon_message_submitted", lastCombatActionResult);
+        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
+            {"status", "submitted"}, {"source", lastCombatActionResult["source"]},
+            {"message_submitted", true}, {"weapon_mode_before", weaponModeBefore},
+            {"animation_mode_before", animationModeBefore}, {"input_released", true},
+            {"result_confirmed", false}, {"result_requires_observation", true}};
     } else if (command == "combat_attack") {
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
@@ -895,15 +955,28 @@ void processPendingCombatController() {
         finishCombatController(false, "no_progress"); return;
     }
     if (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs) return;
+    // The focus ray can be refreshed by the game between requests; keep the explicit
+    // combat target selected and let the engine turn toward it before each action.
+    if (player->enemy != target) player->SetEnemy(target);
     if (player->GetFocusVob() != target) player->SetFocusVob(target);
+    player->TurnToEnemy();
     if (!combat.weaponDrawAttempted) {
         combat.weaponDrawAttempted = true;
         oCAniCtrl_Human* animationController = player->GetAnictrl();
-        if (player->GetWeapon() && animationController && animationController->wmode == WMODE_NONE && player->CanDrawWeapon()) {
-            combat.inputKey = GAME_WEAPON;
-            combat.secondaryInputKey = 0;
-            combat.inputFramesRemaining = 1;
-            combat.actionState = "weapon_draw_attempt";
+        if ((player->GetEquippedMeleeWeapon() || player->GetEquippedRangedWeapon()) && animationController &&
+            player->GetWeaponMode() != WMODE_STAND && player->GetWeaponMode() != WMODE_CHOOSE) {
+            zCEventManager* eventManager = player->GetEM();
+            if (eventManager) {
+                auto* message = zNEW(oCMsgWeapon(oCMsgWeapon::EV_DRAWWEAPON, 0, 0));
+                eventManager->OnMessage(message, player);
+                combat.inputKey = 0;
+                combat.secondaryInputKey = 0;
+                combat.inputFramesRemaining = 0;
+                combat.actionState = "weapon_draw_message";
+                appendRuntimeEvent("combat.weapon_message_submitted", {{"combat_id", combat.combatId},
+                    {"target_vob_id", combat.targetVobId}, {"source", "oCMsgWeapon::EV_DRAWWEAPON"},
+                    {"weapon_mode", player->GetWeaponMode()}, {"animation_mode", animationController->wmode}});
+            }
             combat.nextActionAtMs = now + 800;
             return;
         }
@@ -2037,7 +2110,8 @@ json inventoryListResponse(const json& request) {
                          {"reason", "player is unavailable"}};
     const int offset = boundedRequestInt(request, "offset", 0, 0, 100000);
     const int limit = boundedRequestInt(request, "limit", 50, 1, 100);
-    zCListSort<oCItem>* node = playerNpc->inventory2.GetContents();
+    if (playerNpc->inventory2.GetNumItemsInPackString() > 0) playerNpc->inventory2.UnpackAllItems();
+    zCListSort<oCItem>* node = &playerNpc->inventory2.inventory;
     std::vector<json> all;
     for (int count = 0; node && count < 4096; ++count, node = node->next) {
         oCItem* item = node->data;
@@ -2069,7 +2143,8 @@ json inventoryUseResponse(const json& request) {
     const int instanceId = request["instance_id"].get<int>();
     const std::string expectedName = request.value("name_id", std::string{});
     if (expectedName.size() > 128) fail("invalid_request", "name_id exceeds the supported length");
-    zCListSort<oCItem>* node = playerNpc->inventory2.GetContents();
+    if (playerNpc->inventory2.GetNumItemsInPackString() > 0) playerNpc->inventory2.UnpackAllItems();
+    zCListSort<oCItem>* node = &playerNpc->inventory2.inventory;
     oCItem* item = nullptr;
     for (int count = 0; node && count < 4096; ++count, node = node->next) {
         if (node->data && node->data->instanz == instanceId &&
@@ -2101,7 +2176,8 @@ json inventoryActionResponse(const json& request, const std::string& command) {
     std::string expectedName = request.value("name_id", std::string{});
     if (expectedName.size() > 128 || expectedName.find('\0') != std::string::npos)
         fail("invalid_request", "name_id exceeds the supported length");
-    zCListSort<oCItem>* node = player->inventory2.GetContents();
+    if (player->inventory2.GetNumItemsInPackString() > 0) player->inventory2.UnpackAllItems();
+    zCListSort<oCItem>* node = &player->inventory2.inventory;
     oCItem* item = nullptr;
     for (int count = 0; node && count < 4096; ++count, node = node->next) {
         if (node->data && node->data->instanz == instanceId &&
@@ -2119,26 +2195,29 @@ json inventoryActionResponse(const json& request, const std::string& command) {
     const int amountBefore = item->amount;
     const std::string instance = transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8);
     const std::string name = transcode(item->nameID.ToChar(), 1250, CP_UTF8);
+    bool resultConfirmed = false;
     if (command == "inventory_equip") {
         if (!player->CanUse(item))
             return {{"ok", false}, {"status", "rejected"}, {"reason", "engine_can_use_rejected"},
                 {"engine_accepted", false}, {"result_confirmed", true}, {"instance_id", instanceId},
                 {"name_id", name}, {"amount_before", amountBefore}};
-        auto* message = zNEW(oCMsgUseItem(oCMsgUseItem::EV_EQUIPITEM, static_cast<zCVob*>(item)));
+        auto* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_EQUIPITEM, static_cast<zCVob*>(item)));
         eventManager->OnMessage(message, player);
         appendRuntimeEvent("player.equipment_change_submitted", {{"action", "equip"},
             {"instance_id", instanceId}, {"name_id", name}, {"amount_before", amountBefore},
-            {"source", "oCMsgUseItem"}, {"result_confirmed", false}});
+            {"source", "oCMsgManipulate"}, {"result_confirmed", false}});
     } else if (command == "inventory_unequip") {
         const bool equipped = player->GetEquippedMeleeWeapon() == item ||
             player->GetEquippedRangedWeapon() == item || player->GetEquippedArmor() == item ||
             player->GetRightHand() == item || player->GetLeftHand() == item;
         if (!equipped) fail("inventory_item_not_equipped", "the requested item is not present in the engine's known equipment slots");
-        auto* message = zNEW(oCMsgUseItem(oCMsgUseItem::EV_UNEQUIPITEM, static_cast<zCVob*>(item)));
-        eventManager->OnMessage(message, player);
+        player->UnequipItem(item);
+        resultConfirmed = player->GetEquippedMeleeWeapon() != item &&
+            player->GetEquippedRangedWeapon() != item && player->GetEquippedArmor() != item &&
+            player->GetRightHand() != item && player->GetLeftHand() != item;
         appendRuntimeEvent("player.equipment_change_submitted", {{"action", "unequip"},
             {"instance_id", instanceId}, {"name_id", name}, {"amount_before", amountBefore},
-            {"source", "oCMsgUseItem"}, {"result_confirmed", false}});
+            {"source", "oCNpc::UnequipItem"}, {"result_confirmed", resultConfirmed}});
     } else if (command == "item_drop") {
         auto* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_DROPVOB, static_cast<zCVob*>(item)));
         eventManager->OnMessage(message, player);
@@ -2148,9 +2227,9 @@ json inventoryActionResponse(const json& request, const std::string& command) {
     } else {
         fail("unknown_command", "unknown inventory action");
     }
-    return {{"ok", true}, {"status", "submitted"}, {"engine_accepted", true},
-        {"result_confirmed", false}, {"instance_id", instanceId}, {"instance", instance},
-        {"name_id", name}, {"amount_before", amountBefore}, {"result_requires_observation", true},
+    return {{"ok", true}, {"status", resultConfirmed ? "completed" : "submitted"}, {"engine_accepted", true},
+        {"result_confirmed", resultConfirmed}, {"instance_id", instanceId}, {"instance", instance},
+        {"name_id", name}, {"amount_before", amountBefore}, {"result_requires_observation", !resultConfirmed},
         {"world_matched", currentWorld() == world}};
 }
 

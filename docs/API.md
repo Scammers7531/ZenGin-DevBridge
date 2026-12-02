@@ -490,11 +490,11 @@ Ta gałąź zawiera kandydata z 75 nazwami komend: wszystkie 57 z v0.3.0 oraz 18
 
 ### Walka i obrażenia
 
-`combat_state` jest odczytem bez parametrów albo przyjmuje opcjonalny `target_vob_id` z bieżącego `npc_search`. `can_attack_estimate` bierze pod uwagę życie celu, odległość względem `GetFightRange` i blokady sterowania; nie uwzględnia wszystkich warunków animacji, wyposażenia i kolizji, więc nie potwierdza wykonalności ani trafienia. Pola broni nieznane silnikowi są `null`.
+`combat_state` jest odczytem bez parametrów albo przyjmuje opcjonalny `target_vob_id` z bieżącego `npc_search`. `can_attack_estimate` bierze pod uwagę życie celu, odległość względem `GetFightRange` i blokady sterowania; nie uwzględnia wszystkich warunków animacji, wyposażenia i kolizji, więc nie potwierdza wykonalności ani trafienia. `equipped_weapon` opisuje broń wyposażoną lub rozpoznaną w dłoni, a `hands.right` i `hands.left` podają aktualne VOby trzymane w dłoniach wraz z uchwytem `vob_id`. `weapon_mode_raw` pochodzi z `oCNpc::GetWeaponMode`; `animation_weapon_mode_raw` to osobna wartość z kontrolera animacji. `weapon_drawn_estimate` opiera się na trybie NPC: wartość 3 oznacza broń dobytą, 0 lub 1 — niewyciągniętą, a tryb przejściowy lub nieznany daje `null`.
 
 `damage_history` przyjmuje `after_event_id` (liczba nieujemna, domyślnie 0) i `limit` 1–128 (domyślnie 64). Zwraca maksymalnie 128 ostatnich wpisów hooka `oCNpc::OnDamage`, w tym HP przed/po, faktyczną utratę HP, dostępnego sprawcę, tryby obrażeń, broń i stany życia. `hp_loss_confirmed` oznacza dodatnią zmianę HP odczytaną po obsłużeniu obrażeń przez silnik.
 
-`weapon_draw` i `weapon_sheath` nie wymagają pól payloadu. Wymagają wyposażonej broni oraz właściwego stanu animacji; wstrzykują `GAME_WEAPON` przez AI gracza. Brak broni zwraca `weapon_unavailable`, a nieprawidłowy stan `weapon_action_unavailable`.
+`weapon_draw` i `weapon_sheath` nie wymagają pól payloadu. Wysyłają do event managera gracza standardową wiadomość silnika `oCMsgWeapon::EV_DRAWWEAPON` albo `oCMsgWeapon::EV_REMOVEWEAPON`; nie wymuszają zmiany slotów bezpośrednio. Dobycie wymaga broni w slocie wyposażenia, a schowanie może wskazać broń rozpoznaną w dłoni. Odpowiedź potwierdza wysłanie wiadomości (`message_submitted:true`), a nie zakończenie animacji ani skutek; sprawdź ponownie `player_state` lub `combat_state`, w tym `inventory.hands` i `weapon_drawn_estimate`. Brak broni zwraca `weapon_unavailable`, a nieprawidłowy stan `weapon_action_unavailable`.
 
 Pojedyncze `combat_attack`, `combat_block` i `combat_dodge` przyjmują opcjonalny `target_vob_id`, ale wskazany NPC musi już być aktywnym wrogiem albo celem gracza. Atak wysyła `GAME_ACTION` z `GAME_UP`, blok `GAME_PARADE`, a unik `GAME_ACTION` z `GAME_DOWN`. Każde działanie trwa najwyżej jedną klatkę AI, po czym wejście jest zwalniane. `status:"submitted"` lub `status:"input_processed"` oznacza przetworzenie wejścia; dopiero dodatnie `hp_delta` albo zgodny wpis `damage_history` potwierdza obrażenia. Nie wymuszamy trafienia ani HP.
 
@@ -502,7 +502,7 @@ Pojedyncze `combat_attack`, `combat_block` i `combat_dodge` przyjmują opcjonaln
 {"command":"combat_attack","target_vob_id":"<current_npc_vob_id>"}
 ```
 
-`combat_engage` uruchamia ograniczony lokalny kontroler. Nie wymaga żądania klienta dla każdej klatki. Kontroler utrzymuje fokus na celu, próbuje podejść wejściem do przodu, może spróbować dobyć posiadaną broń, wykonuje ograniczone próby ataku i próbuje blokować, gdy diagnostyka celu pokazuje ruch ataku. Nie wybiera ani nie tworzy broni, nie wykonuje pathfindingu i nie stosuje automatycznego uniku. Konfiguracja `allow_combat_control:true` jest wymagana.
+`combat_engage` uruchamia ograniczony lokalny kontroler. Nie wymaga żądania klienta dla każdej klatki. Kontroler utrzymuje fokus na celu, próbuje podejść wejściem do przodu, może wysłać standardową wiadomość dobycia posiadanej broni, wykonuje ograniczone próby ataku i próbuje blokować, gdy diagnostyka celu pokazuje ruch ataku. Nie wybiera ani nie tworzy broni, nie wykonuje pathfindingu i nie stosuje automatycznego uniku. W testbedzie kontroler zadał owcy jedno potwierdzone trafienie (5 HP), po czym zakończył się `no_progress`; późniejszy cios zadał YWOLF już po zakończeniu kontrolera. To potwierdza trafienie, ale nie pokonanie celu przez kontroler. Konfiguracja `allow_combat_control:true` jest wymagana.
 
 ```json
 {"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","max_duration_seconds":45,"max_attack_attempts":20,"required_hits":1,"minimum_player_health":1,"no_progress_seconds":12,"stop_condition":"first_hit"}
@@ -514,7 +514,7 @@ Pojedyncze `combat_attack`, `combat_block` i `combat_dodge` przyjmują opcjonaln
 
 ### Wyposażenie, handel i interaktywne obiekty
 
-`inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. Używają odpowiednio normalnych komunikatów `EV_EQUIPITEM`, `EV_UNEQUIPITEM` i `EV_DROPVOB`; odpowiedź `submitted` oznacza przekazanie komunikatu, a rezultat trzeba sprawdzić ponownym `inventory_list`, `player_state` albo wyszukaniem VOba. Wyposażenie dodatkowo respektuje `CanUse`, a zdjęcie wymaga, aby przedmiot znajdował się w rozpoznawanym slocie wyposażenia.
+`inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. `inventory_equip` i `item_drop` używają standardowych komunikatów `oCMsgManipulate::EV_EQUIPITEM` i `oCMsgManipulate::EV_DROPVOB`; `inventory_unequip` wywołuje `oCNpc::UnequipItem`. Sprawdź zmianę przez `inventory_list`, `player_state` albo wyszukanie VOba. Wyposażenie respektuje `CanUse`. Przed zdjęciem dobytej broni użyj `weapon_sheath`: `inventory_unequip` nie usuwa przedmiotu z dłoni.
 
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}

@@ -492,11 +492,11 @@ This branch contains a candidate with 75 command names: all 57 from v0.3.0 and t
 
 ### Combat and damage
 
-`combat_state` is a no-payload read or accepts an optional `target_vob_id` from current `npc_search` results. `can_attack_estimate` uses target life, distance relative to `GetFightRange`, and control blockers; it does not account for every animation, equipment, and collision condition and therefore cannot confirm action availability or a hit. Weapon fields unknown to the engine are `null`.
+`combat_state` is a no-payload read or accepts an optional `target_vob_id` from current `npc_search` results. `can_attack_estimate` uses target life, distance relative to `GetFightRange`, and control blockers; it does not account for every animation, equipment, and collision condition and therefore cannot confirm action availability or a hit. `equipped_weapon` describes a weapon equipped or recognized in a hand, while `hands.right` and `hands.left` report the current hand VObs with their `vob_id` handles. `weapon_mode_raw` comes from `oCNpc::GetWeaponMode`; `animation_weapon_mode_raw` is a separate value from the animation controller. `weapon_drawn_estimate` uses the NPC weapon mode: value 3 means drawn, 0 or 1 means sheathed, and a transitional or unknown mode returns `null`.
 
 `damage_history` accepts `after_event_id` (a non-negative integer, default 0) and `limit` 1–128 (default 64). It returns up to the latest 128 `oCNpc::OnDamage` hook records, including HP before/after, actual HP loss, available attacker, damage modes, weapon and life states. `hp_loss_confirmed` means a positive HP change was read after the engine handled damage.
 
-`weapon_draw` and `weapon_sheath` take no payload fields. They require an equipped weapon and a compatible animation state; they inject `GAME_WEAPON` through the player's AI. No equipped weapon returns `weapon_unavailable`; an invalid engine state returns `weapon_action_unavailable`.
+`weapon_draw` and `weapon_sheath` take no payload fields. They send the player's event manager the normal engine message `oCMsgWeapon::EV_DRAWWEAPON` or `oCMsgWeapon::EV_REMOVEWEAPON`; they do not directly force equipment slots to change. Drawing requires a weapon in an equipment slot; sheathing can use a weapon recognized in a hand. The response confirms message submission (`message_submitted:true`), not animation completion or effect; read `player_state` or `combat_state` again, including `inventory.hands` and `weapon_drawn_estimate`. No weapon returns `weapon_unavailable`; an invalid state returns `weapon_action_unavailable`.
 
 Single `combat_attack`, `combat_block` and `combat_dodge` commands accept an optional `target_vob_id`, but the selected NPC must already be the player's enemy or focus. Attack sends `GAME_ACTION` with `GAME_UP`, block sends `GAME_PARADE`, and dodge sends `GAME_ACTION` with `GAME_DOWN`. Each action lasts at most one AI frame, then releases input. `status:"submitted"` or `status:"input_processed"` means the input was processed; only positive `hp_delta` or a matching `damage_history` record confirms damage. The plugin does not force hits or HP.
 
@@ -504,7 +504,7 @@ Single `combat_attack`, `combat_block` and `combat_dodge` commands accept an opt
 {"command":"combat_attack","target_vob_id":"<current_npc_vob_id>"}
 ```
 
-`combat_engage` starts a bounded local controller. It does not need a client request for every frame. The controller maintains focus on the target, tries to approach using forward input, may try to draw the player's existing weapon, makes a limited number of attack attempts, and tries to block when target diagnostics show an attack move. It does not select or create a weapon, pathfind, or automatically dodge. Local configuration `allow_combat_control:true` is required.
+`combat_engage` starts a bounded local controller. It does not need a client request for every frame. The controller maintains focus on the target, tries to approach using forward input, may submit a normal engine message to draw the player's existing weapon, makes a limited number of attack attempts, and tries to block when target diagnostics show an attack move. It does not select or create a weapon, pathfind, or automatically dodge. In the testbed, the controller confirmed one hit on a sheep (5 HP) and then ended with `no_progress`; a later YWOLF hit occurred after the controller had finished. This confirms a hit, but not a target defeated by the controller. Local configuration `allow_combat_control:true` is required.
 
 ```json
 {"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","max_duration_seconds":45,"max_attack_attempts":20,"required_hits":1,"minimum_player_health":1,"no_progress_seconds":12,"stop_condition":"first_hit"}
@@ -516,7 +516,7 @@ Single `combat_attack`, `combat_block` and `combat_dodge` commands accept an opt
 
 ### Equipment, trade, and interactive objects
 
-`inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. They send the normal `EV_EQUIPITEM`, `EV_UNEQUIPITEM`, or `EV_DROPVOB` message, respectively; `submitted` means the message was sent, and the result must be checked using `inventory_list`, `player_state`, or a VOb search. Equipping also checks `CanUse`, and unequipping requires the item to be in an engine-recognized equipment slot.
+`inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. `inventory_equip` and `item_drop` use the standard `oCMsgManipulate::EV_EQUIPITEM` and `oCMsgManipulate::EV_DROPVOB` messages; `inventory_unequip` calls `oCNpc::UnequipItem`. Check the change with `inventory_list`, `player_state`, or a VOb search. Equipping respects `CanUse`. Before unequipping a drawn weapon, use `weapon_sheath`; `inventory_unequip` does not remove an item from the hands.
 
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}

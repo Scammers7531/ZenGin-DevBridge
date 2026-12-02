@@ -111,15 +111,15 @@ Check actual distance and `input_released`; a completed request does not prove m
 - Forward walking and target arrival were confirmed. Lateral control remains experimental: in the tested configuration plugin input did not change X/Z, although ordinary keyboard input worked.
 - Starting a conversation depends on normal engine conditions and NPC availability. In v0.3.0, response selection, text reading, and dialogue history were confirmed; a bed sleep-time choice view is currently classified by the dialogue API as a view associated with `PC_HERO`.
 - Some scans have a bounded time budget and may return incomplete results. Trigger and mover inspection is passive; it neither exposes activation history nor runs mechanisms. NPC AI diagnostics use the available `npc_inspect` fields and do not expose full perception or navigation queues.
-- Candidate v0.4.0 does not implement buy/sell transactions or lockpicking. `trade_state`, `lock_state` and the new inventory operations report only engine fields that are available; submitting an action does not confirm its effect.
-- The combat controller is a bounded state machine, not an autonomous player. The final test did not confirm a hit, damage, or defeating an opponent; it ended without attack attempts because the player had no weapon. Blocking, dodging, and cancelling a running fight were not confirmed.
-- The route helper calls `player_walk_to` for successive graph waypoints. It has no physical pathfinding or obstacle avoidance. In the final test the approach to the start waypoint ended with `movement_stalled`, and a nearby goblin later killed the player. A graph route is not necessarily safe or traversable.
+- Candidate v0.4.0 does not implement buy/sell transactions or lockpicking. `trade_state` and `lock_state` are diagnostic only. In the testbed, equipping, drawing, sheathing, unequipping after sheathing, and dropping a dagger were confirmed; `inventory_unequip` does not remove a weapon while it is in the player's hand.
+- The combat controller is a bounded state machine, not an autonomous player. In one test it confirmed a single hit on a sheep (5 HP), then ended with `no_progress`; a YWOLF removed the remaining 5 HP after the controller had finished. A target defeated by the controller, blocking, dodging, or cancellation of an active fight were not confirmed. In a separate attempt against a goblin, the controller made no attack and the player died.
+- The route helper calls `player_walk_to` for successive graph waypoints. In one test both successive WayNet segments were reached (`target_reached`, `input_released:true`); a separate attempt in an area with a hostile goblin ended with `movement_stalled` and the player's death. The helper has no physical pathfinding or obstacle avoidance; a graph route does not guarantee safe or physical traversability.
 - Event recording is partial. The `oCNpc::OnDamage` hook confirms participant HP changes, but many world changes are sampled periodically or reported as API submissions; a missing event does not prove that nothing happened. Buffer overflow was not tested.
-- The watcher observes only the selected process and plugin marker. An API timeout does not prove the game is hung; the tool does not stop or restart processes. No benchmark was taken for the final DLL.
+- The watcher observes the selected process, its resources, window responsiveness, and the plugin marker; in a Gothic session it detected the selected PID exiting. It does not probe API communication or diagnose API timeouts as a hang. It does not stop or restart processes. No benchmark was taken for the final DLL.
 
 ## Local v0.4.0 candidate
 
-The candidate retains the 57 existing commands and protocol 1, adding 18 names: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` and `trigger_inspect`. The automated protocol test checks the names and routing of all 75 commands, but does not prove that every function works semantically in the engine.
+The candidate retains the 57 existing commands and protocol 1, adding 18 names: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` and `trigger_inspect`. The automated protocol test checks routing and compatibility for all 75 names, but does not prove that every function works semantically in the engine. A seven-step read-only sequence passed in running Gothic; a separate intentionally unmet condition correctly returned `FAIL`.
 
 New tools are `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` and `Watch-DevBridgeSession.ps1`. Sequences use bounded JSON files with assertions; state-changing commands require `-AllowMutations`. The route helper plans without moving by default; execution requires `-Execute -AllowControl` and local `allow_player_control:true`.
 
@@ -129,7 +129,7 @@ pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeRoute.ps1 -Start 'WP_S
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30
 ```
 
-See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for the candidate details, test scope and DLL SHA-256. The candidate has no public tag or package.
+See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for the candidate details, test scope and DLL SHA-256. The final local candidate DLL SHA-256 is `C3699B1BBA1DF56DEDC8412530061B87D587A3A05B2C119AA364563967A97C82`. The candidate has no public tag or package.
 
 ## Public v0.3.0 release
 
