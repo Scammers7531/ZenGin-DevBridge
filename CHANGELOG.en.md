@@ -2,6 +2,19 @@
 
 # Changelog
 
+## v0.4.0 — local candidate (unpublished)
+
+- Expanded the API from 57 to 75 commands while preserving protocol 1 and existing request formats. Added combat and damage-history diagnostics, combat actions, the bounded `combat_engage` controller, trade and interactive-object state reads, trigger inspection, and equipment/drop operations.
+- Added a local test-sequence runner with JSON validation, assertions, references to prior responses, time limits, and mutation gating unless `-AllowMutations` is supplied.
+- Added the client-side `Invoke-DevBridgeRoute.ps1` to traverse a graph route segment by segment with explicit `-Execute -AllowControl`, a waypoint cap, and movement measurements. It does not provide physical pathfinding or obstacle avoidance.
+- Added `Watch-DevBridgeSession.ps1` for passive observation of a selected process and plugin marker state; it does not stop or restart the game.
+- Extended the event buffer with the `oCNpc::OnDamage` hook, combat action attempts and outcomes, and sampled inventory and equipment changes. Capacity is configurable from 32 to 2048 entries (default 256); event capture remains partial.
+- Added the disabled-by-default `allow_combat_control`. Buying/selling, lockpicking, trigger activation, complete NPC perception queues, and autonomous obstacle avoidance remain out of scope.
+- Automated tests passed for the names and routing of all 75 commands, backward compatibility, client locking, runner validation, the watcher, and snapshot comparison. A seven-step diagnostic sequence passed in Gothic. This is not semantic execution of every command in the engine.
+- The final `combat_engage` test made no attack attempts: the player had no weapon and dealt no damage. A hit, block, dodge, opponent defeat, and cancellation of an active fight were not confirmed. The route-helper segment ended with `movement_stalled`; a nearby goblin later killed the player. No saves were modified.
+- Final local Windows x86 DLL: SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. No benchmark was taken for this build.
+- The candidate and package remain local; no public tag or release was created.
+
 ## v0.3.0 — 2026-12-01 (Pre-release)
 
 - Expanded the API from 31 to 57 commands while preserving protocol 1 and existing request compatibility. New areas include game state and menus, safe save operations, dialogue and its history, world and inventory interactions, and a runtime event buffer.

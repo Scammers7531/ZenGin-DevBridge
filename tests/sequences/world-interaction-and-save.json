@@ -1,0 +1,51 @@
+{
+  "sequence_version": 1,
+  "name": "World interaction and safe save",
+  "description": "Focuses and tries the closest interactive mob, then creates a save only when test slot 9 is empty.",
+  "max_duration_seconds": 120,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "find_nearby_mobs",
+      "command": "vob_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "class_contains": "oCMobInter",
+        "center_vob": "PC_HERO",
+        "radius": 800,
+        "sort_by": "distance",
+        "limit": 8,
+        "scan_limit": 20000
+      },
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "interact_with_nearest_mob",
+      "command": "vob_interact",
+      "timeout_seconds": 8,
+      "run_if": { "step": "find_nearby_mobs", "path": "results[0].vob_id", "exists": true },
+      "payload": { "vob_id": { "$ref": "find_nearby_mobs.results[0].vob_id" } },
+      "assertions": [
+        { "path": "status", "equals": "submitted" }
+      ]
+    },
+    {
+      "id": "inspect_test_slot",
+      "command": "save_inspect",
+      "timeout_seconds": 10,
+      "payload": { "slot": 9 },
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "create_owned_test_save",
+      "command": "save_create",
+      "timeout_seconds": 60,
+      "run_if": { "step": "inspect_test_slot", "path": "found", "equals": false },
+      "payload": { "slot": 9, "name": "DevBridge v0.4 test" }
+    }
+  ]
+}

@@ -1,6 +1,10 @@
 constexpr size_t kRuntimeEventCapacity = 256;
+constexpr size_t kMinimumRuntimeEventCapacity = 32;
+constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
+
+bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 
 struct LifecycleSample {
     bool initialized = false;
@@ -20,13 +24,19 @@ struct LifecycleSample {
     std::string dialogueSessionId;
     std::string dialogueNpc;
     std::string dialoguePlayer;
+    json inventoryState = nullptr;
 };
 
 std::deque<json> runtimeEvents;
 std::uint64_t nextRuntimeEventId = 1;
+std::deque<json> combatDamageHistory;
+std::uint64_t nextCombatDamageEventId = 1;
+json lastCombatActionResult = nullptr;
 LifecycleSample lastLifecycleSample;
 DWORD lastLifecycleSampleTick = 0;
 bool runtimeEventRecording = false;
+size_t runtimeEventCapacity = kRuntimeEventCapacity;
+std::uint64_t runtimeEventsDropped = 0;
 json lastSaveOperation = nullptr;
 std::unordered_map<std::string, json> saveOperationResults;
 std::deque<std::string> saveOperationOrder;
@@ -346,16 +356,582 @@ std::string dialogueViewTextSource(oCInformationManager* manager) {
     return {};
 }
 
+json playerInventorySnapshot(oCNpc* player) {
+    if (!player) return nullptr;
+    json items = json::object();
+    int itemNodes = 0;
+    bool truncated = false;
+    zCListSort<oCItem>* node = player->inventory2.GetContents();
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        oCItem* item = node->data;
+        if (!item) continue;
+        ++itemNodes;
+        const std::string key = std::to_string(item->instanz);
+        if (items.size() >= 512 && !items.contains(key)) {
+            truncated = true;
+            continue;
+        }
+        items[key] = items.value(key, 0) + std::max(0, item->amount);
+    }
+    const auto itemId = [](oCVob* vob) -> json {
+        return vob && classIsOrDerives(vob, oCItem::classDef) ?
+            json(vobHandle(static_cast<oCItem*>(vob))) : json(nullptr);
+    };
+    return {{"items", std::move(items)}, {"item_nodes", itemNodes}, {"truncated", truncated},
+        {"equipment", {{"melee", itemId(player->GetEquippedMeleeWeapon())},
+            {"ranged", itemId(player->GetEquippedRangedWeapon())}, {"armor", itemId(player->GetEquippedArmor())},
+            {"right_hand", itemId(player->GetRightHand())}, {"left_hand", itemId(player->GetLeftHand())}}}};
+}
+
+std::string runtimeEventCaptureMode(const std::string& type) {
+    if (type == "combat.damage_resolved") return "engine_hook";
+    if (type == "combat.action_input_processed") return "engine_frame_observation";
+    if ((type.size() >= 10 && type.rfind("_submitted") == type.size() - 10) ||
+        (type.size() >= 10 && type.rfind("_requested") == type.size() - 10) ||
+        type == "combat.controller_started") return "api_submission";
+    for (const char* suffix : {"_confirmed", "_unconfirmed", "_completed", "_failed"}) {
+        const size_t length = std::char_traits<char>::length(suffix);
+        if (type.size() >= length && type.rfind(suffix) == type.size() - length)
+            return "result_observation";
+    }
+    if (type == "runtime.initialized" || type.rfind("world.", 0) == 0 ||
+        type.rfind("player.", 0) == 0 || type.rfind("dialogue.", 0) == 0 ||
+        type.rfind("pause.", 0) == 0 || type.rfind("save_load.", 0) == 0 ||
+        type.rfind("menu.", 0) == 0)
+        return "periodic_state_observation";
+    return "plugin_observation";
+}
+
 void appendRuntimeEvent(const std::string& type, json details = json::object()) {
     if (!runtimeEventRecording) return;
     json event = {{"event_id", nextRuntimeEventId++}, {"time_unix_ms", unixTimeMs()}, {"type", type},
                   {"context", {{"world_ready", currentWorld() != nullptr},
-                                {"world_generation", vobHandleRegistry.worldGeneration}}}};
+                                {"world_generation", vobHandleRegistry.worldGeneration}}},
+                  {"capture_mode", runtimeEventCaptureMode(type)}};
     const std::string menuId = activeMenuName();
     if (!menuId.empty()) event["context"]["menu_id"] = menuId;
     if (details.is_object() && !details.empty()) event["details"] = std::move(details);
     runtimeEvents.push_back(std::move(event));
-    while (runtimeEvents.size() > kRuntimeEventCapacity) runtimeEvents.pop_front();
+    while (runtimeEvents.size() > runtimeEventCapacity) {
+        runtimeEvents.pop_front();
+        ++runtimeEventsDropped;
+    }
+}
+
+void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
+                             const oCNpc::oSDamageDescriptor& damage) {
+    if (!victim || healthBefore < 0) return;
+    const int healthAfter = victim->GetAttribute(NPC_ATR_HITPOINTS);
+    const int actualLoss = std::max(0, healthBefore - healthAfter);
+    const int maximumHealth = victim->GetAttribute(NPC_ATR_HITPOINTSMAX);
+    const std::uint64_t eventId = nextCombatDamageEventId++;
+    oCNpc* attackerNpc = damage.pNpcAttacker;
+    oCItem* weapon = damage.pItemWeapon;
+    json record = {
+        {"event_id", eventId}, {"time_unix_ms", unixTimeMs()}, {"source", "oCNpc::OnDamage"},
+        {"victim_vob_id", vobHandle(victim)}, {"victim_name", vobNameUtf8(victim)},
+        {"victim_is_player", victim == oCNpc::player}, {"attacker_vob_id", attackerNpc ? json(vobHandle(attackerNpc)) : json(nullptr)},
+        {"attacker_name", attackerNpc ? json(vobNameUtf8(attackerNpc)) : json(nullptr)},
+        {"attacker_attribution", attackerNpc ? "engine_reported_npc" : "unavailable"},
+        {"health_before", healthBefore}, {"health_after", healthAfter}, {"health_max", maximumHealth},
+        {"actual_hp_loss", actualLoss}, {"hp_loss_confirmed", actualLoss > 0},
+        {"engine_damage_total", std::isfinite(damage.fDamageTotal) ? json(damage.fDamageTotal) : json(nullptr)},
+        {"engine_damage_effective", std::isfinite(damage.fDamageEffective) ? json(damage.fDamageEffective) : json(nullptr)},
+        {"damage_mode", damage.enuModeDamage}, {"weapon_mode", damage.enuModeWeapon},
+        {"unconscious_after", victim->IsUnconscious() != 0}, {"dead_after", victim->IsDead() != 0}
+    };
+    if (weapon) {
+        const zSTRING weaponInstance = weapon->GetInstanceName();
+        record["weapon"] = json{{"name", vobNameUtf8(weapon)},
+            {"instance", transcode(weaponInstance.ToChar(), 1250, CP_UTF8)}};
+    } else {
+        record["weapon"] = nullptr;
+    }
+    combatDamageHistory.push_back(record);
+    while (combatDamageHistory.size() > 128) combatDamageHistory.pop_front();
+    appendRuntimeEvent("combat.damage_resolved", record);
+}
+
+void recordPendingCombatActionCompletion() {
+    if (!pendingCombatAction.active) return;
+    const PendingCombatAction action = pendingCombatAction;
+    int playerHealthAfter = -1;
+    int targetHealthAfter = -1;
+    int weaponModeAfter = -1;
+    if (currentWorld() == action.world && oCNpc::player == action.player) {
+        playerHealthAfter = action.player->GetAttribute(NPC_ATR_HITPOINTS);
+        weaponModeAfter = action.player->GetWeaponMode();
+        if (!action.targetVobId.empty()) {
+            zCVob* live = resolveVobHandle(action.targetVobId, action.world);
+            if (live && classIsOrDerives(live, oCNpc::classDef))
+                targetHealthAfter = static_cast<oCNpc*>(live)->GetAttribute(NPC_ATR_HITPOINTS);
+        }
+    }
+    lastCombatActionResult = {
+        {"id", action.id}, {"command", action.command}, {"status", "input_processed"},
+        {"target_vob_id", action.targetVobId.empty() ? json(nullptr) : json(action.targetVobId)},
+        {"input", action.inputKey}, {"secondary_input", action.secondaryInputKey ? json(action.secondaryInputKey) : json(nullptr)},
+        {"control_ai_frames", action.controlAiFrames}, {"player_health_before", action.playerHealthBefore},
+        {"player_health_after", playerHealthAfter}, {"target_health_before", action.targetHealthBefore},
+        {"target_health_after", targetHealthAfter}, {"weapon_mode_before", action.weaponModeBefore},
+        {"weapon_mode_after", weaponModeAfter}, {"damage_event_id_before", action.damageEventIdBefore},
+        {"input_released", true}, {"effect_confirmed", false}
+    };
+    if (action.target && targetHealthAfter >= 0 && action.targetHealthBefore >= 0)
+        lastCombatActionResult["hp_delta"] = action.targetHealthBefore - targetHealthAfter;
+    appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
+    pendingCombatAction = PendingCombatAction{};
+}
+
+json damageHistoryResponse(const json& request) {
+    const int after = boundedRequestInt(request, "after_event_id", 0, 0, std::numeric_limits<int>::max());
+    const int limit = boundedRequestInt(request, "limit", 64, 1, 128);
+    json rows = json::array();
+    const std::uint64_t oldest = combatDamageHistory.empty() ? nextCombatDamageEventId :
+        combatDamageHistory.front().value("event_id", std::uint64_t{0});
+    for (const json& event : combatDamageHistory) {
+        if (event.value("event_id", std::uint64_t{0}) <= static_cast<std::uint64_t>(after)) continue;
+        rows.push_back(event);
+        if (static_cast<int>(rows.size()) >= limit) break;
+    }
+    return {{"ok", true}, {"available", true}, {"source", "oCNpc::OnDamage"},
+            {"events", std::move(rows)}, {"oldest_event_id", oldest},
+            {"latest_event_id", nextCombatDamageEventId - 1},
+            {"overflow", after > 0 && static_cast<std::uint64_t>(after) + 1 < oldest}};
+}
+
+bool combatControlsBlocked(oCNpc* player) {
+    oCInformationManager* manager = activeInformationManager();
+    return !gameMan || !gameMan->IsGameRunning() || !currentWorld() || !player ||
+        player->IsDead() || player->IsUnconscious() || (ogame && (ogame->inLoadSaveGame || ogame->inLevelChange ||
+        ogame->IsOnPause() || ogame->pause_screen || ogame->array_view_visible[oCGame::GAME_VIEW_CINEMA])) ||
+        (player && player->IsInGlobalCutscene()) || activeMenu() || conversationViewVisible() ||
+        dialogueIsActive(manager);
+}
+
+json combatNpcSummary(oCNpc* npc) {
+    if (!npc) return nullptr;
+    const zSTRING instance = npc->GetInstanceName();
+    const zSTRING bodyState = npc->GetBodyStateName();
+    oCItem* weapon = npc->GetWeapon();
+    oCAniCtrl_Human* animationController = npc->GetAnictrl();
+    json weaponInfo = nullptr;
+    json weaponDrawnEstimate = nullptr;
+    if (animationController) {
+        if (animationController->wmode == WMODE_NONE) weaponDrawnEstimate = false;
+        else if (animationController->wmode == WMODE_STAND) weaponDrawnEstimate = true;
+    }
+    if (weapon) {
+        const zSTRING weaponInstance = weapon->GetInstanceName();
+        weaponInfo = json{{"name", vobNameUtf8(weapon)},
+            {"instance", transcode(weaponInstance.ToChar(), 1250, CP_UTF8)},
+            {"amount", weapon->amount}};
+    }
+    return json{
+        {"vob_id", vobHandle(npc)}, {"name", vobNameUtf8(npc)},
+        {"instance", transcode(instance.ToChar(), 1250, CP_UTF8)}, {"position", vec(vobPosition(npc))},
+        {"health", json{{"current", npc->GetAttribute(NPC_ATR_HITPOINTS)},
+                         {"maximum", npc->GetAttribute(NPC_ATR_HITPOINTSMAX)}}},
+        {"dead", npc->IsDead() != 0}, {"unconscious", npc->IsUnconscious() != 0},
+        {"weapon_mode_raw", npc->GetWeaponMode()}, {"equipped_weapon", weaponInfo},
+        {"animation_weapon_mode_raw", animationController ? json(animationController->wmode) : json(nullptr)},
+        {"weapon_drawn_estimate", weaponDrawnEstimate},
+        {"fight_move_id", npc->GetCurrentFightMove()}, {"defending", npc->isDefending != 0},
+        {"body_state", transcode(bodyState.ToChar(), 1250, CP_UTF8)},
+        {"movement_locked", npc->IsMovLock() != 0},
+        {"current_enemy", npc->enemy ? json(vobHandle(npc->enemy)) : json(nullptr)},
+        {"focus_vob", npc->focus_vob ? json(vobHandle(npc->focus_vob)) : json(nullptr)}
+    };
+}
+
+json combatStateResponse(const json& request, zCWorld* world) {
+    oCNpc* player = oCNpc::player;
+    if (!world || !player) return {{"ok", true}, {"available", false}, {"reason", "active player or world unavailable"}};
+    oCNpc* target = nullptr;
+    std::string targetId;
+    if (request.contains("target_vob_id")) {
+        if (!request["target_vob_id"].is_string()) fail("invalid_request", "target_vob_id must be a string");
+        targetId = request["target_vob_id"].get<std::string>();
+        zCVob* vob = resolveVobHandle(targetId, world);
+        if (!vob || !classIsOrDerives(vob, oCNpc::classDef)) fail("combat_target_unavailable", "target_vob_id does not identify a live NPC in the active world");
+        target = static_cast<oCNpc*>(vob);
+    } else {
+        zCVob* candidate = player->enemy ? static_cast<zCVob*>(player->enemy) : player->GetFocusVob();
+        if (candidate) {
+            const std::string candidateId = vobHandle(candidate);
+            zCVob* live = resolveVobHandle(candidateId, world);
+            if (live && classIsOrDerives(live, oCNpc::classDef) && live != player) {
+                target = static_cast<oCNpc*>(live);
+                targetId = candidateId;
+            }
+        }
+    }
+    const bool blocked = combatControlsBlocked(player);
+    float distance = std::numeric_limits<float>::quiet_NaN();
+    int range = -1;
+    bool canAttackEstimate = false;
+    if (target) {
+        distance = player->GetDistanceToVob(*target);
+        range = std::max(0, player->GetFightRange());
+        canAttackEstimate = std::isfinite(distance) && distance <= static_cast<float>(std::max(range, 100) + 50) &&
+            !target->IsDead() && !target->IsUnconscious() && !blocked;
+    }
+    json result = {{"ok", true}, {"available", true}, {"world_ready", true},
+        {"blocked", blocked}, {"player", combatNpcSummary(player)},
+        {"target", target ? combatNpcSummary(target) : json(nullptr)},
+        {"target_vob_id", target ? json(targetId) : json(nullptr)},
+        {"target_distance", std::isfinite(distance) ? json(distance) : json(nullptr)},
+        {"player_fight_range_raw", range}, {"can_attack_estimate", canAttackEstimate},
+        {"attack_estimate_basis", "target_life_and_GetFightRange_distance_only"},
+        {"damage_source", "oCNpc::OnDamage engine hook"},
+        {"active_controller", pendingCombatController.active},
+        {"last_action", pendingCombatAction.active ? json{{"status", "waiting_for_player_ai"},
+            {"command", pendingCombatAction.command}, {"control_ai_frames", pendingCombatAction.controlAiFrames}} : lastCombatActionResult}};
+    if (pendingCombatController.active) result["controller"] = {
+        {"combat_id", pendingCombatController.combatId}, {"status", "running"},
+        {"target_vob_id", pendingCombatController.targetVobId},
+        {"attack_attempts", pendingCombatController.attackAttempts},
+        {"confirmed_player_hits", pendingCombatController.targetHits},
+        {"control_ai_frames", pendingCombatController.controlAiFrames},
+        {"action_state", pendingCombatController.actionState}};
+    return result;
+}
+
+json combatControllerSnapshot() {
+    if (!pendingCombatController.active) return lastCombatResult;
+    const std::uint64_t now = unixTimeMs();
+    const int playerHealth = pendingCombatController.player && currentWorld() == pendingCombatController.world ?
+        pendingCombatController.player->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    const int targetHealth = pendingCombatController.target && currentWorld() == pendingCombatController.world ?
+        pendingCombatController.target->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    return {{"ok", true}, {"combat_id", pendingCombatController.combatId}, {"status", "running"},
+        {"target_vob_id", pendingCombatController.targetVobId}, {"stop_condition", pendingCombatController.stopCondition},
+        {"elapsed_ms", now - pendingCombatController.startedAtMs},
+        {"remaining_ms", pendingCombatController.deadlineMs > now ? pendingCombatController.deadlineMs - now : 0},
+        {"player_health", playerHealth}, {"target_health", targetHealth},
+        {"target_hits", pendingCombatController.targetHits}, {"attack_attempts", pendingCombatController.attackAttempts},
+        {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
+        {"control_ai_frames", pendingCombatController.controlAiFrames},
+        {"action_state", pendingCombatController.actionState}, {"input_released", pendingCombatController.inputFramesRemaining == 0}};
+}
+
+void finishCombatController(bool success, const std::string& reason) {
+    if (!pendingCombatController.active) return;
+    const PendingCombatController finished = pendingCombatController;
+    pendingCombatController.inputFramesRemaining = 0;
+    const bool sameWorld = currentWorld() == finished.world;
+    oCNpc* player = sameWorld ? oCNpc::player : nullptr;
+    zCVob* targetVob = sameWorld ? resolveVobHandle(finished.targetVobId, finished.world) : nullptr;
+    oCNpc* target = targetVob && classIsOrDerives(targetVob, oCNpc::classDef) ? static_cast<oCNpc*>(targetVob) : nullptr;
+    const int playerHealth = player ? player->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastPlayerHealth;
+    const int targetHealth = target ? target->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastTargetHealth;
+    if (player && player->GetFocusVob() == finished.target) {
+        zCVob* previousFocus = finished.previousFocusWasNull ? nullptr :
+            resolveVobHandle(finished.previousFocusVobId, finished.world);
+        player->SetFocusVob(previousFocus);
+    }
+    const std::string status = success ? "completed" : reason == "cancelled" ? "cancelled" :
+        reason == "timed_out" ? "timed_out" : "failed";
+    lastCombatResult = {{"ok", success}, {"combat_id", finished.combatId}, {"status", status},
+        {"reason", reason}, {"target_vob_id", finished.targetVobId},
+        {"player_health_start", finished.initialPlayerHealth}, {"player_health_end", playerHealth},
+        {"target_health_start", finished.initialTargetHealth}, {"target_health_end", targetHealth},
+        {"target_hp_loss", finished.initialTargetHealth >= 0 && targetHealth >= 0 ?
+            json(std::max(0, finished.initialTargetHealth - targetHealth)) : json(nullptr)},
+        {"confirmed_player_hits", finished.targetHits}, {"attack_attempts", finished.attackAttempts},
+        {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
+        {"input_released", true}, {"world_matched", sameWorld},
+        {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
+    appendRuntimeEvent("combat.controller_finished", lastCombatResult);
+    pendingCombatController = PendingCombatController{};
+}
+
+json combatEngageResponse(const json& request, zCWorld* world) {
+    loadBridgeSettings();
+    const BridgeSettings& settings = bridgeSettings();
+    if (!settings.configValid || !settings.allowCombatControl)
+        fail("capability_disabled", "combat control is disabled in local configuration");
+    if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
+        pendingNpcInteraction.active || pendingVobInteraction.active || pendingMonitor.active || pendingScan.active)
+        fail("operation_busy", "another controller, movement, interaction, or scan is active");
+    oCNpc* player = oCNpc::player;
+    if (!world || !player || !gameMan || !gameMan->IsGameRunning()) fail("game_state_blocked", "combat requires a live game world and player");
+    if (combatControlsBlocked(player)) fail("game_state_blocked", "combat is blocked by a menu, dialogue, scene, pause, transition, or player state");
+    if (!request.contains("target_vob_id") || !request["target_vob_id"].is_string())
+        fail("invalid_request", "combat_engage requires target_vob_id from current NPC diagnostics");
+    const std::string targetId = request["target_vob_id"].get<std::string>();
+    zCVob* targetVob = resolveVobHandle(targetId, world);
+    if (!targetVob || !classIsOrDerives(targetVob, oCNpc::classDef) || targetVob == player)
+        fail("combat_target_unavailable", "target_vob_id does not identify another live NPC in the active world");
+    oCNpc* target = static_cast<oCNpc*>(targetVob);
+    if (target->IsDead() || target->IsUnconscious()) fail("combat_target_unavailable", "target NPC is already dead or unconscious");
+
+    const int duration = boundedRequestInt(request, "max_duration_seconds", 45, 5, 120);
+    const int attackLimit = boundedRequestInt(request, "max_attack_attempts", 20, 1, 100);
+    const int hitCount = boundedRequestInt(request, "required_hits", 1, 1, 50);
+    const int healthFloor = boundedRequestInt(request, "minimum_player_health", 1, 1, 100000);
+    const int noProgress = boundedRequestInt(request, "no_progress_seconds", 12, 3, 30);
+    std::string stopCondition = request.value("stop_condition", std::string("target_neutralized"));
+    if (stopCondition != "first_hit" && stopCondition != "hit_count" &&
+        stopCondition != "target_neutralized" && stopCondition != "target_defeated")
+        fail("invalid_request", "stop_condition must be first_hit, hit_count, target_neutralized, or target_defeated");
+    if (stopCondition == "target_defeated") stopCondition = "target_neutralized";
+
+    PendingCombatController controller;
+    controller.active = true;
+    controller.combatId = "combat-" + requestState.id;
+    controller.requestId = requestState.id;
+    controller.targetVobId = targetId;
+    zCVob* previousFocus = player->GetFocusVob();
+    controller.previousFocusWasNull = previousFocus == nullptr;
+    controller.previousFocusVobId = previousFocus ? vobHandle(previousFocus) : std::string{};
+    controller.stopCondition = stopCondition;
+    controller.world = world;
+    controller.player = player;
+    controller.target = target;
+    controller.startedAtMs = unixTimeMs();
+    controller.deadlineMs = controller.startedAtMs + static_cast<std::uint64_t>(duration) * 1000ULL;
+    controller.nextActionAtMs = controller.startedAtMs;
+    controller.lastProgressAtMs = controller.startedAtMs;
+    controller.initialPlayerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+    controller.lastPlayerHealth = controller.initialPlayerHealth;
+    controller.initialTargetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+    controller.lastTargetHealth = controller.initialTargetHealth;
+    controller.maxAttackAttempts = attackLimit;
+    controller.requiredHits = hitCount;
+    controller.minimumPlayerHealth = healthFloor;
+    controller.noProgressLimitMs = noProgress * 1000;
+    controller.lastDistance = player->GetDistanceToVob(*target);
+    controller.lastPlayerPosition = vobPosition(player);
+    controller.lastTargetPosition = vobPosition(target);
+    controller.lastDamageEventId = nextCombatDamageEventId - 1;
+    player->SetFocusVob(target);
+    pendingCombatController = controller;
+    lastCombatResult = nullptr;
+    appendRuntimeEvent("combat.controller_started", {{"combat_id", controller.combatId},
+        {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
+        {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
+        {"stop_condition", stopCondition}});
+    return {{"ok", true}, {"combat_id", controller.combatId}, {"status", "running"},
+        {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
+        {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
+        {"stop_condition", stopCondition}, {"control_ai_frames", 0}, {"result_confirmed", false}};
+}
+
+json combatStatusResponse(const json& request) {
+    if (request.contains("combat_id")) {
+        if (!request["combat_id"].is_string()) fail("invalid_request", "combat_id must be a string");
+        const std::string id = request["combat_id"].get<std::string>();
+        if (pendingCombatController.active && pendingCombatController.combatId == id)
+            return combatControllerSnapshot();
+        if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id)
+            return lastCombatResult;
+        fail("combat_not_found", "combat_id does not identify the active or most recent combat");
+    }
+    if (pendingCombatController.active) return combatControllerSnapshot();
+    if (lastCombatResult.is_object()) return lastCombatResult;
+    return {{"ok", true}, {"status", "idle"}, {"active", false}};
+}
+
+json combatCancelResponse(const json& request) {
+    if (!pendingCombatController.active) return {{"ok", true}, {"status", "idle"}, {"cancelled", false}, {"input_released", true}};
+    if (request.contains("combat_id") && (!request["combat_id"].is_string() ||
+        request["combat_id"].get<std::string>() != pendingCombatController.combatId))
+        fail("combat_not_found", "combat_id does not match the active combat");
+    const std::string id = pendingCombatController.combatId;
+    finishCombatController(false, "cancelled");
+    return {{"ok", true}, {"combat_id", id}, {"status", "cancelled"},
+        {"cancelled", true}, {"input_released", true}, {"result", lastCombatResult}};
+}
+
+json combatActionResponse(const json& request, const std::string& command, zCWorld* world) {
+    loadBridgeSettings();
+    const BridgeSettings& settings = bridgeSettings();
+    if (!settings.configValid || !settings.allowCombatControl)
+        fail("capability_disabled", "combat controls are disabled in local configuration");
+    if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
+        pendingNpcInteraction.active || pendingVobInteraction.active || pendingMonitor.active)
+        fail("operation_busy", "another player action or controller is active");
+    oCNpc* player = oCNpc::player;
+    if (!world || !player || !gameMan || !gameMan->IsGameRunning() || combatControlsBlocked(player))
+        fail("game_state_blocked", "combat action requires an interactive player in an unblocked game world");
+    if (!zinput || !player->human_ai) fail("input_unavailable", "player AI or game input is unavailable");
+    oCNpc* target = nullptr;
+    std::string targetId;
+    if (command == "combat_attack" || command == "combat_block" || command == "combat_dodge") {
+        if (request.contains("target_vob_id")) {
+            if (!request["target_vob_id"].is_string()) fail("invalid_request", "target_vob_id must be a string");
+            targetId = request["target_vob_id"].get<std::string>();
+            zCVob* targetVob = resolveVobHandle(targetId, world);
+            if (!targetVob || !classIsOrDerives(targetVob, oCNpc::classDef) || targetVob == player)
+                fail("combat_target_unavailable", "target_vob_id does not identify a live NPC in the active world");
+            target = static_cast<oCNpc*>(targetVob);
+        } else if (player->enemy) {
+            target = player->enemy;
+            targetId = vobHandle(target);
+            if (resolveVobHandle(targetId, world) != target) target = nullptr;
+        }
+        if (!target) fail("combat_target_unavailable", "this action requires an NPC target from current diagnostics or the player's enemy focus");
+        if (target->IsDead() || target->IsUnconscious()) fail("combat_target_unavailable", "target NPC is already dead or unconscious");
+        if (target != player->enemy && target != player->GetFocusVob())
+            fail("combat_target_not_focused", "single combat actions require the target to be the active enemy or current focus; use combat_engage to maintain a selected target");
+    }
+    unsigned short key = 0;
+    unsigned short secondaryKey = 0;
+    if (command == "weapon_draw" || command == "weapon_sheath") {
+        if (!player->GetWeapon()) fail("weapon_unavailable", "player has no equipped weapon for this action");
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        if (!animationController) fail("input_unavailable", "player animation controller is unavailable");
+        if (command == "weapon_draw" && (animationController->wmode != WMODE_NONE || !player->CanDrawWeapon()))
+            fail("weapon_action_unavailable", "engine does not report that the equipped weapon can be drawn now");
+        if (command == "weapon_sheath" && animationController->wmode != WMODE_STAND)
+            fail("weapon_action_unavailable", "player weapon animation mode is not the normal drawn-weapon stance");
+        key = GAME_WEAPON;
+    } else if (command == "combat_attack") {
+        key = GAME_ACTION; secondaryKey = GAME_UP;
+    } else if (command == "combat_block") {
+        key = GAME_PARADE;
+    } else if (command == "combat_dodge") {
+        key = GAME_ACTION; secondaryKey = GAME_DOWN;
+    } else {
+        fail("unknown_command", "unknown combat action");
+    }
+    PendingCombatAction action;
+    action.active = true;
+    action.id = requestState.id;
+    action.command = command;
+    action.targetVobId = targetId;
+    action.world = world;
+    action.player = player;
+    action.target = target;
+    action.inputKey = key;
+    action.secondaryInputKey = secondaryKey;
+    action.inputFramesRemaining = 1;
+    action.submittedAtMs = unixTimeMs();
+    action.deadlineMs = action.submittedAtMs + 3000;
+    action.damageEventIdBefore = nextCombatDamageEventId - 1;
+    action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+    action.targetHealthBefore = target ? target->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    action.weaponModeBefore = player->GetWeaponMode();
+    pendingCombatAction = action;
+    lastCombatActionResult = {{"id", action.id}, {"command", command}, {"status", "submitted"},
+        {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
+        {"input", key}, {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
+        {"control_ai_frames", 0}, {"result_confirmed", false}};
+    appendRuntimeEvent("combat.action_submitted", lastCombatActionResult);
+    return {{"ok", true}, {"action_id", action.id}, {"command", command}, {"status", "submitted"},
+        {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
+        {"weapon_mode_before", action.weaponModeBefore}, {"input", key},
+        {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
+        {"control_ai_frames", 0}, {"result_confirmed", false}};
+}
+
+void processPendingCombatAction() {
+    if (!pendingCombatAction.active || pendingCombatAction.inputFramesRemaining == 0) return;
+    if (unixTimeMs() < pendingCombatAction.deadlineMs) return;
+    lastCombatActionResult = {{"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
+        {"status", "input_not_processed"}, {"reason", "player_ai_did_not_process_input"},
+        {"control_ai_frames", pendingCombatAction.controlAiFrames}, {"input_released", true},
+        {"effect_confirmed", false}};
+    appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
+    pendingCombatAction = PendingCombatAction{};
+}
+
+void processPendingCombatController() {
+    if (!pendingCombatController.active) return;
+    PendingCombatController& combat = pendingCombatController;
+    const std::uint64_t now = unixTimeMs();
+    if (currentWorld() != combat.world) { finishCombatController(false, "world_changed"); return; }
+    oCNpc* player = oCNpc::player;
+    if (!player || player != combat.player) { finishCombatController(false, "player_changed"); return; }
+    if (player->IsDead()) { finishCombatController(false, "player_dead"); return; }
+    if (player->IsUnconscious()) { finishCombatController(false, "player_unconscious"); return; }
+    if (ogame && (ogame->IsOnPause() || ogame->pause_screen || ogame->inLoadSaveGame || ogame->inLevelChange ||
+        ogame->array_view_visible[oCGame::GAME_VIEW_CINEMA])) { finishCombatController(false, "game_state_blocked"); return; }
+    if (activeMenu() || conversationViewVisible() || dialogueIsActive(activeInformationManager()) || player->IsInGlobalCutscene()) {
+        finishCombatController(false, "game_state_blocked"); return;
+    }
+    zCVob* targetVob = resolveVobHandle(combat.targetVobId, combat.world);
+    if (!targetVob || !classIsOrDerives(targetVob, oCNpc::classDef) || targetVob == player) {
+        finishCombatController(false, "target_lost"); return;
+    }
+    oCNpc* target = static_cast<oCNpc*>(targetVob);
+    combat.target = target;
+    const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+    const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+    const std::string playerId = vobHandle(player);
+    for (const json& damage : combatDamageHistory) {
+        const std::uint64_t eventId = damage.value("event_id", std::uint64_t{0});
+        if (eventId <= combat.lastDamageEventId) continue;
+        if (damage.value("victim_vob_id", std::string{}) == combat.targetVobId &&
+            damage.contains("attacker_vob_id") && damage["attacker_vob_id"].is_string() &&
+            damage["attacker_vob_id"].get<std::string>() == playerId &&
+            damage.value("actual_hp_loss", 0) > 0) {
+            ++combat.targetHits;
+            combat.lastProgressAtMs = now;
+        }
+    }
+    combat.lastDamageEventId = nextCombatDamageEventId - 1;
+    const float distance = player->GetDistanceToVob(*target);
+    if (std::isfinite(distance) && combat.lastDistance - distance >= 20.0f) {
+        combat.lastDistance = distance;
+        combat.lastProgressAtMs = now;
+    }
+    if (targetHealth < combat.lastTargetHealth) combat.lastProgressAtMs = now;
+    combat.lastPlayerHealth = playerHealth;
+    combat.lastTargetHealth = targetHealth;
+    if (target->IsDead()) { finishCombatController(true, "target_dead"); return; }
+    if (combat.stopCondition == "target_neutralized" && target->IsUnconscious()) {
+        finishCombatController(true, "target_unconscious"); return;
+    }
+    if ((combat.stopCondition == "first_hit" && combat.targetHits >= 1) ||
+        (combat.stopCondition == "hit_count" && combat.targetHits >= combat.requiredHits)) {
+        finishCombatController(true, combat.stopCondition == "first_hit" ? "first_hit" : "hit_count_reached"); return;
+    }
+    if (playerHealth <= combat.minimumPlayerHealth) { finishCombatController(false, "minimum_player_health_reached"); return; }
+    if (now >= combat.deadlineMs) { finishCombatController(false, "timed_out"); return; }
+    if (combat.attackAttempts >= combat.maxAttackAttempts) { finishCombatController(false, "max_attack_attempts"); return; }
+    if (now - combat.lastProgressAtMs >= static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
+        finishCombatController(false, "no_progress"); return;
+    }
+    if (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs) return;
+    if (player->GetFocusVob() != target) player->SetFocusVob(target);
+    if (!combat.weaponDrawAttempted) {
+        combat.weaponDrawAttempted = true;
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        if (player->GetWeapon() && animationController && animationController->wmode == WMODE_NONE && player->CanDrawWeapon()) {
+            combat.inputKey = GAME_WEAPON;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 1;
+            combat.actionState = "weapon_draw_attempt";
+            combat.nextActionAtMs = now + 800;
+            return;
+        }
+    }
+    const int fightRange = std::max(100, player->GetFightRange());
+    if (!std::isfinite(distance)) { finishCombatController(false, "target_distance_unavailable"); return; }
+    if (distance > static_cast<float>(fightRange + 50)) {
+        combat.inputKey = GAME_UP;
+        combat.secondaryInputKey = 0;
+        combat.inputFramesRemaining = 8;
+        combat.actionState = "approaching";
+        combat.nextActionAtMs = now + 150;
+        return;
+    }
+    if (target->GetCurrentFightMove() == oCNpc::NPC_FIGHTMOVE_ATTACK) {
+        combat.inputKey = GAME_PARADE;
+        combat.secondaryInputKey = 0;
+        combat.inputFramesRemaining = 4;
+        combat.actionState = "block_attempt";
+        combat.nextActionAtMs = now + 350;
+        return;
+    }
+    combat.inputKey = GAME_ACTION;
+    combat.secondaryInputKey = GAME_UP;
+    combat.inputFramesRemaining = 1;
+    combat.actionState = "attack_attempt";
+    ++combat.attackAttempts;
+    combat.nextActionAtMs = now + 750;
 }
 
 LifecycleSample captureLifecycleSample() {
@@ -366,6 +942,8 @@ LifecycleSample captureLifecycleSample() {
     sample.playerDead = sample.player && sample.player->IsDead();
     if (runtimeEventRecording && sample.player)
         sample.playerHealth = sample.player->GetAttribute(NPC_ATR_HITPOINTS);
+    if (runtimeEventRecording && sample.player)
+        sample.inventoryState = playerInventorySnapshot(sample.player);
     sample.menu = activeMenuName();
     sample.paused = ogame && (ogame->IsOnPause() || ogame->pause_screen != nullptr);
     sample.loading = ogame && ogame->inLoadSaveGame != 0;
@@ -435,6 +1013,19 @@ void sampleLifecycleEvents() {
             appendRuntimeEvent("player.healed", {{"health_before", lastLifecycleSample.playerHealth},
                 {"health_after", current.playerHealth},
                 {"health_restored", current.playerHealth - lastLifecycleSample.playerHealth}});
+    }
+    if (current.world == lastLifecycleSample.world && current.player == lastLifecycleSample.player &&
+        current.inventoryState.is_object() && lastLifecycleSample.inventoryState.is_object()) {
+        const json& before = lastLifecycleSample.inventoryState;
+        const json& after = current.inventoryState;
+        if (before.value("items", json::object()) != after.value("items", json::object()))
+            appendRuntimeEvent("player.inventory_changed", {{"source", "sampled_state_comparison"},
+                {"items_before", before["items"]}, {"items_after", after["items"]},
+                {"truncated_before", before.value("truncated", false)},
+                {"truncated_after", after.value("truncated", false)}});
+        if (before.value("equipment", json::object()) != after.value("equipment", json::object()))
+            appendRuntimeEvent("player.equipment_changed", {{"source", "sampled_state_comparison"},
+                {"equipment_before", before["equipment"]}, {"equipment_after", after["equipment"]}});
     }
     if (current.menu != lastLifecycleSample.menu) {
         appendRuntimeEvent(current.menu.empty() ? "menu.closed" : "menu.changed",
@@ -1499,6 +2090,99 @@ json inventoryUseResponse(const json& request) {
             {"amount_before", amountBefore}, {"result_requires_observation", true}};
 }
 
+json inventoryActionResponse(const json& request, const std::string& command) {
+    requireWorldInteractions();
+    oCNpc* player = nullptr;
+    zCWorld* world = nullptr;
+    requireInteractivePlayer(player, world);
+    if (!request.contains("instance_id") || !request["instance_id"].is_number_integer())
+        fail("invalid_request", command + " requires integer instance_id");
+    const int instanceId = request["instance_id"].get<int>();
+    std::string expectedName = request.value("name_id", std::string{});
+    if (expectedName.size() > 128 || expectedName.find('\0') != std::string::npos)
+        fail("invalid_request", "name_id exceeds the supported length");
+    zCListSort<oCItem>* node = player->inventory2.GetContents();
+    oCItem* item = nullptr;
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        if (node->data && node->data->instanz == instanceId &&
+            (expectedName.empty() || transcode(node->data->nameID.ToChar(), 1250, CP_UTF8) == expectedName)) {
+            item = node->data;
+            break;
+        }
+    }
+    if (!item) fail("inventory_item_not_found", "requested item is not currently present in player inventory");
+    if (!gameMan || !gameMan->IsGameRunning() || !player->human_ai || player->IsDead() || player->IsUnconscious())
+        fail("game_state_blocked", "inventory action requires an interactive player");
+    zCEventManager* eventManager = player->GetEM();
+    if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+
+    const int amountBefore = item->amount;
+    const std::string instance = transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8);
+    const std::string name = transcode(item->nameID.ToChar(), 1250, CP_UTF8);
+    if (command == "inventory_equip") {
+        if (!player->CanUse(item))
+            return {{"ok", false}, {"status", "rejected"}, {"reason", "engine_can_use_rejected"},
+                {"engine_accepted", false}, {"result_confirmed", true}, {"instance_id", instanceId},
+                {"name_id", name}, {"amount_before", amountBefore}};
+        auto* message = zNEW(oCMsgUseItem(oCMsgUseItem::EV_EQUIPITEM, static_cast<zCVob*>(item)));
+        eventManager->OnMessage(message, player);
+        appendRuntimeEvent("player.equipment_change_submitted", {{"action", "equip"},
+            {"instance_id", instanceId}, {"name_id", name}, {"amount_before", amountBefore},
+            {"source", "oCMsgUseItem"}, {"result_confirmed", false}});
+    } else if (command == "inventory_unequip") {
+        const bool equipped = player->GetEquippedMeleeWeapon() == item ||
+            player->GetEquippedRangedWeapon() == item || player->GetEquippedArmor() == item ||
+            player->GetRightHand() == item || player->GetLeftHand() == item;
+        if (!equipped) fail("inventory_item_not_equipped", "the requested item is not present in the engine's known equipment slots");
+        auto* message = zNEW(oCMsgUseItem(oCMsgUseItem::EV_UNEQUIPITEM, static_cast<zCVob*>(item)));
+        eventManager->OnMessage(message, player);
+        appendRuntimeEvent("player.equipment_change_submitted", {{"action", "unequip"},
+            {"instance_id", instanceId}, {"name_id", name}, {"amount_before", amountBefore},
+            {"source", "oCMsgUseItem"}, {"result_confirmed", false}});
+    } else if (command == "item_drop") {
+        auto* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_DROPVOB, static_cast<zCVob*>(item)));
+        eventManager->OnMessage(message, player);
+        appendRuntimeEvent("player.item_drop_submitted", {{"instance_id", instanceId},
+            {"name_id", name}, {"amount_before", amountBefore},
+            {"source", "oCMsgManipulate"}, {"result_confirmed", false}});
+    } else {
+        fail("unknown_command", "unknown inventory action");
+    }
+    return {{"ok", true}, {"status", "submitted"}, {"engine_accepted", true},
+        {"result_confirmed", false}, {"instance_id", instanceId}, {"instance", instance},
+        {"name_id", name}, {"amount_before", amountBefore}, {"result_requires_observation", true},
+        {"world_matched", currentWorld() == world}};
+}
+
+json tradeStateResponse() {
+    oCInformationManager* manager = activeInformationManager();
+    if (!manager) return {{"ok", true}, {"available", false}, {"active", false},
+        {"reason", "information manager is unavailable"}};
+    const bool active = manager->Mode == oCInformationManager::INFO_MGR_MODE_TRADE && manager->DlgTrade;
+    json result = {{"ok", true}, {"available", true}, {"active", active},
+        {"mode_id", static_cast<int>(manager->Mode)}, {"mode", active ? "trade" : "other"},
+        {"trade_view_available", manager->DlgTrade != nullptr}};
+    if (active && manager->DlgTrade) {
+        oCViewDialogTrade* dialog = manager->DlgTrade;
+        result["section_id"] = static_cast<int>(dialog->SectionTrade);
+        result["transfer_count"] = static_cast<int>(dialog->TransferCount);
+        result["left_npc"] = vobReference(dialog->NpcLeft);
+        result["right_npc"] = vobReference(dialog->NpcRight);
+        result["player_is_left"] = dialog->NpcLeft == oCNpc::player;
+        result["player_is_right"] = dialog->NpcRight == oCNpc::player;
+    } else {
+        result["section_id"] = nullptr;
+        result["transfer_count"] = nullptr;
+        result["left_npc"] = nullptr;
+        result["right_npc"] = nullptr;
+        result["player_is_left"] = false;
+        result["player_is_right"] = false;
+    }
+    result["item_rows_available"] = false;
+    result["transaction_controls_available"] = false;
+    return result;
+}
+
 json journalReadResponse(const json& request) {
     if (!currentWorld() || !gameMan || !gameMan->IsGameRunning())
         return {{"ok", true}, {"available", false}, {"topics", json::array()},
@@ -1570,6 +2254,7 @@ json eventsReadResponse(const json& request, bool dialogueOnly = false) {
     }
     return {{"ok", true}, {"recording", runtimeEventRecording}, {"after_id", after},
             {"oldest_event_id", oldest}, {"latest_event_id", latest},
+            {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
             {"overflow", after != std::numeric_limits<std::uint64_t>::max() && oldest > after + 1},
             {"events", std::move(rows)}};
 }
@@ -1578,14 +2263,30 @@ json dialogueHistoryResponse(const json& request) {
     return eventsReadResponse(request, true);
 }
 
-json eventsStartResponse(const json&) {
+json eventsStartResponse(const json& request) {
+    if (request.contains("capacity")) {
+        const int requested = boundedRequestInt(request, "capacity", static_cast<int>(runtimeEventCapacity),
+            static_cast<int>(kMinimumRuntimeEventCapacity), static_cast<int>(kMaximumRuntimeEventCapacity));
+        runtimeEventCapacity = static_cast<size_t>(requested);
+        while (runtimeEvents.size() > runtimeEventCapacity) {
+            runtimeEvents.pop_front();
+            ++runtimeEventsDropped;
+        }
+    }
     runtimeEventRecording = true;
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
-            {"capacity", kRuntimeEventCapacity}};
+        {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
+        {"capture_modes", json::array({"engine_hook", "periodic_state_observation",
+            "api_submission", "lifecycle_observation_or_api_confirmation"})},
+        {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
+            "save_load", "dialogue", "combat_damage", "combat_action_submission",
+            "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission",
+            "vob_interaction"})}};
 }
 
 json eventsStopResponse() {
     runtimeEventRecording = false;
-    return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1}};
+    return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
+        {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }

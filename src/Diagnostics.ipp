@@ -59,9 +59,79 @@ struct PendingVobInteraction {
 };
 PendingVobInteraction pendingVobInteraction;
 
+struct PendingCombatAction {
+    bool active = false;
+    std::string id;
+    std::string command;
+    std::string targetVobId;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    oCNpc* target = nullptr;
+    unsigned short inputKey = 0;
+    unsigned short secondaryInputKey = 0;
+    int inputFramesRemaining = 0;
+    std::uint64_t controlAiFrames = 0;
+    std::uint64_t submittedAtMs = 0;
+    std::uint64_t deadlineMs = 0;
+    std::uint64_t damageEventIdBefore = 0;
+    int playerHealthBefore = -1;
+    int targetHealthBefore = -1;
+    int weaponModeBefore = -1;
+};
+PendingCombatAction pendingCombatAction;
+
+struct PendingCombatController {
+    bool active = false;
+    std::string combatId;
+    std::string requestId;
+    std::string targetVobId;
+    std::string previousFocusVobId;
+    bool previousFocusWasNull = true;
+    std::string stopCondition;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    oCNpc* target = nullptr;
+    std::uint64_t startedAtMs = 0;
+    std::uint64_t deadlineMs = 0;
+    std::uint64_t nextActionAtMs = 0;
+    std::uint64_t lastProgressAtMs = 0;
+    std::uint64_t lastDamageEventId = 0;
+    std::uint64_t controlAiFrames = 0;
+    int initialPlayerHealth = -1;
+    int lastPlayerHealth = -1;
+    int initialTargetHealth = -1;
+    int lastTargetHealth = -1;
+    int maxAttackAttempts = 0;
+    int attackAttempts = 0;
+    int requiredHits = 1;
+    int targetHits = 0;
+    int minimumPlayerHealth = 1;
+    int noProgressLimitMs = 12000;
+    float lastDistance = 0.0f;
+    unsigned short inputKey = 0;
+    unsigned short secondaryInputKey = 0;
+    int inputFramesRemaining = 0;
+    std::string actionState = "starting";
+    bool weaponDrawAttempted = false;
+    zVEC3 lastPlayerPosition;
+    zVEC3 lastTargetPosition;
+};
+PendingCombatController pendingCombatController;
+json lastCombatResult = nullptr;
+
+void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
+                             const oCNpc::oSDamageDescriptor& damage);
+void recordPendingCombatActionCompletion();
+
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result);
 auto PlayerHumanDoAIHook = Union::CreateHook(
     SIGNATURE_OF(&oCAIHuman::DoAI), &BridgePlayerHumanDoAI, Union::HookType::Hook_Detours);
+
+using NpcDamageHookProc = void(__fastcall*)(oCNpc*, void*, oCNpc::oSDamageDescriptor&);
+void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage);
+auto NpcOnDamageHook = Union::CreateHook(
+    SIGNATURE_OF(static_cast<void(oCNpc::*)(oCNpc::oSDamageDescriptor&)>(&oCNpc::OnDamage)),
+    &BridgeNpcOnDamage, Union::HookType::Hook_Detours);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
@@ -78,24 +148,66 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         player == pendingVobInteraction.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingVobInteraction.world && zinput;
-    if (!injectMovement && !injectInteraction && !injectVobInteraction) {
+    const bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
+        !injectMovement && !injectInteraction && !injectVobInteraction && !pendingCombatController.active &&
+        self && vob && player && vob == player && player == pendingCombatAction.player &&
+        self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
+        currentWorld() == pendingCombatAction.world && zinput;
+    const bool injectCombatController = pendingCombatController.active &&
+        pendingCombatController.inputFramesRemaining > 0 && !injectMovement && !injectInteraction &&
+        !injectVobInteraction && !injectCombatAction && self && vob && player && vob == player &&
+        player == pendingCombatController.player && self == player->human_ai &&
+        !player->IsDead() && !player->IsUnconscious() &&
+        currentWorld() == pendingCombatController.world && zinput;
+    if (!injectMovement && !injectInteraction && !injectVobInteraction &&
+        !injectCombatAction && !injectCombatController) {
         PlayerHumanDoAIHook(self, edx, vob, result);
         return;
     }
 
     const unsigned short inputKey = injectInteraction ? pendingNpcInteraction.inputKey :
-        (injectVobInteraction ? pendingVobInteraction.inputKey : pendingPlayerControl.inputKey);
+        (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
+        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey);
+    const unsigned short secondaryInputKey = injectCombatAction ? pendingCombatAction.secondaryInputKey :
+        (injectCombatController ? pendingCombatController.secondaryInputKey : 0);
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
+    const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     zinput->SetState(inputKey, 1);
+    if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
     if (injectMovement) ++pendingPlayerControl.controlAiFrames;
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
+    if (injectCombatAction) ++pendingCombatAction.controlAiFrames;
+    if (injectCombatController) ++pendingCombatController.controlAiFrames;
+    struct InputRestore {
+        zCInput* input;
+        unsigned short primary;
+        unsigned short secondary;
+        int primaryState;
+        int secondaryState;
+        ~InputRestore() {
+            if (!input) return;
+            input->SetState(primary, primaryState);
+            if (secondary) input->SetState(secondary, secondaryState);
+        }
+    } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState};
     PlayerHumanDoAIHook(self, edx, vob, result);
-    if (zinput) zinput->SetState(inputKey, savedState);
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)
         pendingVobInteraction.inputInjected = true;
+    if (injectCombatAction && pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0) {
+        --pendingCombatAction.inputFramesRemaining;
+        if (pendingCombatAction.inputFramesRemaining == 0) recordPendingCombatActionCompletion();
+    }
+    if (injectCombatController && pendingCombatController.active && pendingCombatController.inputFramesRemaining > 0)
+        --pendingCombatController.inputFramesRemaining;
+}
+
+void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
+    const int healthBefore = self ? self->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    NpcOnDamageHook(self, edx, damage);
+    if (self) recordResolvedNpcDamage(self, healthBefore, damage);
 }
 
 struct PendingScreenshot {
@@ -1497,4 +1609,159 @@ json moverInspect(const json& request, zCWorld* world) {
         {"keyframes_truncated", mover->keyframeList.numInArray > keyframeCount},
         {"trigger_target_name", triggerTargetUtf8}, {"related_target", vobReference(relatedTarget)},
         {"trigger_invoked", false}};
+}
+
+json triggerInformation(zCVob* vob, zCWorld* world) {
+    if (!vob || !classIsOrDerives(vob, zCTriggerBase::classDef))
+        fail("object_not_trigger", "VOb is not a trigger or trigger-derived object");
+    auto* base = static_cast<zCTriggerBase*>(vob);
+    const std::string configuredTarget = transcode(base->triggerTarget.ToChar(), 1250, CP_UTF8);
+    zCVob* resolvedTarget = configuredTarget.empty() ? nullptr : findVobByName(world, configuredTarget);
+    json result = { {"ok", true}, {"vob", vobSummary(vob)}, {"trigger_target_name", configuredTarget},
+        {"configured_target", configuredTarget.empty() ? json(nullptr) : json(configuredTarget)},
+        {"resolved_target", resolvedTarget ? vobReference(resolvedTarget) : json(nullptr)},
+        {"target_resolution", configuredTarget.empty() ? "not_configured" : resolvedTarget ? "resolved_by_name" : "unresolved"},
+        {"activation_history_available", false}, {"dynamic_script_links_enumerated", false} };
+    if (classIsOrDerives(vob, zCTrigger::classDef)) {
+        auto* trigger = static_cast<zCTrigger*>(vob);
+        const int remaining = trigger->numCanBeActivated < 0 ? -1 :
+            std::max(0, static_cast<int>(trigger->numCanBeActivated) - static_cast<int>(trigger->countCanBeActivated));
+        result["trigger"] = {
+            {"react_to_on_trigger", trigger->filterFlags.reactToOnTrigger != 0},
+            {"react_to_on_touch", trigger->filterFlags.reactToOnTouch != 0},
+            {"react_to_on_damage", trigger->filterFlags.reactToOnDamage != 0},
+            {"respond_to_object", trigger->filterFlags.respondToObject != 0},
+            {"respond_to_player", trigger->filterFlags.respondToPC != 0},
+            {"respond_to_npc", trigger->filterFlags.respondToNPC != 0},
+            {"respond_to_vob_name", transcode(trigger->respondToVobName.ToChar(), 1250, CP_UTF8)},
+            {"activation_limit_raw", static_cast<int>(trigger->numCanBeActivated)},
+            {"activation_count_raw", static_cast<int>(trigger->countCanBeActivated)},
+            {"remaining_activations_estimate", remaining},
+            {"retrigger_wait_seconds", std::isfinite(trigger->retriggerWaitSec) ? json(trigger->retriggerWaitSec) : json(nullptr)},
+            {"fire_delay_seconds", std::isfinite(trigger->fireDelaySec) ? json(trigger->fireDelaySec) : json(nullptr)},
+            {"damage_threshold", std::isfinite(trigger->damageThreshold) ? json(trigger->damageThreshold) : json(nullptr)},
+            {"next_triggerable_engine_time", std::isfinite(trigger->nextTimeTriggerable) ? json(trigger->nextTimeTriggerable) : json(nullptr)},
+            {"saved_other_vob", vobReference(trigger->savedOtherVob)}
+        };
+    } else result["trigger"] = nullptr;
+    return result;
+}
+
+json triggerSearch(const json& request, zCWorld* world) {
+    if (!world) fail("world_not_ready", "no world is currently loaded");
+    const std::string nameFilter = request.value("name_contains", std::string{});
+    const std::string classFilter = request.value("class_contains", std::string{});
+    if (nameFilter.size() > 128 || classFilter.size() > 128 ||
+        nameFilter.find('\0') != std::string::npos || classFilter.find('\0') != std::string::npos)
+        fail("invalid_request", "trigger search filters must be at most 128 characters");
+    const int limit = boundedRequestInt(request, "limit", 25, 1, 100);
+    const int offset = boundedRequestInt(request, "offset", 0, 0, 100000);
+    const int scanLimit = boundedRequestInt(request, "scan_limit", 20000, 1, 200000);
+    if (!zCTriggerBase::classDef) fail("trigger_search_unavailable", "trigger class metadata is unavailable");
+    zCArray<zCVob*> candidates;
+    world->SearchVobListByBaseClass(zCTriggerBase::classDef, candidates, &world->globalVobTree);
+    const int total = std::max(0, candidates.numInArray);
+    const int maxScan = std::min(total, scanLimit);
+    std::vector<zCVob*> matches;
+    int scanned = 0;
+    const auto start = std::chrono::steady_clock::now();
+    bool timeLimited = false;
+    while (scanned < maxScan) {
+        if ((scanned & 63) == 0) {
+            checkRequestControl(requestState.id, requestState.deadlineMs);
+            if (std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(15)) {
+                timeLimited = true;
+                break;
+            }
+        }
+        zCVob* vob = candidates[scanned++];
+        if (!vob) continue;
+        const std::string name = vobNameUtf8(vob);
+        const std::string type = className(vob);
+        if ((nameFilter.empty() || name.find(nameFilter) != std::string::npos) &&
+            (classFilter.empty() || type.find(classFilter) != std::string::npos)) matches.push_back(vob);
+    }
+    json rows = json::array();
+    const size_t begin = std::min(matches.size(), static_cast<size_t>(offset));
+    const size_t end = std::min(matches.size(), begin + static_cast<size_t>(limit));
+    for (size_t i = begin; i < end; ++i) {
+        zCVob* vob = matches[i];
+        auto* trigger = static_cast<zCTriggerBase*>(vob);
+        const std::string target = transcode(trigger->triggerTarget.ToChar(), 1250, CP_UTF8);
+        rows.push_back({{"vob_id", vobHandle(vob)}, {"name", vobNameUtf8(vob)},
+            {"class", className(vob)}, {"position", vec(vobPosition(vob))},
+            {"trigger_target_name", target}, {"activation_history_available", false}});
+    }
+    return {{"ok", true}, {"results", std::move(rows)}, {"matches_scanned", matches.size()},
+        {"nodes_scanned", scanned}, {"total_triggers", total}, {"scan_truncated", scanned < total},
+        {"scan_time_limited", timeLimited}, {"offset", offset}, {"limit", limit}};
+}
+
+json triggerInspect(const json& request, zCWorld* world) {
+    if (!world) fail("world_not_ready", "no world is currently loaded");
+    const bool hasName = request.contains("name");
+    const bool hasId = request.contains("vob_id");
+    if (hasName == hasId) fail("invalid_request", "provide exactly one of name or vob_id");
+    zCVob* vob = nullptr;
+    if (hasName) {
+        if (!request["name"].is_string()) fail("invalid_request", "name must be a string");
+        vob = findVobByName(world, request["name"].get<std::string>());
+    } else {
+        if (!request["vob_id"].is_string()) fail("invalid_request", "vob_id must be a string");
+        vob = resolveVobHandle(request["vob_id"].get<std::string>(), world);
+    }
+    if (!vob) fail("vob_not_found", "trigger VOb was not found");
+    return triggerInformation(vob, world);
+}
+
+json mobInspect(const json& request, zCWorld* world, bool requireLockable) {
+    if (!world) fail("world_not_ready", "no world is currently loaded");
+    const bool hasName = request.contains("name");
+    const bool hasId = request.contains("vob_id");
+    if (hasName == hasId) fail("invalid_request", "provide exactly one of name or vob_id");
+    zCVob* vob = nullptr;
+    if (hasName) {
+        if (!request["name"].is_string()) fail("invalid_request", "name must be a string");
+        vob = findVobByName(world, request["name"].get<std::string>());
+    } else {
+        if (!request["vob_id"].is_string()) fail("invalid_request", "vob_id must be a string");
+        vob = resolveVobHandle(request["vob_id"].get<std::string>(), world);
+    }
+    if (!vob) fail("vob_not_found", "interactive VOb was not found");
+    if (!classIsOrDerives(vob, oCMobInter::classDef)) fail("object_not_mob", "VOb is not an interactive mob");
+    auto* mob = static_cast<oCMobInter*>(vob);
+    const bool lockable = classIsOrDerives(vob, oCMobLockable::classDef);
+    if (requireLockable && !lockable) fail("object_not_lockable", "interactive VOb is not lockable");
+    oCNpc* player = oCNpc::player;
+    const zSTRING scheme = mob->GetScemeName();
+    const zSTRING useWith = mob->useWithItem;
+    const zSTRING condition = mob->conditionFunc;
+    const zSTRING onState = mob->onStateFuncName;
+    json result = {{"ok", true}, {"vob", vobSummary(vob)},
+        {"state", mob->state}, {"state_number", mob->state_num}, {"target_state", mob->state_target},
+        {"direction", static_cast<int>(mob->GetDirection())}, {"scheme", transcode(scheme.ToChar(), 1250, CP_UTF8)},
+        {"use_with_item", transcode(useWith.ToChar(), 1250, CP_UTF8)},
+        {"condition_function", transcode(condition.ToChar(), 1250, CP_UTF8)},
+        {"on_state_function", transcode(onState.ToChar(), 1250, CP_UTF8)},
+        {"users", json::object()},
+        {"occupied", mob->IsOccupied() != 0}, {"in_use_by", vobReference(mob->inUseVob)},
+        {"available_for_player", player ? json(mob->IsAvailable(player) != 0) : json(nullptr)},
+        {"interaction_history_available", false}};
+    result["users"]["current"] = static_cast<int>(mob->npcsCurrent);
+    result["users"]["required"] = static_cast<int>(mob->npcsNeeded);
+    result["users"]["maximum"] = static_cast<int>(mob->npcsMax);
+    if (lockable) {
+        auto* locked = static_cast<oCMobLockable*>(vob);
+        const zSTRING key = locked->keyInstance;
+        const zSTRING pattern = locked->pickLockStr;
+        result["lock"] = json::object();
+        result["lock"]["locked"] = locked->locked != 0;
+        result["lock"]["auto_open"] = locked->autoOpen != 0;
+        result["lock"]["pick_lock_number"] = static_cast<int>(locked->pickLockNr);
+        result["lock"]["required_key_instance"] = transcode(key.ToChar(), 1250, CP_UTF8);
+        result["lock"]["pick_sequence_configured"] = pattern.ToChar() && pattern.ToChar()[0] != '\0';
+        result["lock"]["pick_sequence_disclosed"] = false;
+        result["lock"]["player_can_open_estimate"] = player ? json(locked->CanOpen(player) != 0) : json(nullptr);
+    } else result["lock"] = nullptr;
+    return result;
 }

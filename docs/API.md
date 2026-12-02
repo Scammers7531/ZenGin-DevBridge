@@ -484,6 +484,86 @@ Przykładowy plik reguł pozwala pominąć czas wykonania, ustawić tolerancje p
       "expected_values": {"world.name": "NEWWORLD.ZEN", "player.health.current": 100}
     }
 
+## Komendy kandydata v0.4.0 — lokalne, nieopublikowane
+
+Ta gałąź zawiera kandydata z 75 nazwami komend: wszystkie 57 z v0.3.0 oraz 18 nowych poniżej. Protokół pozostaje w wersji 1. Kandydat nie ma publicznego taga ani publicznej paczki.
+
+### Walka i obrażenia
+
+`combat_state` jest odczytem bez parametrów albo przyjmuje opcjonalny `target_vob_id` z bieżącego `npc_search`. `can_attack_estimate` bierze pod uwagę życie celu, odległość względem `GetFightRange` i blokady sterowania; nie uwzględnia wszystkich warunków animacji, wyposażenia i kolizji, więc nie potwierdza wykonalności ani trafienia. Pola broni nieznane silnikowi są `null`.
+
+`damage_history` przyjmuje `after_event_id` (liczba nieujemna, domyślnie 0) i `limit` 1–128 (domyślnie 64). Zwraca maksymalnie 128 ostatnich wpisów hooka `oCNpc::OnDamage`, w tym HP przed/po, faktyczną utratę HP, dostępnego sprawcę, tryby obrażeń, broń i stany życia. `hp_loss_confirmed` oznacza dodatnią zmianę HP odczytaną po obsłużeniu obrażeń przez silnik.
+
+`weapon_draw` i `weapon_sheath` nie wymagają pól payloadu. Wymagają wyposażonej broni oraz właściwego stanu animacji; wstrzykują `GAME_WEAPON` przez AI gracza. Brak broni zwraca `weapon_unavailable`, a nieprawidłowy stan `weapon_action_unavailable`.
+
+Pojedyncze `combat_attack`, `combat_block` i `combat_dodge` przyjmują opcjonalny `target_vob_id`, ale wskazany NPC musi już być aktywnym wrogiem albo celem gracza. Atak wysyła `GAME_ACTION` z `GAME_UP`, blok `GAME_PARADE`, a unik `GAME_ACTION` z `GAME_DOWN`. Każde działanie trwa najwyżej jedną klatkę AI, po czym wejście jest zwalniane. `status:"submitted"` lub `status:"input_processed"` oznacza przetworzenie wejścia; dopiero dodatnie `hp_delta` albo zgodny wpis `damage_history` potwierdza obrażenia. Nie wymuszamy trafienia ani HP.
+
+```json
+{"command":"combat_attack","target_vob_id":"<current_npc_vob_id>"}
+```
+
+`combat_engage` uruchamia ograniczony lokalny kontroler. Nie wymaga żądania klienta dla każdej klatki. Kontroler utrzymuje fokus na celu, próbuje podejść wejściem do przodu, może spróbować dobyć posiadaną broń, wykonuje ograniczone próby ataku i próbuje blokować, gdy diagnostyka celu pokazuje ruch ataku. Nie wybiera ani nie tworzy broni, nie wykonuje pathfindingu i nie stosuje automatycznego uniku. Konfiguracja `allow_combat_control:true` jest wymagana.
+
+```json
+{"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","max_duration_seconds":45,"max_attack_attempts":20,"required_hits":1,"minimum_player_health":1,"no_progress_seconds":12,"stop_condition":"first_hit"}
+```
+
+`max_duration_seconds` ma zakres 5–120 (domyślnie 45), `max_attack_attempts` 1–100 (domyślnie 20), `required_hits` 1–50, `minimum_player_health` 1–100000, a `no_progress_seconds` 3–30. `stop_condition` przyjmuje `first_hit`, `hit_count`, `target_neutralized` albo `target_defeated`; `target_defeated` jest aliasem neutralizacji, która obejmuje śmierć lub ogłuszenie. Wynik rozdziela `attack_attempts`, `confirmed_player_hits`, `target_hp_loss`, status celu, zdrowie gracza, `reason` i `input_released`. Sukces wymaga osiągnięcia warunku stopu; samo uruchomienie kontrolera ani wywołanie wejścia nie jest sukcesem.
+
+`combat_status` bez pól zwraca aktywny lub ostatni wynik, a opcjonalny `combat_id` wybiera konkretną aktywną lub ostatnią walkę. `combat_cancel` opcjonalnie przyjmuje `combat_id`; anulowanie kończy kontroler i raportuje `input_released:true`. Gdy nic nie działa, zwraca `status:"idle"`, `cancelled:false` i `input_released:true`.
+
+### Wyposażenie, handel i interaktywne obiekty
+
+`inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. Używają odpowiednio normalnych komunikatów `EV_EQUIPITEM`, `EV_UNEQUIPITEM` i `EV_DROPVOB`; odpowiedź `submitted` oznacza przekazanie komunikatu, a rezultat trzeba sprawdzić ponownym `inventory_list`, `player_state` albo wyszukaniem VOba. Wyposażenie dodatkowo respektuje `CanUse`, a zdjęcie wymaga, aby przedmiot znajdował się w rozpoznawanym slocie wyposażenia.
+
+```json
+{"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}
+```
+
+`trade_state` jest wyłącznie diagnostyczne. Gdy aktywny jest widok handlu, odczytuje dostępny numer sekcji, liczbę transferów i strony NPC. `item_rows_available` oraz `transaction_controls_available` obecnie zawsze są `false`; nie ma komend kupna ani sprzedaży.
+
+`mob_inspect` i `lock_state` wymagają dokładnie jednego z pól `name` albo `vob_id`. `mob_inspect` odczytuje stan, schemat, funkcje stanu, zajętość, użytkowników i dostępność obiektu `oCMobInter`. `lock_state` wymaga obiektu pochodnego od `oCMobLockable` i dodatkowo raportuje blokadę, wymagany klucz oraz ocenę `CanOpen`. Pole `pick_sequence_disclosed` jest zawsze `false`; API nie podaje kombinacji zamka ani nie wykonuje wytrychu. Historia interakcji jest niedostępna.
+
+### Triggery
+
+`trigger_search` obsługuje `name_contains` i `class_contains` do 128 znaków, `limit` 1–100 (domyślnie 25), `offset` 0–100000 oraz `scan_limit` 1–200000 (domyślnie 20000). Skan ma wewnętrzny limit 15 ms i może zwrócić częściowe wyniki (`scan_truncated`, `scan_time_limited`). Wyniki zawierają uchwyt VOba, nazwę, klasę, pozycję i skonfigurowany cel.
+
+`trigger_inspect` wymaga dokładnie jednego `name` albo `vob_id`. Dla triggerów raportuje dostępne filtry, liczniki i opóźnienia, lecz `activation_history_available:false` i `dynamic_script_links_enumerated:false`. Inspekcja jest pasywna: nie aktywuje triggera ani movera. Nie istnieje komenda aktywacji triggera.
+
+### Zdarzenia w kandydacie v0.4.0
+
+`events_start` opcjonalnie przyjmuje `capacity` 32–2048; wartość domyślna to 256. `events_read` nadal zwraca do 128 rekordów po `after_id` i może filtrować po dokładnym `type`. Zdarzenia obejmują cykl życia runtime/świata, próbkowane zmiany zdrowia, śmierci, ekwipunku i wyposażenia gracza, menu, pauzę, zapis/odczyt i dialogi, zgłoszone przez API próby działań, potwierdzone lub niepotwierdzone interakcje VObów, przetworzone próby bojowe oraz wpisy `combat.damage_resolved` z hooka silnika. `damage_history` ma osobny bufor 128 wpisów.
+
+`capture_mode` rozróżnia `engine_hook`, `periodic_state_observation`, `api_submission`, `result_observation` i `plugin_observation`. Zdarzenia próbkowane mogą pominąć krótkie stany; próba API nie jest potwierdzeniem skutku. Nie są obecnie niezawodnie rejestrowane wszystkie zmiany AI/rutyn, transakcje handlowe, podnoszenia i upuszczenia, aktywacje triggerów/moverów, wpisy dziennika ani wszystkie zdarzenia walki. W buforze zdarzeń można przetestować filtr i zakres ID; przepełnienia bufora nie zweryfikowano runtime.
+
+### Sekwencje testowe, trasy i watcher
+
+`Invoke-DevBridgeTestSequence.ps1` czyta JSON `sequence_version:1` z 1–64 krokami. Każdy krok ma unikalne bezpieczne `id`, komendę z listy klienta i `timeout_seconds` 1–120. Sekwencja ma globalny `max_duration_seconds` 1–1800 oraz logiczne `requires_mutations`. Krok może zawierać obiekt `payload`, asercje (`equals`, `not_equals`, `exists`, `contains`, `greater_than`, `less_than`, `truthy`), `expect_error_code`, `run_if`, `continue_on_failure` i maksymalnie dwie ponowne próby błędu transportu. Mutujących kroków nie można automatycznie ponawiać. `run_if` i obiekty `{"$ref":"stepId.path"}` pozwalają warunkowo odwołać się do wcześniejszej odpowiedzi; nie wykonuje się dowolnego kodu. Wyniki kroków to m.in. `PASS`, `FAIL`, `TIMEOUT`, `SKIPPED`, `UNAVAILABLE` i `ERROR`.
+
+```powershell
+pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\diagnostic-smoke.json -GameRoot 'C:\Games\Gothic II' -ValidateOnly
+pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\diagnostic-smoke.json -GameRoot 'C:\Games\Gothic II' -ResultPath .\diagnostic-report.json
+```
+
+`world-interaction-and-save.json` zawiera warunkowe utworzenie zapisu w slocie 9, jeśli slot jest pusty. Uruchamiaj go wyłącznie w dedykowanym testbedzie, w którym slot 9 jest przeznaczony na testy. `combat-smoke-template.json` zawiera tekst zastępczy celu i nie jest gotowy do uruchomienia bez wskazania konkretnego bezpiecznego NPC. Każdą sekwencję sprawdź przez `-ValidateOnly`; mutacje dodatkowo wymagają `-AllowMutations`.
+
+`Invoke-DevBridgeRoute.ps1` najpierw sprawdza `ping`, `game_state`, `player_state`, menu i waypointy, a potem planuje trasę przez `waynet_route`. `-PlanOnly` nie rusza postaci. Wykonanie wymaga `-Execute -AllowControl`, lokalnego `allow_player_control:true` i dostępnej kontroli. Jeżeli gracz jest oddalony od punktu startowego o więcej niż `Tolerance`, skrypt próbuje najpierw dojść do niego. Ograniczenia: `MaximumWaypoints` 1–32 (domyślnie 12), `DurationMs` 100–30000, `Tolerance` 20–1000, `StagnationMs` 500–10000, łączny czas 1–900 s. Po pierwszym niedojściu, timeoutcie lub błędzie skrypt zatrzymuje trasę i zapisuje pozycje, dystans, przyczynę, klatki AI i `input_released`; nie ponawia odcinka.
+
+`Watch-DevBridgeSession.ps1` monitoruje jeden proces pod wybraną ścieżką w katalogu `System`, opcjonalnie zawężony przez `ProcessId`. `-Once` wykonuje pojedynczy odczyt, a `-DurationSeconds`, `-IntervalSeconds` i `-StartTimeoutSeconds` ograniczają obserwację. Raportuje PID/ścieżkę, czas CPU, pamięć, responsywność i wiek znacznika pluginu. Zniknięcie procesu jest potwierdzone tylko dla wybranego PID; brak odpowiedzi API lub stary znacznik są objawami, nie dowodem awarii czy zawieszenia. Watcher niczego nie zamyka, nie restartuje i nie wysyła telemetrii.
+
+### Błędy dodane w v0.4.0
+
+| Kod błędu | Znaczenie |
+| --- | --- |
+| combat_target_unavailable | Uchwyt nie wskazuje dostępnego, żywego NPC w bieżącym świecie. |
+| combat_target_not_focused | Pojedyncza akcja bojowa wskazuje cel, który nie jest aktywnym wrogiem ani fokusem. |
+| combat_not_found | `combat_id` nie wskazuje aktywnej ani ostatniej walki. |
+| weapon_unavailable / weapon_action_unavailable | Brak wyposażonej broni albo nieodpowiedni stan silnika do dobycia/schowania. |
+| object_not_mob / object_not_lockable | VOb nie jest interaktywnym obiektem albo nie obsługuje diagnostyki zamka. |
+| trigger_search_unavailable | Metadane klas triggerów nie są dostępne w silniku. |
+
+Pozostałe błędy wejścia, uprawnień, blokad sterowania i zajętych operacji opisują sekcje powyżej i tabela błędów v0.3.0.
+
 ## Konfiguracja lokalna
 
 Mapowanie scenario_dispatch.request_symbol musi wskazywać zapisywalną, skalarną globalną zmienną int. Każdy element status_symbols musi być skalarnym globalnym int; stała jest dopuszczalna dla odczytu statusu, lecz nie dla kolejki. Zmienne klasowe, tablice i typy inne niż int są odrzucane przed GetValue lub SetValue kodem configured_symbol_type_mismatch. Stała kolejka zwraca configured_symbol_not_writable. daedalus_read może odczytać stałe, ale nie odczytuje wartości zmiennych klasowych bez kontekstu instancji.
@@ -500,6 +580,7 @@ Utwórz `<game-root>\ZenGinDevBridge.config.json` tylko wtedy, gdy potrzebujesz 
       "allow_save_operations": false,
       "allow_dialogue_control": false,
       "allow_world_interactions": false,
+      "allow_combat_control": false,
       "scenario_dispatch": {
         "request_symbol": "BRIDGE_SCENARIO_REQUEST",
         "scenarios": {"example_step": 1},

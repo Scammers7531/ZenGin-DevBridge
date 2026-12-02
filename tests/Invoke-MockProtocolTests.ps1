@@ -124,7 +124,11 @@ try {
         'save_list', 'save_inspect', 'save_create', 'save_load', 'save_status',
         'dialogue_state', 'dialogue_choices', 'dialogue_select', 'dialogue_advance',
         'dialogue_history', 'npc_interact', 'vob_focus', 'vob_interact', 'item_pickup',
-        'inventory_list', 'inventory_use', 'journal_read', 'events_start', 'events_read', 'events_stop'
+        'inventory_list', 'inventory_use', 'journal_read', 'events_start', 'events_read', 'events_stop',
+        'trigger_search', 'trigger_inspect', 'mob_inspect', 'lock_state', 'trade_state',
+        'inventory_equip', 'inventory_unequip', 'item_drop', 'combat_state', 'damage_history',
+        'weapon_draw', 'weapon_sheath', 'combat_attack', 'combat_block', 'combat_dodge',
+        'combat_engage', 'combat_status', 'combat_cancel'
     )
     $pluginSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw
     $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw
@@ -141,7 +145,7 @@ try {
         $commandJob = Start-MockBridge $commandPath 'ping'
         if ($command -eq 'vob') {
             $commandResult = Invoke-Client $commandPath 15 $command '' 'PC_HERO'
-        } elseif ($command -in @('npc_inspect','mover_inspect')) {
+        } elseif ($command -in @('npc_inspect','mover_inspect','mob_inspect','lock_state','trigger_inspect')) {
             $commandResult = Invoke-Client $commandPath 15 $command '' 'TEST_TARGET'
         } elseif ($command -eq 'raycast') {
             $commandResult = Invoke-Client $commandPath 15 $command '' '' @(0, 0, 0) @(0, 1, 0)
@@ -158,7 +162,7 @@ try {
         }
         $captured = Get-Content -LiteralPath (Join-Path $commandPath 'captured-request.json') -Raw | ConvertFrom-Json
         if ($captured.command -ne $command) { throw "Client changed the command name for $command." }
-        if ($command -in @('vob','npc_inspect','mover_inspect') -and $captured.name -ne $(if ($command -eq 'vob') { 'PC_HERO' } else { 'TEST_TARGET' })) {
+        if ($command -in @('vob','npc_inspect','mover_inspect','mob_inspect','lock_state','trigger_inspect') -and $captured.name -ne $(if ($command -eq 'vob') { 'PC_HERO' } else { 'TEST_TARGET' })) {
             throw "Client did not pass the -Name value for $command."
         }
         Remove-Job $commandJob -Force
@@ -285,8 +289,8 @@ try {
     Remove-Job $cancelJob -Force
 
     'PASS: protocol version and expiry roundtrip'
-    'PASS: all 31 legacy and 26 new command names are accepted by the client and routed by the plugin'
-    'PASS: client passes target names for VOb, NPC, and mover inspection commands'
+    'PASS: all 31 legacy and 44 new command names are accepted by the client and routed by the plugin'
+    'PASS: client passes target names for VOb, NPC, mover, mob, lock, and trigger inspection commands'
     'PASS: structured command payload fields and JSON value types are preserved'
     'PASS: save_load carries a matching slot confirmation and the plugin requires it'
     'PASS: save_load selects the exact slot and uses the engine load-menu activation path'

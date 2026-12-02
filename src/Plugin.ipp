@@ -59,6 +59,7 @@ struct BridgeSettings {
     bool allowSaveOperations = false;
     bool allowDialogueControl = false;
     bool allowWorldInteractions = false;
+    bool allowCombatControl = false;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
@@ -71,6 +72,8 @@ BridgeSettings& bridgeSettings() {
     static BridgeSettings value;
     return value;
 }
+
+bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 
 bool validRequestId(const std::string& id);
 void advanceVobHandleGeneration();
@@ -156,6 +159,7 @@ void loadBridgeSettings() {
         settings.allowSaveOperations = config.value("allow_save_operations", false);
         settings.allowDialogueControl = config.value("allow_dialogue_control", false);
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
+        settings.allowCombatControl = config.value("allow_combat_control", false);
         if (config.contains("scenario_dispatch")) {
             const auto& dispatch = config["scenario_dispatch"];
             if (!dispatch.is_object())
@@ -196,6 +200,7 @@ void loadBridgeSettings() {
         settings.allowSaveOperations = false;
         settings.allowDialogueControl = false;
         settings.allowWorldInteractions = false;
+        settings.allowCombatControl = false;
         settings.configError = error.what();
     }
 }
@@ -755,7 +760,10 @@ json bridgeCapabilities() {
         {"waypoint_inspect", true}, {"waynet_local_graph", true}, {"waynet_nearest", true},
         {"waynet_check", true}, {"waynet_route", true}, {"daedalus_search", true},
         {"daedalus_read", true}, {"mover_inspect", true}, {"monitor", true}, {"screenshot", true},
-        {"scenario_status", settings.configValid && !settings.statusSymbols.empty()}
+        {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
+        {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
+        {"trade_state", true}, {"mob_inspect", true}, {"lock_state", true},
+        {"trigger_search", true}, {"trigger_inspect", true}
     };
     json mutating = {
         {"camera_set", settings.configValid && settings.allowCameraControl},
@@ -779,7 +787,17 @@ json bridgeCapabilities() {
         {"vob_focus", settings.configValid && settings.allowWorldInteractions},
         {"vob_interact", settings.configValid && settings.allowWorldInteractions},
         {"item_pickup", settings.configValid && settings.allowWorldInteractions},
-        {"inventory_use", settings.configValid && settings.allowWorldInteractions}
+        {"inventory_use", settings.configValid && settings.allowWorldInteractions},
+        {"inventory_equip", settings.configValid && settings.allowWorldInteractions},
+        {"inventory_unequip", settings.configValid && settings.allowWorldInteractions},
+        {"item_drop", settings.configValid && settings.allowWorldInteractions},
+        {"weapon_draw", settings.configValid && settings.allowCombatControl},
+        {"weapon_sheath", settings.configValid && settings.allowCombatControl},
+        {"combat_attack", settings.configValid && settings.allowCombatControl},
+        {"combat_block", settings.configValid && settings.allowCombatControl},
+        {"combat_dodge", settings.configValid && settings.allowCombatControl},
+        {"combat_engage", settings.configValid && settings.allowCombatControl},
+        {"combat_cancel", true}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
                    {"config_valid", settings.configValid},
@@ -789,6 +807,7 @@ json bridgeCapabilities() {
                    {"save_operations_enabled", settings.configValid && settings.allowSaveOperations},
                    {"dialogue_control_enabled", settings.configValid && settings.allowDialogueControl},
                    {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
+                   {"combat_control_enabled", settings.configValid && settings.allowCombatControl},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
@@ -900,6 +919,20 @@ void processRequest() {
     requestState.id = id;
     requestState.command = command;
     try {
+        if (pendingCombatController.active || pendingCombatAction.active) {
+            static const std::unordered_set<std::string> combatSafeCommands = {
+                "ping", "combat_state", "damage_history", "combat_status", "combat_cancel",
+                "game_state", "menu_state", "menu_list", "save_list", "save_inspect", "save_status",
+                "dialogue_state", "dialogue_choices", "dialogue_history", "inventory_list", "journal_read",
+                "vob", "vob_search", "vob_hierarchy", "npc_search", "npc_inspect", "player_state",
+                "player_collision", "waypoint_search", "waypoint_inspect", "waynet_nearest",
+                "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
+                "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state",
+                "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot"
+            };
+            if (!combatSafeCommands.contains(command))
+                fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
+        }
         int protocolVersion = kProtocolVersion;
         if (request.contains("protocol_version")) {
             if (!request["protocol_version"].is_number_integer())
@@ -919,7 +952,20 @@ void processRequest() {
 
             zCWorld* world = currentWorld();
             json result = {{"ok", true}};
-            if (command == "ping") {
+            if (command == "combat_state") {
+                result = combatStateResponse(request, world);
+            } else if (command == "damage_history") {
+                result = damageHistoryResponse(request);
+            } else if (command == "weapon_draw" || command == "weapon_sheath" ||
+                       command == "combat_attack" || command == "combat_block" || command == "combat_dodge") {
+                result = combatActionResponse(request, command, world);
+            } else if (command == "combat_engage") {
+                result = combatEngageResponse(request, world);
+            } else if (command == "combat_status") {
+                result = combatStatusResponse(request);
+            } else if (command == "combat_cancel") {
+                result = combatCancelResponse(request);
+            } else if (command == "ping") {
                 result["plugin"] = "ZenGinDevBridge";
                 result["plugin_version"] = DEVBRIDGE_VERSION;
                 result["protocol_version"] = kProtocolVersion;
@@ -970,6 +1016,12 @@ void processRequest() {
                 result = inventoryListResponse(request);
             } else if (command == "inventory_use") {
                 result = inventoryUseResponse(request);
+            } else if (command == "inventory_equip" || command == "inventory_unequip" || command == "item_drop") {
+                result = inventoryActionResponse(request, command);
+            } else if (command == "trade_state") {
+                result = tradeStateResponse();
+            } else if (command == "mob_inspect" || command == "lock_state") {
+                result = mobInspect(request, world, command == "lock_state");
             } else if (command == "journal_read") {
                 result = journalReadResponse(request);
             } else if (command == "events_start") {
@@ -1008,6 +1060,10 @@ void processRequest() {
                 result = daedalusRead(request);
             } else if (command == "mover_inspect") {
                 result = moverInspect(request, world);
+            } else if (command == "trigger_search") {
+                result = triggerSearch(request, world);
+            } else if (command == "trigger_inspect") {
+                result = triggerInspect(request, world);
             } else if (command == "player_teleport") {
                 result = playerTeleport(request, world);
             } else if (command == "player_turn") {
@@ -1259,6 +1315,8 @@ void pumpBridgeRuntime() {
         sampleLifecycleEvents();
         processPendingNpcInteraction();
         processPendingVobInteraction();
+        processPendingCombatAction();
+        processPendingCombatController();
         if (pendingScan.active) {
             processPendingScan();
         } else if (pendingPlayerControl.active) {

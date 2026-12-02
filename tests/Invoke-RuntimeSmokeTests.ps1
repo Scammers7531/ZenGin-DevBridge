@@ -68,12 +68,17 @@ function Record-Pass([string]$Name) {
 
 $ping = Invoke-Bridge 'ping'
 Assert-True ($ping.world_ready -eq $true) 'Gothic did not report a loaded world.'
-Assert-True ($ping.plugin_version -eq '0.2.0') "Expected plugin 0.2.0; got $($ping.plugin_version)."
+Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
 foreach ($capability in @('vob_search','npc_inspect','player_collision','waynet_local_graph',
-        'daedalus_read','mover_inspect','monitor','screenshot')) {
+        'daedalus_read','mover_inspect','monitor','screenshot','combat_state','damage_history',
+        'trade_state','mob_inspect','lock_state','trigger_search','trigger_inspect')) {
     Assert-True ($ping.capabilities.read_only.$capability -eq $true) "Missing capability: $capability"
 }
-Record-Pass 'ping, world identity, v0.2 capabilities'
+foreach ($capability in @('inventory_equip','inventory_unequip','item_drop','combat_attack','combat_block',
+        'combat_dodge','combat_engage','combat_cancel')) {
+    Assert-True ($ping.capabilities.mutating.$capability -eq $true) "Missing enabled test capability: $capability"
+}
+Record-Pass 'ping, world identity, v0.4 diagnostics and explicitly enabled test capabilities'
 
 $vobSearch = Invoke-Bridge 'vob_search' ([ordered]@{ limit = 3; scan_limit = 20000 })
 Assert-True ($vobSearch.results.Count -gt 0) 'VOb search returned no rows.'

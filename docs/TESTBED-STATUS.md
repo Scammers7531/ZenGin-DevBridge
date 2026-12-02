@@ -2,6 +2,26 @@
 
 # Odizolowane środowisko testowe
 
+## Lokalny kandydat v0.4.0 — build 019F6C38 (nieopublikowany)
+
+Kandydat DLL Windows x86 ma SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Został zbudowany po poprawkach odczytu nieaktywnego stanu handlu oraz raportowania nieznanego trybu broni; po tej kompilacji DLL nie była ponownie budowana.
+
+### Testy automatyczne i diagnostyczne
+
+- Test mock routingu i klienta zaakceptował wszystkie 75 nazw komend, ich dispatch, pola payloadu i typy JSON. Przeszły też testy blokady klienta, obserwatora sesji, porównywania snapshotów i walidacji sekwencji; siedem kontroli zgodności klienta i dziesięć kontroli smoke runtime zakończyło się pomyślnie.
+- Sekwencja `diagnostic-smoke.json` przeszła w uruchomionym Gothicu: 7/7 odczytów, w tym `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search` i `trade_state` poza handlem. Nie przeprowadzano pełnych testów semantycznych wszystkich 75 komend w silniku.
+- `combat_state` zwróciło `null` dla nieznanego trybu broni, a nie mylące `false`. `trade_state` poza aktywną rozmową handlową nie odczytywało nieaktywnego, niezainicjalizowanego stanu. W buforze zdarzeń zarejestrowano rzeczywiste obrażenia gracza.
+
+### Nieudane próby sterowania i ograniczenia
+
+- `combat_engage` na owcy z 10 HP zakończyło się `no_progress`, z `attack_attempts:0` i `confirmed_player_hits:0`; bohater nie miał wyposażonej broni. Nie potwierdzono trafienia, bloku, uniku ani pokonania celu.
+- Pomocnik trasy przeszedł test planowania i odrzucenia wykonania bez jawnego zezwolenia. Próba wykonania w testbedzie nie dotarła do pierwszego waypointu: odcinek zakończył się `movement_stalled`, mimo że postać przemieściła się o 1308,903 jednostki. W pobliżu znajdował się wrogi `YGOBBO_GREEN`; log zdarzeń zarejestrował osiem trafień po 5 HP i śmierć gracza. To nie jest udany test przechodniości. Nie powtarzano próby w tym wrogim miejscu.
+- Próba nie zapisała gry; manifest 54 plików zapisów zachował rozmiary i sumy SHA-256. Sesja gry została zamknięta. Ruch trasą pozostaje niepotwierdzony na tym buildzie, nie ma automatycznego omijania przeszkód, a sterowanie boczne jest eksperymentalne.
+- Nie zmierzono wydajności finalnej DLL. Nie wykonano runtime testów udanego handlu, walki, wyposażania ani upuszczania przedmiotów. Kandydat pozostaje lokalny i nie jest opublikowany.
+- Test instalacji z paczki: DLL i klienta PowerShell wypakowano wyłącznie z ZIP-a v0.4.0; suma zainstalowanej biblioteki odpowiada `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Klient z ZIP-a zgłosił `ping` v0.4.0/protokół 1, odczytał listę menu i slotów, a następnie wczytał istniejący `DevBridge-Control-Test` (`savegame1`) przez `Spiel laden`. Nie rozpoczęto nowej gry ani nie zapisano stanu.
+- Po wczytaniu odczyty z klienta ZIP potwierdziły `NEWWORLD`, aktywną rozgrywkę, bohatera 40/40 HP bez dialogu i blokad sterowania, 10 wyników `npc_search`, 130 obiektów `trigger_search`, nieaktywny `trade_state` z polami nieaktywnymi ustawionymi na `null` oraz `weapon_drawn_estimate:null` przy nieznanym trybie broni.
+- Po zamknięciu testu przywrócono testbedową DLL (`3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`) i konfigurację (`A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`). Końcowa kontrola wykazała 0 aktywnych procesów testbedu i 0 różnic w 54 plikach manifestu zapisów.
+
 ## Weryfikacja wydania v0.3.0 — finalna DLL 8B7D9904
 
 Finalna DLL Windows x86 ma SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. W Gothicu 2.6 (fix) z Union 1.0M potwierdzono jej załadowanie z `System/Autorun` w izolowanym testbedzie; `ping` zgłosił wersję `0.3.0` i protokół `1`. Nie wykonano porównywalnego pomiaru wydajności dla tej kompilacji.

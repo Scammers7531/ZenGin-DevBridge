@@ -1,0 +1,56 @@
+{
+  "sequence_version": 1,
+  "name": "Bounded combat smoke test template",
+  "description": "Replace the target filter with a known hostile NPC in a disposable test world before use.",
+  "max_duration_seconds": 150,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "combat_before",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "find_test_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "name_contains": "REPLACE_WITH_TEST_TARGET",
+        "center_vob": "PC_HERO",
+        "radius": 2500,
+        "sort_by": "distance",
+        "limit": 4,
+        "scan_limit": 20000
+      },
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "engage_until_first_hit",
+      "command": "combat_engage",
+      "timeout_seconds": 10,
+      "run_if": { "step": "find_test_target", "path": "results[0].vob_id", "exists": true },
+      "payload": {
+        "target_vob_id": { "$ref": "find_test_target.results[0].vob_id" },
+        "max_duration_seconds": 45,
+        "max_attack_attempts": 12,
+        "minimum_player_health": 1,
+        "stop_condition": "first_hit"
+      },
+      "assertions": [
+        { "path": "status", "equals": "running" }
+      ]
+    },
+    {
+      "id": "read_combat_result",
+      "command": "combat_status",
+      "timeout_seconds": 10,
+      "run_if": { "step": "engage_until_first_hit", "path": "combat_id", "exists": true },
+      "payload": { "combat_id": { "$ref": "engage_until_first_hit.combat_id" } }
+    }
+  ]
+}

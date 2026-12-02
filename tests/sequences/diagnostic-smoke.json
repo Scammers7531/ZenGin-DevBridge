@@ -1,0 +1,76 @@
+{
+  "sequence_version": 1,
+  "name": "Read-only runtime diagnostics smoke test",
+  "description": "Checks plugin communication and representative live player, NPC, combat, trigger, and trade diagnostics without changing game state.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "ping",
+      "command": "ping",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "ok", "equals": true },
+        { "path": "protocol_version", "equals": 1 }
+      ]
+    },
+    {
+      "id": "game_state",
+      "command": "game_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "game_running", "equals": true },
+        { "path": "world_ready", "equals": true },
+        { "path": "normal_control_likely_available", "equals": true }
+      ]
+    },
+    {
+      "id": "player_state",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "player", "equals": true },
+        { "path": "health.current", "greater_than": 0 }
+      ]
+    },
+    {
+      "id": "npc_search",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": { "limit": 12 },
+      "assertions": [
+        { "path": "ok", "equals": true },
+        { "path": "total_npcs", "greater_than": 0 }
+      ]
+    },
+    {
+      "id": "combat_state",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "available", "equals": true },
+        { "path": "blocked", "equals": false }
+      ]
+    },
+    {
+      "id": "trigger_search",
+      "command": "trigger_search",
+      "timeout_seconds": 15,
+      "payload": { "limit": 12 },
+      "assertions": [
+        { "path": "ok", "equals": true },
+        { "path": "total_triggers", "greater_than": 0 }
+      ]
+    },
+    {
+      "id": "trade_state",
+      "command": "trade_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "available", "equals": true },
+        { "path": "active", "equals": false },
+        { "path": "transfer_count", "equals": null }
+      ]
+    }
+  ]
+}

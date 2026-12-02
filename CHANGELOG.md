@@ -2,6 +2,19 @@
 
 # Dziennik zmian
 
+## v0.4.0 — lokalny kandydat (nieopublikowany)
+
+- Rozszerzono API z 57 do 75 komend, zachowując protokół 1 i dotychczasowe formaty żądań. Dodano diagnostykę walki i historii obrażeń, działania bojowe, ograniczony kontroler `combat_engage`, odczyt stanu handlu i obiektów interaktywnych, inspekcję triggerów oraz operacje wyposażenia i upuszczania przedmiotów.
+- Dodano lokalny runner sekwencji testowych z walidacją JSON, asercjami, odwołaniami do wcześniejszych odpowiedzi, limitami czasu i blokadą mutacji bez `-AllowMutations`.
+- Dodano klientowy `Invoke-DevBridgeRoute.ps1` do przejścia po trasie grafowej segment po segmencie z jawnym `-Execute -AllowControl`, limitem waypointów i raportem pomiarów. Nie zapewnia pathfindingu fizycznego ani omijania przeszkód.
+- Dodano `Watch-DevBridgeSession.ps1` do pasywnej obserwacji wskazanego procesu i stanu znacznika pluginu; narzędzie nie zamyka ani nie restartuje gry.
+- Rozszerzono bufor zdarzeń o hook `oCNpc::OnDamage`, obsługę prób i wyników działań bojowych oraz próbkowane zmiany ekwipunku i wyposażenia. Pojemność można ustawić w zakresie 32–2048 wpisów (domyślnie 256); rejestrowanie pozostaje częściowe.
+- Dodano domyślnie wyłączone `allow_combat_control`. Handel kupno/sprzedaż, wytrychy, aktywacja triggerów, pełne kolejki percepcji NPC i autonomiczne omijanie przeszkód pozostają poza zakresem.
+- Testy automatyczne zaliczyły nazwy i routing 75 komend, zgodność wsteczną, blokadę klienta, walidację runnera, watcher i porównanie snapshotów. Siedmiostopniowa sekwencja diagnostyczna przeszła w Gothicu. Nie jest to semantyczne wykonanie wszystkich komend w silniku.
+- Końcowy test `combat_engage` nie wykonał prób ataku: gracz nie miał broni, nie zadano obrażeń. Nie potwierdzono trafienia, bloku, uniku, pokonania przeciwnika ani anulowania trwającej walki. Odcinek route helpera zakończył się `movement_stalled`; później pobliski goblin zabił gracza. Zapisów nie zmieniono.
+- Finalna lokalna DLL x86: SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Nie wykonano benchmarku tej kompilacji.
+- Kandydat i paczka pozostają lokalne; nie utworzono taga ani wydania publicznego.
+
 ## v0.3.0 — 2026-12-01 (Pre-release)
 
 - Rozszerzono API z 31 do 57 komend, zachowując protokół 1 i zgodność dotychczasowych żądań. Nowe obszary obejmują stan gry i menu, bezpieczne operacje na zapisach, dialogi i ich historię, interakcje ze światem i ekwipunkiem oraz bufor zdarzeń runtime.

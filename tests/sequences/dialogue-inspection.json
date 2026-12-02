@@ -1,0 +1,36 @@
+{
+  "sequence_version": 1,
+  "name": "Dialogue inspection",
+  "description": "Read-only inspection of an already active NPC conversation.",
+  "max_duration_seconds": 45,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "dialogue_state",
+      "command": "dialogue_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "dialogue_choices",
+      "command": "dialogue_choices",
+      "timeout_seconds": 10,
+      "run_if": { "step": "dialogue_state", "path": "active", "equals": true },
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    },
+    {
+      "id": "dialogue_history",
+      "command": "dialogue_history",
+      "timeout_seconds": 10,
+      "run_if": { "step": "dialogue_state", "path": "active", "equals": true },
+      "payload": { "limit": 50 },
+      "assertions": [
+        { "path": "ok", "equals": true }
+      ]
+    }
+  ]
+}

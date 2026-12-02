@@ -4,7 +4,7 @@
 
 A local diagnostics and automation plugin for **Gothic II: Night of the Raven (x86)**. It exposes live ZenGin engine data through Union API so modders, scripts and AI agents can inspect the game world and run controlled gameplay tests. Communication uses local JSON files; the plugin opens no network listener and sends no telemetry.
 
-**Current release: v0.3.0 (Pre-release) · 57 API commands · protocol 1 · MIT license**
+**Latest public release: v0.3.0 (Pre-release). Local v0.4.0 candidate: 75 API commands · protocol 1 · MIT license.** The candidate has not been published.
 
 Release v0.3.0 preserves the 31 commands from v0.2.0 and adds 26. State-changing operations require separate permissions, disabled by default.
 
@@ -23,14 +23,15 @@ Release v0.3.0 preserves the 31 commands from v0.2.0 and adds 26. State-changing
 | Camera and images | Camera inspection, optional set and restore, and TGA frame capture. |
 | Player control | Optional teleport, turn, actual movement attempts and walk-to attempts. |
 | Monitoring | Time-bounded sampling of player, NPC or mover state. |
+| Gameplay testing (v0.4.0 candidate) | Combat and damage diagnostics, basic combat actions, interactive-object state, passive trigger inspection, and scripts for test sequences and process monitoring. |
 
-Example uses include diagnosing stair and platform collisions, inspecting NPC and quest state, checking WayNet connectivity, comparing object positions and running repeatable movement attempts in a test installation.
+Example uses include diagnosing stair and platform collisions, inspecting NPC and quest state, checking WayNet connectivity, comparing object positions, recording confirmed damage, and running repeatable diagnostic sequences in a test installation.
 
 ## Requirements
 
 - Windows 10 or later; Gothic II: Night of the Raven x86 with compatible Union.
 - Verified with Gothic II 2.6 (fix) and Union 1.0M. Other configurations need separate testing.
-- Windows PowerShell 5.1 or PowerShell 7 for the client; test scripts require PowerShell 7.
+- Windows PowerShell 5.1 or PowerShell 7 for the client; the route helper, sequence runner and watcher require PowerShell 7.
 - The ready-to-use DLL does not require a compiler, CMake, Ninja or Git.
 
 ## Quick start
@@ -85,11 +86,16 @@ Place the optional `ZenGinDevBridge.config.json` in the game root next to the `S
   "exchange_directory": "ZenGinDevBridge",
   "allow_camera_control": false,
   "allow_scenario_start": false,
-  "allow_player_control": false
+  "allow_player_control": false,
+  "allow_menu_control": false,
+  "allow_save_operations": false,
+  "allow_dialogue_control": false,
+  "allow_world_interactions": false,
+  "allow_combat_control": false
 }
 ```
 
-Camera setting, scenario dispatch and player control are disabled by default. `camera_restore` remains available as a recovery operation; `player_state` and `player_collision` are diagnostic commands. `screenshot` writes an image file locally.
+Camera setting, scenario dispatch, player control, menu handling, save operations, dialogue, world interactions and combat are disabled by default. `camera_restore` and `combat_cancel` remain available for safe restoration or termination; read commands do not change game state. `screenshot` writes an image file locally.
 
 Restart the game after configuration changes. Use state-changing operations only with user authorization in a suitable test installation. Example after enabling `allow_player_control`, checking capabilities and completing dialogue scenes:
 
@@ -104,9 +110,28 @@ Check actual distance and `input_released`; a completed request does not prove m
 - `player_walk_to` does not avoid obstacles; WayNet routes and collision probes do not guarantee physical traversal.
 - Forward walking and target arrival were confirmed. Lateral control remains experimental: in the tested configuration plugin input did not change X/Z, although ordinary keyboard input worked.
 - Starting a conversation depends on normal engine conditions and NPC availability. In v0.3.0, response selection, text reading, and dialogue history were confirmed; a bed sleep-time choice view is currently classified by the dialogue API as a view associated with `PC_HERO`.
-- Some scans have a bounded time budget and may return incomplete results. Mover inspection is passive; non-empty VOb hierarchy relationships were not confirmed in the tested scene. The event buffer does not yet reliably track deaths and damage for all NPCs, triggers, mover changes, or journal changes.
+- Some scans have a bounded time budget and may return incomplete results. Trigger and mover inspection is passive; it neither exposes activation history nor runs mechanisms. NPC AI diagnostics use the available `npc_inspect` fields and do not expose full perception or navigation queues.
+- Candidate v0.4.0 does not implement buy/sell transactions or lockpicking. `trade_state`, `lock_state` and the new inventory operations report only engine fields that are available; submitting an action does not confirm its effect.
+- The combat controller is a bounded state machine, not an autonomous player. The final test did not confirm a hit, damage, or defeating an opponent; it ended without attack attempts because the player had no weapon. Blocking, dodging, and cancelling a running fight were not confirmed.
+- The route helper calls `player_walk_to` for successive graph waypoints. It has no physical pathfinding or obstacle avoidance. In the final test the approach to the start waypoint ended with `movement_stalled`, and a nearby goblin later killed the player. A graph route is not necessarily safe or traversable.
+- Event recording is partial. The `oCNpc::OnDamage` hook confirms participant HP changes, but many world changes are sampled periodically or reported as API submissions; a missing event does not prove that nothing happened. Buffer overflow was not tested.
+- The watcher observes only the selected process and plugin marker. An API timeout does not prove the game is hung; the tool does not stop or restart processes. No benchmark was taken for the final DLL.
 
-## v0.3.0 release
+## Local v0.4.0 candidate
+
+The candidate retains the 57 existing commands and protocol 1, adding 18 names: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` and `trigger_inspect`. The automated protocol test checks the names and routing of all 75 commands, but does not prove that every function works semantically in the engine.
+
+New tools are `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` and `Watch-DevBridgeSession.ps1`. Sequences use bounded JSON files with assertions; state-changing commands require `-AllowMutations`. The route helper plans without moving by default; execution requires `-Execute -AllowControl` and local `allow_player_control:true`.
+
+```powershell
+pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\diagnostic-smoke.json -GameRoot $gameRoot -ValidateOnly
+pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeRoute.ps1 -Start 'WP_START' -Target 'WP_TARGET' -GameRoot $gameRoot -PlanOnly
+pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30
+```
+
+See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for the candidate details, test scope and DLL SHA-256. The candidate has no public tag or package.
+
+## Public v0.3.0 release
 
 The release adds 26 API commands while preserving the 31 existing commands and protocol 1. It extends game-state reporting outside a world, language-independent menu control, safe save inspection and management, dialogue and its history, world and inventory interactions, and a bounded runtime event buffer. It includes PowerShell tools to capture and compare snapshots before and after loading.
 
@@ -142,9 +167,9 @@ Run runtime and player-control tests only in an isolated game installation, afte
 ## Documentation and license
 
 - [Full API and configuration](docs/API.en.md)
-- [v0.3.0 release notes](RELEASE-NOTES.md)
+- [Local v0.4.0 candidate notes](RELEASE-NOTES.en.md) · [Polish version](RELEASE-NOTES.md)
 - [Changelog](CHANGELOG.en.md)
 - [Test environment and results](docs/TESTBED-STATUS.en.md)
 - [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.en.md)
 
-The v0.2.0 source tag still points to historical commit `117160a7042729dda08cd4f48e87b41f6f901267` and is unchanged. The v0.3.0 code, documentation, tag, and 29-file package are published as one release. Download the current package from the [v0.3.0 release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0) and verify it using [SHA256SUMS-v0.3.0.txt](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt).
+The public v0.3.0 tags and assets remain unchanged. Download the public package from the [v0.3.0 release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0), and verify it with [SHA256SUMS-v0.3.0.txt](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt). Candidate v0.4.0 remains local and has no public tag or package.

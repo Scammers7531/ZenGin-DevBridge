@@ -2,6 +2,26 @@
 
 # Isolated Runtime Testbed
 
+## Local v0.4.0 candidate — build 019F6C38 (unpublished)
+
+The candidate Windows x86 DLL has SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. It was built after fixes for reading inactive trade state and reporting an unknown weapon mode; the DLL was not rebuilt after that build.
+
+### Automated and diagnostic tests
+
+- The mock-routing and client test accepted all 75 command names, their dispatch, payload fields, and JSON types. Client-lock, session-watcher, snapshot-comparison, and sequence-validation tests also passed; seven client compatibility checks and ten runtime-smoke checks completed successfully.
+- The `diagnostic-smoke.json` sequence passed in running Gothic: 7/7 reads, including `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state` outside an active trade. The engine did not semantically execute all 75 commands.
+- `combat_state` returned `null` for an unknown weapon mode instead of a misleading `false`. `trade_state` outside an active trade conversation did not read inactive, uninitialized state. The event buffer recorded actual player damage.
+
+### Failed control attempts and limitations
+
+- `combat_engage` against a sheep with 10 HP ended with `no_progress`, `attack_attempts:0`, and `confirmed_player_hits:0`; the player had no equipped weapon. No hit, block, dodge, or target defeat was confirmed.
+- The route helper passed its planning and rejection-without-explicit-authorization checks. An execution attempt in the testbed did not reach the first waypoint: the segment ended with `movement_stalled` after the player moved 1,308.903 units. A hostile `YGOBBO_GREEN` was nearby; the event log recorded eight hits of 5 HP and the player's death. This is not a successful traversability test. The attempt was not repeated in that hostile area.
+- The attempt did not save the game; the 54-file save manifest retained its sizes and SHA-256 values. The game session was closed. Route movement remains unconfirmed on this build, obstacle avoidance is absent, and lateral control is experimental.
+- No performance measurement was taken for the final DLL. Successful trade, combat, equip, and drop operations were not runtime-tested. The candidate remains local and unpublished.
+- Package installation test: the DLL and PowerShell client were extracted only from the v0.4.0 ZIP; the installed library hash matches `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. The ZIP client returned `ping` v0.4.0/protocol 1, read menu and save-slot lists, then loaded the existing `DevBridge-Control-Test` (`savegame1`) through `Spiel laden`. No new game was started and no game state was saved.
+- After loading, reads from the ZIP client confirmed `NEWWORLD`, active gameplay, a living player at 40/40 HP with no dialogue or control blockers, 10 `npc_search` results, 130 `trigger_search` objects, an inactive `trade_state` with inactive fields set to `null`, and `weapon_drawn_estimate:null` for an unknown weapon mode.
+- After the test closed, the testbed DLL (`3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`) and config (`A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`) were restored. The final check found 0 active testbed processes and 0 differences across the 54 save-manifest files.
+
 ## v0.3.0 release verification — final DLL 8B7D9904
 
 The final Windows x86 DLL has SHA-256 `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Loading from `System/Autorun` in the isolated testbed was confirmed in Gothic II 2.6 (fix) with Union 1.0M; `ping` reported version `0.3.0` and protocol `1`. No comparable performance measurement was taken for this build.

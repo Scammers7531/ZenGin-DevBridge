@@ -68,7 +68,7 @@ function ConvertTo-PsLiteral([string]$Value) {
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.3.0' -and $ping.world_ready -eq $true) 'The v0.3.0 plugin or loaded world was not detected.'
+Assert-True ($ping.plugin_version -eq '0.4.0' -and $ping.world_ready -eq $true) 'The v0.4.0 plugin or loaded world was not detected.'
 'PASS: ping and loaded world'
 
 $vob = Invoke-Bridge -Command 'vob' -Name 'PC_HERO'
