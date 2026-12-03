@@ -4,6 +4,8 @@
 
 ## v0.4.0 — lokalny kandydat (nieopublikowany)
 
+- Oddzielny test guarda na bieżącej DLL 72DABD uruchomił dwie próby bloku, zarejestrował 185 klatek ataku podczas obrony i 143 w zasięgu; gracz nie stracił HP. Ponieważ nie zarejestrowano rozstrzygniętego trafienia, wynik no_progress nie dowodzi skutecznej mitigacji.
+
 - Uzupełniono auto-blok kontrolera: w ograniczonym oknie 4 s ponawia EV_PARADE i kolejkowo wstrzykuje jednoklatkowe GAME_PARADE. combat_engage czeka przed pierwszą próbą do 1500 ms na obserwację otwarcia (z limitem połowy no_progress_seconds) i raportuje opening_observation_ms. Diagnostyka klatek celu zawiera stan obrony, fight move i HP gracza oraz liczniki nakładania się ataku z obroną; liczniki nie potwierdzają redukcji obrażeń.
 - Build x86 Release 72DABD, SHA-256 72DABDDF982F1CD277BAD4E40D3E4CEB6A0F150433157440F154A6CE280BE303, runtime pokonał YGOBBO_GREEN 20→0 przez cztery potwierdzone trafienia po 5 HP; bohater pozostał przy 40/40 HP, input_released:true. Oddzielny test guarda na wcześniejszym SHA 75065B… zaobserwował nakładanie się obrony z klatkami ataku, lecz bez ciosu potwierdzonego jako zablokowany. Skuteczna mitigacja pozostaje niepotwierdzona.
 - Najnowsze zmiany źródła nie dodają komend API. Routing mock 79/79 nie został ponowiony po tych zmianach.

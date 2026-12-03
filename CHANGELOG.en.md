@@ -4,6 +4,8 @@
 
 ## v0.4.0 — local candidate (unpublished)
 
+- A separate guard test on current DLL 72DABD made two block attempts and recorded 185 target attack frames during defense, 143 within guard range, with no player HP loss. Since no resolved hit was recorded, the no_progress result does not prove effective mitigation.
+
 - Updated controller auto-blocking: within its bounded 4 s window it renews EV_PARADE and queues a one-frame GAME_PARADE input. combat_engage waits up to 1500 ms before its first attempt for an opening observation, bounded by half of no_progress_seconds, and reports opening_observation_ms. Target-frame diagnostics include player defense state, fight move, and HP, plus counters for attack/defense overlap; these counters do not confirm damage reduction.
 - The x86 Release build 72DABD, SHA-256 72DABDDF982F1CD277BAD4E40D3E4CEB6A0F150433157440F154A6CE280BE303, defeated YGOBBO_GREEN in runtime from 20 to 0 HP through four confirmed 5 HP hits; the player remained at 40/40 HP and input_released:true. A separate guard test on earlier SHA 75065B… observed overlap between defense and target attack frames, but no hit confirmed as blocked. Effective mitigation remains unconfirmed.
 - The latest source changes add no API command names. The 79/79 routing mock has not been rerun after these changes.
