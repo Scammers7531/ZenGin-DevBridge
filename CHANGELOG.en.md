@@ -4,6 +4,10 @@
 
 ## v0.4.0 — local candidate (unpublished)
 
+- Updated controller auto-blocking: within its bounded 4 s window it renews EV_PARADE and queues a one-frame GAME_PARADE input. combat_engage waits up to 1500 ms before its first attempt for an opening observation, bounded by half of no_progress_seconds, and reports opening_observation_ms. Target-frame diagnostics include player defense state, fight move, and HP, plus counters for attack/defense overlap; these counters do not confirm damage reduction.
+- The x86 Release build 72DABD, SHA-256 72DABDDF982F1CD277BAD4E40D3E4CEB6A0F150433157440F154A6CE280BE303, defeated YGOBBO_GREEN in runtime from 20 to 0 HP through four confirmed 5 HP hits; the player remained at 40/40 HP and input_released:true. A separate guard test on earlier SHA 75065B… observed overlap between defense and target attack frames, but no hit confirmed as blocked. Effective mitigation remains unconfirmed.
+- The latest source changes add no API command names. The 79/79 routing mock has not been rerun after these changes.
+
 - A combat_dodge result reports player position and damage in an observation window of up to 250 ms after the frame is processed. effect_confirmed means movement over 1 world unit without damage in that window; it does not confirm that a specific attack was avoided.
 - Separated dodging from parrying: `combat_dodge` now sends one backward movement frame with `GAME_DOWN` without `GAME_ACTION`. Input acceptance alone does not confirm that damage was avoided.
 - `combat_engage` waits before another attempt when the player's fight move shows an attack, defense, or hit-recovery animation; `action_state:"waiting_for_player_recovery"` exposes this state, and waiting does not consume an attack attempt. Runtime on earlier DLL 50550C81 defeated the Goblin in four hits over four attempts, in 6.991 s and 100 AI frames; the player remained at 40/40 HP and input was released. Recovery appeared in 1/15 status samples.

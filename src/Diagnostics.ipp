@@ -129,6 +129,8 @@ struct PendingCombatController {
     int blockInputFramesObserved = 0;
     int blockInputStateFrames = 0;
     int blockDefendingFrames = 0;
+    int blockIncomingAttackFramesWhileDefending = 0;
+    int blockIncomingAttackFramesInGuardRange = 0;
     int blockPlayerFightMoveStart = -1;
     int blockPlayerFightMoveLast = -1;
     int blockParadeFightMoveFrames = 0;

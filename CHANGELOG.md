@@ -4,6 +4,10 @@
 
 ## v0.4.0 — lokalny kandydat (nieopublikowany)
 
+- Uzupełniono auto-blok kontrolera: w ograniczonym oknie 4 s ponawia EV_PARADE i kolejkowo wstrzykuje jednoklatkowe GAME_PARADE. combat_engage czeka przed pierwszą próbą do 1500 ms na obserwację otwarcia (z limitem połowy no_progress_seconds) i raportuje opening_observation_ms. Diagnostyka klatek celu zawiera stan obrony, fight move i HP gracza oraz liczniki nakładania się ataku z obroną; liczniki nie potwierdzają redukcji obrażeń.
+- Build x86 Release 72DABD, SHA-256 72DABDDF982F1CD277BAD4E40D3E4CEB6A0F150433157440F154A6CE280BE303, runtime pokonał YGOBBO_GREEN 20→0 przez cztery potwierdzone trafienia po 5 HP; bohater pozostał przy 40/40 HP, input_released:true. Oddzielny test guarda na wcześniejszym SHA 75065B… zaobserwował nakładanie się obrony z klatkami ataku, lecz bez ciosu potwierdzonego jako zablokowany. Skuteczna mitigacja pozostaje niepotwierdzona.
+- Najnowsze zmiany źródła nie dodają komend API. Routing mock 79/79 nie został ponowiony po tych zmianach.
+
 - Wynik combat_dodge raportuje pozycję i obrażenia z obserwacji trwającej do 250 ms po przetworzeniu klatki. effect_confirmed potwierdza ruch większy niż 1 jednostka bez obrażeń w tym oknie; nie potwierdza uniknięcia konkretnego ataku.
 - Rozdzielono unik od parowania: `combat_dodge` wysyła teraz jedną klatkę ruchu wstecz `GAME_DOWN` bez `GAME_ACTION`. Samo przyjęcie wejścia nie oznacza potwierdzonego uniknięcia obrażeń.
 - `combat_engage` wstrzymuje kolejną próbę, gdy fight move gracza wskazuje atak, obronę lub odzyskiwanie po trafieniu; status udostępnia `action_state:"waiting_for_player_recovery"`, a oczekiwanie nie zużywa próby ataku. Na wcześniejszej DLL 50550C81 runtime pokonał Goblina czterema trafieniami w czterech próbach, w 6,991 s i 100 klatkach AI; gracz zachował 40/40 HP, a wejście zwolniono. Stan odzyskiwania zaobserwowano w 1/15 próbek.
