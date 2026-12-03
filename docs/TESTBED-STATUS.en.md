@@ -5,6 +5,8 @@
 
 The current x86 DLL has SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Armed `combat_engage` made one attack, lowered Goblin HP from 20 to 15, submitted 25 `EV_PARADE` messages, and observed `isDefending` for 160 frames; the player remained at 40/40 HP. The opponent did not hit during the guard, so damage reduction is unconfirmed. The one-attempt limit waited 2.5 s for the attack to resolve and the guard window, then released input. A `combat_engage` target defeat was confirmed on earlier DLL 50550C81. Details of both probes appear in the Module A sections below.
 
+The mock test run against the current source passed routing for 79/79 command names, selected payload fields and JSON types, slot confirmation, deadlines, and cancellation. This does not confirm semantic behavior of every command in the engine.
+
 The existing local v0.4.0 ZIP contains the earlier 019F6C38 DLL and is not a package for current candidate 5AD6FBB1. The candidate remains local, with no tag or public package.
 
 ## Historical v0.4.0 candidate — build 019F6C38

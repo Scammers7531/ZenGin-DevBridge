@@ -5,6 +5,8 @@
 
 Bieżąca DLL x86 ma SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Uzbrojony `combat_engage` wykonał jeden atak, obniżył HP Goblina z 20 do 15, wysłał 25 wiadomości `EV_PARADE` i obserwował `isDefending` przez 160 klatek; bohater pozostał przy 40/40 HP. Przeciwnik nie trafił podczas guarda, więc redukcja obrażeń nie jest potwierdzona. Limit jednej próby odczekał 2,5 s na rozstrzygnięcie i obronę, potem zwolnił wejście. Pokonanie celu przez `combat_engage` potwierdzono na wcześniejszej DLL 50550C81. Szczegóły prób znajdują się w sekcjach Modułu A poniżej.
 
+Test mock uruchomiony na bieżącym źródle zaliczył routing 79/79 nazw komend, wybrane pola payloadu i typy JSON, potwierdzenie slota, deadline oraz anulowanie. Nie potwierdza to semantycznego działania wszystkich komend w silniku.
+
 Istniejący lokalny ZIP v0.4.0 zawiera wcześniejszą DLL 019F6C38 i nie jest paczką dla bieżącego kandydata 5AD6FBB1. Kandydat pozostaje lokalny; nie ma taga ani paczki publicznej.
 
 ## Historyczny kandydat v0.4.0 — build 019F6C38

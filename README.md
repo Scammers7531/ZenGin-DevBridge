@@ -4,7 +4,7 @@
 
 Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)**. Udostępnia dane działającego silnika ZenGin przez Union API, pozwalając modderom, skryptom i agentom AI obserwować świat gry oraz wykonywać kontrolowane testy rozgrywki. Komunikacja odbywa się przez lokalne pliki JSON; plugin nie otwiera portu sieciowego ani nie wysyła telemetrii.
 
-**Najnowsze publiczne wydanie: v0.3.0 (Pre-release). Lokalny kandydat v0.4.0: 75 komend API · protokół 1 · licencja MIT.** Kandydat nie został opublikowany.
+**Najnowsze publiczne wydanie: v0.3.0 (Pre-release). Lokalny kandydat v0.4.0: 79 komend API · protokół 1 · licencja MIT.** Kandydat nie został opublikowany.
 
 Wydanie v0.3.0 zachowuje 31 komend dostępnych w v0.2.0 i dodaje 26 nowych. Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych.
 
@@ -119,7 +119,7 @@ Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oz
 
 ## Lokalny kandydat v0.4.0
 
-Kandydat zachowuje 57 dotychczasowych komend i protokół 1, dodając 18 nazw: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Automatyczny test protokołu sprawdza routing i zgodność wszystkich 75 nazw, ale nie dowodzi semantycznego działania wszystkich funkcji w silniku. Sekwencja odczytowa 7/7 przeszła w uruchomionym Gothicu, a osobny celowo niespełniony warunek poprawnie zwrócił `FAIL`.
+Kandydat zachowuje 57 dotychczasowych komend i protokół 1, dodając 22 nazwy: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Test mock protokołu sprawdził routing wszystkich 79 nazw, lecz nie dowodzi semantycznego działania wszystkich funkcji w silniku. Sekwencja odczytowa 7/7 przeszła w uruchomionym Gothicu, a osobny celowo niespełniony warunek poprawnie zwrócił `FAIL`.
 
 Nowe narzędzia to `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` i `Watch-DevBridgeSession.ps1`. Sekwencje przyjmują ograniczone pliki JSON z asercjami; komendy zmieniające stan wymagają `-AllowMutations`. Route helper domyślnie planuje bez ruchu; wykonanie wymaga `-Execute -AllowControl` oraz lokalnego `allow_player_control:true`.
 
@@ -130,7 +130,7 @@ pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30 -ProbeApi
 ```
 
-Pełne szczegóły kandydata, zakres testów oraz SHA-256 DLL zawiera [lokalny opis kandydata](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Bieżąca skompilowana DLL lokalnego kandydata (2026-12-03) ma SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Automatyczna regresja mock sprawdza routing i zgodność 75 komend, ale nie potwierdza semantyki silnika. Pokonanie Goblina przez `combat_engage` (cztery trafienia, cztery próby, 6 991 ms, 100 klatek AI, 20→0 HP, bez obrażeń gracza) potwierdzono na wcześniejszej DLL 50550C81. Na bieżącej DLL 5AD6FBB1 uzbrojony kontroler wykonał jeden atak (HP Goblina 20→15), następnie wysłał 25 wiadomości `EV_PARADE`; stan `isDefending` trwał 160 klatek, a gracz zachował 40/40 HP. W czasie guarda przeciwnik nie trafił gracza, więc redukcja obrażeń nie jest potwierdzona. Limit jednej próby odczekał pełne okno 2,5 s, po czym kontroler zwolnił wejście i zakończył się z `max_attack_attempts`. Ruch wstecz `combat_dodge` o 3,502 jednostki potwierdzono na wcześniejszej DLL 46A467; uniknięcie konkretnego ataku nadal nie jest potwierdzone. Weryfikacja pozostałych modułów trwa. Kandydat nie ma publicznego taga ani publicznej paczki.
+Pełne szczegóły kandydata, zakres testów oraz SHA-256 DLL zawiera [lokalny opis kandydata](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Bieżąca skompilowana DLL lokalnego kandydata (2026-12-03) ma SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Test mock sprawdził routing wszystkich 79 komend, ale nie potwierdza semantyki silnika. Pokonanie Goblina przez `combat_engage` (cztery trafienia, cztery próby, 6 991 ms, 100 klatek AI, 20→0 HP, bez obrażeń gracza) potwierdzono na wcześniejszej DLL 50550C81. Na bieżącej DLL 5AD6FBB1 uzbrojony kontroler wykonał jeden atak (HP Goblina 20→15), następnie wysłał 25 wiadomości `EV_PARADE`; stan `isDefending` trwał 160 klatek, a gracz zachował 40/40 HP. W czasie guarda przeciwnik nie trafił gracza, więc redukcja obrażeń nie jest potwierdzona. Limit jednej próby odczekał pełne okno 2,5 s, po czym kontroler zwolnił wejście i zakończył się z `max_attack_attempts`. Ruch wstecz `combat_dodge` o 3,502 jednostki potwierdzono na wcześniejszej DLL 46A467; uniknięcie konkretnego ataku nadal nie jest potwierdzone. Weryfikacja pozostałych modułów trwa. Kandydat nie ma publicznego taga ani publicznej paczki.
 
 ## Publiczne wydanie v0.3.0
 

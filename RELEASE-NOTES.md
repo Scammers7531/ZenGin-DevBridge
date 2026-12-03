@@ -3,11 +3,11 @@
 <a id="polski-v040"></a>
 # ZenGin DevBridge v0.4.0 — kandydat lokalny
 
-**Nieopublikowany kandydat · Windows x86 · protokół 1 · 75 komend API**
+**Nieopublikowany kandydat · Windows x86 · protokół 1 · 79 komend API**
 
 ## Zakres zmian
 
-- Zachowano wszystkie 57 komend v0.3.0 i dodano 18 nowych: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`.
+- Zachowano wszystkie 57 komend v0.3.0 i dodano 22 nowe: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`.
 - Dodano lokalny, ograniczony runner sekwencji testowych oraz cztery uniwersalne fixtures. Mutujące sekwencje wymagają `-AllowMutations`, nie można automatycznie ponawiać ich kroków, a asercje i warunki rozróżniają błąd testowanej funkcji od problemu transportu.
 - Dodano `Invoke-DevBridgeRoute.ps1`, który łączy trasę WayNetu z kolejnymi próbami `player_walk_to`, oraz pasywny `Watch-DevBridgeSession.ps1` do obserwacji wskazanego procesu i znacznika pluginu.
 - Bufor zdarzeń raportuje teraz hook `oCNpc::OnDamage`, próby i wyniki wejść bojowych oraz próbkowane zmiany ekwipunku i wyposażenia. Pojemność wynosi 32–2048 wpisów, domyślnie 256.
@@ -16,8 +16,8 @@
 ## Weryfikacja
 
 - Bieżąca lokalna DLL x86 kandydata, build 5AD6FBB1: SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`.
-- Testy automatyczne zaliczyły routing wszystkich 75 nazw komend, test zgodności wstecznej, współbieżną blokadę klienta, walidację runnera, testy watcher oraz porównania snapshotów. Siedmiostopniowa read-only sekwencja `diagnostic-smoke.json` przeszła w uruchomionym Gothicu.
-- To nie jest semantyczne wykonanie wszystkich 75 komend w silniku. Diagnostyczna sekwencja sprawdziła m.in. `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search` i `trade_state`.
+- Bieżący test mock zaliczył routing wszystkich 79 nazw komend oraz kontrole wybranych payloadów, typów JSON, potwierdzenia slota, deadline'u i anulowania. Test zgodności wstecznej, współbieżnej blokady klienta, walidacji runnera, watchera i porównywania snapshotów zaliczono w poprzednich przebiegach. Siedmiostopniowa read-only sekwencja `diagnostic-smoke.json` przeszła w uruchomionym Gothicu.
+- Nie jest to semantyczne wykonanie wszystkich 79 komend w silniku. Diagnostyczna sekwencja sprawdziła m.in. `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search` i `trade_state`.
 - Wcześniejszy test `combat_engage` na Sheep (`target_vob_id` `w2-v11`) zakończył się `no_progress`, wykonał 0 prób ataku i nie zadał obrażeń; gracz bez wyposażonej broni zachował 40/40 HP. Na buildzie 46A467, w izolowanym Gothicu (NEWWORLD, własny slot 10, sztylet wyposażony i dobyty), `combat_engage` pokonał `YGOBBO_GREEN` w 3 602 ms: trzy trafienia `oCNpc::OnDamage` obniżyły HP celu 20→15→10→0; wynik `completed`, `reason=target_dead`, `dead:true`, `input_released:true`, gracz 40→40 HP i zero otrzymanych obrażeń. Drugi przebieg na tym samym buildzie zatrzymał się bez pokonania celu przy `minimum_player_health_reached` (cel 20→5, gracz 40→25, 15 prób ataku, 3 trafienia, wejście zwolnione); po zakończeniu kontrolera Goblin zadał jeszcze 5 HP. Pięć obserwacji stanu obrony nie pokryło się z rozstrzygnięciem żadnego trafienia jako `victim_defending_at_resolution:true`; udany przebieg nie podjął bloku.
 - Na wcześniejszym buildzie 1108FAC1 `combat_engage` zgłosił `waiting_for_player_recovery` w 3 z 20 odczytów, po czym wznowił ataki i pokonał cel po 10 198 ms: 4 trafienia po 5 HP w 6 próbach, `reason=target_dead`, 118 klatek AI, gracz 40/40 HP i `input_released:true`.
 - Wcześniejszy test route helpera na buildzie 019F6C38 zaplanował trzy waypointy. Podejście do startowego punktu zakończyło się `movement_stalled` po 3,832 ms i 279 klatkach AI; gracz przemieścił się o 1 308,903 jednostki, pozostał 824,239 jednostki od celu, a `input_released:true`. Późniejszy odczyt wykazał śmierć gracza (0/40 HP) po ataku `YGOBBO_GREEN`. Nie powtarzano testu w tym niebezpiecznym obszarze.
@@ -44,11 +44,11 @@
 <a id="english-v040"></a>
 # ZenGin DevBridge v0.4.0 — local candidate
 
-**Unpublished candidate · Windows x86 · protocol 1 · 75 API commands**
+**Unpublished candidate · Windows x86 · protocol 1 · 79 API commands**
 
 ## Scope
 
-- Retained all 57 v0.3.0 commands and added 18: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search`, and `trigger_inspect`.
+- Retained all 57 v0.3.0 commands and added 22: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search`, and `trigger_inspect`.
 - Added a bounded local test-sequence runner and four generic fixtures. Mutating sequences require `-AllowMutations`; their steps cannot be automatically retried; assertions and conditions distinguish a tested-feature failure from a transport problem.
 - Added `Invoke-DevBridgeRoute.ps1`, which combines a WayNet route with successive `player_walk_to` attempts, and passive `Watch-DevBridgeSession.ps1` monitoring for a selected process and plugin marker.
 - The event buffer now reports the `oCNpc::OnDamage` hook, combat input attempts/results, and sampled inventory and equipment changes. Capacity is 32–2048 entries, default 256.
@@ -57,8 +57,8 @@
 ## Verification
 
 - Current local candidate Windows x86 DLL, build 5AD6FBB1: SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`.
-- Automated checks passed for routing all 75 command names, backward compatibility, concurrent client locking, runner validation, watcher tests, and snapshot comparison. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
-- This is not semantic execution of all 75 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
+- The current mock test passed routing for all 79 command names and checks for selected payloads, JSON types, slot confirmation, deadlines, and cancellation. Backward-compatibility, concurrent client-lock, runner-validation, watcher, and snapshot-comparison tests passed in earlier runs. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
+- This is not semantic execution of all 79 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
 - `combat_engage` was tested against Sheep (`target_vob_id` `w2-v11`): the controller ended with `no_progress`, made 0 attack attempts, dealt no damage, and the player remained at 40/40 HP. The player had no equipped weapon. A hit, block, dodge, opponent defeat, active-fight cancellation, and controller timeout were not confirmed.
 - The route helper planned three waypoints. The approach to the start waypoint ended with `movement_stalled` after 3,832 ms and 279 AI frames; the player moved 1,308.903 units, remained 824.239 units from the target, and reported `input_released:true`. A later read showed the player dead (0/40 HP) after an attack by `YGOBBO_GREEN`. The test was not repeated in this dangerous area.
 - On earlier DLL 50550C81, `combat_engage` defeated the target after 6,991 ms: four hits in four attempts, 100 AI frames, HP 20→0; the player ended at 40/40 HP, took no damage, and input was released. `waiting_for_player_recovery` appeared in 1/15 samples. Historical build D3941B21 processed direct `combat_block` as `GAME_PARADE` for 4 AI frames but did not observe a defending state; the next Goblin hit dealt 5 HP with `victim_defending_at_resolution:false`. On current DLL 5AD6FBB1, the armed controller dealt 5 HP to the Goblin (20→15), submitted 25 `EV_PARADE` messages, and observed `isDefending` for 160 frames; the player remained at 40/40 HP, but the Goblin did not hit during the guard. Effective damage reduction and avoiding a specific attack remain unconfirmed. Equipment, trade, lock, trigger, and buffer-overflow checks have not yet been repeated on 5AD6FBB1; no comparable benchmark was taken. Earlier builds provide partial runtime confirmation for equipment and trade. The API includes `trade_items`, `trade_transfer`, `trade_commit`, and `trade_cancel`; sale rollback can be unavailable without enough gold for the reverse transfer. There is no lockpick action; direct trigger activation is not implemented.

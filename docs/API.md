@@ -486,7 +486,7 @@ Przykładowy plik reguł pozwala pominąć czas wykonania, ustawić tolerancje p
 
 ## Komendy kandydata v0.4.0 — lokalne, nieopublikowane
 
-Ta gałąź zawiera kandydata z 75 nazwami komend: wszystkie 57 z v0.3.0 oraz 18 nowych poniżej. Protokół pozostaje w wersji 1. Kandydat nie ma publicznego taga ani publicznej paczki.
+Ta gałąź zawiera kandydata z 79 nazwami komend: wszystkie 57 z v0.3.0 oraz 22 nowe poniżej. Protokół pozostaje w wersji 1. Kandydat nie ma publicznego taga ani publicznej paczki.
 
 ### Walka i obrażenia
 

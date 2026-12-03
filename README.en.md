@@ -4,7 +4,7 @@
 
 A local diagnostics and automation plugin for **Gothic II: Night of the Raven (x86)**. It exposes live ZenGin engine data through Union API so modders, scripts and AI agents can inspect the game world and run controlled gameplay tests. Communication uses local JSON files; the plugin opens no network listener and sends no telemetry.
 
-**Latest public release: v0.3.0 (Pre-release). Local v0.4.0 candidate: 75 API commands · protocol 1 · MIT license.** The candidate has not been published.
+**Latest public release: v0.3.0 (Pre-release). Local v0.4.0 candidate: 79 API commands · protocol 1 · MIT license.** The candidate has not been published.
 
 Release v0.3.0 preserves the 31 commands from v0.2.0 and adds 26. State-changing operations require separate permissions, disabled by default.
 
@@ -119,7 +119,7 @@ Check actual distance and `input_released`; a completed request does not prove m
 
 ## Local v0.4.0 candidate
 
-The candidate retains the 57 existing commands and protocol 1, adding 18 names: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search` and `trigger_inspect`. The automated protocol test checks routing and compatibility for all 75 names, but does not prove that every function works semantically in the engine. A seven-step read-only sequence passed in running Gothic; a separate intentionally unmet condition correctly returned `FAIL`.
+The candidate retains the 57 existing commands and protocol 1, adding 22 names: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search`, and `trigger_inspect`. The protocol mock checked routing for all 79 names, but does not prove that every function works semantically in the engine. A seven-step read-only sequence passed in running Gothic; a separate intentionally unmet condition correctly returned `FAIL`.
 
 New tools are `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` and `Watch-DevBridgeSession.ps1`. Sequences use bounded JSON files with assertions; state-changing commands require `-AllowMutations`. The route helper plans without moving by default; execution requires `-Execute -AllowControl` and local `allow_player_control:true`.
 
@@ -130,7 +130,7 @@ pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30 -ProbeApi
 ```
 
-See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for candidate details, test scope, and DLL SHA-256. The current compiled local candidate DLL (2026-12-03) has SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Mock regression checks routing and compatibility for 75 commands, but does not confirm engine semantics. A `combat_engage` Goblin defeat (four hits, four attempts, 6,991 ms, 100 AI frames, 20→0 HP, no player damage) was confirmed on earlier DLL 50550C81. On current DLL 5AD6FBB1, the armed controller made one attack (Goblin HP 20→15), then submitted 25 `EV_PARADE` messages; `isDefending` was observed for 160 frames and the player remained at 40/40 HP. The opponent did not hit during the guard window, so damage reduction is unconfirmed. The one-attempt limit waited through the full 2.5 s window before releasing input with `max_attack_attempts`. Backward `combat_dodge` movement of 3.502 units was confirmed on earlier DLL 46A467; avoiding a specific attack remains unconfirmed. Validation of the remaining modules continues. The candidate has no public tag or package.
+See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for candidate details, test scope, and DLL SHA-256. The current compiled local candidate DLL (2026-12-03) has SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. The protocol mock checked routing for all 79 commands, but does not confirm engine semantics. A `combat_engage` Goblin defeat (four hits, four attempts, 6,991 ms, 100 AI frames, 20→0 HP, no player damage) was confirmed on earlier DLL 50550C81. On current DLL 5AD6FBB1, the armed controller made one attack (Goblin HP 20→15), then submitted 25 `EV_PARADE` messages; `isDefending` was observed for 160 frames and the player remained at 40/40 HP. The opponent did not hit during the guard window, so damage reduction is unconfirmed. The one-attempt limit waited through the full 2.5 s window before releasing input with `max_attack_attempts`. Backward `combat_dodge` movement of 3.502 units was confirmed on earlier DLL 46A467; avoiding a specific attack remains unconfirmed. Validation of the remaining modules continues. The candidate has no public tag or package.
 
 ## Public v0.3.0 release
 

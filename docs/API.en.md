@@ -4,7 +4,7 @@
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 
-This branch contains a local, unpublished v0.4.0 candidate with 75 command names: all 57 from v0.3.0 plus the 18 additions below. Protocol remains version 1. The candidate has no public tag or package.
+This branch contains a local, unpublished v0.4.0 candidate with 79 command names: all 57 from v0.3.0 plus the 22 additions below. Protocol remains version 1. The candidate has no public tag or package.
 
 ## Exchange files
 
@@ -488,7 +488,7 @@ This example rule file ignores capture time, sets position tolerances, and check
 
 ## v0.4.0 candidate commands — local and unpublished
 
-This branch contains a candidate with 75 command names: all 57 from v0.3.0 and the 18 additions below. Protocol remains version 1. The candidate has no public tag or public package.
+This branch contains a candidate with 79 command names: all 57 from v0.3.0 and the 22 additions below. Protocol remains version 1. The candidate has no public tag or public package.
 
 ### Combat and damage
 

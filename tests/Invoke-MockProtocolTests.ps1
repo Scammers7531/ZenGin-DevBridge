@@ -131,6 +131,7 @@ try {
         'weapon_draw', 'weapon_sheath', 'combat_attack', 'combat_block', 'combat_dodge',
         'combat_engage', 'combat_status', 'combat_cancel'
     )
+    $testedCommandNames = @($legacyCommands + $newCommands + 'ping' | Sort-Object -Unique)
     $pluginSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw
     $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw
     $clientSource = Get-Content -LiteralPath $ClientScript -Raw
@@ -290,7 +291,7 @@ try {
     Remove-Job $cancelJob -Force
 
     'PASS: protocol version and expiry roundtrip'
-    'PASS: all 31 legacy and 44 new command names are accepted by the client and routed by the plugin'
+    "PASS: all $($testedCommandNames.Count) command names are accepted by the client and routed by the plugin"
     'PASS: client passes target names for VOb, NPC, mover, mob, lock, and trigger inspection commands'
     'PASS: structured command payload fields and JSON value types are preserved'
     'PASS: save_load carries a matching slot confirmation and the plugin requires it'

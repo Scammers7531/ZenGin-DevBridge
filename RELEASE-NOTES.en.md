@@ -3,11 +3,11 @@
 <a id="english-v040"></a>
 # ZenGin DevBridge v0.4.0 — local candidate
 
-**Unpublished candidate · Windows x86 · protocol 1 · 75 API commands**
+**Unpublished candidate · Windows x86 · protocol 1 · 79 API commands**
 
 ## Scope
 
-- Retained all 57 v0.3.0 commands and added 18: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `mob_inspect`, `lock_state`, `trigger_search`, and `trigger_inspect`.
+- Retained all 57 v0.3.0 commands and added 22: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search`, and `trigger_inspect`.
 - Added a bounded local test-sequence runner and four generic fixtures. Mutating sequences require `-AllowMutations`; their steps cannot be automatically retried; assertions and conditions distinguish a tested-feature failure from a transport problem.
 - Added `Invoke-DevBridgeRoute.ps1`, which combines a WayNet route with successive `player_walk_to` attempts, and passive `Watch-DevBridgeSession.ps1` monitoring for a selected process and plugin marker.
 - The event buffer now reports the `oCNpc::OnDamage` hook, combat input attempts/results, and sampled inventory and equipment changes. Capacity is 32–2048 entries, default 256.
@@ -16,8 +16,8 @@
 ## Verification
 
 - Current local candidate Windows x86 DLL, build 5AD6FBB1: SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`.
-- Automated checks passed for routing all 75 command names, backward compatibility, concurrent client locking, runner validation, watcher tests, and snapshot comparison. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
-- This is not semantic execution of all 75 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
+- The current mock test passed routing for all 79 command names and checks for selected payloads, JSON types, slot confirmation, deadlines, and cancellation. Backward-compatibility, concurrent client-lock, runner-validation, watcher, and snapshot-comparison tests passed in earlier runs. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
+- This is not semantic execution of all 79 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
 - An earlier `combat_engage` test against Sheep (`target_vob_id` `w2-v11`) ended with `no_progress`, made 0 attack attempts, and dealt no damage; the player had no equipped weapon and remained at 40/40 HP. On build 46A467 in isolated Gothic (NEWWORLD, owned slot 10, dagger equipped and drawn), `combat_engage` defeated `YGOBBO_GREEN` in 3,602 ms: three `oCNpc::OnDamage` hits lowered target HP 20→15→10→0; result `completed`, `reason=target_dead`, `dead:true`, `input_released:true`, player 40→40 HP and no damage received. A second run on the same build stopped before defeating the target with `minimum_player_health_reached` (target 20→5, player 40→25, 15 attack attempts, 3 hits, input released); the Goblin dealt a further 5 HP after the controller finished. Five observations of defending state did not coincide with any hit resolving as `victim_defending_at_resolution:true`; the successful run did not attempt a block.
 - On the earlier build 1108FAC1, `combat_engage` reported `waiting_for_player_recovery` in 3 of 20 status reads, then resumed and defeated the target after 10,198 ms: four 5 HP hits in six attempts; `reason=target_dead`, 118 AI frames, player at 40/40 HP, and `input_released:true`.
 - An earlier route-helper test on build 019F6C38 planned three waypoints. The approach to the start waypoint ended with `movement_stalled` after 3,832 ms and 279 AI frames; the player moved 1,308.903 units, remained 824.239 units from the target, and reported `input_released:true`. A later read showed the player dead (0/40 HP) after an attack by `YGOBBO_GREEN`. The test was not repeated in this dangerous area.
