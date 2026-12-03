@@ -148,6 +148,11 @@ struct PendingCombatController {
     bool blockAttemptPending = false;
     bool blockAttemptDefendingObserved = false;
     bool blockAttemptProactive = false;
+    bool targetAiSampleValid = false;
+    int targetAiFightMoveLast = -1;
+    bool targetAiSelfMatchesLast = false;
+    bool targetEnemyIsPlayerLast = false;
+    bool targetHostileLast = false;
     zVEC3 lastPlayerPosition;
     zVEC3 lastTargetPosition;
 };
@@ -162,6 +167,7 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
 void recordPendingCombatActionCompletion();
 void updatePendingCombatDodgeObservation(bool forceFinalize = false);
 void processPendingCombatDodgeObservation();
+void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result);
 auto PlayerHumanDoAIHook = Union::CreateHook(
@@ -174,6 +180,8 @@ auto NpcOnDamageHook = Union::CreateHook(
     &BridgeNpcOnDamage, Union::HookType::Hook_Detours);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
+    // Sample the selected enemy's AI before its current frame can resolve a hit.
+    observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
     const bool injectMovement = pendingPlayerControl.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
@@ -202,6 +210,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController) {
         PlayerHumanDoAIHook(self, edx, vob, result);
+        observeCombatTargetAiFrame(self, vob, "after_engine_ai");
         return;
     }
 
@@ -255,6 +264,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState};
     PlayerHumanDoAIHook(self, edx, vob, result);
+    observeCombatTargetAiFrame(self, vob, "after_engine_ai");
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)
@@ -610,6 +620,18 @@ oCItem* npcHeldWeapon(oCNpc* npc) {
         if (!hand || !classIsOrDerives(hand, oCItem::classDef)) continue;
         auto* item = static_cast<oCItem*>(hand);
         for (const int flag : weaponFlags) if (item->HasFlag(flag)) return item;
+    }
+    return nullptr;
+}
+
+oCItem* npcHeldMeleeWeapon(oCNpc* npc) {
+    if (!npc) return nullptr;
+    constexpr int meleeFlags[] = {ITM_FLAG_DAG, ITM_FLAG_SWD, ITM_FLAG_AXE,
+        ITM_FLAG_2HD_SWD, ITM_FLAG_2HD_AXE};
+    for (zCVob* hand : {npc->GetRightHand(), npc->GetLeftHand()}) {
+        if (!hand || !classIsOrDerives(hand, oCItem::classDef)) continue;
+        auto* item = static_cast<oCItem*>(hand);
+        for (const int flag : meleeFlags) if (item->HasFlag(flag)) return item;
     }
     return nullptr;
 }

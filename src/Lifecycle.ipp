@@ -419,7 +419,7 @@ json playerInventorySnapshot(oCNpc* player) {
 std::string runtimeEventCaptureMode(const std::string& type) {
     if (type == "combat.damage_resolved") return "engine_hook";
     if (type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
-        type == "combat.block_observed")
+        type == "combat.block_observed" || type == "combat.target_ai_frame_observed")
         return "engine_frame_observation";
     if (type == "combat.attack_submitted" || type == "combat.block_submitted")
         return "controller_action_submission";
@@ -1099,6 +1099,99 @@ bool isIncomingAttackFightMove(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
         fightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE ||
         fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT;
+}
+
+void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
+    if (!pendingCombatController.active || !self || !vob) return;
+    PendingCombatController& combat = pendingCombatController;
+    oCNpc* target = combat.target;
+    if (!target || vob != target || currentWorld() != combat.world) return;
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    const int targetFightMove = target->GetCurrentFightMove();
+    const bool playerMatches = player && player == combat.player;
+    const bool aiMatches = self == target->human_ai;
+    const bool enemyIsPlayer = playerMatches && target->enemy == player;
+    const bool hostileToPlayer = playerMatches && target->IsHostile(player) != 0;
+    const bool incomingAttackMove = targetFightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
+        targetFightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
+        targetFightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
+    const bool playerAlive = playerMatches && !player->IsDead() && !player->IsUnconscious();
+    const int playerWeaponMode = playerMatches ? player->GetWeaponMode() : -1;
+    bool meleeWeaponAvailable = playerMatches && player->GetEquippedMeleeWeapon() != nullptr;
+    if (playerMatches && !meleeWeaponAvailable && playerWeaponMode == WMODE_STAND)
+        meleeWeaponAvailable = npcHeldMeleeWeapon(player) != nullptr;
+    const bool weaponReady = meleeWeaponAvailable && playerWeaponMode == WMODE_STAND;
+    const float distance = playerMatches ? player->GetDistanceToVob(*target) : 0.0f;
+    const int guardRange = playerMatches ? std::max(100, player->GetFightRange()) : 0;
+    const bool inGuardRange = playerMatches && std::isfinite(distance) &&
+        distance <= static_cast<float>(guardRange + 50);
+    const bool stateChanged = !combat.targetAiSampleValid ||
+        targetFightMove != combat.targetAiFightMoveLast ||
+        aiMatches != combat.targetAiSelfMatchesLast ||
+        enemyIsPlayer != combat.targetEnemyIsPlayerLast ||
+        hostileToPlayer != combat.targetHostileLast;
+    if (stateChanged) appendRuntimeEvent("combat.target_ai_frame_observed", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"frame_phase", framePhase ? framePhase : "unknown"},
+        {"target_fight_move_id", targetFightMove}, {"target_ai_matches", aiMatches},
+        {"player_matches_controller", playerMatches}, {"target_enemy_is_player", enemyIsPlayer},
+        {"target_hostile_to_player", hostileToPlayer}, {"target_dead", target->IsDead() != 0},
+        {"incoming_attack_move", incomingAttackMove}, {"block_attempt_pending", combat.blockAttemptPending},
+        {"player_alive", playerAlive}, {"melee_weapon_available", meleeWeaponAvailable},
+        {"player_weapon_mode_raw", playerWeaponMode}, {"weapon_ready", weaponReady},
+        {"distance", playerMatches ? json(distance) : json(nullptr)},
+        {"guard_range_limit", playerMatches ? json(guardRange + 50) : json(nullptr)},
+        {"in_guard_range", inGuardRange}});
+    combat.targetAiSampleValid = true;
+    combat.targetAiFightMoveLast = targetFightMove;
+    combat.targetAiSelfMatchesLast = aiMatches;
+    combat.targetEnemyIsPlayerLast = enemyIsPlayer;
+    combat.targetHostileLast = hostileToPlayer;
+
+    if (combat.blockAttemptPending || !playerMatches || !aiMatches || !playerAlive ||
+        target->IsDead() || !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove)
+        return;
+
+    // EV_PARADE must reach the player before the target's next AI frame resolves its hit.
+    // The render-pump observer can see the same move only after that frame has completed.
+    if (!weaponReady || !inGuardRange)
+        return;
+
+    zCEventManager* eventManager = player->GetEM();
+    if (!eventManager) return;
+    const std::uint64_t now = unixTimeMs();
+    auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+    eventManager->OnMessage(message, player);
+    ++combat.blockAttempts;
+    ++combat.blockMessageSubmissions;
+    combat.blockMessageSubmissionsThisAttempt = 1;
+    combat.blockInputSubmissionsThisAttempt = 0;
+    combat.inputKey = 0;
+    combat.secondaryInputKey = 0;
+    combat.inputFramesRemaining = 0;
+    combat.actionState = "block_message";
+    combat.blockAttemptPending = true;
+    combat.blockAttemptDefendingObserved = false;
+    combat.blockAttemptProactive = false;
+    combat.blockInputFramesObserved = 0;
+    combat.blockInputStateFrames = 0;
+    combat.blockDefendingFrames = 0;
+    combat.blockPlayerFightMoveStart = -1;
+    combat.blockPlayerFightMoveLast = -1;
+    combat.blockParadeFightMoveFrames = 0;
+    combat.blockWindowUntilMs = now + 2500;
+    combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
+    combat.postAttackGuardAtMs = 0;
+    combat.nextBlockMessageAtMs = now + 80;
+    if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+        {"trigger_phase", "incoming_attack_or_windup"}, {"detection_hook", "target_ai_frame"},
+        {"frame_phase", framePhase ? framePhase : "unknown"},
+        {"target_fight_move_id", targetFightMove}, {"distance", distance},
+        {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)},
+        {"message_submitted", true}, {"input_frames", 0}, {"message_submissions", 1},
+        {"input_submissions", 0}, {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
 }
 
 bool isPlayerCombatActionInProgress(int fightMove) {

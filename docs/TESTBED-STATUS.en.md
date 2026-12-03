@@ -1,17 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 candidate — build 5AD6FBB1 (unpublished)
+## Current v0.4.0 candidate — build 57514702 (unpublished)
 
-The current x86 DLL has SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Armed `combat_engage` made one attack, lowered Goblin HP from 20 to 15, submitted 25 `EV_PARADE` messages, and observed `isDefending` for 160 frames; the player remained at 40/40 HP. The opponent did not hit during the guard, so damage reduction is unconfirmed. The one-attempt limit waited 2.5 s for the attack to resolve and the guard window, then released input. A `combat_engage` target defeat was confirmed on earlier DLL 50550C81. Details of both probes appear in the Module A sections below.
+The current x86 DLL has SHA-256 57514702A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C. In isolated Gothic, the target hook observed PREHIT before and after the AI frame. When the Goblin entered guard range, the controller submitted 11 EV_PARADE messages; isDefending/PARADE lasted 177 frames. The player remained at 40/40 HP and the Goblin at 20/20; no hit resolved during the guard window, so damage reduction is unconfirmed. The controller ended after 4,648 ms with reason:max_attack_attempts, input_released:true, and a successful follow-up ping. Goblin defeat was confirmed on earlier DLL 5AD6FBB1, not on this SHA.
 
-The mock test run against the current source passed routing for 79/79 command names, selected payload fields and JSON types, slot confirmation, deadlines, and cancellation. This does not confirm semantic behavior of every command in the engine.
+The source mock test passed routing for 79/79 command names, selected payload fields and JSON types, slot confirmation, deadlines, and cancellation; this is not semantic command execution in the engine. The mock test was not repeated after the current AI-hook changes.
 
-The existing local v0.4.0 ZIP contains the earlier 019F6C38 DLL and is not a package for current candidate 5AD6FBB1. The candidate remains local, with no tag or public package.
+The local v0.4.0 ZIP still contains the earlier 019F6C38 DLL and does not match candidate 57514702. The candidate remains local, with no tag or public package. The testbed was restored to its baseline DLL and configuration, all 66 save files remained unchanged, and no testbed process remained.
 
 ## Historical v0.4.0 candidate — build 019F6C38
 
-The earlier candidate Windows x86 DLL had SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. This section records tests on historical build 019F6C38; it does not describe the current 5AD6FBB1 candidate.
+The earlier candidate Windows x86 DLL had SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. This section records tests on historical build 019F6C38; it does not describe the current 57514702 candidate.
 
 ### Automated and diagnostic tests
 
@@ -195,3 +195,10 @@ No consumer or production installation was changed, and no build was deployed du
 - The `max_attack_attempts:1` test confirmed that the controller no longer ended immediately after submitting the attack. It made 1 attempt and confirmed 1 hit; Goblin HP fell 20→15 (5 actual HP loss), player remained at 40/40 HP. It ended after 4,836 ms with `reason:max_attack_attempts` and `input_released:true`.
 - Auto-guard submitted 25 `oCMsgAttack::EV_PARADE` messages during a 2.5 s window; `isDefending` and fight move `PARADE` were observed for 160 frames. The Goblin dealt no damage during the guard, so damage reduction was not confirmed.
 - The follow-up `ping` succeeded. PID 18628 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after verifying PID and path. The Autorun DLL, config, and System DLL were restored to verified baseline hashes; all 66 saves were unchanged, request/lock files were absent, and no testbed process remained. Evidence: `build/_local-v0.4.0/combat-auto-block-armed-floor25-5AD6FBB1-slot10-goblin`.
+
+## Module A — early auto-block on build 57514702 (2026-12-03)
+
+- x86 DLL SHA-256 57514702A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C; isolated Gothic, owned test slot, dagger equipped and drawn. BeamTo was used only to prepare the position before combat.
+- The first PREHIT sample was outside guard range: distance 160.979 against a limit of 160. On the next before_engine_ai hook sample, distance was 148.414; the controller then sent oCMsgAttack::EV_PARADE, 126 ms after the first sample and before the target changed to its next fight move.
+- The controller submitted 11 messages. isDefending/PARADE was observed for 177 frames. The player remained at 40/40 HP and the Goblin at 20/20; no damage event occurred during the guard. Result: 1 attack attempt, 0 player hits, reason:max_attack_attempts, 4,648 ms, input_released:true; the next ping worked. This confirms early submission and a defense state, not damage reduction.
+- The testbed was restored to baseline DLLs and configuration; all 66 save files were unchanged and the testbed process count was 0. Target defeat was not confirmed on build 57514702.
