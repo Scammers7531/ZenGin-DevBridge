@@ -763,6 +763,7 @@ json combatStateResponse(const json& request, zCWorld* world) {
         {"attack_attempts", pendingCombatController.attackAttempts},
         {"block_attempts", pendingCombatController.blockAttempts},
         {"block_message_submissions", pendingCombatController.blockMessageSubmissions},
+        {"block_input_submissions", pendingCombatController.blockInputSubmissions},
         {"block_defending_observations", pendingCombatController.blockDefendingObservations},
         {"confirmed_player_hits", pendingCombatController.targetHits},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
@@ -785,6 +786,7 @@ json combatControllerSnapshot() {
         {"target_hits", pendingCombatController.targetHits}, {"attack_attempts", pendingCombatController.attackAttempts},
         {"block_attempts", pendingCombatController.blockAttempts},
         {"block_message_submissions", pendingCombatController.blockMessageSubmissions},
+        {"block_input_submissions", pendingCombatController.blockInputSubmissions},
         {"block_defending_observations", pendingCombatController.blockDefendingObservations},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
@@ -810,14 +812,16 @@ void finishCombatController(bool success, const std::string& reason) {
             {"player_defending", true}, {"player_health", playerHealth},
             {"target_fight_move_id", target ? json(target->GetCurrentFightMove()) : json(nullptr)},
             {"distance", player && target ? json(player->GetDistanceToVob(*target)) : json(nullptr)},
-            {"message_submissions", finished.blockMessageSubmissionsThisAttempt}});
+            {"message_submissions", finished.blockMessageSubmissionsThisAttempt},
+            {"input_submissions", finished.blockInputSubmissionsThisAttempt}});
     } else if (finished.blockAttemptPending) {
         appendRuntimeEvent("combat.block_unconfirmed", {{"combat_id", finished.combatId},
             {"target_vob_id", finished.targetVobId}, {"reason", "controller_finished_before_defending_observed"},
             {"trigger_phase", finished.blockAttemptProactive ? "post_attack_guard" : "incoming_attack_or_windup"},
             {"player_health", playerHealth},
             {"target_fight_move_id", target ? json(target->GetCurrentFightMove()) : json(nullptr)},
-            {"message_submissions", finished.blockMessageSubmissionsThisAttempt}});
+            {"message_submissions", finished.blockMessageSubmissionsThisAttempt},
+            {"input_submissions", finished.blockInputSubmissionsThisAttempt}});
     }
     if (player && player->enemy == target) {
         zCVob* previousEnemyVob = finished.previousEnemyWasNull ? nullptr :
@@ -841,6 +845,7 @@ void finishCombatController(bool success, const std::string& reason) {
             json(std::max(0, finished.initialTargetHealth - targetHealth)) : json(nullptr)},
         {"confirmed_player_hits", finished.targetHits}, {"attack_attempts", finished.attackAttempts},
         {"block_attempts", finished.blockAttempts}, {"block_message_submissions", finished.blockMessageSubmissions},
+        {"block_input_submissions", finished.blockInputSubmissions},
         {"block_defending_observations", blockDefendingObservations},
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
@@ -1024,19 +1029,7 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     } else if (command == "combat_attack") {
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
-        zCEventManager* eventManager = player->GetEM();
-        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
-        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-        eventManager->OnMessage(message, player);
-        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
-            {"source", "oCMsgAttack::EV_PARADE"}, {"target_vob_id", targetId},
-            {"target_fight_move_id", target->GetCurrentFightMove()}, {"message_submitted", true},
-            {"input_released", true}, {"effect_confirmed", false}};
-        appendRuntimeEvent("combat.block_message_submitted", lastCombatActionResult);
-        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
-            {"status", "submitted"}, {"source", "oCMsgAttack::EV_PARADE"},
-            {"message_submitted", true}, {"input_released", true},
-            {"result_confirmed", false}, {"result_requires_observation", true}};
+        key = GAME_PARADE;
     } else if (command == "combat_dodge") {
         key = GAME_DOWN;
     } else {
@@ -1052,7 +1045,7 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     action.target = target;
     action.inputKey = key;
     action.secondaryInputKey = secondaryKey;
-    action.inputFramesRemaining = 1;
+    action.inputFramesRemaining = command == "combat_block" ? 4 : 1;
     action.submittedAtMs = unixTimeMs();
     action.deadlineMs = action.submittedAtMs + 3000;
     action.damageEventIdBefore = nextCombatDamageEventId - 1;
@@ -1168,12 +1161,12 @@ void processPendingCombatController() {
         if (now < combat.blockWindowUntilMs &&
             (combat.blockAttemptProactive || isIncomingAttackFightMove(targetFightMove)) &&
             now >= combat.nextBlockMessageAtMs) {
-            zCEventManager* eventManager = player->GetEM();
-            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
-            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-            eventManager->OnMessage(message, player);
-            ++combat.blockMessageSubmissions;
-            ++combat.blockMessageSubmissionsThisAttempt;
+            combat.inputKey = GAME_PARADE;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = std::max(combat.inputFramesRemaining, 4);
+            combat.actionState = "block_attempt";
+            ++combat.blockInputSubmissions;
+            ++combat.blockInputSubmissionsThisAttempt;
             combat.nextBlockMessageAtMs = now + 80;
         }
         if (now >= combat.blockWindowUntilMs) {
@@ -1191,6 +1184,7 @@ void processPendingCombatController() {
                     {"player_fight_move_last", combat.blockPlayerFightMoveLast},
                     {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
                     {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+                    {"input_submissions", combat.blockInputSubmissionsThisAttempt},
                     {"observation_window_ms", 2500}});
             } else {
                 appendRuntimeEvent("combat.block_unconfirmed", {{"combat_id", combat.combatId},
@@ -1205,11 +1199,13 @@ void processPendingCombatController() {
                     {"player_fight_move_last", combat.blockPlayerFightMoveLast},
                     {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
                     {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+                    {"input_submissions", combat.blockInputSubmissionsThisAttempt},
                     {"observation_window_ms", 2500}});
             }
             combat.blockAttemptPending = false;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptProactive = false;
+            combat.blockInputSubmissionsThisAttempt = 0;
         }
     }
     if (target->IsDead()) { finishCombatController(true, "target_dead"); return; }
@@ -1234,17 +1230,14 @@ void processPendingCombatController() {
             distance <= static_cast<float>(guardRange + 50);
         if (actionPending && inGuardRange && isIncomingAttackFightMove(targetFightMove)) {
             combat.postAttackGuardAtMs = 0;
-            zCEventManager* eventManager = player->GetEM();
-            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
-            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-            eventManager->OnMessage(message, player);
-            ++combat.blockAttempts;
-            ++combat.blockMessageSubmissions;
-            combat.blockMessageSubmissionsThisAttempt = 1;
-            combat.inputKey = 0;
+            combat.inputKey = GAME_PARADE;
             combat.secondaryInputKey = 0;
-            combat.inputFramesRemaining = 0;
-            combat.actionState = "block_message";
+            combat.inputFramesRemaining = 4;
+            ++combat.blockAttempts;
+            ++combat.blockInputSubmissions;
+            combat.blockInputSubmissionsThisAttempt = 1;
+            combat.blockMessageSubmissionsThisAttempt = 0;
+            combat.actionState = "block_attempt";
             combat.blockAttemptPending = true;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptProactive = true;
@@ -1259,10 +1252,10 @@ void processPendingCombatController() {
             combat.nextBlockMessageAtMs = now + 80;
             if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"attempt", combat.blockAttempts}, {"source", "GAME_PARADE"},
                 {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
-                {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
-                {"input_frames", 0}, {"message_submissions", 1}, {"renew_interval_ms", 80},
+                {"distance", distance}, {"player_health", playerHealth}, {"input_submitted", true},
+                {"input_frames", 4}, {"message_submissions", 0}, {"input_submissions", 1}, {"renew_interval_ms", 80},
                 {"observation_window_ms", 2500}});
             return;
         }
@@ -1311,17 +1304,14 @@ void processPendingCombatController() {
     }
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
-        zCEventManager* eventManager = player->GetEM();
-        if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
-        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-        eventManager->OnMessage(message, player);
-        ++combat.blockAttempts;
-        ++combat.blockMessageSubmissions;
-        combat.blockMessageSubmissionsThisAttempt = 1;
-        combat.inputKey = 0;
+        combat.inputKey = GAME_PARADE;
         combat.secondaryInputKey = 0;
-        combat.inputFramesRemaining = 0;
-        combat.actionState = "block_message";
+        combat.inputFramesRemaining = 4;
+        ++combat.blockAttempts;
+        ++combat.blockInputSubmissions;
+        combat.blockInputSubmissionsThisAttempt = 1;
+        combat.blockMessageSubmissionsThisAttempt = 0;
+        combat.actionState = "block_attempt";
         combat.blockAttemptPending = true;
         combat.blockAttemptDefendingObserved = false;
         combat.blockInputFramesObserved = 0;
@@ -1334,11 +1324,12 @@ void processPendingCombatController() {
         combat.nextBlockMessageAtMs = now + 80;
         if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-            {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"attempt", combat.blockAttempts}, {"source", "GAME_PARADE"},
             {"target_fight_move_id", targetFightMove}, {"trigger_phase", "incoming_attack_or_windup"},
             {"distance", distance},
-            {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},
-            {"message_submissions", 1}, {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
+            {"player_health", playerHealth}, {"input_submitted", true}, {"input_frames", 4},
+            {"message_submissions", 0}, {"input_submissions", 1},
+            {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
         combat.nextActionAtMs = combat.blockWindowUntilMs;
         return;
     }

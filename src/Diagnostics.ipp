@@ -123,6 +123,8 @@ struct PendingCombatController {
     int blockAttempts = 0;
     int blockMessageSubmissions = 0;
     int blockMessageSubmissionsThisAttempt = 0;
+    int blockInputSubmissions = 0;
+    int blockInputSubmissionsThisAttempt = 0;
     int blockDefendingObservations = 0;
     int blockInputFramesObserved = 0;
     int blockInputStateFrames = 0;
