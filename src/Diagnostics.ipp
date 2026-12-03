@@ -8,6 +8,7 @@ struct PendingPlayerControl {
     oCNpc* player = nullptr;
     unsigned short inputKey = 0;
     int savedInputState = 0;
+    int initialPlayerHealth = -1;
     std::uint64_t controlAiFrames = 0;
     std::uint64_t startMs = 0;
     std::uint64_t endMs = 0;
@@ -61,6 +62,7 @@ PendingVobInteraction pendingVobInteraction;
 
 struct PendingCombatAction {
     bool active = false;
+    bool playerDefendingObserved = false;
     std::string id;
     std::string command;
     std::string targetVobId;
@@ -77,8 +79,21 @@ struct PendingCombatAction {
     int playerHealthBefore = -1;
     int targetHealthBefore = -1;
     int weaponModeBefore = -1;
+    zVEC3 playerPositionBefore = zVEC3(0, 0, 0);
+    bool playerPositionBeforeValid = false;
 };
 PendingCombatAction pendingCombatAction;
+
+struct PendingCombatDodgeObservation {
+    bool active = false;
+    std::string id;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    zVEC3 playerPositionBefore = zVEC3(0, 0, 0);
+    std::uint64_t damageEventIdBefore = 0;
+    std::uint64_t deadlineMs = 0;
+};
+PendingCombatDodgeObservation pendingCombatDodgeObservation;
 
 struct PendingCombatController {
     bool active = false;
@@ -105,6 +120,19 @@ struct PendingCombatController {
     int lastTargetHealth = -1;
     int maxAttackAttempts = 0;
     int attackAttempts = 0;
+    int blockAttempts = 0;
+    int blockMessageSubmissions = 0;
+    int blockMessageSubmissionsThisAttempt = 0;
+    int blockDefendingObservations = 0;
+    int blockInputFramesObserved = 0;
+    int blockInputStateFrames = 0;
+    int blockDefendingFrames = 0;
+    int blockPlayerFightMoveStart = -1;
+    int blockPlayerFightMoveLast = -1;
+    int blockParadeFightMoveFrames = 0;
+    std::uint64_t blockWindowUntilMs = 0;
+    std::uint64_t nextBlockMessageAtMs = 0;
+    std::uint64_t postAttackGuardAtMs = 0;
     int requiredHits = 1;
     int targetHits = 0;
     int minimumPlayerHealth = 1;
@@ -115,6 +143,9 @@ struct PendingCombatController {
     int inputFramesRemaining = 0;
     std::string actionState = "starting";
     bool weaponDrawAttempted = false;
+    bool blockAttemptPending = false;
+    bool blockAttemptDefendingObserved = false;
+    bool blockAttemptProactive = false;
     zVEC3 lastPlayerPosition;
     zVEC3 lastTargetPosition;
 };
@@ -127,6 +158,8 @@ bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit);
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
                              const oCNpc::oSDamageDescriptor& damage);
 void recordPendingCombatActionCompletion();
+void updatePendingCombatDodgeObservation(bool forceFinalize = false);
+void processPendingCombatDodgeObservation();
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result);
 auto PlayerHumanDoAIHook = Union::CreateHook(
@@ -177,6 +210,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         (injectCombatController ? pendingCombatController.secondaryInputKey : 0);
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
+    if (injectCombatAction) {
+        pendingCombatAction.playerPositionBefore = vobPosition(player);
+        pendingCombatAction.playerPositionBeforeValid = true;
+    }
     zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
     if (injectMovement && pendingPlayerControl.walkTo) {
@@ -193,6 +230,16 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
     if (injectCombatAction) ++pendingCombatAction.controlAiFrames;
     if (injectCombatController) ++pendingCombatController.controlAiFrames;
+    if (injectCombatController && pendingCombatController.actionState == "block_attempt") {
+        ++pendingCombatController.blockInputFramesObserved;
+        if (zinput->GetState(inputKey) > 0.0f) ++pendingCombatController.blockInputStateFrames;
+        const int fightMove = player->GetCurrentFightMove();
+        if (pendingCombatController.blockPlayerFightMoveStart < 0)
+            pendingCombatController.blockPlayerFightMoveStart = fightMove;
+        pendingCombatController.blockPlayerFightMoveLast = fightMove;
+        if (fightMove == oCNpc::NPC_FIGHTMOVE_PARADE)
+            ++pendingCombatController.blockParadeFightMoveFrames;
+    }
     struct InputRestore {
         zCInput* input;
         unsigned short primary;
@@ -211,11 +258,20 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     if (injectVobInteraction && pendingVobInteraction.active)
         pendingVobInteraction.inputInjected = true;
     if (injectCombatAction && pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0) {
+        if (pendingCombatAction.command == "combat_block" && player->isDefending != 0)
+            pendingCombatAction.playerDefendingObserved = true;
         --pendingCombatAction.inputFramesRemaining;
         if (pendingCombatAction.inputFramesRemaining == 0) recordPendingCombatActionCompletion();
     }
-    if (injectCombatController && pendingCombatController.active && pendingCombatController.inputFramesRemaining > 0)
+    if (injectCombatController && pendingCombatController.active && pendingCombatController.inputFramesRemaining > 0) {
+        if (pendingCombatController.actionState == "block_attempt") {
+            if (player->isDefending != 0) {
+                pendingCombatController.blockAttemptDefendingObserved = true;
+                ++pendingCombatController.blockDefendingFrames;
+            }
+        }
         --pendingCombatController.inputFramesRemaining;
+    }
 }
 
 void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
@@ -556,6 +612,10 @@ oCItem* npcHeldWeapon(oCNpc* npc) {
     return nullptr;
 }
 
+bool npcHasHostileCombatTarget(oCNpc* npc) {
+    return npc && npc->enemy && npc->IsHostile(npc->enemy) != 0;
+}
+
 json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     if (!npc) fail("npc_not_found", "NPC was not found");
     const zVEC3 position = vobPosition(npc);
@@ -588,7 +648,9 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
                          json(npc->state.curState.stateTime) : json(nullptr)},
                      {"next_action", transcode(npc->state.nextState.name.ToChar(), 1250, CP_UTF8)}}},
         {"waypoint_name", transcode(npc->wpname.ToChar(), 1250, CP_UTF8)},
-        {"combat", json{{"enemy", vobReference(npc->enemy)}, {"focus", vobReference(npc->focus_vob)},
+        {"combat", json{{"enemy", vobReference(npc->enemy)},
+                         {"enemy_hostile", npcHasHostileCombatTarget(npc)},
+                         {"focus", vobReference(npc->focus_vob)},
                          {"fight_move_id", npc->GetCurrentFightMove()}, {"defending", npc->isDefending != 0}}},
         {"animation", json{{"body_state", transcode(bodyState.ToChar(), 1250, CP_UTF8)},
                             {"mds", transcode(npc->mds_name.ToChar(), 1250, CP_UTF8)},
@@ -821,12 +883,17 @@ void finishPlayerControl(bool success, const std::string& reason) {
         response["target_position"] = vec(finished.targetPosition);
         response["target_distance"] = player ? json(distanceBetween(finalPosition, finished.targetPosition)) : json(nullptr);
         response["target_reached"] = player && distanceBetween(finalPosition, finished.targetPosition) <= finished.tolerance;
+        response["player_health_start"] = finished.initialPlayerHealth;
+        response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
+        response["combat_interrupted"] = reason == "combat_started" || reason == "player_damaged";
     }
     if (success) queueResponse(std::move(response), finished.id, finished.command);
     else {
         response["error_code"] = reason;
         response["error"] = reason == "movement_stalled" ? "player position stopped making progress" :
             reason == "cancelled" ? "movement cancelled by client" :
+            reason == "combat_started" ? "a combat target became active during player movement" :
+            reason == "player_damaged" ? "player health decreased during player movement" :
             reason == "world_changed" ? "loaded world changed during player control" :
             reason == "player_unavailable" ? "player became unavailable or dead" :
             reason == "movement_timeout" ? "movement duration expired before reaching its target" :
@@ -847,6 +914,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     if (player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is dead or unconscious");
+    if (walkTo && npcHasHostileCombatTarget(player))
+        fail("combat_started", "player walk-to is unavailable while a hostile target is active");
     if (!zinput) fail("input_unavailable", "game input system is unavailable");
 
     PendingPlayerControl operation;
@@ -856,6 +925,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     operation.command = command;
     operation.world = world;
     operation.player = player;
+    operation.initialPlayerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
     operation.startMs = unixTimeMs();
     operation.requestDeadlineMs = requestState.deadlineMs;
     operation.startPosition = vobPosition(player);
@@ -919,6 +989,16 @@ void processPendingPlayerControl() {
             finishPlayerControl(false, "player_unavailable");
             return;
         }
+        if (pendingPlayerControl.walkTo) {
+            if (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingPlayerControl.initialPlayerHealth) {
+                finishPlayerControl(false, "player_damaged");
+                return;
+            }
+            if (npcHasHostileCombatTarget(player)) {
+                finishPlayerControl(false, "combat_started");
+                return;
+            }
+        }
         const std::uint64_t now = unixTimeMs();
         if (pendingPlayerControl.walkTo) {
             const float distance = distanceBetween(vobPosition(player), pendingPlayerControl.targetPosition);
@@ -958,6 +1038,8 @@ json playerTeleport(const json& request, zCWorld* world) {
     if (request.contains("position") && request.contains("waypoint"))
         fail("invalid_request", "provide position or waypoint, not both");
     zVEC3 target(0, 0, 0);
+    std::string teleportApi = "zCVob::SetPositionWorld";
+    int engineResult = -1;
     if (request.contains("position")) target = readVec(request.at("position"));
     else if (request.contains("waypoint") && request["waypoint"].is_string() && world->wayNet) {
         const std::string name = request["waypoint"].get<std::string>();
@@ -965,6 +1047,21 @@ json playerTeleport(const json& request, zCWorld* world) {
         zCWaypoint* waypoint = world->wayNet->GetWaypoint(zSTRING(encoded.c_str()));
         if (!waypoint) fail("waypoint_not_found", "teleport waypoint was not found");
         target = waypoint->GetPositionWorld();
+        teleportApi = "oCNpc::BeamTo";
+        checkRequestControl(requestState.id, requestState.deadlineMs);
+        const zVEC3 before = vobPosition(player);
+        engineResult = player->BeamTo(zSTRING(encoded.c_str()));
+        if (request.contains("look_at")) {
+            const zVEC3 lookAt = readVec(request.at("look_at"));
+            const zVEC3 heading(lookAt.n[0] - target.n[0], 0.0f, lookAt.n[2] - target.n[2]);
+            zVEC3 unitHeading;
+            if (unitHorizontalDirection(heading, unitHeading)) player->SetHeadingAtWorld(unitHeading);
+        }
+        const zVEC3 after = vobPosition(player);
+        return json{{"ok", true}, {"before", vec(before)}, {"requested_position", vec(target)},
+            {"actual_position", vec(after)}, {"movement_distance", distanceBetween(before, after)},
+            {"teleport_api", teleportApi}, {"engine_result", engineResult},
+            {"collision_revalidation", "engine BeamTo"}};
     } else fail("invalid_request", "player_teleport requires position or waypoint");
     checkRequestControl(requestState.id, requestState.deadlineMs);
     const zVEC3 before = vobPosition(player);
@@ -978,7 +1075,8 @@ json playerTeleport(const json& request, zCWorld* world) {
     const zVEC3 after = vobPosition(player);
     return json{{"ok", true}, {"before", vec(before)}, {"requested_position", vec(target)},
         {"actual_position", vec(after)}, {"movement_distance", distanceBetween(before, after)},
-        {"teleport_api", "zCVob::SetPositionWorld"}, {"collision_revalidation", "next engine movement frame"}};
+        {"teleport_api", teleportApi}, {"engine_result", engineResult},
+        {"collision_revalidation", "next engine movement frame"}};
 }
 
 json playerTurn(const json& request, zCWorld* world) {
@@ -1781,12 +1879,19 @@ json mobInspect(const json& request, zCWorld* world, bool requireLockable) {
     const zSTRING useWith = mob->useWithItem;
     const zSTRING condition = mob->conditionFunc;
     const zSTRING onState = mob->onStateFuncName;
+    const std::string configuredTriggerTarget = transcode(mob->triggerTarget.ToChar(), 1250, CP_UTF8);
+    zCVob* resolvedTriggerTarget = configuredTriggerTarget.empty() ? nullptr :
+        findVobByName(world, configuredTriggerTarget);
     json result = {{"ok", true}, {"vob", vobSummary(vob)},
         {"state", mob->state}, {"state_number", mob->state_num}, {"target_state", mob->state_target},
         {"direction", static_cast<int>(mob->GetDirection())}, {"scheme", transcode(scheme.ToChar(), 1250, CP_UTF8)},
         {"use_with_item", transcode(useWith.ToChar(), 1250, CP_UTF8)},
         {"condition_function", transcode(condition.ToChar(), 1250, CP_UTF8)},
         {"on_state_function", transcode(onState.ToChar(), 1250, CP_UTF8)},
+        {"configured_trigger_target", configuredTriggerTarget.empty() ? json(nullptr) : json(configuredTriggerTarget)},
+        {"resolved_trigger_target", resolvedTriggerTarget ? vobReference(resolvedTriggerTarget) : json(nullptr)},
+        {"trigger_target_resolution", configuredTriggerTarget.empty() ? "not_configured" :
+            resolvedTriggerTarget ? "resolved_by_name" : "unresolved"},
         {"users", json::object()},
         {"occupied", mob->IsOccupied() != 0}, {"in_use_by", vobReference(mob->inUseVob)},
         {"available_for_player", player ? json(mob->IsAvailable(player) != 0) : json(nullptr)},

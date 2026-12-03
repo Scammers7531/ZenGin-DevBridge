@@ -15,7 +15,7 @@ $script:SupportedCommands = @(
     'camera_get','camera_set','camera_restore','vob_search','vob_hierarchy','npc_search','npc_inspect',
     'player_state','player_collision','waypoint_search','waypoint_inspect','waynet_nearest',
     'waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect',
-    'trigger_search','trigger_inspect','mob_inspect','lock_state','trade_state',
+    'trigger_search','trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','trade_transfer','trade_commit','trade_cancel',
     'player_teleport','player_turn','player_move','player_walk_to','screenshot','monitor','game_state',
     'menu_state','menu_list','menu_select','menu_open','menu_back','save_list','save_inspect','save_create',
     'save_load','save_status','dialogue_state','dialogue_choices','dialogue_select','dialogue_advance',
@@ -26,9 +26,15 @@ $script:SupportedCommands = @(
 )
 $script:MutatingCommands = @(
     'scenario_start','camera_set','player_teleport','player_turn','player_move','player_walk_to',
-    'menu_select','menu_open','menu_back','save_create','save_load','dialogue_select','dialogue_advance',
+    'menu_select','menu_open','menu_back','save_create','save_load','dialogue_select','dialogue_advance','trade_transfer','trade_commit','trade_cancel',
     'npc_interact','vob_focus','vob_interact','item_pickup','inventory_use','inventory_equip','inventory_unequip','item_drop','weapon_draw',
     'weapon_sheath','combat_attack','combat_block','combat_dodge','combat_engage','combat_cancel'
+)
+$script:WaitForCommands = @(
+    'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
+    'inventory_list','combat_state','combat_status','damage_history','events_read','dialogue_state',
+    'dialogue_choices','trade_state','trade_items','mover_inspect','trigger_search','trigger_inspect','mob_inspect',
+    'lock_state','save_status'
 )
 $script:UnavailableErrors = @('capability_disabled','game_not_running','world_unavailable','player_unavailable')
 
@@ -52,7 +58,7 @@ function Read-Sequence([string]$Path) {
     $hasMutation = $false
     foreach ($step in $sequence.steps) {
         if ($step -isnot [System.Collections.IDictionary]) { throw 'Each step must be a JSON object.' }
-        $stepKeys = @('id','command','timeout_seconds','payload','assertions','expect_error_code','retry_on_transport_error','continue_on_failure','run_if')
+        $stepKeys = @('id','command','timeout_seconds','payload','assertions','expect_error_code','retry_on_transport_error','continue_on_failure','run_if','wait_for')
         foreach ($key in $step.Keys) { if ($key -notin $stepKeys) { throw "Unsupported property '$key' in step '$($step.id)'." } }
         if ([string]$step.id -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$') { throw 'Every step needs a valid id (1 to 48 safe characters).' }
         $priorIds = @($seen)
@@ -67,6 +73,37 @@ function Read-Sequence([string]$Path) {
         if ($retries -gt 0 -and [string]$step.command -in $script:MutatingCommands) { throw "Mutating step '$($step.id)' cannot be retried automatically." }
         if ($step.Contains('payload') -and $step.payload -isnot [System.Collections.IDictionary]) { throw "payload for '$($step.id)' must be a JSON object." }
         if ($step.Contains('assertions') -and $step.assertions -isnot [array]) { throw "assertions for '$($step.id)' must be an array." }
+        if ($step.Contains('wait_for')) {
+            $wait = $step.wait_for
+            if ($wait -isnot [System.Collections.IDictionary]) { throw "wait_for for '$($step.id)' must be an object." }
+            foreach ($key in $wait.Keys) {
+                if ($key -notin @('command','timeout_seconds','interval_ms','payload','assertions')) {
+                    throw "Unsupported wait_for property '$key' in '$($step.id)'."
+                }
+            }
+            if ([string]$wait.command -notin $script:WaitForCommands) {
+                throw "wait_for for '$($step.id)' must use a supported read-only command."
+            }
+            if ($wait.timeout_seconds -isnot [int] -and $wait.timeout_seconds -isnot [long]) {
+                throw "wait_for timeout_seconds for '$($step.id)' must be an integer."
+            }
+            if ($wait.timeout_seconds -lt 1 -or $wait.timeout_seconds -gt 120) {
+                throw "wait_for timeout_seconds for '$($step.id)' must be between 1 and 120."
+            }
+            if ($wait.Contains('interval_ms') -and $wait.interval_ms -isnot [int] -and $wait.interval_ms -isnot [long]) {
+                throw "wait_for interval_ms for '$($step.id)' must be an integer."
+            }
+            $intervalMs = if ($wait.Contains('interval_ms')) { [int]$wait.interval_ms } else { 250 }
+            if ($intervalMs -lt 100 -or $intervalMs -gt 5000) {
+                throw "wait_for interval_ms for '$($step.id)' must be between 100 and 5000."
+            }
+            if ($wait.Contains('payload') -and $wait.payload -isnot [System.Collections.IDictionary]) {
+                throw "wait_for payload for '$($step.id)' must be an object."
+            }
+            if ($wait.assertions -isnot [array] -or $wait.assertions.Count -lt 1 -or $wait.assertions.Count -gt 16) {
+                throw "wait_for assertions for '$($step.id)' must contain between 1 and 16 entries."
+            }
+        }
         if ($step.Contains('run_if')) {
             $condition = $step.run_if
             if ($condition -isnot [System.Collections.IDictionary] -or [string]$condition.step -notin $priorIds -or [string]::IsNullOrWhiteSpace([string]$condition.path)) { throw "run_if for '$($step.id)' must reference a prior step and a response path." }
@@ -91,6 +128,7 @@ function Get-JsonPathValue($Object, [string]$Path, [ref]$Found) {
     if ($tokens.Count -eq 0) { $Found.Value = $false; return $null }
     $value = $Object
     foreach ($token in $tokens) {
+        if ($null -eq $value) { $Found.Value = $false; return $null }
         if ($token -is [int]) {
             if ($value -isnot [array] -or $token -ge $value.Count) { $Found.Value = $false; return $null }
             $value = $value[$token]
@@ -224,6 +262,67 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
     }
 }
 
+function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [string]$TempRoot,
+    [string]$PowerShellPath, [DateTime]$GlobalDeadline) {
+    $started = [DateTime]::UtcNow
+    $deadline = $started.AddSeconds([int]$Wait.timeout_seconds)
+    if ($deadline -gt $GlobalDeadline) { $deadline = $GlobalDeadline }
+    $pollStep = [ordered]@{
+        id = "$StepId.wait"
+        command = [string]$Wait.command
+        timeout_seconds = [int]$Wait.timeout_seconds
+    }
+    if ($Wait.Contains('payload')) { $pollStep.payload = Resolve-PayloadValue $Wait.payload $Previous }
+    $intervalMs = if ($Wait.Contains('interval_ms')) { [int]$Wait.interval_ms } else { 250 }
+    $polls = 0
+    $lastResponse = $null
+    $status = 'TIMEOUT'
+    $reason = 'wait condition was not satisfied before its deadline'
+
+    while ([DateTime]::UtcNow -lt $deadline -and $polls -lt 256) {
+        $remainingSeconds = [Math]::Max(1, [Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalSeconds))
+        $pollStep.timeout_seconds = [int][Math]::Min([int]$Wait.timeout_seconds, $remainingSeconds)
+        $invoked = Invoke-SequenceStep $pollStep $Previous $TempRoot $PowerShellPath
+        $polls++
+        if ($invoked.status -ne 'RESPONSE') {
+            $status = if ($invoked.status -eq 'TIMEOUT') { 'TIMEOUT' } else { 'ERROR' }
+            $reason = $invoked.error
+            break
+        }
+        $lastResponse = $invoked.response
+        if ($lastResponse.ok -ne $true) {
+            $errorCode = [string]$lastResponse.error_code
+            if ($Wait.command -eq 'combat_status' -and [string]$lastResponse.status -in @('failed','cancelled')) {
+                $status = 'FAIL'
+                $reason = "combat controller ended with status '$($lastResponse.status)' and reason '$($lastResponse.reason)'"
+                break
+            }
+            $status = if ($errorCode -in $script:UnavailableErrors) { 'UNAVAILABLE' } else { 'FAIL' }
+            $reason = if ($errorCode) { "wait command failed: $errorCode" } else { "wait command failed: $($lastResponse.reason)" }
+            break
+        }
+        $matched = $true
+        foreach ($assertion in $Wait.assertions) {
+            if (-not (Test-Assertion $lastResponse $assertion "$StepId.wait")) { $matched = $false; break }
+        }
+        if ($matched) {
+            $status = 'PASS'
+            $reason = $null
+            break
+        }
+        $remainingMs = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+        if ($remainingMs -gt 0) { Start-Sleep -Milliseconds ([Math]::Min($intervalMs, $remainingMs)) }
+    }
+    return [pscustomobject]@{
+        command = [string]$Wait.command
+        status = $status
+        reason = $reason
+        polls = $polls
+        duration_ms = [int]([DateTime]::UtcNow - $started).TotalMilliseconds
+        response = $lastResponse
+    }
+}
+
 try {
     $validated = Read-Sequence $SequencePath
     $sequence = $validated.Sequence
@@ -266,6 +365,7 @@ try {
             $stepStarted=[DateTime]::UtcNow
             $invoked=Invoke-SequenceStep $step $previous $tempRoot $powerShell
             $status=$invoked.status; $reason=$invoked.error; $response=$invoked.response
+            $waitReport = $null
             if ($status -eq 'RESPONSE') {
                 $errorCode=[string]$response.error_code
                 if ($response.ok -eq $true) {
@@ -286,8 +386,20 @@ try {
                         }
                     }
                 }
+                if ($status -eq 'PASS' -and $step.Contains('wait_for')) {
+                    $waitReport = Invoke-WaitForCondition $step.wait_for $previous ([string]$step.id) $tempRoot $powerShell $globalDeadline
+                    if ($waitReport.status -ne 'PASS') {
+                        $status = $waitReport.status
+                        $reason = $waitReport.reason
+                    } else {
+                        $response['wait_response'] = $waitReport.response
+                        $response['wait_polls'] = $waitReport.polls
+                        $response['wait_elapsed_ms'] = $waitReport.duration_ms
+                        $previous[[string]$step.id] = $response
+                    }
+                }
             }
-            $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$status; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response })
+            $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$status; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; wait_for=$waitReport })
             if ($status -notin @('PASS') ) {
                 $overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'UNAVAILABLE' -and $overall -eq 'PASS') { 'UNAVAILABLE' } else { 'FAIL' }
                 $continueOnFailure = $false
@@ -313,5 +425,6 @@ try {
     if ($overall -notin @('PASS','UNAVAILABLE')) { exit 1 }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
+    if ($_.ScriptStackTrace) { [Console]::Error.WriteLine($_.ScriptStackTrace) }
     exit 1
 }

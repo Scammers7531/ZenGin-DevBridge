@@ -1,10 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
+## Bieżący kandydat v0.4.0 — build 50550C81 (nieopublikowany)
 
-## Lokalny kandydat v0.4.0 — build 019F6C38 (nieopublikowany)
+Bieżąca DLL x86 ma SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`. Runtime w izolowanym Gothicu potwierdził pokonanie celu przez `combat_engage`: 4 trafienia w 4 próbach, 6 991 ms, 100 klatek AI i 20→0 HP; gracz zakończył z 40/40 HP bez otrzymanych obrażeń, a wejście zwolniono. `waiting_for_player_recovery` wystąpił w 1/15 próbek. Próby obrony na tym buildzie nie potwierdziły redukcji obrażeń; szczegóły znajdują się w sekcji Modułu A poniżej.
 
-Kandydat DLL Windows x86 ma SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Został zbudowany po poprawkach odczytu nieaktywnego stanu handlu oraz raportowania nieznanego trybu broni; po tej kompilacji DLL nie była ponownie budowana.
+Istniejący lokalny ZIP v0.4.0 zawiera wcześniejszą DLL 019F6C38 i nie jest paczką dla bieżącego kandydata 50550C81. Kandydat pozostaje lokalny; nie ma taga ani paczki publicznej.
+
+## Historyczny kandydat v0.4.0 — build 019F6C38
+
+Wcześniejsza DLL kandydata Windows x86 miała SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Ta sekcja opisuje testy na historycznym buildzie 019F6C38; nie przedstawia bieżącego kandydata 50550C81.
 
 ### Testy automatyczne i diagnostyczne
 
@@ -145,3 +150,31 @@ W tej samej scenie początkowej wykonano dwie próbki trwające 15,02 s: bez DLL
 Lokalna kopia uruchomieniowa zajmowała 2 840 313 904 bajty (2,840314 GB / 2,645248 GiB) podczas ostatniego pomiaru. To rozmiar lokalny i może się zmienić wraz ze zmianami instalacji gry.
 
 Podczas weryfikacji nie zmieniano żadnej instalacji użytkowej ani produkcyjnej i nie wdrażano do nich kompilacji.
+## Moduł A — combat_dodge na buildzie 46A467 (2026-12-03)
+
+- Kandydat DLL x86: SHA-256 46A4678477FCF5799E9B244308143EE0E0CBF647537E15FDA47EEACDB78117B9. Test w izolowanym Gothicu, world NEWWORLD, własny slot 10 potwierdzony przez standardowe menu.
+- combat_dodge wysłał GAME_DOWN, a hook AI przetworzył jedną klatkę i zwolnił wejście. W krótkim oknie po przetworzeniu pozycja zmieniła się o 3.501811 jednostki; movement_observed:true, player_damage_since_submission:false, effect_confirmed:true.
+- Ten wynik potwierdza ruch wstecz. Nie potwierdza uniknięcia konkretnego ataku: przy wysłaniu nie obserwowano attack-like fight move. OnDamage Goblina (fight_move_id 13) za 5 HP zarejestrowano 2,330 ms później, gracz 40→35 HP, victim_defending_at_resolution:false.
+- Testbed przywrócono do zweryfikowanej bazowej DLL i konfiguracji. Wszystkie 66 plików zapisów pozostały bez zmian; nie pozostał proces testbedu.
+
+## Moduł A — combat_engage na buildzie 46A467 (2026-12-03)
+
+- Test wykonano w izolowanym Gothicu w NEWWORLD po standardowym wczytaniu własnego slotu 10; sztylet był wyposażony i dobyty. DLL kandydata: SHA-256 `46A4678477FCF5799E9B244308143EE0E0CBF647537E15FDA47EEACDB78117B9`.
+- Pierwszy ograniczony przebieg (45 s, maks. 20 ataków, minimalne HP gracza 25) zakończył się po 19 751 ms z `reason=minimum_player_health_reached`: 15 prób ataku, 3 trafienia potwierdzone przez `oCNpc::OnDamage`, Goblin 20→5 HP, gracz 40→25 HP, `input_released:true`. Pięć prób bloku wysłało łącznie 35 wiadomości; stan `isDefending` zaobserwowano pięć razy, lecz wszystkie rozstrzygnięte trafienia miały `victim_defending_at_resolution:false`. Po zakończeniu kontrolera odnotowano jeszcze 5 HP obrażeń (25→20).
+- W kolejnym przebiegu (45 s, maks. 24 ataki, próg gracza 15 HP) `combat_engage` pokonał `YGOBBO_GREEN` w 3 602 ms: 3/3 prób zakończyły się trafieniem, HP celu spadło 20→15→10→0 (ostatnie trafienie zadało 10 HP), `dead:true`, `reason=target_dead`, `input_released:true`. Gracz zachował 40/40 HP i nie otrzymał obrażeń. W tej walce nie podjęto próby bloku.
+- Wynik potwierdza pokonanie Goblina w tej sytuacji, ale dwa przebiegi na tym samym buildzie pokazały różny wynik starcia. Skuteczność bloku i uniknięcie konkretnego ciosu pozostają niepotwierdzone.
+- Testbed przywrócono do zweryfikowanej bazowej DLL i konfiguracji. Wszystkie 66 plików zapisów pozostały bez zmian; żaden proces testbedu nie pozostał aktywny.
+
+## Moduł A — oczekiwanie na odzyskanie w `combat_engage` na buildzie 1108FAC1 (2026-12-03)
+
+- Kandydat x86 SHA-256 `1108FAC1AFFC1E4D6256C6BB3D155C4093599354ACE3C0AF6D70403AB3A53F0A`; izolowany Gothic w NEWWORLD; własny slot 10 wczytany przez standardowe menu (`result_confirmed:true`), sztylet wyposażony i dobyty. `BeamTo` przemieścił postać o 1203.426 jednostki wyłącznie w ramach przygotowania przed walką.
+- `combat_engage` zakończył się `completed/target_dead` po 10 198 ms i 118 klatkach AI. `YGOBBO_GREEN` w2-v3 zginął po czterech potwierdzonych trafieniach po 5 HP (20→15→10→5→0) w sześciu próbach. Gracz pozostał przy 40/40 HP, nie otrzymał obrażeń, a `input_released:true`.
+- W 20 próbkach statusu kontroler zgłosił `waiting_for_player_recovery` trzy razy; później wrócił do podejścia i ataków. To runtime potwierdza, że guard wstrzymał próbę podczas animacji walki i pozwolił na kontynuację po odzyskaniu.
+- Wysłano jedną próbę bloku, siedem wiadomości parowania i raz zaobserwowano obronę. Ponieważ nie było obrażeń gracza, skuteczność bloku nie jest ustalona. Nie testowano w tej próbie uniku ani obrażeń po zakończeniu kontrolera.
+- Testbed przywrócono do bazowych hashy DLL/config/System DLL. Wszystkie 66 plików zapisów pozostały bez zmian, procesów testbedu nie było.
+
+## Moduł A — pokonanie celu i próby obrony na buildzie 50550C81 (2026-12-03)
+
+- DLL x86 SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`; odizolowany testbed, własny slot 10. `combat_engage` zakończył się `target_dead` po 6 991 ms i 100 klatkach AI: cztery potwierdzone trafienia w czterech próbach, HP celu 20→0. Gracz pozostał przy 40/40 HP, nie otrzymał obrażeń, a `input_released:true`. `waiting_for_player_recovery` wystąpił w 1/15 próbek statusu.
+- W powtarzanym oknie bloku wysłano 23 wiadomości `EV_PARADE` przez 2,5 s. Dwa trafienia przeciwnika obniżyły HP gracza 40→30; oba miały `victim_defending_at_resolution:false`, a stan obrony nie został zaobserwowany. Próby uzbrojone zakończyły się przed potwierdzonym wysłaniem bloku. Skuteczna redukcja obrażeń nie jest potwierdzona.
+- Zapisów gry nie utworzono ani nie zmieniono. Testbed przywrócono do bazowych DLL i konfiguracji; wszystkie 66 zapisów zachowały SHA-256, pliki żądania i blokady usunięto, a procesów testbedu nie pozostało.

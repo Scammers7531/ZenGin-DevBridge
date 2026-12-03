@@ -1,0 +1,144 @@
+{
+  "sequence_version": 1,
+  "name": "Cykl wyposażenia sztyletu testowego",
+  "description": "Wymaga własnego slotu testowego 10 z ITMW_1H_VLK_DAGGER w ekwipunku, niewyposażonym i schowanym. Sekwencja wyposaża i dobywa sztylet, chowa go, zdejmuje oraz sprawdza stan silnika po każdym kroku.",
+  "max_duration_seconds": 90,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "inspect_inventory",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 100
+      },
+      "assertions": [
+        {
+          "path": "items[0].instance",
+          "equals": "ITMW_1H_VLK_DAGGER"
+        }
+      ]
+    },
+    {
+      "id": "initial_equipment_state",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "player.equipped_weapon", "equals": null },
+        { "path": "player.weapon_drawn_estimate", "equals": false }
+      ]
+    },
+    {
+      "id": "equip_dagger",
+      "command": "inventory_equip",
+      "timeout_seconds": 10,
+      "payload": {
+        "instance_id": { "$ref": "inspect_inventory.items[0].instance_id" }
+      },
+      "assertions": [ { "path": "engine_accepted", "equals": true } ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [ { "path": "player.equipped_weapon.instance", "equals": "ITMW_1H_VLK_DAGGER" } ]
+      }
+    },
+    {
+      "id": "draw_dagger",
+      "command": "weapon_draw",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "message_submitted",
+          "equals": true
+        },
+        {
+          "path": "input_released",
+          "equals": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [
+          {
+            "path": "player.weapon_drawn_estimate",
+            "equals": true
+          },
+          {
+            "path": "player.hands.right.instance",
+            "equals": "ITMW_1H_VLK_DAGGER"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sheath_dagger",
+      "command": "weapon_sheath",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "message_submitted",
+          "equals": true
+        },
+        {
+          "path": "input_released",
+          "equals": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [
+          {
+            "path": "player.weapon_drawn_estimate",
+            "equals": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "unequip_dagger",
+      "command": "inventory_unequip",
+      "timeout_seconds": 10,
+      "payload": {
+        "instance_id": {
+          "$ref": "inspect_inventory.items[0].instance_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "result_confirmed",
+          "equals": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [
+          {
+            "path": "player.equipped_weapon",
+            "equals": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "final_inventory",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 100
+      },
+      "assertions": [
+        {
+          "path": "items[0].instance",
+          "equals": "ITMW_1H_VLK_DAGGER"
+        }
+      ]
+    }
+  ]
+}

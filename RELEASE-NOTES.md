@@ -15,18 +15,19 @@
 
 ## Weryfikacja
 
-- Finalna lokalna DLL x86: SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`.
+- Bieżąca lokalna DLL x86 kandydata, build 50550C81: SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`.
 - Testy automatyczne zaliczyły routing wszystkich 75 nazw komend, test zgodności wstecznej, współbieżną blokadę klienta, walidację runnera, testy watcher oraz porównania snapshotów. Siedmiostopniowa read-only sekwencja `diagnostic-smoke.json` przeszła w uruchomionym Gothicu.
 - To nie jest semantyczne wykonanie wszystkich 75 komend w silniku. Diagnostyczna sekwencja sprawdziła m.in. `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search` i `trade_state`.
-- `combat_engage` przetestowano na Sheep (`target_vob_id` `w2-v11`): kontroler zakończył się `no_progress`, wykonał 0 prób ataku, nie zadał obrażeń, a gracz zachował 40/40 HP. Gracz nie miał wyposażonej broni. Nie potwierdzono trafienia, bloku, uniku, pokonania przeciwnika, anulowania trwającej walki ani timeoutu kontrolera.
-- Route helper zaplanował trzy waypointy. Podejście do startowego punktu zakończyło się `movement_stalled` po 3,832 ms i 279 klatkach AI; gracz przemieścił się o 1 308,903 jednostki, pozostał 824,239 jednostki od celu, a `input_released:true`. Późniejszy odczyt wykazał śmierć gracza (0/40 HP) po ataku `YGOBBO_GREEN`. Nie powtarzano testu w tym niebezpiecznym obszarze.
-- Nie testowano runtime zakładania/ściągania przedmiotu, handlu, zamków, aktywacji triggerów, przepełnienia bufora zdarzeń ani benchmarku finalnej DLL. Handel i wytrychy nie mają komend wykonawczych; aktywacja triggerów nie jest zaimplementowana.
-- Wszystkie 54 pliki w manifeście zapisów izolowanego testbedu zachowały rozmiary i SHA-256. Żaden zapis nie został utworzony, nadpisany ani usunięty.
+- Wcześniejszy test `combat_engage` na Sheep (`target_vob_id` `w2-v11`) zakończył się `no_progress`, wykonał 0 prób ataku i nie zadał obrażeń; gracz bez wyposażonej broni zachował 40/40 HP. Na buildzie 46A467, w izolowanym Gothicu (NEWWORLD, własny slot 10, sztylet wyposażony i dobyty), `combat_engage` pokonał `YGOBBO_GREEN` w 3 602 ms: trzy trafienia `oCNpc::OnDamage` obniżyły HP celu 20→15→10→0; wynik `completed`, `reason=target_dead`, `dead:true`, `input_released:true`, gracz 40→40 HP i zero otrzymanych obrażeń. Drugi przebieg na tym samym buildzie zatrzymał się bez pokonania celu przy `minimum_player_health_reached` (cel 20→5, gracz 40→25, 15 prób ataku, 3 trafienia, wejście zwolnione); po zakończeniu kontrolera Goblin zadał jeszcze 5 HP. Pięć obserwacji stanu obrony nie pokryło się z rozstrzygnięciem żadnego trafienia jako `victim_defending_at_resolution:true`; udany przebieg nie podjął bloku.
+- Na wcześniejszym buildzie 1108FAC1 `combat_engage` zgłosił `waiting_for_player_recovery` w 3 z 20 odczytów, po czym wznowił ataki i pokonał cel po 10 198 ms: 4 trafienia po 5 HP w 6 próbach, `reason=target_dead`, 118 klatek AI, gracz 40/40 HP i `input_released:true`.
+- Wcześniejszy test route helpera na buildzie 019F6C38 zaplanował trzy waypointy. Podejście do startowego punktu zakończyło się `movement_stalled` po 3,832 ms i 279 klatkach AI; gracz przemieścił się o 1 308,903 jednostki, pozostał 824,239 jednostki od celu, a `input_released:true`. Późniejszy odczyt wykazał śmierć gracza (0/40 HP) po ataku `YGOBBO_GREEN`. Nie powtarzano testu w tym niebezpiecznym obszarze.
+- Na 50550C81 `combat_engage` pokonał cel po 6 991 ms: 4 trafienia w 4 próbach, 100 klatek AI, HP 20→0; gracz zakończył z 40/40 HP, bez obrażeń, a wejście zwolniono. `waiting_for_player_recovery` pojawił się w 1/15 próbek. Próby obrony na tym buildzie nie potwierdziły redukcji obrażeń; uniknięcie konkretnego ataku także pozostaje niepotwierdzone. Na tej DLL nie powtórzono jeszcze runtime equip/unequip, handlu, zamków, aktywacji triggerów ani testu przepełnienia bufora; nie wykonano porównywalnego benchmarku. Wcześniejsze buildy mają częściowe potwierdzenia wyposażenia i handlu. API udostępnia `trade_items`, `trade_transfer`, `trade_commit` i `trade_cancel`; anulowanie sprzedaży może być niemożliwe bez złota na transfer odwrotny. Wytrych nie ma komendy wykonawczej, a bezpośrednia aktywacja triggera nie jest zaimplementowana.
+- W najnowszym przebiegu walki wszystkie 66 plików zapisów izolowanego testbedu zachowały SHA-256; nie utworzono, nie nadpisano ani nie usunięto żadnego zapisu. Testbed wrócił do bazowej DLL i konfiguracji, bez aktywnego procesu.
 
 ## Znane ograniczenia
 
 - Kontroler walki jest ograniczoną maszyną stanów, nie autonomicznym graczem. Nie tworzy ani nie wybiera broni, nie wykonuje pathfindingu, nie stosuje automatycznego uniku i może zakończyć się bez próby ataku.
-- `trade_state` jedynie odczytuje aktywny widok handlu; nie ma komend kupna/sprzedaży. `lock_state` nie ujawnia sekwencji wytrycha; nie ma akcji wytrycha. `mob_inspect` jest diagnostyczne.
+- `trade_state` raportuje stan aktywnego widoku handlu; osobne komendy odczytują wiersze, etapują transfer, zatwierdzają go lub próbują wycofać. Wycofanie wymaga możliwego transferu odwrotnego. `lock_state` nie ujawnia sekwencji wytrycha ani nie wykonuje otwierania; `mob_inspect` jest diagnostyczne.
 - `trigger_search` i `trigger_inspect` są pasywne. Historia aktywacji i dynamiczne powiązania skryptowe są niedostępne.
 - Zdarzenia `oCNpc::OnDamage` potwierdzają utratę HP, ale inne kategorie są próbkowane lub opisują wysłane żądanie; brak zdarzenia nie dowodzi braku działania.
 - Route helper dziedziczy ograniczenia `player_walk_to`: nie omija przeszkód ani zagrożeń, a grafowa trasa nie dowodzi fizycznej przechodniości. Próba w tym teście zakończyła się śmiercią gracza.
@@ -55,18 +56,18 @@
 
 ## Verification
 
-- Final local Windows x86 DLL: SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`.
+- Current local candidate Windows x86 DLL, build 50550C81: SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`.
 - Automated checks passed for routing all 75 command names, backward compatibility, concurrent client locking, runner validation, watcher tests, and snapshot comparison. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
 - This is not semantic execution of all 75 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
 - `combat_engage` was tested against Sheep (`target_vob_id` `w2-v11`): the controller ended with `no_progress`, made 0 attack attempts, dealt no damage, and the player remained at 40/40 HP. The player had no equipped weapon. A hit, block, dodge, opponent defeat, active-fight cancellation, and controller timeout were not confirmed.
 - The route helper planned three waypoints. The approach to the start waypoint ended with `movement_stalled` after 3,832 ms and 279 AI frames; the player moved 1,308.903 units, remained 824.239 units from the target, and reported `input_released:true`. A later read showed the player dead (0/40 HP) after an attack by `YGOBBO_GREEN`. The test was not repeated in this dangerous area.
-- Runtime equip/unequip, trade, locks, trigger activation, event-buffer overflow, and a final-DLL benchmark were not tested. Trade and lockpicking have no action commands; trigger activation is not implemented.
+- On current build 50550C81, `combat_engage` defeated the target after 6,991 ms: four hits in four attempts, 100 AI frames, HP 20→0; the player ended at 40/40 HP, took no damage, and input was released. `waiting_for_player_recovery` appeared in 1/15 samples. Block probes on this build did not confirm damage reduction; avoiding a specific attack also remains unconfirmed. Equipment, trade, lock, trigger, and buffer-overflow checks have not yet been repeated on this DLL; no comparable benchmark was taken. Earlier builds provide partial runtime confirmation for equipment and trade. The API includes `trade_items`, `trade_transfer`, `trade_commit`, and `trade_cancel`; sale rollback can be unavailable without enough gold for the reverse transfer. There is no lockpick action; direct trigger activation is not implemented.
 - All 54 files in the isolated testbed save manifest retained their sizes and SHA-256 values. No save was created, overwritten, or deleted.
 
 ## Known limitations
 
 - The combat controller is a bounded state machine, not an autonomous player. It does not create or select weapons, pathfind, automatically dodge, and may finish without an attack attempt.
-- `trade_state` only reads an active trade view; there are no buy/sell commands. `lock_state` does not reveal the lockpick sequence; there is no lockpick action. `mob_inspect` is diagnostic.
+- `trade_state` reports the active trade view; dedicated commands list rows, stage a transfer, commit it, or attempt to roll it back. Rollback requires the reverse transfer to be possible. `lock_state` does not reveal the lockpick sequence or open the lock. `mob_inspect` is diagnostic.
 - `trigger_search` and `trigger_inspect` are passive. Activation history and dynamic script links are unavailable.
 - `oCNpc::OnDamage` events confirm HP loss, while other categories are sampled or describe a submitted request; absence of an event does not prove that nothing happened.
 - The route helper inherits `player_walk_to` limitations: it does not avoid obstacles or threats, and a graph route does not prove physical traversability. The test attempt ended with the player dying.
@@ -74,9 +75,9 @@
 
 ## Candidate files
 
-- Local package: `release/ZenGinDevBridge-0.4.0-win32.zip`.
-- Archive and DLL checksums: `release/SHA256SUMS-v0.4.0.txt`.
-- The candidate has not been published, has no `v0.4.0` tag, and has not been deployed to GO3 or GO3 DEV.
+- Istniejący lokalny ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` zawiera starszą DLL o SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; nie jest paczką dla bieżącego kandydata 50550C81 i wymaga ponownego zbudowania oraz weryfikacji.
+- Suma SHA-256 obecnego ZIP-a to `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`; plik `release/SHA256SUMS-v0.4.0.txt` nadal opisuje starsze archiwum i wymaga odświeżenia po akceptacji.
+- Bieżący kandydat nie został opublikowany, nie ma taga `v0.4.0` ani paczki publicznej i nie został wdrożony do GO3 ani GO3 DEV.
 
 ---
 

@@ -762,7 +762,7 @@ json bridgeCapabilities() {
         {"daedalus_read", true}, {"mover_inspect", true}, {"monitor", true}, {"screenshot", true},
         {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
         {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
-        {"trade_state", true}, {"mob_inspect", true}, {"lock_state", true},
+        {"trade_state", true}, {"trade_items", true}, {"mob_inspect", true}, {"lock_state", true},
         {"trigger_search", true}, {"trigger_inspect", true}
     };
     json mutating = {
@@ -791,6 +791,9 @@ json bridgeCapabilities() {
         {"inventory_equip", settings.configValid && settings.allowWorldInteractions},
         {"inventory_unequip", settings.configValid && settings.allowWorldInteractions},
         {"item_drop", settings.configValid && settings.allowWorldInteractions},
+        {"trade_transfer", settings.configValid && settings.allowDialogueControl && settings.allowWorldInteractions},
+        {"trade_commit", settings.configValid && settings.allowDialogueControl && settings.allowWorldInteractions},
+        {"trade_cancel", settings.configValid && settings.allowDialogueControl && settings.allowWorldInteractions},
         {"weapon_draw", settings.configValid && settings.allowCombatControl},
         {"weapon_sheath", settings.configValid && settings.allowCombatControl},
         {"combat_attack", settings.configValid && settings.allowCombatControl},
@@ -927,7 +930,7 @@ void processRequest() {
                 "vob", "vob_search", "vob_hierarchy", "npc_search", "npc_inspect", "player_state",
                 "player_collision", "waypoint_search", "waypoint_inspect", "waynet_nearest",
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
-                "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state",
+                "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
                 "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot"
             };
             if (!combatSafeCommands.contains(command))
@@ -1020,8 +1023,17 @@ void processRequest() {
                 result = inventoryActionResponse(request, command);
             } else if (command == "trade_state") {
                 result = tradeStateResponse();
+            } else if (command == "trade_items") {
+                result = tradeItemsResponse(request);
+            } else if (command == "trade_transfer") {
+                result = tradeTransferResponse(request);
+            } else if (command == "trade_commit") {
+                result = tradeCommitResponse();
+            } else if (command == "trade_cancel") {
+                result = tradeCancelResponse();
             } else if (command == "mob_inspect" || command == "lock_state") {
                 result = mobInspect(request, world, command == "lock_state");
+                if (result.value("ok", false)) appendRuntimeEvent("world.mob_observed", result);
             } else if (command == "journal_read") {
                 result = journalReadResponse(request);
             } else if (command == "events_start") {
@@ -1060,10 +1072,12 @@ void processRequest() {
                 result = daedalusRead(request);
             } else if (command == "mover_inspect") {
                 result = moverInspect(request, world);
+                if (result.value("ok", false)) appendRuntimeEvent("world.mover_observed", result);
             } else if (command == "trigger_search") {
                 result = triggerSearch(request, world);
             } else if (command == "trigger_inspect") {
                 result = triggerInspect(request, world);
+                if (result.value("ok", false)) appendRuntimeEvent("world.trigger_observed", result);
             } else if (command == "player_teleport") {
                 result = playerTeleport(request, world);
             } else if (command == "player_turn") {
@@ -1316,6 +1330,7 @@ void pumpBridgeRuntime() {
         processPendingNpcInteraction();
         processPendingVobInteraction();
         processPendingCombatAction();
+        processPendingCombatDodgeObservation();
         processPendingCombatController();
         if (pendingScan.active) {
             processPendingScan();

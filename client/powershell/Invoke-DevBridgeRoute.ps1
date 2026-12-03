@@ -10,6 +10,8 @@ param(
     [ValidateRange(100,30000)][int]$DurationMs=8000,
     [ValidateRange(20,1000)][int]$Tolerance=100,
     [ValidateRange(500,10000)][int]$StagnationMs=2500,
+    [ValidateRange(0,30000)][int]$ObservationWindowMs=5000,
+    [ValidateRange(100,2000)][int]$ObservationPollMs=500,
     [ValidateRange(1,900)][int]$MaximumDurationSeconds=180,
     [string]$ReportPath,
     [string]$ClientScript=(Join-Path $PSScriptRoot 'Query-DevBridge.ps1')
@@ -68,6 +70,14 @@ function Invoke-DevBridgeClient([string]$Command,[System.Collections.IDictionary
     } finally { $process.Dispose() }
 }
 
+function Test-HostilePlayerEnemy($PlayerState) {
+    $enemy=$PlayerState.combat.enemy
+    if (-not $enemy) { return $false }
+    $hostilityProperty=$PlayerState.combat.PSObject.Properties['enemy_hostile']
+    if ($null -eq $hostilityProperty) { return $true }
+    return [bool]$hostilityProperty.Value
+}
+
 $ping=Invoke-DevBridgeClient 'ping' ([ordered]@{}) 10
 if (-not $ping.ok) { throw 'DevBridge ping failed; route was not planned or executed.' }
 if ($Execute -and $ping.capabilities.mutating.player_control -ne $true) {
@@ -78,8 +88,8 @@ $player=Invoke-DevBridgeClient 'player_state' ([ordered]@{}) 10
 $menu=Invoke-DevBridgeClient 'menu_state' ([ordered]@{}) 10
 if (-not $gameState.ok -or -not $player.ok -or -not $menu.ok) { throw 'Could not verify the current game-control state.' }
 if ($Execute -and ($player.dialogue.active -or $player.life.dead -or $player.life.unconscious -or
-    $gameState.normal_control_likely_available -ne $true -or $menu.active)) {
-    throw 'The player is in a dialog, menu, incapacitated, or otherwise not reported as controllable; route was not executed.'
+    $gameState.normal_control_likely_available -ne $true -or $menu.active -or (Test-HostilePlayerEnemy $player))) {
+    throw 'The player is in a dialog, menu, combat, incapacitated, or otherwise not reported as controllable; route was not executed.'
 }
 $startState=Invoke-DevBridgeClient 'waypoint_inspect' ([ordered]@{name=$Start}) 10
 if (-not $startState.ok) { throw "Start waypoint could not be inspected: $($startState.error_code) $($startState.error)" }
@@ -107,30 +117,91 @@ if ($Execute) {
             waypoint=$waypoint;duration_ms=$DurationMs;tolerance=$Tolerance;stagnation_ms=$StagnationMs
         }) ([Math]::Min(40,[Math]::Ceiling($DurationMs/1000)+8))
         $segmentStatus=if($response.ok -and $response.target_reached){'REACHED'}
-            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached')){'FAILED'}
+            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged')){'FAILED'}
             elseif($response.ok){'FAILED'}else{'ERROR'}
+        $postObservation=$null
+        $observationReason=$null
+        if ($segmentStatus -eq 'REACHED' -and $ObservationWindowMs -gt 0) {
+            $expectedHealth=$response.player_health_end
+            if ($null -eq $expectedHealth) {
+                $observationReason='health_observation_unavailable'
+            } else {
+                $observationStarted=[DateTime]::UtcNow
+                do {
+                    if (([DateTime]::UtcNow-$started).TotalSeconds -ge $MaximumDurationSeconds) {
+                        $observationReason='route_timeout'
+                        $status='TIMEOUT'
+                        break
+                    }
+                    $observed=Invoke-DevBridgeClient 'player_state' ([ordered]@{}) 10
+                    if (-not $observed.ok) {
+                        $observationReason='observer_unavailable'
+                        break
+                    }
+                    $observedHealth=[int]$observed.health.current
+                    $enemy=$observed.combat.enemy
+                    $enemyHostile=Test-HostilePlayerEnemy $observed
+                    $elapsedObservation=[int]([DateTime]::UtcNow-$observationStarted).TotalMilliseconds
+                    $postObservation=[pscustomobject]@{
+                        elapsed_ms=$elapsedObservation;player_health=$observedHealth
+                        player_dead=[bool]$observed.life.dead
+                        combat_enemy=if($enemy){$enemy.name}else{$null}
+                        combat_enemy_vob_id=if($enemy){$enemy.vob_id}else{$null}
+                        combat_enemy_hostile=$enemyHostile
+                    }
+                    if ($observed.life.dead -or $observedHealth -lt [int]$expectedHealth) {
+                        $observationReason='player_damaged'
+                        break
+                    }
+                    if ($enemyHostile) {
+                        $observationReason='combat_started'
+                        break
+                    }
+                    $remaining=$ObservationWindowMs-$elapsedObservation
+                    if ($remaining -le 0) { break }
+                    Start-Sleep -Milliseconds ([Math]::Min($ObservationPollMs,$remaining))
+                } while ($true)
+            }
+            if ($observationReason) {
+                $segmentStatus='FAILED'
+                if ($status -ne 'TIMEOUT') { $status='FAILED' }
+            }
+        }
+        $segmentReason=if($observationReason){$observationReason}else{$response.reason}
         $segments.Add([pscustomobject]@{
-            index=$index;kind=$executionTargets[$index].kind;waypoint=$waypoint;status=$segmentStatus;reason=$response.reason
+            index=$index;kind=$executionTargets[$index].kind;waypoint=$waypoint;status=$segmentStatus;reason=$segmentReason
             start_position=$response.start_position;end_position=$response.end_position
             distance_moved=$response.distance_moved;target_distance=$response.target_distance
             target_reached=$response.target_reached;input_released=$response.input_released
             control_ai_frames=$response.control_ai_frames;elapsed_ms=$response.elapsed_ms
+            player_health_start=$response.player_health_start;player_health_end=$response.player_health_end
+            player_health_observed_end=if($postObservation){$postObservation.player_health}else{$response.player_health_end}
+            combat_interrupted=($response.combat_interrupted -eq $true -or $observationReason -in @('combat_started','player_damaged'))
+            post_observation=$postObservation
             error_code=$response.error_code;error=$response.error
         })
-        if ($segmentStatus -ne 'REACHED' -or $response.input_released -ne $true) { $status='FAILED'; break }
+        if ($segmentStatus -ne 'REACHED' -or $response.input_released -ne $true) {
+            if ($status -ne 'TIMEOUT') { $status='FAILED' }
+            break
+        }
     }
 }
+$healthStart=if($segments.Count -gt 0){$segments[0].player_health_start}else{$null}
+$healthEnd=if($segments.Count -gt 0){$segments[$segments.Count-1].player_health_observed_end}else{$null}
+$combatInterrupted=@($segments | Where-Object { $_.combat_interrupted -eq $true }).Count -gt 0
 $result=[pscustomobject]@{
     status=$status;plugin_version=$ping.plugin_version;protocol_version=$ping.protocol_version
     start=$Start;target=$Target;algorithm=$route.algorithm;graph_cost=$route.cost
     graph_walkability_verified=$route.physical_walkability_verified
     player_start_position=$playerPosition;start_waypoint_position=$startPosition;player_distance_to_start=$startDistance
     control_state_verified=($gameState.normal_control_likely_available -eq $true -and -not $player.dialogue.active -and -not $menu.active)
+    player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted
     planned_waypoints=@($steps | ForEach-Object { $_.name })
     executed_segments=$segments.ToArray();segments_reached=@($segments | Where-Object status -eq 'REACHED').Count
     all_waypoints_reached=($status -eq 'COMPLETED' -and ($segments.Count -eq ([Math]::Max(0,$steps.Count-1)+[int]($startDistance -gt $Tolerance))))
     elapsed_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
     control_enabled=[bool]$Execute;maximum_waypoints=$MaximumWaypoints
+    observation_window_ms=$ObservationWindowMs;observation_poll_ms=$ObservationPollMs
 }
 $json=ConvertTo-Json -InputObject $result -Depth 20
 if ($ReportPath) {

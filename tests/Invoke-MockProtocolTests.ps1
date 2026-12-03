@@ -126,6 +126,7 @@ try {
         'dialogue_history', 'npc_interact', 'vob_focus', 'vob_interact', 'item_pickup',
         'inventory_list', 'inventory_use', 'journal_read', 'events_start', 'events_read', 'events_stop',
         'trigger_search', 'trigger_inspect', 'mob_inspect', 'lock_state', 'trade_state',
+        'trade_items', 'trade_transfer', 'trade_commit', 'trade_cancel',
         'inventory_equip', 'inventory_unequip', 'item_drop', 'combat_state', 'damage_history',
         'weapon_draw', 'weapon_sheath', 'combat_attack', 'combat_block', 'combat_dodge',
         'combat_engage', 'combat_status', 'combat_cancel'

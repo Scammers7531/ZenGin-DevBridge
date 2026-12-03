@@ -56,6 +56,38 @@ try {
     $duplicate = Invoke-Validation $duplicatePath
     if ($duplicate.ExitCode -eq 0) { throw 'Duplicate step identifiers were accepted.' }
 
+    $unsafeWaitPath = Join-Path $tempRoot 'unsafe-wait.json'
+    $unsafeWaitSource = @'
+{"sequence_version":1,"name":"unsafe wait","max_duration_seconds":10,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"wait_for":{"command":"player_move","timeout_seconds":1,"assertions":[{"path":"ok","equals":true}]}}]}
+'@
+    [IO.File]::WriteAllText($unsafeWaitPath,$unsafeWaitSource,[Text.UTF8Encoding]::new($false))
+    $unsafeWait = Invoke-Validation $unsafeWaitPath
+    if ($unsafeWait.ExitCode -eq 0 -or $unsafeWait.Stderr -notmatch 'read-only') { throw 'A mutating polling command was accepted in wait_for.' }
+
+    $tradeWaitPath = Join-Path $tempRoot 'trade-read-wait.json'
+    $tradeWaitSource = @'
+{"sequence_version":1,"name":"trade read wait","max_duration_seconds":10,"requires_mutations":false,"steps":[{"id":"state","command":"trade_state","timeout_seconds":2,"wait_for":{"command":"trade_items","timeout_seconds":2,"payload":{"side":"npc","limit":10},"assertions":[{"path":"ok","equals":true}]}}]}
+'@
+    [IO.File]::WriteAllText($tradeWaitPath,$tradeWaitSource,[Text.UTF8Encoding]::new($false))
+    $tradeWait = Invoke-Validation $tradeWaitPath
+    if ($tradeWait.ExitCode -ne 0) { throw "Read-only trade_items polling was rejected: $($tradeWait.Stderr)" }
+
+    $tradeMutationPath = Join-Path $tempRoot 'trade-mutation.json'
+    $tradeMutationSource = @'
+{"sequence_version":1,"name":"trade mutation gate","max_duration_seconds":10,"requires_mutations":true,"steps":[{"id":"transfer","command":"trade_transfer","timeout_seconds":5,"payload":{"side":"npc","row_index":0,"amount":1}}]}
+'@
+    [IO.File]::WriteAllText($tradeMutationPath,$tradeMutationSource,[Text.UTF8Encoding]::new($false))
+    $tradeMutationValidation = Invoke-Validation $tradeMutationPath
+    if ($tradeMutationValidation.ExitCode -ne 0) { throw "Trade mutation command was not recognized: $($tradeMutationValidation.Stderr)" }
+
+    $waitTimeoutPath = Join-Path $tempRoot 'wait-timeout.json'
+    $waitTimeoutSource = @'
+{"sequence_version":1,"name":"wait timeout","max_duration_seconds":5,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"wait_for":{"command":"player_state","timeout_seconds":1,"interval_ms":100,"assertions":[{"path":"life.dead","equals":true}]}}]}
+'@
+    [IO.File]::WriteAllText($waitTimeoutPath,$waitTimeoutSource,[Text.UTF8Encoding]::new($false))
+    $waitTimeoutValidation = Invoke-Validation $waitTimeoutPath
+    if ($waitTimeoutValidation.ExitCode -ne 0) { throw 'A bounded wait timeout did not pass schema validation.' }
+
     $failedAssertionPath = Join-Path $tempRoot 'failed-assertion.json'
     $failedAssertionSource = @'
 {"sequence_version":1,"name":"expected assertion failure","max_duration_seconds":10,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"assertions":[{"path":"ok","equals":false}]}]}
@@ -69,18 +101,43 @@ try {
 param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$ExchangeDirectory,[string]$GameRoot)
 $response = @{ ok=$true; command=$Command }
 if ($PayloadJson) { [IO.File]::WriteAllText((Join-Path $PSScriptRoot ("payload-"+$Command+".json")),$PayloadJson,[Text.UTF8Encoding]::new($false)) }
+$statePath=Join-Path $PSScriptRoot 'equipment-state.json'
+$state=[ordered]@{desired_equipped=$false;observed_equipped=$false;desired_drawn=$false;observed_drawn=$false;poll_count=0}
+if (Test-Path -LiteralPath $statePath) { $state=Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -AsHashtable }
 switch ($Command) {
   'dialogue_state' { $response.available=$true; $response.active=$false }
   'vob_search' { $response.results=@(@{vob_id='mock-vob-1';class='oCMobInter'}) }
   'vob_interact' { $response.status='submitted' }
   'save_inspect' { $response.available=$true; $response.found=$false; $response.slot=9 }
   'save_create' { $response.status='completed'; $response.slot=9 }
+  'inventory_list' { $response.total=1; $response.items=@(@{instance_id=6760;instance='ITMW_1H_VLK_DAGGER';amount=1}) }
+  'inventory_equip' { $response.status='submitted'; $response.engine_accepted=$true; $state.desired_equipped=$true; $state.poll_count=0 }
+  'inventory_unequip' { $response.status='completed'; $response.result_confirmed=$true; $state.desired_equipped=$false; $state.poll_count=0 }
+  'weapon_draw' { $response.status='submitted'; $response.message_submitted=$true; $response.input_released=$true; $state.desired_drawn=$true; $state.poll_count=0 }
+  'weapon_sheath' { $response.status='submitted'; $response.message_submitted=$true; $response.input_released=$true; $state.desired_drawn=$false; $state.poll_count=0 }
+  'combat_state' {
+    $state.poll_count++
+    if ($state.poll_count -ge 2) {
+      $state.observed_equipped=$state.desired_equipped
+      $state.observed_drawn=$state.desired_drawn
+    }
+    $equipped=$null
+    $rightHand=$null
+    if ($state.observed_equipped) { $equipped=@{instance='ITMW_1H_VLK_DAGGER';amount=1} }
+    if ($state.observed_drawn) { $rightHand=@{instance='ITMW_1H_VLK_DAGGER';amount=1} }
+    $response.player=@{equipped_weapon=$equipped;hands=@{right=$rightHand};weapon_drawn_estimate=[bool]$state.observed_drawn;weapon_mode_raw=$(if($state.observed_drawn){3}else{0})}
+  }
 }
+$stateJson=ConvertTo-Json -InputObject $state -Compress -Depth 10
+[IO.File]::WriteAllText($statePath,$stateJson,[Text.UTF8Encoding]::new($false))
 $json=ConvertTo-Json -InputObject $response -Compress -Depth 10
 [IO.File]::WriteAllText($SaveJsonPath,$json,[Text.UTF8Encoding]::new($false))
 Write-Output $json
 '@
     [IO.File]::WriteAllText($mockClient,$mockSource,[Text.UTF8Encoding]::new($false))
+
+    $tradeMutationBlocked = Invoke-Runner $tradeMutationPath $mockClient (Join-Path $tempRoot 'trade-blocked.json')
+    if ($tradeMutationBlocked.ExitCode -eq 0 -or $tradeMutationBlocked.Stderr -notmatch 'AllowMutations') { throw 'Trade transfer did not require the explicit AllowMutations switch.' }
 
     $dialogueReport = Join-Path $tempRoot 'dialogue-result.json'
     $dialogueRun = Invoke-Runner (Join-Path $FixtureDirectory 'dialogue-inspection.json') $mockClient $dialogueReport
@@ -106,13 +163,40 @@ Write-Output $json
     $resolvedPayload = Get-Content -LiteralPath (Join-Path $tempRoot 'payload-vob_interact.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($resolvedPayload.vob_id -ne 'mock-vob-1') { throw 'Runner did not resolve a prior response reference in a later request.' }
 
-    'PASS: all three sequence examples pass schema validation'
+    $equipmentFixture = Join-Path $FixtureDirectory 'equipment-change.pl.json'
+    $equipmentReport = Join-Path $tempRoot 'equipment-result.json'
+    $equipmentRun = Invoke-Runner $equipmentFixture $mockClient $equipmentReport -Allow
+    if ($equipmentRun.ExitCode -ne 0) { throw "Wait-for sequence failed: $($equipmentRun.Stderr)" }
+    $equipmentResult = Get-Content -LiteralPath $equipmentReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($equipmentResult.status -ne 'PASS' -or @($equipmentResult.steps | Where-Object status -ne 'PASS').Count -ne 0) {
+        throw 'Equipment sequence did not pass its state-observation assertions.'
+    }
+    $equipStep = @($equipmentResult.steps | Where-Object id -eq 'equip_dagger')[0]
+    $drawStep = @($equipmentResult.steps | Where-Object id -eq 'draw_dagger')[0]
+    if ($equipStep.wait_for.status -ne 'PASS' -or $equipStep.wait_for.polls -lt 2 -or
+        $drawStep.wait_for.status -ne 'PASS' -or $drawStep.wait_for.polls -lt 2 -or
+        $drawStep.response.wait_response.player.weapon_drawn_estimate -ne $true) {
+        throw 'Runner did not poll, capture, or report a later engine-state observation.'
+    }
+
+    $waitTimeoutReport = Join-Path $tempRoot 'wait-timeout-result.json'
+    $waitTimeoutRun = Invoke-Runner $waitTimeoutPath $mockClient $waitTimeoutReport
+    if ($waitTimeoutRun.ExitCode -eq 0) { throw 'A wait condition that never became true incorrectly passed.' }
+    $waitTimeoutResult = Get-Content -LiteralPath $waitTimeoutReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($waitTimeoutResult.status -ne 'TIMEOUT' -or $waitTimeoutResult.steps[0].wait_for.status -ne 'TIMEOUT') {
+        throw 'An unmet wait condition was not reported as TIMEOUT.'
+    }
+
+    "PASS: all $($fixtures.Count) checked-in sequence examples pass schema validation"
     'PASS: arbitrary script properties are rejected'
     'PASS: duplicate step identifiers are rejected'
     'PASS: deliberately failing assertions are reported as FAIL'
     'PASS: conditional steps skip when their prerequisites are not met'
     'PASS: mutating sequences require explicit authorization'
     'PASS: response references resolve into later request payloads'
+    'PASS: wait_for rejects mutating poll commands'
+    'PASS: wait_for polls a read-only command, captures its response, and asserts the observed state'
+    'PASS: wait_for reports TIMEOUT when its observation condition is not met'
 } finally {
     $resolvedTemp = [IO.Path]::GetFullPath($tempRoot)
     $systemTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())

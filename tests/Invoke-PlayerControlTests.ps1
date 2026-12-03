@@ -59,12 +59,13 @@ function Assert-True([bool]$Value, [string]$Message) {
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.2.0') "Expected plugin 0.2.0; got $($ping.plugin_version)."
+Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
 Assert-True ($ping.capabilities.mutating.player_control -eq $true) 'The running plugin does not report player control as enabled.'
 
 $before = Invoke-Bridge 'player_state'
 Assert-True ($before.dialogue.active -eq $false) 'Finish the current dialogue before running movement checks.'
 Assert-True ($before.collision_support.supported -eq $true) 'The player must stand on supported ground before running movement checks.'
+Assert-True ($null -ne $before.combat.enemy_hostile) 'player_state omitted the engine hostility observation for its enemy pointer.'
 
 $collision = Invoke-Bridge 'player_collision'
 $clearProbe = @($collision.obstacle_probes | Where-Object { $_.ray.ok -eq $true -and $_.ray.hit -eq $false } | Select-Object -First 1)
@@ -119,6 +120,9 @@ Assert-True ($walk.reason -eq 'target_reached' -and $walk.target_reached -eq $tr
 Assert-True ($walk.control_ai_frames -gt 0) 'player_walk_to did not run through player AI frames.'
 Assert-True ($walk.distance_moved -gt 1.0) 'player_walk_to reported success without measurable movement.'
 Assert-True ($walk.input_released -eq $true) 'player_walk_to did not restore the previous input state.'
+Assert-True ($null -ne $walk.player_health_start -and $null -ne $walk.player_health_end) 'player_walk_to omitted player health observations.'
+Assert-True ($walk.player_health_end -eq $walk.player_health_start) 'player_walk_to changed player health in the clear-path test.'
+Assert-True ($walk.combat_interrupted -eq $false) 'player_walk_to reported a combat interruption on the clear path.'
 
 $after = Invoke-Bridge 'player_state'
 Assert-True ($after.collision_support.supported -eq $true) 'The player is not supported by the world after movement.'
@@ -126,9 +130,18 @@ Assert-True ($after.collision_support.supported -eq $true) 'The player is not su
 [pscustomobject]@{
     plugin_version = $ping.plugin_version
     direction = $direction
+    move_start_position = $move.start_position
+    move_end_position = $move.end_position
     move_distance = $move.distance_moved
+    move_reason = $move.reason
     move_ai_frames = $move.control_ai_frames
+    walk_start_position = $walk.start_position
+    walk_end_position = $walk.end_position
     walk_distance = $walk.distance_moved
+    walk_reason = $walk.reason
+    player_health_start = $walk.player_health_start
+    player_health_end = $walk.player_health_end
+    combat_interrupted = $walk.combat_interrupted
     walk_ai_frames = $walk.control_ai_frames
     target_distance = $walk.target_distance
     target_reached = $walk.target_reached

@@ -27,6 +27,25 @@ struct LifecycleSample {
     json inventoryState = nullptr;
 };
 
+struct PendingTradeTransfer {
+    bool active = false;
+    zCWorld* world = nullptr;
+    oCViewDialogTrade* dialog = nullptr;
+    oCNpc* npc = nullptr;
+    bool sourceIsPlayer = false;
+    int itemInstance = -1;
+    std::string nameId;
+    int amount = 0;
+    int playerGoldBefore = 0;
+    int playerGoldAfterTransfer = 0;
+    int playerItemCountBefore = 0;
+    int playerItemCountAfterTransfer = 0;
+    int npcItemCountBefore = 0;
+    int npcItemCountAfterTransfer = 0;
+    int npcTradeItemCountBefore = 0;
+    int npcTradeItemCountAfterTransfer = 0;
+};
+
 std::deque<json> runtimeEvents;
 std::uint64_t nextRuntimeEventId = 1;
 std::deque<json> combatDamageHistory;
@@ -40,6 +59,7 @@ std::uint64_t runtimeEventsDropped = 0;
 json lastSaveOperation = nullptr;
 std::unordered_map<std::string, json> saveOperationResults;
 std::deque<std::string> saveOperationOrder;
+PendingTradeTransfer pendingTradeTransfer;
 std::string pendingLoadOperationId;
 zCWorld* pendingLoadStartWorld = nullptr;
 oCNpc* pendingLoadStartPlayer = nullptr;
@@ -398,7 +418,16 @@ json playerInventorySnapshot(oCNpc* player) {
 
 std::string runtimeEventCaptureMode(const std::string& type) {
     if (type == "combat.damage_resolved") return "engine_hook";
-    if (type == "combat.action_input_processed") return "engine_frame_observation";
+    if (type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
+        type == "combat.block_observed")
+        return "engine_frame_observation";
+    if (type == "combat.attack_submitted" || type == "combat.block_submitted")
+        return "controller_action_submission";
+    if (type == "dialogue.choice_selected" || type == "trade.transfer_staged" ||
+        type == "trade.transfer_rollback" || type == "trade.cancelled" ||
+        type == "world.mob_observed" || type == "world.mover_observed" ||
+        type == "world.trigger_observed")
+        return "result_observation";
     if ((type.size() >= 10 && type.rfind("_submitted") == type.size() - 10) ||
         (type.size() >= 10 && type.rfind("_requested") == type.size() - 10) ||
         type == "combat.controller_started") return "api_submission";
@@ -446,11 +475,14 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
         {"victim_is_player", victim == oCNpc::player}, {"attacker_vob_id", attackerNpc ? json(vobHandle(attackerNpc)) : json(nullptr)},
         {"attacker_name", attackerNpc ? json(vobNameUtf8(attackerNpc)) : json(nullptr)},
         {"attacker_attribution", attackerNpc ? "engine_reported_npc" : "unavailable"},
+        {"attacker_fight_move_id", attackerNpc ? json(attackerNpc->GetCurrentFightMove()) : json(nullptr)},
         {"health_before", healthBefore}, {"health_after", healthAfter}, {"health_max", maximumHealth},
         {"actual_hp_loss", actualLoss}, {"hp_loss_confirmed", actualLoss > 0},
         {"engine_damage_total", std::isfinite(damage.fDamageTotal) ? json(damage.fDamageTotal) : json(nullptr)},
         {"engine_damage_effective", std::isfinite(damage.fDamageEffective) ? json(damage.fDamageEffective) : json(nullptr)},
         {"damage_mode", damage.enuModeDamage}, {"weapon_mode", damage.enuModeWeapon},
+        {"victim_defending_at_resolution", victim->isDefending != 0},
+        {"victim_fight_move_id", victim->GetCurrentFightMove()},
         {"unconscious_after", victim->IsUnconscious() != 0}, {"dead_after", victim->IsDead() != 0}
     };
     if (weapon) {
@@ -471,13 +503,31 @@ void recordPendingCombatActionCompletion() {
     int playerHealthAfter = -1;
     int targetHealthAfter = -1;
     int weaponModeAfter = -1;
+    zVEC3 playerPositionAfter(0, 0, 0);
+    float playerPositionDelta = -1.0f;
+    bool playerPositionAfterValid = false;
     if (currentWorld() == action.world && oCNpc::player == action.player) {
         playerHealthAfter = action.player->GetAttribute(NPC_ATR_HITPOINTS);
         weaponModeAfter = action.player->GetWeaponMode();
+        playerPositionAfter = vobPosition(action.player);
+        playerPositionAfterValid = true;
+        if (action.playerPositionBeforeValid)
+            playerPositionDelta = distanceBetween(action.playerPositionBefore, playerPositionAfter);
         if (!action.targetVobId.empty()) {
             zCVob* live = resolveVobHandle(action.targetVobId, action.world);
             if (live && classIsOrDerives(live, oCNpc::classDef))
                 targetHealthAfter = static_cast<oCNpc*>(live)->GetAttribute(NPC_ATR_HITPOINTS);
+        }
+    }
+    bool playerDamagedSinceSubmission = false;
+    if (action.command == "combat_dodge" && action.player) {
+        const std::string playerId = vobHandle(action.player);
+        for (const json& damage : combatDamageHistory) {
+            if (damage.value("event_id", std::uint64_t{0}) > action.damageEventIdBefore &&
+                damage.value("victim_vob_id", std::string{}) == playerId) {
+                playerDamagedSinceSubmission = true;
+                break;
+            }
         }
     }
     lastCombatActionResult = {
@@ -488,7 +538,8 @@ void recordPendingCombatActionCompletion() {
         {"player_health_after", playerHealthAfter}, {"target_health_before", action.targetHealthBefore},
         {"target_health_after", targetHealthAfter}, {"weapon_mode_before", action.weaponModeBefore},
         {"weapon_mode_after", weaponModeAfter}, {"damage_event_id_before", action.damageEventIdBefore},
-        {"input_released", true}, {"effect_confirmed", false}
+        {"input_released", true}, {"player_defending_observed", action.playerDefendingObserved},
+        {"effect_confirmed", false}
     };
     if (action.target && targetHealthAfter >= 0 && action.targetHealthBefore >= 0)
         lastCombatActionResult["hp_delta"] = action.targetHealthBefore - targetHealthAfter;
@@ -499,8 +550,102 @@ void recordPendingCombatActionCompletion() {
     else if (action.command == "combat_attack")
         lastCombatActionResult["effect_confirmed"] = targetHealthAfter >= 0 &&
             action.targetHealthBefore > targetHealthAfter;
+    else if (action.command == "combat_dodge") {
+        const bool movementObserved = std::isfinite(playerPositionDelta) && playerPositionDelta > 1.0f;
+        const std::uint64_t inputProcessedAtMs = unixTimeMs();
+        lastCombatActionResult["player_position_before"] = action.playerPositionBeforeValid ?
+            vec(action.playerPositionBefore) : json(nullptr);
+        lastCombatActionResult["player_position_after"] = playerPositionAfterValid ?
+            vec(playerPositionAfter) : json(nullptr);
+        lastCombatActionResult["player_position_delta"] = playerPositionDelta >= 0.0f ?
+            json(playerPositionDelta) : json(nullptr);
+        lastCombatActionResult["movement_observed"] = movementObserved;
+        lastCombatActionResult["player_damage_since_submission"] = playerDamagedSinceSubmission;
+        lastCombatActionResult["effect_confirmation_basis"] =
+            "player_position_delta_over_1_without_player_damage_within_observation_window";
+        lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamagedSinceSubmission;
+        lastCombatActionResult["input_processed_at_unix_ms"] = inputProcessedAtMs;
+        lastCombatActionResult["effect_observation_window_ms"] = 250;
+        if (lastCombatActionResult["effect_confirmed"] == true ||
+            playerDamagedSinceSubmission) {
+            lastCombatActionResult["effect_observation_status"] = "complete";
+            lastCombatActionResult["effect_observation_completed_at_unix_ms"] = inputProcessedAtMs;
+        } else {
+            lastCombatActionResult["effect_observation_status"] = "pending";
+            pendingCombatDodgeObservation.active = true;
+            pendingCombatDodgeObservation.id = action.id;
+            pendingCombatDodgeObservation.world = action.world;
+            pendingCombatDodgeObservation.player = action.player;
+            pendingCombatDodgeObservation.playerPositionBefore = action.playerPositionBefore;
+            pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdBefore;
+            pendingCombatDodgeObservation.deadlineMs = inputProcessedAtMs + 250;
+        }
+    }
     appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
     pendingCombatAction = PendingCombatAction{};
+}
+
+void updatePendingCombatDodgeObservation(bool forceFinalize) {
+    if (!pendingCombatDodgeObservation.active) return;
+    PendingCombatDodgeObservation& observation = pendingCombatDodgeObservation;
+    if (!lastCombatActionResult.is_object() ||
+        lastCombatActionResult.value("id", std::string{}) != observation.id) {
+        observation = PendingCombatDodgeObservation{};
+        return;
+    }
+
+    const std::uint64_t now = unixTimeMs();
+    if (currentWorld() != observation.world || oCNpc::player != observation.player) {
+        lastCombatActionResult["effect_observation_status"] = "unavailable";
+        lastCombatActionResult["effect_observation_reason"] = "world_or_player_changed";
+        lastCombatActionResult["effect_confirmed"] = false;
+        lastCombatActionResult["effect_observation_completed_at_unix_ms"] = now;
+        appendRuntimeEvent("combat.action_effect_observed", lastCombatActionResult);
+        observation = PendingCombatDodgeObservation{};
+        return;
+    }
+
+    const zVEC3 positionAfter = vobPosition(observation.player);
+    const float positionDelta = distanceBetween(observation.playerPositionBefore, positionAfter);
+    const bool withinWindow = now <= observation.deadlineMs;
+    const bool movementObserved = withinWindow && std::isfinite(positionDelta) && positionDelta > 1.0f;
+    const std::string playerId = vobHandle(observation.player);
+    bool playerDamaged = false;
+    for (const json& damage : combatDamageHistory) {
+        if (damage.value("event_id", std::uint64_t{0}) > observation.damageEventIdBefore &&
+            damage.value("victim_vob_id", std::string{}) == playerId &&
+            damage.value("time_unix_ms", std::uint64_t{0}) <= observation.deadlineMs) {
+            playerDamaged = true;
+            break;
+        }
+    }
+
+    lastCombatActionResult["player_position_after"] = vec(positionAfter);
+    lastCombatActionResult["player_position_delta"] = positionDelta >= 0.0f ?
+        json(positionDelta) : json(nullptr);
+    lastCombatActionResult["movement_observed"] = movementObserved;
+    lastCombatActionResult["player_damage_since_submission"] = playerDamaged;
+    lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged;
+
+    const bool complete = movementObserved || playerDamaged || now >= observation.deadlineMs || forceFinalize;
+    if (!complete) {
+        lastCombatActionResult["effect_observation_status"] = "pending";
+        return;
+    }
+
+    lastCombatActionResult["effect_observation_status"] =
+        forceFinalize && now < observation.deadlineMs ? "interrupted" : "complete";
+    if (forceFinalize && now < observation.deadlineMs && !movementObserved && !playerDamaged)
+        lastCombatActionResult["effect_observation_reason"] = "a_new_action_interrupted_observation";
+    else if (!withinWindow && !movementObserved)
+        lastCombatActionResult["effect_observation_reason"] = "observation_window_elapsed";
+    lastCombatActionResult["effect_observation_completed_at_unix_ms"] = now;
+    appendRuntimeEvent("combat.action_effect_observed", lastCombatActionResult);
+    observation = PendingCombatDodgeObservation{};
+}
+
+void processPendingCombatDodgeObservation() {
+    updatePendingCombatDodgeObservation(false);
 }
 
 json damageHistoryResponse(const json& request) {
@@ -563,6 +708,7 @@ json combatNpcSummary(oCNpc* npc) {
         {"hands", json{{"right", vobHandReference(npc->GetRightHand())},
                         {"left", vobHandReference(npc->GetLeftHand())}}},
         {"current_enemy", npc->enemy ? json(vobHandle(npc->enemy)) : json(nullptr)},
+        {"current_enemy_hostile", npc->enemy && npc->IsHostile(npc->enemy) != 0},
         {"focus_vob", npc->focus_vob ? json(vobHandle(npc->focus_vob)) : json(nullptr)}
     };
 }
@@ -570,6 +716,7 @@ json combatNpcSummary(oCNpc* npc) {
 json combatStateResponse(const json& request, zCWorld* world) {
     oCNpc* player = oCNpc::player;
     if (!world || !player) return {{"ok", true}, {"available", false}, {"reason", "active player or world unavailable"}};
+    updatePendingCombatDodgeObservation(false);
     oCNpc* target = nullptr;
     std::string targetId;
     if (request.contains("target_vob_id")) {
@@ -614,6 +761,9 @@ json combatStateResponse(const json& request, zCWorld* world) {
         {"combat_id", pendingCombatController.combatId}, {"status", "running"},
         {"target_vob_id", pendingCombatController.targetVobId},
         {"attack_attempts", pendingCombatController.attackAttempts},
+        {"block_attempts", pendingCombatController.blockAttempts},
+        {"block_message_submissions", pendingCombatController.blockMessageSubmissions},
+        {"block_defending_observations", pendingCombatController.blockDefendingObservations},
         {"confirmed_player_hits", pendingCombatController.targetHits},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
         {"action_state", pendingCombatController.actionState}};
@@ -633,6 +783,9 @@ json combatControllerSnapshot() {
         {"remaining_ms", pendingCombatController.deadlineMs > now ? pendingCombatController.deadlineMs - now : 0},
         {"player_health", playerHealth}, {"target_health", targetHealth},
         {"target_hits", pendingCombatController.targetHits}, {"attack_attempts", pendingCombatController.attackAttempts},
+        {"block_attempts", pendingCombatController.blockAttempts},
+        {"block_message_submissions", pendingCombatController.blockMessageSubmissions},
+        {"block_defending_observations", pendingCombatController.blockDefendingObservations},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
         {"action_state", pendingCombatController.actionState}, {"input_released", pendingCombatController.inputFramesRemaining == 0}};
@@ -648,6 +801,24 @@ void finishCombatController(bool success, const std::string& reason) {
     oCNpc* target = targetVob && classIsOrDerives(targetVob, oCNpc::classDef) ? static_cast<oCNpc*>(targetVob) : nullptr;
     const int playerHealth = player ? player->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastPlayerHealth;
     const int targetHealth = target ? target->GetAttribute(NPC_ATR_HITPOINTS) : finished.lastTargetHealth;
+    const int blockDefendingObservations = finished.blockDefendingObservations +
+        (finished.blockAttemptPending && finished.blockAttemptDefendingObserved ? 1 : 0);
+    if (finished.blockAttemptPending && finished.blockAttemptDefendingObserved) {
+        appendRuntimeEvent("combat.block_observed", {{"combat_id", finished.combatId},
+            {"target_vob_id", finished.targetVobId}, {"source", "oCNpc::isDefending"},
+            {"trigger_phase", finished.blockAttemptProactive ? "post_attack_guard" : "incoming_attack_or_windup"},
+            {"player_defending", true}, {"player_health", playerHealth},
+            {"target_fight_move_id", target ? json(target->GetCurrentFightMove()) : json(nullptr)},
+            {"distance", player && target ? json(player->GetDistanceToVob(*target)) : json(nullptr)},
+            {"message_submissions", finished.blockMessageSubmissionsThisAttempt}});
+    } else if (finished.blockAttemptPending) {
+        appendRuntimeEvent("combat.block_unconfirmed", {{"combat_id", finished.combatId},
+            {"target_vob_id", finished.targetVobId}, {"reason", "controller_finished_before_defending_observed"},
+            {"trigger_phase", finished.blockAttemptProactive ? "post_attack_guard" : "incoming_attack_or_windup"},
+            {"player_health", playerHealth},
+            {"target_fight_move_id", target ? json(target->GetCurrentFightMove()) : json(nullptr)},
+            {"message_submissions", finished.blockMessageSubmissionsThisAttempt}});
+    }
     if (player && player->enemy == target) {
         zCVob* previousEnemyVob = finished.previousEnemyWasNull ? nullptr :
             resolveVobHandle(finished.previousEnemyVobId, finished.world);
@@ -669,6 +840,8 @@ void finishCombatController(bool success, const std::string& reason) {
         {"target_hp_loss", finished.initialTargetHealth >= 0 && targetHealth >= 0 ?
             json(std::max(0, finished.initialTargetHealth - targetHealth)) : json(nullptr)},
         {"confirmed_player_hits", finished.targetHits}, {"attack_attempts", finished.attackAttempts},
+        {"block_attempts", finished.blockAttempts}, {"block_message_submissions", finished.blockMessageSubmissions},
+        {"block_defending_observations", blockDefendingObservations},
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
@@ -781,6 +954,7 @@ json combatCancelResponse(const json& request) {
 
 json combatActionResponse(const json& request, const std::string& command, zCWorld* world) {
     loadBridgeSettings();
+    updatePendingCombatDodgeObservation(true);
     const BridgeSettings& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowCombatControl)
         fail("capability_disabled", "combat controls are disabled in local configuration");
@@ -850,9 +1024,21 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     } else if (command == "combat_attack") {
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
-        key = GAME_PARADE;
+        zCEventManager* eventManager = player->GetEM();
+        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+        eventManager->OnMessage(message, player);
+        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
+            {"source", "oCMsgAttack::EV_PARADE"}, {"target_vob_id", targetId},
+            {"target_fight_move_id", target->GetCurrentFightMove()}, {"message_submitted", true},
+            {"input_released", true}, {"effect_confirmed", false}};
+        appendRuntimeEvent("combat.block_message_submitted", lastCombatActionResult);
+        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
+            {"status", "submitted"}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"message_submitted", true}, {"input_released", true},
+            {"result_confirmed", false}, {"result_requires_observation", true}};
     } else if (command == "combat_dodge") {
-        key = GAME_ACTION; secondaryKey = GAME_DOWN;
+        key = GAME_DOWN;
     } else {
         fail("unknown_command", "unknown combat action");
     }
@@ -895,6 +1081,37 @@ void processPendingCombatAction() {
         {"effect_confirmed", false}};
     appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
     pendingCombatAction = PendingCombatAction{};
+}
+
+bool isIncomingAttackFightMove(int fightMove) {
+    return fightMove == oCNpc::NPC_FIGHTMOVE_TURNTOHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_ATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_SIDEATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_FRONTATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_TRIPLEATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_WHIRLATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_MASTERATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT;
+}
+
+bool isPlayerCombatActionInProgress(int fightMove) {
+    return fightMove == oCNpc::NPC_FIGHTMOVE_ATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_SIDEATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_FRONTATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_TRIPLEATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_WHIRLATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_MASTERATTACK ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_POSTHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_TURNTOHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_PARADE ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_STANDUP ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_ONGROUND ||
+        fightMove == oCNpc::NPC_FIGHTMOVE_STUMBLE;
 }
 
 void processPendingCombatController() {
@@ -940,6 +1157,61 @@ void processPendingCombatController() {
     if (targetHealth < combat.lastTargetHealth) combat.lastProgressAtMs = now;
     combat.lastPlayerHealth = playerHealth;
     combat.lastTargetHealth = targetHealth;
+    if (combat.blockAttemptPending) {
+        const int playerFightMove = player->GetCurrentFightMove();
+        const int targetFightMove = target->GetCurrentFightMove();
+        if (player->isDefending != 0 || playerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE) {
+            combat.blockAttemptDefendingObserved = true;
+            ++combat.blockDefendingFrames;
+            if (playerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE) ++combat.blockParadeFightMoveFrames;
+        }
+        if (now < combat.blockWindowUntilMs &&
+            (combat.blockAttemptProactive || isIncomingAttackFightMove(targetFightMove)) &&
+            now >= combat.nextBlockMessageAtMs) {
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
+            ++combat.blockMessageSubmissions;
+            ++combat.blockMessageSubmissionsThisAttempt;
+            combat.nextBlockMessageAtMs = now + 80;
+        }
+        if (now >= combat.blockWindowUntilMs) {
+            if (combat.blockAttemptDefendingObserved) {
+                ++combat.blockDefendingObservations;
+                appendRuntimeEvent("combat.block_observed", {{"combat_id", combat.combatId},
+                    {"target_vob_id", combat.targetVobId}, {"source", "oCNpc::isDefending"},
+                    {"trigger_phase", combat.blockAttemptProactive ? "post_attack_guard" : "incoming_attack_or_windup"},
+                    {"player_defending", true}, {"player_health", playerHealth},
+                    {"target_fight_move_id", targetFightMove}, {"distance", distance},
+                    {"input_frames_observed", combat.blockInputFramesObserved},
+                    {"input_state_frames", combat.blockInputStateFrames},
+                    {"defending_frames", combat.blockDefendingFrames},
+                    {"player_fight_move_start", combat.blockPlayerFightMoveStart},
+                    {"player_fight_move_last", combat.blockPlayerFightMoveLast},
+                    {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
+                    {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+                    {"observation_window_ms", 2500}});
+            } else {
+                appendRuntimeEvent("combat.block_unconfirmed", {{"combat_id", combat.combatId},
+                    {"target_vob_id", combat.targetVobId}, {"reason", "defending_state_not_observed"},
+                    {"trigger_phase", combat.blockAttemptProactive ? "post_attack_guard" : "incoming_attack_or_windup"},
+                    {"player_health", playerHealth}, {"target_fight_move_id", targetFightMove},
+                    {"distance", distance},
+                    {"input_frames_observed", combat.blockInputFramesObserved},
+                    {"input_state_frames", combat.blockInputStateFrames},
+                    {"defending_frames", combat.blockDefendingFrames},
+                    {"player_fight_move_start", combat.blockPlayerFightMoveStart},
+                    {"player_fight_move_last", combat.blockPlayerFightMoveLast},
+                    {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
+                    {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+                    {"observation_window_ms", 2500}});
+            }
+            combat.blockAttemptPending = false;
+            combat.blockAttemptDefendingObserved = false;
+            combat.blockAttemptProactive = false;
+        }
+    }
     if (target->IsDead()) { finishCombatController(true, "target_dead"); return; }
     if (combat.stopCondition == "target_neutralized" && target->IsUnconscious()) {
         finishCombatController(true, "target_unconscious"); return;
@@ -953,6 +1225,52 @@ void processPendingCombatController() {
     if (combat.attackAttempts >= combat.maxAttackAttempts) { finishCombatController(false, "max_attack_attempts"); return; }
     if (now - combat.lastProgressAtMs >= static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
         finishCombatController(false, "no_progress"); return;
+    }
+    if (combat.postAttackGuardAtMs != 0 && now >= combat.postAttackGuardAtMs) {
+        const int guardRange = std::max(100, player->GetFightRange());
+        const int targetFightMove = target->GetCurrentFightMove();
+        const bool actionPending = combat.nextActionAtMs > now;
+        const bool inGuardRange = std::isfinite(distance) &&
+            distance <= static_cast<float>(guardRange + 50);
+        if (actionPending && inGuardRange && isIncomingAttackFightMove(targetFightMove)) {
+            combat.postAttackGuardAtMs = 0;
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
+            ++combat.blockAttempts;
+            ++combat.blockMessageSubmissions;
+            combat.blockMessageSubmissionsThisAttempt = 1;
+            combat.inputKey = 0;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 0;
+            combat.actionState = "block_message";
+            combat.blockAttemptPending = true;
+            combat.blockAttemptDefendingObserved = false;
+            combat.blockAttemptProactive = true;
+            combat.blockInputFramesObserved = 0;
+            combat.blockInputStateFrames = 0;
+            combat.blockDefendingFrames = 0;
+            combat.blockPlayerFightMoveStart = -1;
+            combat.blockPlayerFightMoveLast = -1;
+            combat.blockParadeFightMoveFrames = 0;
+            combat.blockWindowUntilMs = now + 2500;
+            combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
+            combat.nextBlockMessageAtMs = now + 80;
+            if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
+                {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
+                {"input_frames", 0}, {"message_submissions", 1}, {"renew_interval_ms", 80},
+                {"observation_window_ms", 2500}});
+            return;
+        }
+        if (actionPending && now + 20 < combat.nextActionAtMs) {
+            combat.postAttackGuardAtMs = now + 20;
+        } else {
+            combat.postAttackGuardAtMs = 0;
+        }
     }
     if (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs) return;
     // The focus ray can be refreshed by the game between requests; keep the explicit
@@ -991,12 +1309,43 @@ void processPendingCombatController() {
         combat.nextActionAtMs = now + 150;
         return;
     }
-    if (target->GetCurrentFightMove() == oCNpc::NPC_FIGHTMOVE_ATTACK) {
-        combat.inputKey = GAME_PARADE;
+    const int targetFightMove = target->GetCurrentFightMove();
+    if (isIncomingAttackFightMove(targetFightMove)) {
+        zCEventManager* eventManager = player->GetEM();
+        if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+        eventManager->OnMessage(message, player);
+        ++combat.blockAttempts;
+        ++combat.blockMessageSubmissions;
+        combat.blockMessageSubmissionsThisAttempt = 1;
+        combat.inputKey = 0;
         combat.secondaryInputKey = 0;
-        combat.inputFramesRemaining = 4;
-        combat.actionState = "block_attempt";
-        combat.nextActionAtMs = now + 350;
+        combat.inputFramesRemaining = 0;
+        combat.actionState = "block_message";
+        combat.blockAttemptPending = true;
+        combat.blockAttemptDefendingObserved = false;
+        combat.blockInputFramesObserved = 0;
+        combat.blockInputStateFrames = 0;
+        combat.blockDefendingFrames = 0;
+        combat.blockPlayerFightMoveStart = -1;
+        combat.blockPlayerFightMoveLast = -1;
+        combat.blockParadeFightMoveFrames = 0;
+        combat.blockWindowUntilMs = now + 2500;
+        combat.nextBlockMessageAtMs = now + 80;
+        if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"target_fight_move_id", targetFightMove}, {"trigger_phase", "incoming_attack_or_windup"},
+            {"distance", distance},
+            {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},
+            {"message_submissions", 1}, {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
+        combat.nextActionAtMs = combat.blockWindowUntilMs;
+        return;
+    }
+    const int playerFightMove = player->GetCurrentFightMove();
+    if (isPlayerCombatActionInProgress(playerFightMove)) {
+        combat.actionState = "waiting_for_player_recovery";
+        combat.nextActionAtMs = now + 50;
         return;
     }
     combat.inputKey = GAME_ACTION;
@@ -1004,7 +1353,14 @@ void processPendingCombatController() {
     combat.inputFramesRemaining = 1;
     combat.actionState = "attack_attempt";
     ++combat.attackAttempts;
+    appendRuntimeEvent("combat.attack_submitted", {{"combat_id", combat.combatId},
+        {"target_vob_id", combat.targetVobId}, {"attempt", combat.attackAttempts},
+        {"source", "GAME_ACTION+GAME_UP"}, {"player_fight_move_id", player->GetCurrentFightMove()},
+        {"target_fight_move_id", target->GetCurrentFightMove()}, {"distance", distance},
+        {"player_health", playerHealth}, {"target_health", targetHealth},
+        {"weapon_mode", player->GetWeaponMode()}, {"input_frames", 1}});
     combat.nextActionAtMs = now + 750;
+    combat.postAttackGuardAtMs = now + 300;
 }
 
 LifecycleSample captureLifecycleSample() {
@@ -1889,6 +2245,22 @@ void requireInteractivePlayer(oCNpc*& playerNpc, zCWorld*& world) {
         fail("game_state_blocked", "normal player interaction is blocked by a menu, dialogue, cutscene, pause, or transition");
 }
 
+void requireActiveTrade(oCNpc*& playerNpc, zCWorld*& world, oCInformationManager*& manager,
+                        oCViewDialogTrade*& dialog) {
+    requireDialogueControl();
+    requireWorldInteractions();
+    playerNpc = oCNpc::player;
+    world = currentWorld();
+    manager = activeInformationManager();
+    if (!gameMan || !gameMan->IsGameRunning() || !ogame || !world || !playerNpc)
+        fail("game_state_blocked", "trade operation requires an active game, world, and player");
+    if (playerNpc->IsDead() || playerNpc->IsUnconscious())
+        fail("game_state_blocked", "trade operation is unavailable while the player is dead or unconscious");
+    if (!manager || manager->Mode != oCInformationManager::INFO_MGR_MODE_TRADE || !manager->DlgTrade)
+        fail("trade_not_active", "trade operation requires the active trade view");
+    dialog = manager->DlgTrade;
+}
+
 zCVob* requireVobHandle(const json& request, zCWorld* world) {
     if (!request.contains("vob_id") || !request["vob_id"].is_string())
         fail("invalid_request", "command requires a vob_id returned by a current-world diagnostic query");
@@ -2249,6 +2621,12 @@ json tradeStateResponse() {
         result["right_npc"] = vobReference(dialog->NpcRight);
         result["player_is_left"] = dialog->NpcLeft == oCNpc::player;
         result["player_is_right"] = dialog->NpcRight == oCNpc::player;
+        result["player_gold"] = oCNpc::player
+            ? std::max(0, oCNpc::player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()))
+            : 0;
+        result["item_rows_available"] = dialog->DlgInventoryNpc && dialog->DlgInventoryNpc->StealContainer &&
+            dialog->DlgInventoryPlayer && dialog->DlgInventoryPlayer->Inventory;
+        result["transaction_controls_available"] = true;
     } else {
         result["section_id"] = nullptr;
         result["transfer_count"] = nullptr;
@@ -2256,10 +2634,381 @@ json tradeStateResponse() {
         result["right_npc"] = nullptr;
         result["player_is_left"] = false;
         result["player_is_right"] = false;
+        result["player_gold"] = nullptr;
+        result["item_rows_available"] = false;
+        result["transaction_controls_available"] = false;
+        if (pendingTradeTransfer.active) pendingTradeTransfer = PendingTradeTransfer{};
     }
-    result["item_rows_available"] = false;
-    result["transaction_controls_available"] = false;
+    if (pendingTradeTransfer.active && pendingTradeTransfer.world == currentWorld() &&
+        pendingTradeTransfer.dialog == manager->DlgTrade) {
+        result["pending_transaction"] = {{"source", pendingTradeTransfer.sourceIsPlayer ? "player" : "npc"},
+            {"item_instance_id", pendingTradeTransfer.itemInstance}, {"name_id", pendingTradeTransfer.nameId},
+            {"amount", pendingTradeTransfer.amount}};
+    } else {
+        result["pending_transaction"] = nullptr;
+    }
     return result;
+}
+
+int inventoryItemAmount(oCNpc* npc, int instanceId, const std::string& expectedNameId) {
+    if (!npc) return 0;
+    int amount = 0;
+    zCListSort<oCItem>* node = &npc->inventory2.inventory;
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        oCItem* item = node->data;
+        if (!item || item->instanz != instanceId) continue;
+        if (!expectedNameId.empty() && transcode(item->nameID.ToChar(), 1250, CP_UTF8) != expectedNameId) continue;
+        amount += std::max(0, item->amount);
+    }
+    return amount;
+}
+
+int tradeContainerItemAmount(oCItemContainer* container, int instanceId, const std::string& expectedNameId) {
+    if (!container) return 0;
+    int amount = 0;
+    zCListSort<oCItem>* node = container->GetContents();
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        oCItem* item = node->data;
+        if (!item || item->instanz != instanceId) continue;
+        if (!expectedNameId.empty() && transcode(item->nameID.ToChar(), 1250, CP_UTF8) != expectedNameId) continue;
+        amount += std::max(0, item->amount);
+    }
+    return amount;
+}
+
+oCItemContainer* tradeSourceContainer(oCViewDialogTrade* dialog, bool sourceIsPlayer) {
+    if (!dialog) return nullptr;
+    if (sourceIsPlayer) return dialog->DlgInventoryPlayer ? dialog->DlgInventoryPlayer->Inventory : nullptr;
+    return dialog->DlgInventoryNpc ? dialog->DlgInventoryNpc->StealContainer : nullptr;
+}
+
+zCViewDialog* tradeSourceView(oCViewDialogTrade* dialog, bool sourceIsPlayer) {
+    if (!dialog) return nullptr;
+    if (sourceIsPlayer) return dialog->DlgInventoryPlayer;
+    return dialog->DlgInventoryNpc;
+}
+
+json tradeItemsResponse(const json& request) {
+    oCInformationManager* manager = activeInformationManager();
+    const bool active = manager && manager->Mode == oCInformationManager::INFO_MGR_MODE_TRADE && manager->DlgTrade;
+    json response = {{"ok", true}, {"available", true}, {"active", active}, {"items", json::array()}};
+    if (!active) {
+        response["reason"] = "trade view is not active";
+        return response;
+    }
+    oCViewDialogTrade* dialog = manager->DlgTrade;
+    if (!dialog->NpcLeft || !dialog->NpcRight || !dialog->DlgInventoryNpc ||
+        !dialog->DlgInventoryNpc->StealContainer || !dialog->DlgInventoryPlayer ||
+        !dialog->DlgInventoryPlayer->Inventory) {
+        response["available"] = false;
+        response["reason"] = "trade inventory views are unavailable";
+        return response;
+    }
+    const std::string side = request.value("side", std::string{});
+    if (side != "npc" && side != "player") fail("invalid_request", "trade_items requires side npc or player");
+    const int offset = boundedRequestInt(request, "offset", 0, 0, 4095);
+    const int limit = boundedRequestInt(request, "limit", 50, 1, 100);
+    const bool sourceIsPlayer = side == "player";
+    oCItemContainer* container = tradeSourceContainer(dialog, sourceIsPlayer);
+    zCListSort<oCItem>* node = container ? container->GetContents() : nullptr;
+    const int selected = container ? container->selectedItem : -1;
+    json rows = json::array();
+    int total = 0;
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        oCItem* item = node->data;
+        if (!item) continue;
+        if (total >= offset && total < offset + limit) {
+            const zSTRING display = item->GetName(0);
+            rows.push_back({{"row_index", total}, {"instance_id", item->instanz},
+                {"name_id", transcode(item->nameID.ToChar(), 1250, CP_UTF8)},
+                {"instance", transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8)},
+                {"name", transcode(display.ToChar(), 1250, CP_UTF8)},
+                {"amount", item->amount}, {"value", item->GetValue()},
+                {"selected", total == selected}});
+        }
+        ++total;
+    }
+    response["side"] = side;
+    response["offset"] = offset;
+    response["limit"] = limit;
+    response["total"] = total;
+    response["items"] = std::move(rows);
+    response["selected_row"] = selected;
+    response["npc"] = vobReference(sourceIsPlayer ? dialog->NpcRight : dialog->NpcLeft);
+    if (oCNpc::player)
+        response["player_gold"] = std::max(0, oCNpc::player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+    return response;
+}
+
+json tradeTransferResponse(const json& request) {
+    oCNpc* player = nullptr;
+    zCWorld* world = nullptr;
+    oCInformationManager* manager = nullptr;
+    oCViewDialogTrade* dialog = nullptr;
+    requireActiveTrade(player, world, manager, dialog);
+    if (pendingTradeTransfer.active) {
+        if (pendingTradeTransfer.world == world && pendingTradeTransfer.dialog == dialog)
+            fail("trade_confirmation_required", "commit or cancel the pending transfer before staging another item");
+        pendingTradeTransfer = PendingTradeTransfer{};
+    }
+    if (!dialog->NpcLeft || !dialog->NpcRight || (dialog->NpcLeft != player && dialog->NpcRight != player))
+        fail("trade_participants_unavailable", "the active trade does not include the current player");
+    if (!request.contains("side") || !request["side"].is_string())
+        fail("invalid_request", "trade_transfer requires side npc or player");
+    const std::string side = request["side"].get<std::string>();
+    if (side != "npc" && side != "player") fail("invalid_request", "trade_transfer side must be npc or player");
+    if (!request.contains("row_index") || !request["row_index"].is_number_integer())
+        fail("invalid_request", "trade_transfer requires integer row_index");
+    const int rowIndex = boundedRequestInt(request, "row_index", 0, 0, 4095);
+    if (!request.contains("instance_id") || !request["instance_id"].is_number_integer())
+        fail("invalid_request", "trade_transfer requires integer instance_id");
+    const int instanceId = request["instance_id"].get<int>();
+    const std::string expectedNameId = request.value("name_id", std::string{});
+    if (expectedNameId.size() > 128) fail("invalid_request", "name_id exceeds the supported length");
+    const int amount = boundedRequestInt(request, "amount", 1, 1, 32767);
+    const bool sourceIsPlayer = side == "player";
+    if ((sourceIsPlayer && dialog->NpcRight != player) || (!sourceIsPlayer && dialog->NpcLeft == player))
+        fail("trade_side_unavailable", "the requested side does not match the active trade participants");
+    oCItemContainer* container = tradeSourceContainer(dialog, sourceIsPlayer);
+    zCViewDialog* view = tradeSourceView(dialog, sourceIsPlayer);
+    zCListSort<oCItem>* node = container ? container->GetContents() : nullptr;
+    oCItem* selectedItem = nullptr;
+    int currentRow = 0;
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        oCItem* item = node->data;
+        if (!item) continue;
+        if (currentRow == rowIndex) {
+            selectedItem = item;
+            break;
+        }
+        ++currentRow;
+    }
+    if (!selectedItem || selectedItem->instanz != instanceId ||
+        (!expectedNameId.empty() && transcode(selectedItem->nameID.ToChar(), 1250, CP_UTF8) != expectedNameId))
+        fail("stale_trade_item", "the selected trade row no longer matches the supplied item identity");
+    if (!view) fail("trade_side_unavailable", "the requested trade inventory view is unavailable");
+    if (amount > selectedItem->amount) fail("invalid_request", "amount exceeds the selected stack size");
+    if (instanceId == oCItemContainer::GetCurrencyInstance())
+        fail("trade_currency_not_transferable", "gold is settled by the engine and cannot be moved as an item");
+
+    dialog->OnSection(sourceIsPlayer ? oCViewDialogTrade::TRADE_SECTION_RIGHT_INVENTORY :
+        oCViewDialogTrade::TRADE_SECTION_LEFT_INVENTORY);
+    container->selectedItem = rowIndex;
+    oCItem* currentSelection = sourceIsPlayer
+        ? static_cast<oCViewDialogInventory*>(view)->GetSelectedItem()
+        : static_cast<oCViewDialogStealContainer*>(view)->GetSelectedItem();
+    if (currentSelection != selectedItem) fail("trade_selection_failed", "the engine trade view could not select the requested row");
+
+    const int playerItemCountBefore = inventoryItemAmount(player, instanceId, expectedNameId);
+    oCNpc* npc = dialog->NpcLeft;
+    const int npcItemCountBefore = inventoryItemAmount(npc, instanceId, expectedNameId);
+    const int npcTradeItemCountBefore = tradeContainerItemAmount(
+        tradeSourceContainer(dialog, false), instanceId, expectedNameId);
+    const int playerGoldBefore = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+    const int engineResult = sourceIsPlayer
+        ? dialog->OnTransferLeft(static_cast<short>(amount))
+        : dialog->OnTransferRight(static_cast<short>(amount));
+    if (engineResult == 0) fail("trade_transfer_rejected", "the engine trade view rejected the item transfer");
+    const int playerItemCountAfterTransfer = inventoryItemAmount(player, instanceId, expectedNameId);
+    const int npcItemCountAfterTransfer = inventoryItemAmount(npc, instanceId, expectedNameId);
+    const int npcTradeItemCountAfterTransfer = tradeContainerItemAmount(
+        tradeSourceContainer(dialog, false), instanceId, expectedNameId);
+    const int playerGoldAfterTransfer = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+
+    pendingTradeTransfer.active = true;
+    pendingTradeTransfer.world = world;
+    pendingTradeTransfer.dialog = dialog;
+    pendingTradeTransfer.npc = npc;
+    pendingTradeTransfer.sourceIsPlayer = sourceIsPlayer;
+    pendingTradeTransfer.itemInstance = instanceId;
+    pendingTradeTransfer.nameId = expectedNameId;
+    pendingTradeTransfer.amount = amount;
+    pendingTradeTransfer.playerGoldBefore = playerGoldBefore;
+    pendingTradeTransfer.playerGoldAfterTransfer = playerGoldAfterTransfer;
+    pendingTradeTransfer.playerItemCountBefore = playerItemCountBefore;
+    pendingTradeTransfer.playerItemCountAfterTransfer = playerItemCountAfterTransfer;
+    pendingTradeTransfer.npcItemCountBefore = npcItemCountBefore;
+    pendingTradeTransfer.npcItemCountAfterTransfer = npcItemCountAfterTransfer;
+    pendingTradeTransfer.npcTradeItemCountBefore = npcTradeItemCountBefore;
+    pendingTradeTransfer.npcTradeItemCountAfterTransfer = npcTradeItemCountAfterTransfer;
+    appendRuntimeEvent("trade.transfer_staged", {{"side", side}, {"row_index", rowIndex},
+        {"instance_id", instanceId}, {"name_id", expectedNameId}, {"amount", amount},
+        {"engine_result", engineResult}, {"player_item_count_after", playerItemCountAfterTransfer},
+        {"npc_item_count_after", npcItemCountAfterTransfer},
+        {"npc_trade_item_count_after", npcTradeItemCountAfterTransfer},
+        {"player_gold_after", playerGoldAfterTransfer}, {"result_confirmed", false}});
+    return {{"ok", true}, {"status", "staged"}, {"side", side}, {"row_index", rowIndex},
+        {"instance_id", instanceId}, {"name_id", expectedNameId}, {"amount", amount},
+        {"engine_result", engineResult}, {"engine_accepted", true}, {"result_confirmed", false},
+        {"pending_confirmation", true}, {"player_gold_before", playerGoldBefore},
+        {"player_gold_after_transfer", playerGoldAfterTransfer},
+        {"player_item_count_before", playerItemCountBefore}, {"npc_item_count_before", npcItemCountBefore},
+        {"player_item_count_after_transfer", playerItemCountAfterTransfer},
+        {"npc_item_count_after_transfer", npcItemCountAfterTransfer},
+        {"npc_trade_item_count_before", npcTradeItemCountBefore},
+        {"npc_trade_item_count_after_transfer", npcTradeItemCountAfterTransfer}};
+}
+
+json tradeCommitResponse() {
+    oCNpc* player = nullptr;
+    zCWorld* world = nullptr;
+    oCInformationManager* manager = nullptr;
+    oCViewDialogTrade* dialog = nullptr;
+    requireActiveTrade(player, world, manager, dialog);
+    if (!pendingTradeTransfer.active || pendingTradeTransfer.world != world || pendingTradeTransfer.dialog != dialog)
+        fail("trade_pending_transfer_required", "stage an item through trade_transfer before committing");
+    oCNpc* npc = pendingTradeTransfer.npc;
+    const bool sourceIsPlayer = pendingTradeTransfer.sourceIsPlayer;
+    const int instanceId = pendingTradeTransfer.itemInstance;
+    const std::string nameId = pendingTradeTransfer.nameId;
+    const int requestedAmount = pendingTradeTransfer.amount;
+    const int playerCountBefore = pendingTradeTransfer.playerItemCountBefore;
+    const int npcCountBefore = pendingTradeTransfer.npcItemCountBefore;
+    const int npcTradeCountBefore = pendingTradeTransfer.npcTradeItemCountBefore;
+    const int playerGoldBefore = pendingTradeTransfer.playerGoldBefore;
+    if (!npc || dialog->NpcLeft != npc || dialog->NpcRight != player)
+        fail("trade_participants_changed", "trade participants changed before confirmation");
+    const int engineResult = dialog->OnKeyEnter();
+    const bool tradeActiveAfter = manager->Mode == oCInformationManager::INFO_MGR_MODE_TRADE && manager->DlgTrade;
+    const int playerCountAfter = inventoryItemAmount(player, instanceId, nameId);
+    const int npcCountAfter = inventoryItemAmount(npc, instanceId, nameId);
+    const int npcTradeCountAfter = tradeContainerItemAmount(
+        tradeSourceContainer(dialog, false), instanceId, nameId);
+    const int playerGoldAfter = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+    const int expectedPlayerDelta = sourceIsPlayer ? -requestedAmount : requestedAmount;
+    const int expectedNpcDelta = -expectedPlayerDelta;
+    const bool itemConfirmed = playerCountAfter - playerCountBefore == expectedPlayerDelta &&
+        npcTradeCountAfter - npcTradeCountBefore == expectedNpcDelta;
+    const bool goldChanged = playerGoldAfter != playerGoldBefore;
+    pendingTradeTransfer = PendingTradeTransfer{};
+    appendRuntimeEvent(itemConfirmed ? "trade.transaction_confirmed" : "trade.transaction_unconfirmed",
+        {{"instance_id", instanceId}, {"name_id", nameId},
+        {"amount", requestedAmount}, {"source", sourceIsPlayer ? "player" : "npc"},
+        {"engine_result", engineResult}, {"item_confirmed", itemConfirmed},
+        {"npc_trade_item_count_before", npcTradeCountBefore}, {"npc_trade_item_count_after", npcTradeCountAfter},
+        {"player_gold_before", playerGoldBefore}, {"player_gold_after", playerGoldAfter}});
+    return {{"ok", true}, {"status", itemConfirmed ? "completed" : "unconfirmed"},
+        {"instance_id", instanceId}, {"name_id", nameId}, {"amount", requestedAmount},
+        {"source", sourceIsPlayer ? "player" : "npc"}, {"engine_result", engineResult},
+        {"result_confirmed", itemConfirmed}, {"transaction_confirmed", itemConfirmed},
+        {"player_item_count_before", playerCountBefore}, {"player_item_count_after", playerCountAfter},
+        {"npc_item_count_before", npcCountBefore}, {"npc_item_count_after", npcCountAfter},
+        {"npc_trade_item_count_before", npcTradeCountBefore}, {"npc_trade_item_count_after", npcTradeCountAfter},
+        {"player_gold_before", playerGoldBefore}, {"player_gold_after", playerGoldAfter},
+        {"player_gold_delta", playerGoldAfter - playerGoldBefore}, {"gold_changed", goldChanged},
+        {"trade_active_after", tradeActiveAfter}};
+}
+
+json tradeCancelResponse() {
+    oCNpc* player = nullptr;
+    zCWorld* world = nullptr;
+    oCInformationManager* manager = nullptr;
+    oCViewDialogTrade* dialog = nullptr;
+    requireActiveTrade(player, world, manager, dialog);
+    const bool hadPendingTransfer = pendingTradeTransfer.active && pendingTradeTransfer.world == world &&
+        pendingTradeTransfer.dialog == dialog;
+    if (pendingTradeTransfer.active && !hadPendingTransfer)
+        fail("trade_pending_context_changed", "the staged transfer belongs to a different world or trade view");
+
+    bool rollbackConfirmed = false;
+    int rollbackEngineResult = 0;
+    if (hadPendingTransfer) {
+        oCNpc* npc = pendingTradeTransfer.npc;
+        const bool sourceIsPlayer = pendingTradeTransfer.sourceIsPlayer;
+        const int instanceId = pendingTradeTransfer.itemInstance;
+        const std::string nameId = pendingTradeTransfer.nameId;
+        const int amount = pendingTradeTransfer.amount;
+        if (!npc || dialog->NpcLeft != npc || dialog->NpcRight != player)
+            fail("trade_participants_changed", "trade participants changed before cancellation");
+
+        const int playerItemCountNow = inventoryItemAmount(player, instanceId, nameId);
+        const int npcItemCountNow = inventoryItemAmount(npc, instanceId, nameId);
+        const int npcTradeItemCountNow = tradeContainerItemAmount(tradeSourceContainer(dialog, false), instanceId, nameId);
+        const int playerGoldNow = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+        if (playerItemCountNow != pendingTradeTransfer.playerItemCountAfterTransfer ||
+            npcItemCountNow != pendingTradeTransfer.npcItemCountAfterTransfer ||
+            npcTradeItemCountNow != pendingTradeTransfer.npcTradeItemCountAfterTransfer ||
+            playerGoldNow != pendingTradeTransfer.playerGoldAfterTransfer)
+            fail("trade_rollback_conflict", "the trade state changed after staging; refusing to reverse an unexpected state");
+
+        const bool rollbackSourceIsPlayer = !sourceIsPlayer;
+        oCItemContainer* rollbackContainer = tradeSourceContainer(dialog, rollbackSourceIsPlayer);
+        zCViewDialog* rollbackView = tradeSourceView(dialog, rollbackSourceIsPlayer);
+        zCListSort<oCItem>* node = rollbackContainer ? rollbackContainer->GetContents() : nullptr;
+        oCItem* rollbackItem = nullptr;
+        int rollbackRow = 0;
+        int currentRow = 0;
+        for (int count = 0; node && count < 4096; ++count, node = node->next) {
+            oCItem* item = node->data;
+            if (!item) continue;
+            const bool nameMatches = nameId.empty() || transcode(item->nameID.ToChar(), 1250, CP_UTF8) == nameId;
+            if (item->instanz == instanceId && nameMatches && item->amount >= amount) {
+                rollbackItem = item;
+                rollbackRow = currentRow;
+                break;
+            }
+            ++currentRow;
+        }
+        if (!rollbackItem || !rollbackView)
+            fail("trade_rollback_item_unavailable", "the engine trade container cannot supply the staged item for rollback");
+
+        dialog->OnSection(rollbackSourceIsPlayer ? oCViewDialogTrade::TRADE_SECTION_RIGHT_INVENTORY :
+            oCViewDialogTrade::TRADE_SECTION_LEFT_INVENTORY);
+        rollbackContainer->selectedItem = rollbackRow;
+        oCItem* currentSelection = rollbackSourceIsPlayer
+            ? static_cast<oCViewDialogInventory*>(rollbackView)->GetSelectedItem()
+            : static_cast<oCViewDialogStealContainer*>(rollbackView)->GetSelectedItem();
+        if (currentSelection != rollbackItem)
+            fail("trade_rollback_selection_failed", "the engine trade view could not select the staged item for rollback");
+
+        rollbackEngineResult = rollbackSourceIsPlayer
+            ? dialog->OnTransferLeft(static_cast<short>(amount))
+            : dialog->OnTransferRight(static_cast<short>(amount));
+        if (rollbackEngineResult == 0)
+            fail("trade_rollback_rejected", "the engine trade view rejected the reverse transfer");
+
+        const int playerItemCountAfter = inventoryItemAmount(player, instanceId, nameId);
+        const int npcItemCountAfter = inventoryItemAmount(npc, instanceId, nameId);
+        const int npcTradeItemCountAfter = tradeContainerItemAmount(tradeSourceContainer(dialog, false), instanceId, nameId);
+        const int playerGoldAfter = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+        rollbackConfirmed = playerItemCountAfter == pendingTradeTransfer.playerItemCountBefore &&
+            npcItemCountAfter == pendingTradeTransfer.npcItemCountBefore &&
+            npcTradeItemCountAfter == pendingTradeTransfer.npcTradeItemCountBefore &&
+            playerGoldAfter == pendingTradeTransfer.playerGoldBefore;
+        const bool noRollbackStateChange = playerItemCountAfter == pendingTradeTransfer.playerItemCountAfterTransfer &&
+            npcItemCountAfter == pendingTradeTransfer.npcItemCountAfterTransfer &&
+            npcTradeItemCountAfter == pendingTradeTransfer.npcTradeItemCountAfterTransfer &&
+            playerGoldAfter == pendingTradeTransfer.playerGoldAfterTransfer;
+        appendRuntimeEvent("trade.transfer_rollback", {{"instance_id", instanceId}, {"name_id", nameId},
+            {"amount", amount}, {"engine_result", rollbackEngineResult}, {"confirmed", rollbackConfirmed},
+            {"no_state_change", noRollbackStateChange},
+            {"player_item_count_before", pendingTradeTransfer.playerItemCountBefore},
+            {"player_item_count_after", playerItemCountAfter},
+            {"npc_item_count_before", pendingTradeTransfer.npcItemCountBefore},
+            {"npc_item_count_after", npcItemCountAfter},
+            {"npc_trade_item_count_before", pendingTradeTransfer.npcTradeItemCountBefore},
+            {"npc_trade_item_count_after", npcTradeItemCountAfter},
+            {"player_gold_before", pendingTradeTransfer.playerGoldBefore}, {"player_gold_after", playerGoldAfter}});
+        if (!rollbackConfirmed) {
+            if (!noRollbackStateChange) pendingTradeTransfer = PendingTradeTransfer{};
+            fail(noRollbackStateChange ? "trade_rollback_unavailable" : "trade_rollback_unconfirmed",
+                noRollbackStateChange
+                    ? "the engine accepted the reverse input but did not change the recorded trade state; the staged transfer remains pending"
+                    : "the reverse transfer was accepted but did not restore the recorded items and gold");
+        }
+        pendingTradeTransfer = PendingTradeTransfer{};
+    }
+
+    const int engineResult = dialog->OnKeyEsc();
+    const bool tradeActiveAfter = manager->Mode == oCInformationManager::INFO_MGR_MODE_TRADE && manager->DlgTrade;
+    appendRuntimeEvent("trade.cancelled", {{"engine_result", engineResult},
+        {"had_pending_transfer", hadPendingTransfer}, {"rollback_confirmed", rollbackConfirmed},
+        {"trade_active_after", tradeActiveAfter}});
+    return {{"ok", true}, {"status", rollbackConfirmed ? "rolled_back" : "cancel_requested"},
+        {"engine_result", engineResult}, {"rollback_engine_result", rollbackEngineResult},
+        {"rollback_confirmed", rollbackConfirmed},
+        {"had_pending_transfer", hadPendingTransfer}, {"trade_active_after", tradeActiveAfter},
+        {"input_released", true}};
 }
 
 json journalReadResponse(const json& request) {
@@ -2356,12 +3105,13 @@ json eventsStartResponse(const json& request) {
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
-        {"capture_modes", json::array({"engine_hook", "periodic_state_observation",
-            "api_submission", "lifecycle_observation_or_api_confirmation"})},
+        {"capture_modes", json::array({"engine_hook", "engine_frame_observation",
+            "controller_action_submission", "periodic_state_observation", "api_submission",
+            "result_observation", "plugin_observation"})},
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
-            "save_load", "dialogue", "combat_damage", "combat_action_submission",
+            "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
             "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission",
-            "vob_interaction"})}};
+            "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
 }
 
 json eventsStopResponse() {

@@ -1,0 +1,125 @@
+{
+  "sequence_version": 1,
+  "name": "Sekwencja pierwszego trafienia w teście bojowym",
+  "description": "Wykonuje ograniczony test walki na własnym slocie 10, używając normalnych akcji silnika. Wymaga żywej owcy SHEEP w promieniu 800 jednostek i sztyletu ITMW_1H_VLK_DAGGER. Potwierdza pierwsze trafienie i jego zdarzenie; po teście przywróć slot 10.",
+  "max_duration_seconds": 180,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "player_before",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "health.current", "greater_than": 0 },
+        { "path": "life.dead", "equals": false }
+      ]
+    },
+    {
+      "id": "find_test_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "SHEEP",
+        "center_vob": "PC_HERO",
+        "radius": 800,
+        "limit": 1,
+        "scan_limit": 50000
+      },
+      "assertions": [
+        { "path": "results[0].health", "greater_than": 0 },
+        { "path": "results[0].dead", "equals": false }
+      ]
+    },
+    {
+      "id": "start_events",
+      "command": "events_start",
+      "timeout_seconds": 10,
+      "payload": { "capacity": 256 },
+      "assertions": [
+        { "path": "recording", "equals": true }
+      ]
+    },
+    {
+      "id": "inventory",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": { "limit": 100 },
+      "assertions": [
+        { "path": "items[0].instance", "equals": "ITMW_1H_VLK_DAGGER" }
+      ]
+    },
+    {
+      "id": "equip_dagger",
+      "command": "inventory_equip",
+      "timeout_seconds": 10,
+      "payload": { "instance_id": { "$ref": "inventory.items[0].instance_id" } },
+      "assertions": [
+        { "path": "engine_accepted", "equals": true }
+      ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [
+          { "path": "player.equipped_weapon.instance", "equals": "ITMW_1H_VLK_DAGGER" }
+        ]
+      }
+    },
+    {
+      "id": "draw_dagger",
+      "command": "weapon_draw",
+      "timeout_seconds": 10,
+      "assertions": [
+        { "path": "message_submitted", "equals": true },
+        { "path": "input_released", "equals": true }
+      ],
+      "wait_for": {
+        "command": "combat_state",
+        "timeout_seconds": 10,
+        "interval_ms": 250,
+        "assertions": [
+          { "path": "player.weapon_drawn_estimate", "equals": true },
+          { "path": "player.hands.right.instance", "equals": "ITMW_1H_VLK_DAGGER" }
+        ]
+      }
+    },
+    {
+      "id": "combat_engage",
+      "command": "combat_engage",
+      "timeout_seconds": 10,
+      "payload": {
+        "target_vob_id": { "$ref": "find_test_target.results[0].vob_id" },
+        "max_duration_seconds": 30,
+        "max_attack_attempts": 20,
+        "minimum_player_health": 35,
+        "no_progress_seconds": 20,
+        "stop_condition": "first_hit"
+      },
+      "assertions": [
+        { "path": "status", "equals": "running" }
+      ],
+      "wait_for": {
+        "command": "combat_status",
+        "timeout_seconds": 35,
+        "interval_ms": 300,
+        "payload": { "combat_id": { "$ref": "combat_engage.combat_id" } },
+        "assertions": [
+          { "path": "status", "equals": "completed" },
+          { "path": "confirmed_player_hits", "greater_than": 0 },
+          { "path": "target_hp_loss", "greater_than": 0 },
+          { "path": "input_released", "equals": true }
+        ]
+      }
+    },
+    {
+      "id": "damage_events",
+      "command": "events_read",
+      "timeout_seconds": 10,
+      "payload": { "after_id": 0, "type": "combat.damage_resolved", "limit": 16 },
+      "assertions": [
+        { "path": "events[0].details.source", "equals": "oCNpc::OnDamage" },
+        { "path": "events[0].details.hp_loss_confirmed", "equals": true }
+      ]
+    }
+  ]
+}

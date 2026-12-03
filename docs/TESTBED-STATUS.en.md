@@ -1,10 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
+## Current v0.4.0 candidate — build 50550C81 (unpublished)
 
-## Local v0.4.0 candidate — build 019F6C38 (unpublished)
+The current x86 DLL has SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`. Runtime in isolated Gothic confirmed a target defeat by `combat_engage`: 4 hits in 4 attempts, 6,991 ms, 100 AI frames, and 20→0 HP; the player ended at 40/40 HP with no damage received and input released. `waiting_for_player_recovery` appeared in 1/15 samples. Block probes on this build did not confirm damage reduction; details appear in the Module A section below.
 
-The candidate Windows x86 DLL has SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. It was built after fixes for reading inactive trade state and reporting an unknown weapon mode; the DLL was not rebuilt after that build.
+The existing local v0.4.0 ZIP contains the earlier 019F6C38 DLL and is not a package for current candidate 50550C81. The candidate remains local, with no tag or public package.
+
+## Historical v0.4.0 candidate — build 019F6C38
+
+The earlier candidate Windows x86 DLL had SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. This section records tests on historical build 019F6C38; it does not describe the current 50550C81 candidate.
 
 ### Automated and diagnostic tests
 
@@ -145,3 +150,31 @@ Two 15.02-second samples were taken in the same intro scene, once without the De
 The local runtime copy measured 2,840,313,904 bytes (2.840314 GB / 2.645248 GiB) at the latest local size check. This size is local-only and can change when the game installation changes.
 
 No consumer or production installation was changed, and no build was deployed during verification.
+## Module A — combat_dodge on build 46A467 (2026-12-03)
+
+- Candidate x86 DLL: SHA-256 46A4678477FCF5799E9B244308143EE0E0CBF647537E15FDA47EEACDB78117B9. Isolated Gothic test, world NEWWORLD, owned slot 10 confirmed through the standard menu.
+- combat_dodge sent GAME_DOWN; the player AI hook processed one frame and released input. During the short post-processing observation window, position changed by 3.501811 world units; movement_observed:true, player_damage_since_submission:false, effect_confirmed:true.
+- This confirms backward movement. It does not confirm avoiding a specific attack: no attack-like fight move was observed at submission. A Goblin OnDamage event (fight_move_id 13) for 5 HP was recorded 2,330 ms later; player HP changed 40→35, victim_defending_at_resolution:false.
+- The testbed was restored to its verified baseline DLL and configuration. All 66 save files remained unchanged; no testbed process remained.
+
+## Module A — combat_engage on build 46A467 (2026-12-03)
+
+- The test ran in isolated Gothic in NEWWORLD after loading owned slot 10 through the standard menu; the dagger was equipped and drawn. Candidate DLL SHA-256: `46A4678477FCF5799E9B244308143EE0E0CBF647537E15FDA47EEACDB78117B9`.
+- The first bounded run (45 s, at most 20 attacks, player health floor 25) stopped after 19,751 ms with `reason=minimum_player_health_reached`: 15 attack attempts, 3 hits confirmed by `oCNpc::OnDamage`, Goblin 20→5 HP, player 40→25 HP, `input_released:true`. Five block attempts submitted 35 messages; `isDefending` was observed five times, but every resolved hit had `victim_defending_at_resolution:false`. A further 5 HP of damage (25→20) was recorded after the controller finished.
+- In the next run (45 s, at most 24 attacks, player health floor 15), `combat_engage` defeated `YGOBBO_GREEN` in 3,602 ms: all 3/3 attempts hit, target HP fell 20→15→10→0 (the last hit dealt 10 HP), `dead:true`, `reason=target_dead`, `input_released:true`. The player retained 40/40 HP and took no damage. No block was attempted in this fight.
+- This confirms Goblin defeat under these conditions, while the two attempts on the same build showed different outcomes. Block effectiveness and avoiding a specific incoming attack remain unconfirmed.
+- The testbed was restored to its verified baseline DLL and configuration. All 66 save files remained unchanged; no testbed process remained active.
+
+## Module A — recovery wait in `combat_engage` on build 1108FAC1 (2026-12-03)
+
+- Candidate x86 SHA-256 `1108FAC1AFFC1E4D6256C6BB3D155C4093599354ACE3C0AF6D70403AB3A53F0A`; isolated Gothic in NEWWORLD; owned slot 10 loaded through the standard menu (`result_confirmed:true`), dagger equipped and drawn. `BeamTo` moved the player 1,203.426 units only to prepare the position before combat.
+- `combat_engage` completed with `target_dead` after 10,198 ms and 118 AI frames. `YGOBBO_GREEN` w2-v3 died after four confirmed 5 HP hits (20→15→10→5→0) in six attempts. The player remained at 40/40 HP, took no damage, and `input_released:true`.
+- Across 20 status samples the controller reported `waiting_for_player_recovery` three times, then returned to approach and attacks. Runtime confirms that the guard waited during a combat animation and allowed attacks to continue after recovery.
+- One block attempt submitted seven parry messages and a defending state was observed once. Because the player took no damage, block effectiveness is undetermined. This run did not test dodging or damage after the controller ended.
+- The testbed was restored to baseline DLL/config/System DLL hashes. All 66 save files remained unchanged; no testbed process remained.
+
+## Module A — target defeat and block probes on build 50550C81 (2026-12-03)
+
+- Candidate x86 DLL SHA-256 `50550C81BC341B2C195ABEF96BC17F487B6A18EA36CDAF964DF173225401CD9A`; isolated testbed, owned slot 10. `combat_engage` ended with `target_dead` after 6,991 ms and 100 AI frames: four confirmed hits in four attempts, target HP 20→0. The player remained at 40/40 HP, took no damage, and `input_released:true`. `waiting_for_player_recovery` appeared in 1/15 status samples.
+- A repeated block window submitted 23 `EV_PARADE` messages over 2.5 s. Two opponent hits reduced player health from 40→30; both resolved with `victim_defending_at_resolution:false`, and no defending state was observed. Armed probes ended before a block submission was confirmed. Damage reduction from blocking is not confirmed.
+- No game save was created or changed. The testbed was restored to baseline DLLs and configuration; all 66 saves retained their SHA-256 values, request and lock files were removed, and no testbed process remained.
