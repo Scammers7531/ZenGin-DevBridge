@@ -1088,6 +1088,8 @@ void processPendingCombatAction() {
     pendingCombatAction = PendingCombatAction{};
 }
 
+constexpr std::uint64_t kCombatGuardWindowMs = 4000;
+
 bool isIncomingAttackFightMove(int fightMove) {
     return fightMove == oCNpc::NPC_FIGHTMOVE_TURNTOHIT ||
         fightMove == oCNpc::NPC_FIGHTMOVE_ATTACK ||
@@ -1179,7 +1181,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.blockPlayerFightMoveStart = -1;
     combat.blockPlayerFightMoveLast = -1;
     combat.blockParadeFightMoveFrames = 0;
-    combat.blockWindowUntilMs = now + 2500;
+    combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
     combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
     combat.postAttackGuardAtMs = 0;
     combat.nextBlockMessageAtMs = now + 80;
@@ -1191,7 +1193,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"target_fight_move_id", targetFightMove}, {"distance", distance},
         {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)},
         {"message_submitted", true}, {"input_frames", 0}, {"message_submissions", 1},
-        {"input_submissions", 0}, {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
+        {"input_submissions", 0}, {"renew_interval_ms", 80},
+        {"observation_window_ms", kCombatGuardWindowMs}});
 }
 
 bool isPlayerCombatActionInProgress(int fightMove) {
@@ -1294,7 +1297,7 @@ void processPendingCombatController() {
                     {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
                     {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
                     {"input_submissions", combat.blockInputSubmissionsThisAttempt},
-                    {"observation_window_ms", 2500}});
+                    {"observation_window_ms", kCombatGuardWindowMs}});
             } else {
                 appendRuntimeEvent("combat.block_unconfirmed", {{"combat_id", combat.combatId},
                     {"target_vob_id", combat.targetVobId}, {"reason", "defending_state_not_observed"},
@@ -1309,7 +1312,7 @@ void processPendingCombatController() {
                     {"parade_fight_move_frames", combat.blockParadeFightMoveFrames},
                     {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
                     {"input_submissions", combat.blockInputSubmissionsThisAttempt},
-                    {"observation_window_ms", 2500}});
+                    {"observation_window_ms", kCombatGuardWindowMs}});
             }
             combat.blockAttemptPending = false;
             combat.blockAttemptDefendingObserved = false;
@@ -1358,7 +1361,7 @@ void processPendingCombatController() {
             combat.blockPlayerFightMoveStart = -1;
             combat.blockPlayerFightMoveLast = -1;
             combat.blockParadeFightMoveFrames = 0;
-            combat.blockWindowUntilMs = now + 2500;
+            combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
             combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
             combat.nextBlockMessageAtMs = now + 80;
             if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
@@ -1367,7 +1370,7 @@ void processPendingCombatController() {
                 {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
                 {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
                 {"input_frames", 0}, {"message_submissions", 1}, {"input_submissions", 0}, {"renew_interval_ms", 80},
-                {"observation_window_ms", 2500}});
+                {"observation_window_ms", kCombatGuardWindowMs}});
             return;
         }
         if (actionPending && now + 20 < combat.nextActionAtMs) {
@@ -1438,7 +1441,7 @@ void processPendingCombatController() {
         combat.blockPlayerFightMoveStart = -1;
         combat.blockPlayerFightMoveLast = -1;
         combat.blockParadeFightMoveFrames = 0;
-        combat.blockWindowUntilMs = now + 2500;
+        combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
         combat.nextBlockMessageAtMs = now + 80;
         if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
@@ -1447,7 +1450,7 @@ void processPendingCombatController() {
             {"distance", distance},
             {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},
             {"message_submissions", 1}, {"input_submissions", 0},
-            {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
+            {"renew_interval_ms", 80}, {"observation_window_ms", kCombatGuardWindowMs}});
         combat.nextActionAtMs = combat.blockWindowUntilMs;
         return;
     }
@@ -1468,7 +1471,8 @@ void processPendingCombatController() {
         {"target_fight_move_id", target->GetCurrentFightMove()}, {"distance", distance},
         {"player_health", playerHealth}, {"target_health", targetHealth},
         {"weapon_mode", player->GetWeaponMode()}, {"input_frames", 1}});
-    combat.nextActionAtMs = now + (combat.attackAttempts >= combat.maxAttackAttempts ? 2500 : 750);
+    combat.nextActionAtMs = now + (combat.attackAttempts >= combat.maxAttackAttempts ?
+        kCombatGuardWindowMs : 750);
     combat.postAttackGuardAtMs = now + 300;
 }
 

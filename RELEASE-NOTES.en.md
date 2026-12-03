@@ -15,7 +15,9 @@
 
 ## Verification
 
-- Current local candidate Windows x86 DLL, build 57514702: SHA-256 `57514702A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C`.
+- Current local candidate Windows x86 DLL, build B9F0E1E9: SHA-256 `B9F0E1E9A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C`.
+
+On current DLL B9F0E1E9, SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96, isolated runtime detected PREHIT at move 12 and sent EV_PARADE before the next AI frame. At move 13/COMBOZONE, the Goblin hit the player for 5 HP and the player hit the Goblin for 5 HP in the same window; the incoming damage resolved with victim_defending_at_resolution:false. Later, runtime recorded 3 EV_PARADE messages, 51 isDefending/PARADE frames, and 0 damage events resolved during defense. Result: 1 attack attempt, 1 block attempt, 4,100 ms, max_attack_attempts, input_released:true; the follow-up ping worked. This does not confirm damage reduction or target defeat.
 - The last mock before the AI-frame observation hook changed passed routing for all 79 names and selected checks for payloads, JSON types, slot confirmation, deadlines, and cancellation. The mock has not been rerun since that hook change. Backward-compatibility, client-lock, runner-validation, watcher, and snapshot-comparison tests passed in earlier runs. The seven-step read-only `diagnostic-smoke.json` sequence passed in running Gothic.
 - This is not semantic execution of all 79 commands in the engine. The diagnostic sequence checked `ping`, `game_state`, `player_state`, `npc_search`, `combat_state`, `trigger_search`, and `trade_state`, among other response assertions.
 - An earlier `combat_engage` test against Sheep (`target_vob_id` `w2-v11`) ended with `no_progress`, made 0 attack attempts, and dealt no damage; the player had no equipped weapon and remained at 40/40 HP. On build 46A467 in isolated Gothic (NEWWORLD, owned slot 10, dagger equipped and drawn), `combat_engage` defeated `YGOBBO_GREEN` in 3,602 ms: three `oCNpc::OnDamage` hits lowered target HP 20→15→10→0; result `completed`, `reason=target_dead`, `dead:true`, `input_released:true`, player 40→40 HP and no damage received. A second run on the same build stopped before defeating the target with `minimum_player_health_reached` (target 20→5, player 40→25, 15 attack attempts, 3 hits, input released); the Goblin dealt a further 5 HP after the controller finished. Five observations of defending state did not coincide with any hit resolving as `victim_defending_at_resolution:true`; the successful run did not attempt a block.
@@ -35,7 +37,7 @@
 
 ## Candidate files
 
-- The existing local ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` contains an older DLL with SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; it is not a package for current candidate 57514702 and must be rebuilt and verified.
+- The existing local ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` contains an older DLL with SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; it is not a package for current candidate B9F0E1E9 and must be rebuilt and verified.
 - The current ZIP SHA-256 is `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`; `release/SHA256SUMS-v0.4.0.txt` still describes the older archive and must be refreshed after acceptance.
 - The current candidate has not been published, has no `v0.4.0` tag or public package, and has not been deployed to GO3 or GO3 DEV.
 

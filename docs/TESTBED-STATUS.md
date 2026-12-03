@@ -1,9 +1,9 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Bieżący kandydat v0.4.0 — build 57514702 (nieopublikowany)
+## Bieżący kandydat v0.4.0 — build B9F0E1E9 (nieopublikowany)
 
-Bieżąca DLL x86 ma SHA-256 57514702A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C. W izolowanym Gothicu hook celu zaobserwował PREHIT przed i po klatce AI. Gdy Goblin wszedł w zasięg guarda, kontroler wysłał 11 wiadomości EV_PARADE; stan isDefending/PARADE trwał 177 klatek. Bohater pozostał przy 40/40 HP, Goblin przy 20/20; w oknie obrony nie rozstrzygnął się żaden cios, więc redukcja obrażeń nie jest potwierdzona. Kontroler zakończył się po 4,648 ms z reason:max_attack_attempts, input_released:true, a późniejszy ping zadziałał. Pokonanie Goblina potwierdzono na wcześniejszej DLL 5AD6FBB1, nie na tym SHA.
+Bieżąca DLL x86 SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96. W izolowanym Gothicu kontroler wykonał 1 atak i 1 próbę bloku; Goblin i gracz trafili się wzajemnie po 5 HP (20→15, 40→35). Później zarejestrowano 51 klatek isDefending/PARADE, ale obrażenie Goblina rozstrzygnęło się przy victim_defending_at_resolution:false. Kontroler zakończył po 4,100 ms z max_attack_attempts; input_released:true, kolejny ping działał. Redukcja obrażeń i pokonanie celu nie są potwierdzone na tym SHA.
 
 Test mock na źródle zaliczył routing 79/79 nazw komend, wybrane pola payloadu i typy JSON, potwierdzenie slota, deadline oraz anulowanie; nie jest to semantyczne wykonanie komend w silniku. Po bieżących zmianach hooka testu mock nie powtarzano.
 
@@ -196,7 +196,7 @@ Podczas weryfikacji nie zmieniano żadnej instalacji użytkowej ani produkcyjnej
 - Auto-guard wysłał 25 wiadomości `oCMsgAttack::EV_PARADE` w oknie 2,5 s; `isDefending` i ruch `PARADE` zaobserwowano przez 160 klatek. W czasie guarda Goblin nie zadał obrażeń, dlatego redukcja obrażeń nie została potwierdzona.
 - `ping` po walce zwrócił powodzenie. PID 18628 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zamknięto po weryfikacji PID i ścieżki. DLL Autorun, konfiguracja i System DLL przywrócono do zweryfikowanych hashy bazowych; wszystkie 66 zapisów bez zmian, request/lock brak, procesów testbedu 0. Dowody: `build/_local-v0.4.0/combat-auto-block-armed-floor25-5AD6FBB1-slot10-goblin`.
 
-## Moduł A — wczesny auto-blok na buildzie 57514702 (2026-12-03)
+## Moduł A — historyczny auto-blok na buildzie 57514702 (2026-12-03)
 
 - DLL x86 SHA-256 57514702A7FE11752674D31BD7E1EF5CDA114A4BBD9CAA76570CB25D23A0086C; izolowany Gothic, własny slot testowy, sztylet wyposażony i dobyty. Teleport BeamTo użyto wyłącznie do przygotowania pozycji przed walką.
 - Próbka PREHIT najpierw była poza progiem guarda: dystans 160,979 wobec limitu 160. Przy kolejnym odczycie hooka before_engine_ai dystans wynosił 148,414; wtedy kontroler wysłał oCMsgAttack::EV_PARADE, 126 ms po pierwszej próbce i przed przejściem celu do kolejnego fight move.
