@@ -1029,7 +1029,19 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     } else if (command == "combat_attack") {
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
-        key = GAME_PARADE;
+        zCEventManager* eventManager = player->GetEM();
+        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+        eventManager->OnMessage(message, player);
+        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
+            {"source", "oCMsgAttack::EV_PARADE"}, {"target_vob_id", targetId},
+            {"target_fight_move_id", target->GetCurrentFightMove()}, {"message_submitted", true},
+            {"input_released", true}, {"effect_confirmed", false}};
+        appendRuntimeEvent("combat.block_message_submitted", lastCombatActionResult);
+        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
+            {"status", "submitted"}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"message_submitted", true}, {"input_released", true},
+            {"result_confirmed", false}, {"result_requires_observation", true}};
     } else if (command == "combat_dodge") {
         key = GAME_DOWN;
     } else {
@@ -1161,12 +1173,16 @@ void processPendingCombatController() {
         if (now < combat.blockWindowUntilMs &&
             (combat.blockAttemptProactive || isIncomingAttackFightMove(targetFightMove)) &&
             now >= combat.nextBlockMessageAtMs) {
-            combat.inputKey = GAME_PARADE;
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
+            ++combat.blockMessageSubmissions;
+            ++combat.blockMessageSubmissionsThisAttempt;
+            combat.inputKey = 0;
             combat.secondaryInputKey = 0;
-            combat.inputFramesRemaining = std::max(combat.inputFramesRemaining, 4);
-            combat.actionState = "block_attempt";
-            ++combat.blockInputSubmissions;
-            ++combat.blockInputSubmissionsThisAttempt;
+            combat.inputFramesRemaining = 0;
+            combat.actionState = "block_message";
             combat.nextBlockMessageAtMs = now + 80;
         }
         if (now >= combat.blockWindowUntilMs) {
@@ -1218,7 +1234,6 @@ void processPendingCombatController() {
     }
     if (playerHealth <= combat.minimumPlayerHealth) { finishCombatController(false, "minimum_player_health_reached"); return; }
     if (now >= combat.deadlineMs) { finishCombatController(false, "timed_out"); return; }
-    if (combat.attackAttempts >= combat.maxAttackAttempts) { finishCombatController(false, "max_attack_attempts"); return; }
     if (now - combat.lastProgressAtMs >= static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
         finishCombatController(false, "no_progress"); return;
     }
@@ -1230,14 +1245,17 @@ void processPendingCombatController() {
             distance <= static_cast<float>(guardRange + 50);
         if (actionPending && inGuardRange && isIncomingAttackFightMove(targetFightMove)) {
             combat.postAttackGuardAtMs = 0;
-            combat.inputKey = GAME_PARADE;
-            combat.secondaryInputKey = 0;
-            combat.inputFramesRemaining = 4;
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
             ++combat.blockAttempts;
-            ++combat.blockInputSubmissions;
-            combat.blockInputSubmissionsThisAttempt = 1;
-            combat.blockMessageSubmissionsThisAttempt = 0;
-            combat.actionState = "block_attempt";
+            ++combat.blockMessageSubmissions;
+            combat.blockMessageSubmissionsThisAttempt = 1;
+            combat.inputKey = 0;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 0;
+            combat.actionState = "block_message";
             combat.blockAttemptPending = true;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptProactive = true;
@@ -1252,10 +1270,10 @@ void processPendingCombatController() {
             combat.nextBlockMessageAtMs = now + 80;
             if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"attempt", combat.blockAttempts}, {"source", "GAME_PARADE"},
+                {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
                 {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
-                {"distance", distance}, {"player_health", playerHealth}, {"input_submitted", true},
-                {"input_frames", 4}, {"message_submissions", 0}, {"input_submissions", 1}, {"renew_interval_ms", 80},
+                {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
+                {"input_frames", 0}, {"message_submissions", 1}, {"input_submissions", 0}, {"renew_interval_ms", 80},
                 {"observation_window_ms", 2500}});
             return;
         }
@@ -1264,6 +1282,10 @@ void processPendingCombatController() {
         } else {
             combat.postAttackGuardAtMs = 0;
         }
+    }
+    if (combat.attackAttempts >= combat.maxAttackAttempts && combat.inputFramesRemaining == 0 &&
+        !combat.blockAttemptPending && combat.postAttackGuardAtMs == 0 && now >= combat.nextActionAtMs) {
+        finishCombatController(false, "max_attack_attempts"); return;
     }
     if (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs) return;
     // The focus ray can be refreshed by the game between requests; keep the explicit
@@ -1304,14 +1326,17 @@ void processPendingCombatController() {
     }
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
-        combat.inputKey = GAME_PARADE;
-        combat.secondaryInputKey = 0;
-        combat.inputFramesRemaining = 4;
+        zCEventManager* eventManager = player->GetEM();
+        if (!eventManager) { finishCombatController(false, "event_manager_unavailable"); return; }
+        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+        eventManager->OnMessage(message, player);
         ++combat.blockAttempts;
-        ++combat.blockInputSubmissions;
-        combat.blockInputSubmissionsThisAttempt = 1;
-        combat.blockMessageSubmissionsThisAttempt = 0;
-        combat.actionState = "block_attempt";
+        ++combat.blockMessageSubmissions;
+        combat.blockMessageSubmissionsThisAttempt = 1;
+        combat.inputKey = 0;
+        combat.secondaryInputKey = 0;
+        combat.inputFramesRemaining = 0;
+        combat.actionState = "block_message";
         combat.blockAttemptPending = true;
         combat.blockAttemptDefendingObserved = false;
         combat.blockInputFramesObserved = 0;
@@ -1324,11 +1349,11 @@ void processPendingCombatController() {
         combat.nextBlockMessageAtMs = now + 80;
         if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-            {"attempt", combat.blockAttempts}, {"source", "GAME_PARADE"},
+            {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
             {"target_fight_move_id", targetFightMove}, {"trigger_phase", "incoming_attack_or_windup"},
             {"distance", distance},
-            {"player_health", playerHealth}, {"input_submitted", true}, {"input_frames", 4},
-            {"message_submissions", 0}, {"input_submissions", 1},
+            {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},
+            {"message_submissions", 1}, {"input_submissions", 0},
             {"renew_interval_ms", 80}, {"observation_window_ms", 2500}});
         combat.nextActionAtMs = combat.blockWindowUntilMs;
         return;
@@ -1350,7 +1375,7 @@ void processPendingCombatController() {
         {"target_fight_move_id", target->GetCurrentFightMove()}, {"distance", distance},
         {"player_health", playerHealth}, {"target_health", targetHealth},
         {"weapon_mode", player->GetWeaponMode()}, {"input_frames", 1}});
-    combat.nextActionAtMs = now + 750;
+    combat.nextActionAtMs = now + (combat.attackAttempts >= combat.maxAttackAttempts ? 2500 : 750);
     combat.postAttackGuardAtMs = now + 300;
 }
 

@@ -1,15 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 candidate — build D3941B21 (unpublished)
+## Current v0.4.0 candidate — build 5AD6FBB1 (unpublished)
 
-The current x86 DLL has SHA-256 `D3941B2185BA579F1030182818B29ECDE5D1BB2A31027BC274161C853EB92EBF`. Runtime in isolated Gothic confirmed direct `combat_block` was accepted as `GAME_PARADE` for 4 AI frames and input was released; no defending state was observed, and the next Goblin hit dealt 5 HP with `victim_defending_at_resolution:false`. A `combat_engage` target defeat and recovery wait were confirmed on earlier DLL 50550C81. Details of the current probe appear in the Module A section below.
+The current x86 DLL has SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Armed `combat_engage` made one attack, lowered Goblin HP from 20 to 15, submitted 25 `EV_PARADE` messages, and observed `isDefending` for 160 frames; the player remained at 40/40 HP. The opponent did not hit during the guard, so damage reduction is unconfirmed. The one-attempt limit waited 2.5 s for the attack to resolve and the guard window, then released input. A `combat_engage` target defeat was confirmed on earlier DLL 50550C81. Details of both probes appear in the Module A sections below.
 
-The existing local v0.4.0 ZIP contains the earlier 019F6C38 DLL and is not a package for current candidate D3941B21. The candidate remains local, with no tag or public package.
+The existing local v0.4.0 ZIP contains the earlier 019F6C38 DLL and is not a package for current candidate 5AD6FBB1. The candidate remains local, with no tag or public package.
 
 ## Historical v0.4.0 candidate — build 019F6C38
 
-The earlier candidate Windows x86 DLL had SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. This section records tests on historical build 019F6C38; it does not describe the current D3941B21 candidate.
+The earlier candidate Windows x86 DLL had SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. This section records tests on historical build 019F6C38; it does not describe the current 5AD6FBB1 candidate.
 
 ### Automated and diagnostic tests
 
@@ -179,10 +179,17 @@ No consumer or production installation was changed, and no build was deployed du
 - A repeated block window submitted 23 `EV_PARADE` messages over 2.5 s. Two opponent hits reduced player health from 40→30; both resolved with `victim_defending_at_resolution:false`, and no defending state was observed. Armed probes ended before a block submission was confirmed. Damage reduction from blocking is not confirmed.
 - No game save was created or changed. The testbed was restored to baseline DLLs and configuration; all 66 saves retained their SHA-256 values, request and lock files were removed, and no testbed process remained.
 
-## Module A — direct `combat_block` on current build D3941B21 (2026-12-03)
+## Module A — direct `combat_block` on previous build D3941B21 (2026-12-03)
 
 - x86 DLL SHA-256 `D3941B2185BA579F1030182818B29ECDE5D1BB2A31027BC274161C853EB92EBF`; isolated Gothic in NEWWORLD, owned slot 10 loaded through the standard menu, dagger equipped and drawn. Preparatory `BeamTo` moved the player 1,332.455 units before combat; no teleport was used during combat.
 - `combat_engage` with `stop_condition:first_hit` completed as `completed/first_hit`: 1 attempt, 1 confirmed hit, 419 ms, target `YGOBBO_GREEN` 20→5 HP (15 HP loss), player 40/40 HP, `input_released:true`.
 - After a Goblin counterattack the player was at 35/40 HP. The observer read target fight move 12 (`PREHIT`) at 131.316 units and submitted `combat_block`. The initial response had `status:"submitted"`, `input:25` (`GAME_PARADE`); `combat_state.last_action` confirmed `status:"input_processed"`, 4 AI frames, `player_defending_observed:false`, no HP change during the action window, and `input_released:true`.
 - The next `oCNpc::OnDamage` event confirmed a 5 HP Goblin hit (35→30), `attacker_fight_move_id:13`, and `victim_defending_at_resolution:false`. This confirms input handling and release, not effective blocking. `ping` worked after the action; `events_read` returned 13 events.
 - Evidence: `build/_local-v0.4.0/combat-input-block-D3941B21-slot10-goblin`. PID 15332 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after normal shutdown and directed Alt+F4 failed, after verifying PID and path. The testbed was restored to baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, config `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, and System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA`; all 66 saves were unchanged, request/lock files were absent, and no testbed process remained.
+
+## Module A — armed auto-block on build 5AD6FBB1 (2026-12-03)
+
+- Candidate x86 DLL SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`; isolated Gothic in NEWWORLD, owned slot 10, dagger equipped and drawn. `BeamTo` moved the player 1,331.811 units only during pre-combat setup.
+- The `max_attack_attempts:1` test confirmed that the controller no longer ended immediately after submitting the attack. It made 1 attempt and confirmed 1 hit; Goblin HP fell 20→15 (5 actual HP loss), player remained at 40/40 HP. It ended after 4,836 ms with `reason:max_attack_attempts` and `input_released:true`.
+- Auto-guard submitted 25 `oCMsgAttack::EV_PARADE` messages during a 2.5 s window; `isDefending` and fight move `PARADE` were observed for 160 frames. The Goblin dealt no damage during the guard, so damage reduction was not confirmed.
+- The follow-up `ping` succeeded. PID 18628 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after verifying PID and path. The Autorun DLL, config, and System DLL were restored to verified baseline hashes; all 66 saves were unchanged, request/lock files were absent, and no testbed process remained. Evidence: `build/_local-v0.4.0/combat-auto-block-armed-floor25-5AD6FBB1-slot10-goblin`.

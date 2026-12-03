@@ -1,15 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Bieżący kandydat v0.4.0 — build D3941B21 (nieopublikowany)
+## Bieżący kandydat v0.4.0 — build 5AD6FBB1 (nieopublikowany)
 
-Bieżąca DLL x86 ma SHA-256 `D3941B2185BA579F1030182818B29ECDE5D1BB2A31027BC274161C853EB92EBF`. Runtime w izolowanym Gothicu potwierdził przyjęcie bezpośredniego `combat_block` jako `GAME_PARADE` przez 4 klatki AI i zwolnienie wejścia; nie zaobserwowano obrony, a kolejne trafienie Goblina zadało 5 HP przy `victim_defending_at_resolution:false`. Pokonanie celu przez `combat_engage` oraz oczekiwanie na odzyskanie po animacji potwierdzono na wcześniejszej DLL 50550C81. Szczegóły bieżącej próby znajdują się w sekcji Modułu A poniżej.
+Bieżąca DLL x86 ma SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`. Uzbrojony `combat_engage` wykonał jeden atak, obniżył HP Goblina z 20 do 15, wysłał 25 wiadomości `EV_PARADE` i obserwował `isDefending` przez 160 klatek; bohater pozostał przy 40/40 HP. Przeciwnik nie trafił podczas guarda, więc redukcja obrażeń nie jest potwierdzona. Limit jednej próby odczekał 2,5 s na rozstrzygnięcie i obronę, potem zwolnił wejście. Pokonanie celu przez `combat_engage` potwierdzono na wcześniejszej DLL 50550C81. Szczegóły prób znajdują się w sekcjach Modułu A poniżej.
 
-Istniejący lokalny ZIP v0.4.0 zawiera wcześniejszą DLL 019F6C38 i nie jest paczką dla bieżącego kandydata D3941B21. Kandydat pozostaje lokalny; nie ma taga ani paczki publicznej.
+Istniejący lokalny ZIP v0.4.0 zawiera wcześniejszą DLL 019F6C38 i nie jest paczką dla bieżącego kandydata 5AD6FBB1. Kandydat pozostaje lokalny; nie ma taga ani paczki publicznej.
 
 ## Historyczny kandydat v0.4.0 — build 019F6C38
 
-Wcześniejsza DLL kandydata Windows x86 miała SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Ta sekcja opisuje testy na historycznym buildzie 019F6C38; nie przedstawia bieżącego kandydata D3941B21.
+Wcześniejsza DLL kandydata Windows x86 miała SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`. Ta sekcja opisuje testy na historycznym buildzie 019F6C38; nie przedstawia bieżącego kandydata 5AD6FBB1.
 
 ### Testy automatyczne i diagnostyczne
 
@@ -179,10 +179,17 @@ Podczas weryfikacji nie zmieniano żadnej instalacji użytkowej ani produkcyjnej
 - W powtarzanym oknie bloku wysłano 23 wiadomości `EV_PARADE` przez 2,5 s. Dwa trafienia przeciwnika obniżyły HP gracza 40→30; oba miały `victim_defending_at_resolution:false`, a stan obrony nie został zaobserwowany. Próby uzbrojone zakończyły się przed potwierdzonym wysłaniem bloku. Skuteczna redukcja obrażeń nie jest potwierdzona.
 - Zapisów gry nie utworzono ani nie zmieniono. Testbed przywrócono do bazowych DLL i konfiguracji; wszystkie 66 zapisów zachowały SHA-256, pliki żądania i blokady usunięto, a procesów testbedu nie pozostało.
 
-## Moduł A — bezpośredni `combat_block` na bieżącym buildzie D3941B21 (2026-12-03)
+## Moduł A — bezpośredni `combat_block` na poprzednim buildzie D3941B21 (2026-12-03)
 
 - DLL x86 SHA-256 `D3941B2185BA579F1030182818B29ECDE5D1BB2A31027BC274161C853EB92EBF`; izolowany Gothic w NEWWORLD, własny slot 10 wczytany przez standardowe menu, sztylet wyposażony i dobyty. Przygotowawcze `BeamTo` przemieściło postać o 1332,455 jednostki przed walką; podczas walki nie użyto teleportu.
 - `combat_engage` z `stop_condition:first_hit` zakończył się `completed/first_hit`: 1 próba, 1 potwierdzone trafienie, 419 ms, cel `YGOBBO_GREEN` 20→5 HP (15 HP utraty), gracz 40/40 HP, `input_released:true`.
 - Po kontrataku Goblina gracz miał 35/40 HP. Obserwator odczytał ruch celu 12 (`PREHIT`) przy odległości 131,316 jednostki i wysłał `combat_block`. Odpowiedź początkowa miała `status:"submitted"`, `input:25` (`GAME_PARADE`); wynik `combat_state.last_action` potwierdził `status:"input_processed"`, 4 klatki AI, `player_defending_observed:false`, brak zmiany HP w oknie akcji i `input_released:true`.
 - Następne zdarzenie `oCNpc::OnDamage` potwierdziło trafienie Goblina za 5 HP (35→30), `attacker_fight_move_id:13` i `victim_defending_at_resolution:false`. Test potwierdza obsługę wejścia i jego zwolnienie, nie skuteczność bloku. `ping` po akcji działał; `events_read` zwrócił 13 zdarzeń.
 - Dowody: `build/_local-v0.4.0/combat-input-block-D3941B21-slot10-goblin`. PID 15332 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zamknięto po nieskutecznych próbach normalnego zamknięcia oraz kierowanego Alt+F4, po sprawdzeniu PID i ścieżki. Testbed przywrócono do bazowej Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, config `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C` i System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA`; wszystkie 66 zapisów bez zmian, request/lock brak, procesów testbedu 0.
+
+## Moduł A — uzbrojony auto-blok na buildzie 5AD6FBB1 (2026-12-03)
+
+- DLL x86 SHA-256 `5AD6FBB1946162DE396E2F143547D0748CE8164DC27861B57BF3F6E3ACE692EC`; izolowany Gothic w NEWWORLD, własny slot 10, sztylet wyposażony i dobyty. `BeamTo` przemieściło postać o 1 331,811 jednostki wyłącznie w ramach przygotowania przed walką.
+- Zmiana kolejności limitu została sprawdzona z `max_attack_attempts:1`: kontroler nie zakończył się bezpośrednio po wysłaniu ataku. Wykonał 1 próbę i 1 potwierdzone trafienie, Goblin 20→15 HP (5 HP straty), gracz 40/40 HP. Zakończył się po 4 836 ms z `reason:max_attack_attempts` i `input_released:true`.
+- Auto-guard wysłał 25 wiadomości `oCMsgAttack::EV_PARADE` w oknie 2,5 s; `isDefending` i ruch `PARADE` zaobserwowano przez 160 klatek. W czasie guarda Goblin nie zadał obrażeń, dlatego redukcja obrażeń nie została potwierdzona.
+- `ping` po walce zwrócił powodzenie. PID 18628 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zamknięto po weryfikacji PID i ścieżki. DLL Autorun, konfiguracja i System DLL przywrócono do zweryfikowanych hashy bazowych; wszystkie 66 zapisów bez zmian, request/lock brak, procesów testbedu 0. Dowody: `build/_local-v0.4.0/combat-auto-block-armed-floor25-5AD6FBB1-slot10-goblin`.
