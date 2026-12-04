@@ -117,7 +117,7 @@ if ($Execute) {
             waypoint=$waypoint;duration_ms=$DurationMs;tolerance=$Tolerance;stagnation_ms=$StagnationMs
         }) ([Math]::Min(40,[Math]::Ceiling($DurationMs/1000)+8))
         $segmentStatus=if($response.ok -and $response.target_reached){'REACHED'}
-            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged','player_unavailable')){'FAILED'}
+            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged','player_unavailable','player_dead')){'FAILED'}
             elseif($response.ok){'FAILED'}else{'ERROR'}
         $postObservation=$null
         $observationReason=$null
