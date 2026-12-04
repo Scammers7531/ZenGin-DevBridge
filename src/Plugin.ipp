@@ -74,6 +74,7 @@ BridgeSettings& bridgeSettings() {
 }
 
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
+zCVob* resolveVobHandle(const std::string& id, zCWorld* world);
 
 bool validRequestId(const std::string& id);
 void advanceVobHandleGeneration();
@@ -818,6 +819,8 @@ json bridgeCapabilities() {
 }
 
 json npcDialogueStatus(oCNpc* npc);
+bool isIncomingAttackFightMove(int fightMove);
+bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
 #include "Lifecycle.ipp"
 

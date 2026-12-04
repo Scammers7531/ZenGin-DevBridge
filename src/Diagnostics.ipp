@@ -2,6 +2,8 @@ struct PendingPlayerControl {
     bool active = false;
     bool walkTo = false;
     bool inputStateSaved = false;
+    bool headingBasedStrafe = false;
+    std::string direction;
     std::string id;
     std::string command;
     zCWorld* world = nullptr;
@@ -10,6 +12,7 @@ struct PendingPlayerControl {
     int savedInputState = 0;
     int initialPlayerHealth = -1;
     std::uint64_t controlAiFrames = 0;
+    std::uint64_t inputStateFrames = 0;
     std::uint64_t startMs = 0;
     std::uint64_t endMs = 0;
     std::uint64_t lastProgressMs = 0;
@@ -19,6 +22,8 @@ struct PendingPlayerControl {
     float tolerance = 0.0f;
     zVEC3 startPosition;
     zVEC3 targetPosition;
+    zVEC3 originalHeading = zVEC3(0.0f, 0.0f, 1.0f);
+    zVEC3 movementHeading = zVEC3(0.0f, 0.0f, 1.0f);
 };
 PendingPlayerControl pendingPlayerControl;
 
@@ -63,22 +68,35 @@ PendingVobInteraction pendingVobInteraction;
 struct PendingCombatAction {
     bool active = false;
     bool playerDefendingObserved = false;
+    bool waitForIncomingAttack = false;
+    bool attackWindowValidatedForInput = false;
+    bool targetHostileAtInput = false;
     std::string id;
     std::string command;
     std::string targetVobId;
+    std::string direction = "backward";
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
     oCNpc* target = nullptr;
     unsigned short inputKey = 0;
     unsigned short secondaryInputKey = 0;
     int inputFramesRemaining = 0;
+    int targetAttackMoveObserved = -1;
+    int targetAttackMoveAtInput = -1;
+    int lastAttackMoveRejected = -1;
+    int attackWindowsMissed = 0;
     std::uint64_t controlAiFrames = 0;
     std::uint64_t submittedAtMs = 0;
     std::uint64_t deadlineMs = 0;
+    std::uint64_t waitForAttackDeadlineMs = 0;
+    std::uint64_t threatObservedAtMs = 0;
+    std::uint64_t inputProcessedAtMs = 0;
     std::uint64_t damageEventIdBefore = 0;
     int playerHealthBefore = -1;
     int targetHealthBefore = -1;
     int weaponModeBefore = -1;
+    float targetAttackDistanceObserved = -1.0f;
+    float targetAttackDistanceAtInput = -1.0f;
     zVEC3 playerPositionBefore = zVEC3(0, 0, 0);
     bool playerPositionBeforeValid = false;
 };
@@ -260,11 +278,48 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         player == pendingVobInteraction.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingVobInteraction.world && zinput;
-    const bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
+    bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
         !injectMovement && !injectInteraction && !injectVobInteraction && !pendingCombatController.active &&
         self && vob && player && vob == player && player == pendingCombatAction.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatAction.world && zinput;
+    if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
+        !pendingCombatAction.attackWindowValidatedForInput) {
+        zCVob* liveTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        oCNpc* target = liveTarget && classIsOrDerives(liveTarget, oCNpc::classDef) ?
+            static_cast<oCNpc*>(liveTarget) : nullptr;
+        const int targetMove = target ? target->GetCurrentFightMove() : -1;
+        const float targetDistance = target ? player->GetDistanceToVob(*target) : -1.0f;
+        const bool targetHostile = target && target->enemy == player && target->IsHostile(player) != 0;
+        const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
+        const bool playerDamaged = player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
+            combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore);
+        const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
+            isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
+            targetDistance <= maximumDistance;
+        if (playerDamaged || !target || !attackStillIncoming) {
+            if (!playerDamaged && target) {
+                pendingCombatAction.lastAttackMoveRejected = targetMove;
+                ++pendingCombatAction.attackWindowsMissed;
+            }
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        } else {
+            pendingCombatAction.targetAttackMoveAtInput = targetMove;
+            pendingCombatAction.targetAttackDistanceAtInput = targetDistance;
+            pendingCombatAction.targetHostileAtInput = targetHostile;
+            pendingCombatAction.inputProcessedAtMs = unixTimeMs();
+            pendingCombatAction.playerPositionBefore = vobPosition(player);
+            pendingCombatAction.playerPositionBeforeValid = true;
+            pendingCombatAction.attackWindowValidatedForInput = true;
+        }
+    } else if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.attackWindowValidatedForInput &&
+        (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
+         combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore))) {
+        pendingCombatAction.inputFramesRemaining = 0;
+        injectCombatAction = false;
+    }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
         unixTimeMs() < pendingCombatController.blockWindowUntilMs;
@@ -293,8 +348,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
     if (retainCombatGuardInput) holdCombatGuardInput(pendingCombatController);
     if (injectCombatAction) {
-        pendingCombatAction.playerPositionBefore = vobPosition(player);
-        pendingCombatAction.playerPositionBeforeValid = true;
+        if (!pendingCombatAction.playerPositionBeforeValid) {
+            pendingCombatAction.playerPositionBefore = vobPosition(player);
+            pendingCombatAction.playerPositionBeforeValid = true;
+        }
     }
     zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
@@ -307,7 +364,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             player->SetHeadingAtWorld(targetHeading);
         }
     }
-    if (injectMovement) ++pendingPlayerControl.controlAiFrames;
+    if (injectMovement) {
+        ++pendingPlayerControl.controlAiFrames;
+        if (zinput->GetState(inputKey) > 0.0f) ++pendingPlayerControl.inputStateFrames;
+    }
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
     if (injectCombatAction) ++pendingCombatAction.controlAiFrames;
@@ -993,15 +1053,25 @@ void restorePlayerInput() {
 void finishPlayerControl(bool success, const std::string& reason) {
     const PendingPlayerControl finished = pendingPlayerControl;
     restorePlayerInput();
-    pendingPlayerControl = PendingPlayerControl{};
     zCWorld* world = currentWorld();
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    bool orientationRestored = !finished.headingBasedStrafe;
+    if (finished.headingBasedStrafe && world == finished.world && player && player == finished.player &&
+        !player->IsDead() && !player->IsUnconscious()) {
+        player->SetHeadingAtWorld(finished.originalHeading);
+        orientationRestored = true;
+    }
+    pendingPlayerControl = PendingPlayerControl{};
     const zVEC3 finalPosition = player ? vobPosition(player) : finished.startPosition;
     const float moved = distanceBetween(finalPosition, finished.startPosition);
     json response = {{"ok", success}, {"reason", reason}, {"start_position", vec(finished.startPosition)},
         {"end_position", vec(finalPosition)}, {"distance_moved", moved},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
-        {"control_ai_frames", finished.controlAiFrames},
+        {"control_ai_frames", finished.controlAiFrames}, {"input_state_frames", finished.inputStateFrames},
+        {"direction", finished.direction},
+        {"movement_method", finished.walkTo ? "forward_to_target" :
+            finished.headingBasedStrafe ? "lateral_heading_forward" : "engine_direction_input"},
+        {"orientation_restored", orientationRestored},
         {"world_matched", world == finished.world}, {"player_available", player != nullptr}};
     if (finished.walkTo) {
         response["target_position"] = vec(finished.targetPosition);
@@ -1058,6 +1128,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     operation.lastProgressMs = operation.startMs;
 
     if (walkTo) {
+        operation.direction = "walk_to";
         if (request.contains("target") && request.contains("waypoint"))
             fail("invalid_request", "provide target or waypoint, not both");
         if (request.contains("target")) operation.targetPosition = readVec(request.at("target"));
@@ -1085,16 +1156,30 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
         if (!request.contains("direction") || !request["direction"].is_string())
             fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, or strafe_right");
         const std::string direction = request["direction"].get<std::string>();
+        operation.direction = direction;
         if (direction == "forward") operation.inputKey = GAME_UP;
         else if (direction == "backward") operation.inputKey = GAME_DOWN;
-        else if (direction == "strafe_left") operation.inputKey = GAME_STRAFELEFT;
-        else if (direction == "strafe_right") operation.inputKey = GAME_STRAFERIGHT;
+        else if (direction == "strafe_left" || direction == "strafe_right") {
+            operation.headingBasedStrafe = true;
+            operation.inputKey = GAME_UP;
+            if (!unitHorizontalDirection(player->GetAtVectorWorld(), operation.originalHeading))
+                fail("movement_unavailable", "player heading is unavailable for lateral movement");
+            zVEC3 lateralHeading;
+            if (!unitHorizontalDirection(player->GetRightVectorWorld(), lateralHeading))
+                fail("movement_unavailable", "player right vector is unavailable for lateral movement");
+            if (direction == "strafe_left") {
+                lateralHeading.n[0] = -lateralHeading.n[0];
+                lateralHeading.n[2] = -lateralHeading.n[2];
+            }
+            operation.movementHeading = lateralHeading;
+        }
         else fail("invalid_request", "unsupported player movement direction");
     }
     checkRequestControl(id, requestState.deadlineMs);
     operation.savedInputState = zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
     operation.inputStateSaved = true;
     pendingPlayerControl = operation;
+    if (operation.headingBasedStrafe) player->SetHeadingAtWorld(operation.movementHeading);
     zinput->SetState(operation.inputKey, 1);
 }
 

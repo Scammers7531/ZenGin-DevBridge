@@ -3,6 +3,11 @@ constexpr size_t kMinimumRuntimeEventCapacity = 32;
 constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
+constexpr int kWaitForAttackDodgeAiFrames = 32;
+
+const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
+    return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
+}
 
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
@@ -64,6 +69,17 @@ PendingTradeTransfer pendingTradeTransfer;
 std::string pendingLoadOperationId;
 zCWorld* pendingLoadStartWorld = nullptr;
 oCNpc* pendingLoadStartPlayer = nullptr;
+
+bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore) {
+    if (!playerNpc) return false;
+    const std::string playerId = vobHandle(playerNpc);
+    for (const json& damage : combatDamageHistory) {
+        if (damage.value("event_id", std::uint64_t{0}) > damageEventIdBefore &&
+            damage.value("victim_vob_id", std::string{}) == playerId)
+            return true;
+    }
+    return false;
+}
 bool pendingLoadSawTransition = false;
 std::uint64_t pendingLoadStartedMs = 0;
 void updatePendingSaveLoad(bool loading);
@@ -575,17 +591,8 @@ void recordPendingCombatActionCompletion() {
                 targetHealthAfter = static_cast<oCNpc*>(live)->GetAttribute(NPC_ATR_HITPOINTS);
         }
     }
-    bool playerDamagedSinceSubmission = false;
-    if (action.command == "combat_dodge" && action.player) {
-        const std::string playerId = vobHandle(action.player);
-        for (const json& damage : combatDamageHistory) {
-            if (damage.value("event_id", std::uint64_t{0}) > action.damageEventIdBefore &&
-                damage.value("victim_vob_id", std::string{}) == playerId) {
-                playerDamagedSinceSubmission = true;
-                break;
-            }
-        }
-    }
+    const bool playerDamagedSinceSubmission = action.command == "combat_dodge" &&
+        combatActionPlayerDamagedSinceSubmission(action.player, action.damageEventIdBefore);
     lastCombatActionResult = {
         {"id", action.id}, {"command", action.command}, {"status", "input_processed"},
         {"target_vob_id", action.targetVobId.empty() ? json(nullptr) : json(action.targetVobId)},
@@ -595,8 +602,25 @@ void recordPendingCombatActionCompletion() {
         {"target_health_after", targetHealthAfter}, {"weapon_mode_before", action.weaponModeBefore},
         {"weapon_mode_after", weaponModeAfter}, {"damage_event_id_before", action.damageEventIdBefore},
         {"input_released", true}, {"player_defending_observed", action.playerDefendingObserved},
+        {"direction", action.direction},
+        {"movement_method", combatDodgeMovementMethod(action)},
+        {"wait_for_attack", action.waitForIncomingAttack},
         {"effect_confirmed", false}
     };
+    if (action.waitForIncomingAttack) {
+        lastCombatActionResult["attack_move_observed"] = action.targetAttackMoveObserved;
+        lastCombatActionResult["attack_distance_observed"] = action.targetAttackDistanceObserved >= 0.0f ?
+            json(action.targetAttackDistanceObserved) : json(nullptr);
+        lastCombatActionResult["attack_move_at_input"] = action.targetAttackMoveAtInput;
+        lastCombatActionResult["attack_distance_at_input"] = action.targetAttackDistanceAtInput >= 0.0f ?
+            json(action.targetAttackDistanceAtInput) : json(nullptr);
+        lastCombatActionResult["target_hostile_at_input"] = action.targetHostileAtInput;
+        lastCombatActionResult["threat_wait_ms"] = action.threatObservedAtMs > action.submittedAtMs ?
+            action.threatObservedAtMs - action.submittedAtMs : 0;
+        lastCombatActionResult["input_processed_at_unix_ms"] = action.inputProcessedAtMs;
+        lastCombatActionResult["attack_windows_missed"] = action.attackWindowsMissed;
+        lastCombatActionResult["attack_move_rejected_before_input"] = action.lastAttackMoveRejected;
+    }
     if (action.target && targetHealthAfter >= 0 && action.targetHealthBefore >= 0)
         lastCombatActionResult["hp_delta"] = action.targetHealthBefore - targetHealthAfter;
     if (action.command == "weapon_draw")
@@ -608,7 +632,8 @@ void recordPendingCombatActionCompletion() {
             action.targetHealthBefore > targetHealthAfter;
     else if (action.command == "combat_dodge") {
         const bool movementObserved = std::isfinite(playerPositionDelta) && playerPositionDelta > 1.0f;
-        const std::uint64_t inputProcessedAtMs = unixTimeMs();
+        const std::uint64_t inputProcessedAtMs = action.waitForIncomingAttack ?
+            action.inputProcessedAtMs : unixTimeMs();
         lastCombatActionResult["player_position_before"] = action.playerPositionBeforeValid ?
             vec(action.playerPositionBefore) : json(nullptr);
         lastCombatActionResult["player_position_after"] = playerPositionAfterValid ?
@@ -811,8 +836,13 @@ json combatStateResponse(const json& request, zCWorld* world) {
         {"attack_estimate_basis", "target_life_and_GetFightRange_distance_only"},
         {"damage_source", "oCNpc::OnDamage engine hook"},
         {"active_controller", pendingCombatController.active},
-        {"last_action", pendingCombatAction.active ? json{{"status", "waiting_for_player_ai"},
-            {"command", pendingCombatAction.command}, {"control_ai_frames", pendingCombatAction.controlAiFrames}} : lastCombatActionResult}};
+        {"last_action", pendingCombatAction.active ? json{
+            {"id", pendingCombatAction.id},
+            {"status", pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0 ?
+                "waiting_for_target_attack" : "waiting_for_player_ai"},
+            {"command", pendingCombatAction.command}, {"control_ai_frames", pendingCombatAction.controlAiFrames},
+            {"wait_for_attack", pendingCombatAction.waitForIncomingAttack},
+            {"input_released", pendingCombatAction.inputFramesRemaining == 0}} : lastCombatActionResult}};
     if (pendingCombatController.active) result["controller"] = {
         {"combat_id", pendingCombatController.combatId}, {"status", "running"},
         {"target_vob_id", pendingCombatController.targetVobId},
@@ -1081,6 +1111,28 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     if (!world || !player || !gameMan || !gameMan->IsGameRunning() || combatControlsBlocked(player))
         fail("game_state_blocked", "combat action requires an interactive player in an unblocked game world");
     if (!zinput || !player->human_ai) fail("input_unavailable", "player AI or game input is unavailable");
+    bool waitForIncomingAttack = false;
+    int waitForAttackTimeoutMs = 5000;
+    std::string dodgeDirection = "backward";
+    if (request.contains("wait_for_attack")) {
+        if (!request["wait_for_attack"].is_boolean())
+            fail("invalid_request", "wait_for_attack must be a boolean");
+        waitForIncomingAttack = request["wait_for_attack"].get<bool>();
+    }
+    if (waitForIncomingAttack && command != "combat_dodge")
+        fail("invalid_request", "wait_for_attack is supported only by combat_dodge");
+    if (request.contains("direction")) {
+        if (command != "combat_dodge" || !waitForIncomingAttack || !request["direction"].is_string())
+            fail("invalid_request", "direction is supported only as a string by combat_dodge with wait_for_attack:true");
+        dodgeDirection = request["direction"].get<std::string>();
+        if (dodgeDirection != "backward" && dodgeDirection != "strafe_left" && dodgeDirection != "strafe_right")
+            fail("invalid_request", "direction must be backward, strafe_left, or strafe_right");
+    }
+    if (request.contains("wait_for_attack_timeout_ms")) {
+        if (!waitForIncomingAttack)
+            fail("invalid_request", "wait_for_attack_timeout_ms requires wait_for_attack:true");
+        waitForAttackTimeoutMs = boundedRequestInt(request, "wait_for_attack_timeout_ms", 5000, 100, 10000);
+    }
     oCNpc* target = nullptr;
     std::string targetId;
     if (command == "combat_attack" || command == "combat_block" || command == "combat_dodge" ||
@@ -1156,6 +1208,8 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
             {"result_confirmed", false}, {"result_requires_observation", true}};
     } else if (command == "combat_dodge") {
         key = GAME_DOWN;
+        if (dodgeDirection == "strafe_left") secondaryKey = GAME_STRAFELEFT;
+        else if (dodgeDirection == "strafe_right") secondaryKey = GAME_STRAFERIGHT;
     } else {
         fail("unknown_command", "unknown combat action");
     }
@@ -1164,40 +1218,134 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     action.id = requestState.id;
     action.command = command;
     action.targetVobId = targetId;
+    action.direction = command == "combat_dodge" ? dodgeDirection : "backward";
     action.world = world;
     action.player = player;
     action.target = target;
     action.inputKey = key;
     action.secondaryInputKey = secondaryKey;
-    action.inputFramesRemaining = command == "combat_block" ? 4 : 1;
+    action.waitForIncomingAttack = waitForIncomingAttack;
+    action.inputFramesRemaining = waitForIncomingAttack ? 0 : command == "combat_block" ? 4 : 1;
     action.submittedAtMs = unixTimeMs();
-    action.deadlineMs = action.submittedAtMs + 3000;
+    action.waitForAttackDeadlineMs = waitForIncomingAttack ?
+        action.submittedAtMs + static_cast<std::uint64_t>(waitForAttackTimeoutMs) : 0;
+    action.deadlineMs = action.submittedAtMs + (waitForIncomingAttack ?
+        static_cast<std::uint64_t>(waitForAttackTimeoutMs + 1500) : 3000);
     action.damageEventIdBefore = nextCombatDamageEventId - 1;
     action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
     action.targetHealthBefore = target ? target->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     action.weaponModeBefore = player->GetWeaponMode();
     pendingCombatAction = action;
-    lastCombatActionResult = {{"id", action.id}, {"command", command}, {"status", "submitted"},
+    lastCombatActionResult = {{"id", action.id}, {"command", command},
+        {"status", waitForIncomingAttack ? "waiting_for_target_attack" : "submitted"},
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"input", key}, {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
-        {"control_ai_frames", 0}, {"result_confirmed", false}};
+        {"direction", action.direction},
+        {"movement_method", combatDodgeMovementMethod(action)},
+        {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
+        {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
+        {"input_released", true}, {"result_confirmed", false}};
     appendRuntimeEvent("combat.action_submitted", lastCombatActionResult);
-    return {{"ok", true}, {"action_id", action.id}, {"command", command}, {"status", "submitted"},
+    return {{"ok", true}, {"action_id", action.id}, {"command", command},
+        {"status", waitForIncomingAttack ? "waiting_for_target_attack" : "submitted"},
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"weapon_mode_before", action.weaponModeBefore}, {"input", key},
+        {"direction", action.direction},
+        {"movement_method", combatDodgeMovementMethod(action)},
         {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
-        {"control_ai_frames", 0}, {"result_confirmed", false}};
+        {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
+        {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
+        {"input_released", true}, {"result_confirmed", false}};
 }
 
+bool isIncomingAttackFightMove(int fightMove);
+
 void processPendingCombatAction() {
-    if (!pendingCombatAction.active || pendingCombatAction.inputFramesRemaining == 0) return;
-    if (unixTimeMs() < pendingCombatAction.deadlineMs) return;
-    lastCombatActionResult = {{"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
-        {"status", "input_not_processed"}, {"reason", "player_ai_did_not_process_input"},
-        {"control_ai_frames", pendingCombatAction.controlAiFrames}, {"input_released", true},
-        {"effect_confirmed", false}};
-    appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
-    pendingCombatAction = PendingCombatAction{};
+    if (!pendingCombatAction.active) return;
+    const std::uint64_t now = unixTimeMs();
+    const auto finishUnconfirmed = [now](const std::string& reason, int playerHealthAfter = -1) {
+        const PendingCombatAction action = pendingCombatAction;
+        lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+            {"status", "input_not_processed"}, {"reason", reason},
+            {"control_ai_frames", action.controlAiFrames}, {"input_released", true},
+            {"direction", action.direction},
+            {"movement_method", combatDodgeMovementMethod(action)},
+            {"effect_confirmed", false}, {"wait_for_attack", action.waitForIncomingAttack}};
+        if (action.waitForIncomingAttack) {
+            lastCombatActionResult["attack_move_observed"] = action.targetAttackMoveObserved;
+            lastCombatActionResult["attack_distance_observed"] = action.targetAttackDistanceObserved >= 0.0f ?
+                json(action.targetAttackDistanceObserved) : json(nullptr);
+            lastCombatActionResult["threat_wait_ms"] = now > action.submittedAtMs ? now - action.submittedAtMs : 0;
+            lastCombatActionResult["attack_windows_missed"] = action.attackWindowsMissed;
+            lastCombatActionResult["attack_move_rejected_before_input"] = action.lastAttackMoveRejected;
+        }
+        if (playerHealthAfter >= 0) {
+            lastCombatActionResult["player_health_before"] = action.playerHealthBefore;
+            lastCombatActionResult["player_health_after"] = playerHealthAfter;
+        }
+        appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
+        pendingCombatAction = PendingCombatAction{};
+    };
+
+    if (pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0) {
+        PendingCombatAction& action = pendingCombatAction;
+        if (action.attackWindowValidatedForInput && action.controlAiFrames > 0) {
+            recordPendingCombatActionCompletion();
+            return;
+        }
+        oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        if (currentWorld() != action.world || !player || player != action.player || player->IsDead() ||
+            player->IsUnconscious()) {
+            finishUnconfirmed("player_unavailable");
+            return;
+        }
+        zCVob* liveVob = resolveVobHandle(action.targetVobId, action.world);
+        if (!liveVob || liveVob != action.target || !classIsOrDerives(liveVob, oCNpc::classDef)) {
+            finishUnconfirmed("target_unavailable");
+            return;
+        }
+        oCNpc* target = static_cast<oCNpc*>(liveVob);
+        if (target->IsDead() || target->IsUnconscious()) {
+            finishUnconfirmed("target_unavailable");
+            return;
+        }
+        const bool playerDamagedWhileWaiting =
+            player->GetAttribute(NPC_ATR_HITPOINTS) < action.playerHealthBefore ||
+            combatActionPlayerDamagedSinceSubmission(player, action.damageEventIdBefore);
+        if (playerDamagedWhileWaiting) {
+            finishUnconfirmed("player_damaged_before_attack_input", player->GetAttribute(NPC_ATR_HITPOINTS));
+            return;
+        }
+        const int targetMove = target->GetCurrentFightMove();
+        const bool targetHostile = target->enemy == player && target->IsHostile(player) != 0;
+        const float distance = player->GetDistanceToVob(*target);
+        const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
+        if (targetHostile && isIncomingAttackFightMove(targetMove) && std::isfinite(distance) &&
+            distance <= maximumDistance) {
+            action.targetAttackMoveObserved = targetMove;
+            action.targetAttackDistanceObserved = distance;
+            action.targetHostileAtInput = true;
+            action.threatObservedAtMs = now;
+            action.attackWindowValidatedForInput = false;
+            action.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
+            lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+                {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
+                {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
+                {"attack_distance", distance}, {"target_hostile", true},
+                {"direction", action.direction},
+                {"movement_method", combatDodgeMovementMethod(action)},
+                {"threat_wait_ms", now - action.submittedAtMs}, {"wait_for_attack", true},
+                {"control_ai_frames", action.controlAiFrames}, {"input_released", true}};
+            appendRuntimeEvent("combat.dodge_threat_observed", lastCombatActionResult);
+            return;
+        }
+        if (now < action.waitForAttackDeadlineMs) return;
+        finishUnconfirmed(action.attackWindowsMissed > 0 ?
+            "attack_window_missed_before_input" : "attack_window_not_observed");
+        return;
+    }
+    if (pendingCombatAction.inputFramesRemaining == 0 || now < pendingCombatAction.deadlineMs) return;
+    finishUnconfirmed("player_ai_did_not_process_input");
 }
 
 bool isIncomingAttackFightMove(int fightMove) {
