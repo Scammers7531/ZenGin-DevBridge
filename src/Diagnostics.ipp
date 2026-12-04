@@ -140,6 +140,8 @@ struct PendingCombatController {
     int blockDefendingObservations = 0;
     int blockInputFramesObserved = 0;
     int blockInputStateFrames = 0;
+    bool blockInputStateSaved = false;
+    int blockInputSavedState = 0;
     int blockDefendingFrames = 0;
     int blockIncomingAttackFramesWhileDefending = 0;
     int blockIncomingAttackFramesInGuardRange = 0;
@@ -182,6 +184,21 @@ json lastCombatResult = nullptr;
 zVEC3 vobPosition(zCVob* vob);
 bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit);
 
+void alignPlayerForCombatGuard(PendingCombatController& combat) {
+    oCNpc* player = combat.player;
+    oCNpc* target = combat.target;
+    if (!player || !target) return;
+    const zVEC3 playerPosition = vobPosition(player);
+    const zVEC3 targetPosition = vobPosition(target);
+    zVEC3 targetDirection;
+    if (unitHorizontalDirection(
+            zVEC3(targetPosition.n[0] - playerPosition.n[0], 0.0f,
+                  targetPosition.n[2] - playerPosition.n[2]), targetDirection))
+        player->SetHeadingAtWorld(targetDirection);
+    else
+        player->TurnToEnemy();
+}
+
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendingBeforeDamage,
                              int victimFightMoveBeforeDamage, int victimCanParadeAttackerBeforeDamage,
                              const oCNpc::oSDamageDescriptor& damage);
@@ -209,6 +226,23 @@ auto StartParadeEffectsHook = Union::CreateHook(
     SIGNATURE_OF(&oCAniCtrl_Human::StartParadeEffects),
     &BridgeStartParadeEffects, Union::HookType::Hook_Detours);
 
+void holdCombatGuardInput(PendingCombatController& combat) {
+    if (!zinput) return;
+    if (!combat.blockInputStateSaved) {
+        combat.blockInputSavedState = zinput->GetState(GAME_PARADE) > 0.0f ? 1 : 0;
+        combat.blockInputStateSaved = true;
+    }
+    zinput->SetState(GAME_PARADE, 1);
+    alignPlayerForCombatGuard(combat);
+}
+
+void restoreCombatGuardInput(PendingCombatController& combat) {
+    if (!combat.blockInputStateSaved) return;
+    if (zinput) zinput->SetState(GAME_PARADE, combat.blockInputSavedState);
+    combat.blockInputStateSaved = false;
+    combat.blockInputSavedState = 0;
+}
+
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
@@ -231,8 +265,12 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         self && vob && player && vob == player && player == pendingCombatAction.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatAction.world && zinput;
+    const bool combatGuardInputWindowActive = pendingCombatController.active &&
+        pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
+        unixTimeMs() < pendingCombatController.blockWindowUntilMs;
     const bool injectCombatController = pendingCombatController.active &&
-        pendingCombatController.inputFramesRemaining > 0 && !injectMovement && !injectInteraction &&
+        (pendingCombatController.inputFramesRemaining > 0 || combatGuardInputWindowActive) &&
+        !injectMovement && !injectInteraction &&
         !injectVobInteraction && !injectCombatAction && self && vob && player && vob == player &&
         player == pendingCombatController.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
@@ -244,13 +282,16 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         return;
     }
 
-    const unsigned short inputKey = injectInteraction ? pendingNpcInteraction.inputKey :
+    const unsigned short inputKey = injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
+        (injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
-        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey);
+        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
     const unsigned short secondaryInputKey = injectCombatAction ? pendingCombatAction.secondaryInputKey :
         (injectCombatController ? pendingCombatController.secondaryInputKey : 0);
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
+    const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
+    if (retainCombatGuardInput) holdCombatGuardInput(pendingCombatController);
     if (injectCombatAction) {
         pendingCombatAction.playerPositionBefore = vobPosition(player);
         pendingCombatAction.playerPositionBeforeValid = true;
@@ -271,7 +312,9 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
     if (injectCombatAction) ++pendingCombatAction.controlAiFrames;
     if (injectCombatController) ++pendingCombatController.controlAiFrames;
-    if (injectCombatController && pendingCombatController.actionState == "block_attempt") {
+    if (injectCombatController && combatGuardInputWindowActive) {
+        ++pendingCombatController.blockInputSubmissions;
+        ++pendingCombatController.blockInputSubmissionsThisAttempt;
         ++pendingCombatController.blockInputFramesObserved;
         if (zinput->GetState(inputKey) > 0.0f) ++pendingCombatController.blockInputStateFrames;
         const int fightMove = player->GetCurrentFightMove();
@@ -287,13 +330,20 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         unsigned short secondary;
         int primaryState;
         int secondaryState;
+        bool restorePrimary;
         ~InputRestore() {
             if (!input) return;
-            input->SetState(primary, primaryState);
+            if (restorePrimary) input->SetState(primary, primaryState);
             if (secondary) input->SetState(secondary, secondaryState);
         }
-    } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState};
+    } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
+        !retainCombatGuardInput};
     PlayerHumanDoAIHook(self, edx, vob, result);
+    if (retainCombatGuardInput && pendingCombatController.active &&
+        currentWorld() == pendingCombatController.world &&
+        pendingCombatController.blockAttemptPending &&
+        unixTimeMs() < pendingCombatController.blockWindowUntilMs)
+        alignPlayerForCombatGuard(pendingCombatController);
     observeCombatTargetAiFrame(self, vob, "after_engine_ai");
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;

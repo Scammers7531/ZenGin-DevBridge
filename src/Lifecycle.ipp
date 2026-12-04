@@ -856,13 +856,17 @@ json combatControllerSnapshot() {
         {"block_incoming_attack_frames_in_guard_range", pendingCombatController.blockIncomingAttackFramesInGuardRange},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
-        {"action_state", pendingCombatController.actionState}, {"input_released", pendingCombatController.inputFramesRemaining == 0}};
+        {"action_state", pendingCombatController.actionState},
+        {"input_released", pendingCombatController.inputFramesRemaining == 0 &&
+            !pendingCombatController.blockInputStateSaved}};
 }
 
 constexpr std::uint64_t kCombatGuardWindowMs = 8000;
 constexpr std::uint64_t kCombatBlockRenewIntervalMs = 80;
 constexpr std::uint64_t kCombatOpeningGuardWaitMs = 8000;
-constexpr std::uint64_t kCombatGuardRecoveryQuietMs = 250;
+// Damage can resolve after the target leaves its attack move, so keep a bounded recovery guard.
+constexpr std::uint64_t kCombatGuardRecoveryQuietMs = 3000;
+constexpr std::uint64_t kCombatPostGuardActionDelayMs = 50;
 constexpr int kCombatOpeningObservationMs = 1500;
 constexpr float kCombatEarlyGuardRangeMargin = 100.0f;
 
@@ -873,6 +877,7 @@ std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
 
 void finishCombatController(bool success, const std::string& reason) {
     if (!pendingCombatController.active) return;
+    restoreCombatGuardInput(pendingCombatController);
     const bool cleanupWorldMatched = currentWorld() == pendingCombatController.world;
     oCNpc* cleanupPlayer = cleanupWorldMatched ? oCNpc::player : nullptr;
     if (cleanupPlayer && cleanupPlayer == pendingCombatController.player)
@@ -1229,27 +1234,28 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     oCNpc* target, oCMsgAttack::TAttackSubType messageSubtype, const char* source,
     const char* triggerPhase, const char* framePhase, bool renewal = false) {
     if (!player || !target) return false;
-    // Keep the selected attacker in front of the player before the engine evaluates parade eligibility.
-    player->TurnToEnemy();
+    alignPlayerForCombatGuard(combat);
+    const zVEC3 playerPosition = vobPosition(player);
+    const zVEC3 targetPosition = vobPosition(target);
+    zVEC3 targetDirectionUnit;
+    const bool targetDirectionValid = unitHorizontalDirection(
+        zVEC3(targetPosition.n[0] - playerPosition.n[0], 0.0f,
+              targetPosition.n[2] - playerPosition.n[2]), targetDirectionUnit);
     oCAniCtrl_Human* animationController = player->GetAnictrl();
     const int playerFightMoveBeforeMessage = player->GetCurrentFightMove();
     const int canParadeAttackerBeforeMessage = animationController ? animationController->CanParade(target) : -1;
     json playerFacingDotToTargetBeforeMessage = nullptr;
     zVEC3 playerFacingUnit;
-    if (unitHorizontalDirection(player->GetAtVectorWorld(), playerFacingUnit)) {
-        const zVEC3 playerPosition = vobPosition(player);
-        const zVEC3 targetPosition = vobPosition(target);
-        const zVEC3 targetDirection(targetPosition.n[0] - playerPosition.n[0], 0.0f,
-            targetPosition.n[2] - playerPosition.n[2]);
-        zVEC3 targetDirectionUnit;
-        if (unitHorizontalDirection(targetDirection, targetDirectionUnit)) {
-            const float facingDot = playerFacingUnit.n[0] * targetDirectionUnit.n[0] +
-                playerFacingUnit.n[2] * targetDirectionUnit.n[2];
-            if (std::isfinite(facingDot)) playerFacingDotToTargetBeforeMessage = facingDot;
-        }
+    if (targetDirectionValid && unitHorizontalDirection(player->GetAtVectorWorld(), playerFacingUnit)) {
+        const float facingDot = playerFacingUnit.n[0] * targetDirectionUnit.n[0] +
+            playerFacingUnit.n[2] * targetDirectionUnit.n[2];
+        if (std::isfinite(facingDot)) playerFacingDotToTargetBeforeMessage = facingDot;
     }
     zCEventManager* eventManager = player->GetEM();
     if (!eventManager) return false;
+
+    // Arm the held player input before the target's current AI frame can resolve its attack.
+    holdCombatGuardInput(combat);
 
     auto* message = zNEW(oCMsgAttack(messageSubtype, target, 0.0f));
     eventManager->OnMessage(message, player);
@@ -1551,7 +1557,9 @@ void processPendingCombatController() {
             now < combat.blockWindowUntilMs) {
             cancelQueuedCombatMessage(combat, player, "target_attack_recovered");
             combat.blockWindowUntilMs = now;
-            combat.nextActionAtMs = std::min(combat.nextActionAtMs, now + kCombatGuardRecoveryQuietMs);
+            // Keep the quiet interval for releasing this guard only. Reapplying it as an
+            // action delay would leave the player unable to respond to the target's next wind-up.
+            combat.nextActionAtMs = std::min(combat.nextActionAtMs, now + kCombatPostGuardActionDelayMs);
             combat.blockWindowReleaseReason = "target_attack_recovered";
         }
         if (player->isDefending != 0 || playerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE) {
@@ -1561,6 +1569,7 @@ void processPendingCombatController() {
         }
         if (now >= combat.blockWindowUntilMs) {
             cancelQueuedCombatMessage(combat, player, "guard_window_elapsed");
+            restoreCombatGuardInput(combat);
             if (combat.blockAttemptDefendingObserved) {
                 ++combat.blockDefendingObservations;
                 appendRuntimeEvent("combat.block_observed", {{"combat_id", combat.combatId},
@@ -1640,6 +1649,7 @@ void processPendingCombatController() {
         const bool actionPending = combat.nextActionAtMs > now;
         const bool inBlockTriggerRange = std::isfinite(distance) &&
             distance <= static_cast<float>(guardRange) + kCombatEarlyGuardRangeMargin;
+        // Only spend a post-attack guard when the target has actually started an incoming move.
         if (actionPending && inBlockTriggerRange && !combat.blockAttemptPending &&
             combat.attackAttempts > combat.lastBlockAttackAttemptCount && isIncomingAttackFightMove(targetFightMove)) {
             combat.postAttackGuardAtMs = 0;
