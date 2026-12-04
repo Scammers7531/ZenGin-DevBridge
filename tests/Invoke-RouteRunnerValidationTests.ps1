@@ -44,6 +44,8 @@ $response = switch ($Command) {
     'player_walk_to' {
         if ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'death-during-segment') {
             @{ok=$false;error_code='player_unavailable';reason='player_unavailable';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$false;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
+        } elseif ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'stalled') {
+            @{ok=$false;error_code='movement_stalled';reason='movement_stalled';start_position=@(0,0,0);end_position=@(52.214,0,0);distance_moved=52.214;target_distance=203.0;target_reached=$false;input_released=$true;control_ai_frames=115;elapsed_ms=2500;player_health_start=40;player_health_end=40;combat_interrupted=$false}
         } else {
             @{ok=$true;reason='target_reached';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$true;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=40;combat_interrupted=$false}
         }
@@ -59,9 +61,10 @@ $oldMode = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE
 try {
     $results = [Collections.Generic.List[object]]::new()
     foreach ($case in @(
-        @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedReason='player_dead'},
-        @{name='death reported by failed movement response';mode='death-during-segment';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedReason='player_unavailable'},
-        @{name='healthy route remains complete with zero observation window';mode='alive';expectedExit=0;expectedStatus='COMPLETED';expectedDead=$false;expectedReason=$null}
+        @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
+        @{name='death reported by failed movement response';mode='death-during-segment';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_unavailable'},
+        @{name='stalled movement fails safely and retains segment evidence';mode='stalled';expectedExit=1;expectedStatus='FAILED';expectedDead=$false;expectedComplete=$false;expectedReason='movement_stalled';expectedMoved=52.214},
+        @{name='healthy route remains complete with zero observation window';mode='alive';expectedExit=0;expectedStatus='COMPLETED';expectedDead=$false;expectedComplete=$true;expectedReason=$null}
     )) {
         $statePath = Join-Path $fixtureRoot ($case.mode + '-player-state-count.txt')
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
@@ -95,13 +98,19 @@ try {
         if ($exitCode -ne $case.expectedExit) { throw "Unexpected exit code for '$($case.name)': $exitCode. $stderr" }
         if ($report.status -ne $case.expectedStatus) { throw "Unexpected route status for '$($case.name)': $($report.status)" }
         if ([bool]$report.player_died -ne $case.expectedDead) { throw "Unexpected player_died value for '$($case.name)'" }
-        if ($report.all_waypoints_reached -ne (-not $case.expectedDead)) { throw "Unexpected all_waypoints_reached value for '$($case.name)'" }
+        if ($report.all_waypoints_reached -ne $case.expectedComplete) { throw "Unexpected all_waypoints_reached value for '$($case.name)'" }
         if ($case.expectedReason -and $report.executed_segments[0].reason -ne $case.expectedReason) {
             throw "Expected segment reason '$($case.expectedReason)' for '$($case.name)', got '$($report.executed_segments[0].reason)'"
         }
-        $expectedStateReads = if ($case.mode -eq 'death-during-segment') { 1 } else { 2 }
+        if ($case.ContainsKey('expectedMoved') -and [Math]::Abs([double]$report.executed_segments[0].distance_moved - [double]$case.expectedMoved) -gt 0.001) {
+            throw "Unexpected segment distance for '$($case.name)': $($report.executed_segments[0].distance_moved)"
+        }
+        if ($case.mode -in @('stalled','death-during-segment') -and $report.executed_segments[0].input_released -ne $true) {
+            throw "Failed movement did not report released input for '$($case.name)'"
+        }
+        $expectedStateReads = if ($case.mode -in @('death-during-segment','stalled')) { 1 } else { 2 }
         if ([int](Get-Content -LiteralPath $statePath -Raw) -ne $expectedStateReads) { throw "Unexpected player_state read count for '$($case.name)'" }
-        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached})
+        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released})
     }
     [pscustomobject]@{status='PASS';tests=$results.ToArray();passed=$results.Count;failed=0} | ConvertTo-Json -Depth 6
 } finally {
