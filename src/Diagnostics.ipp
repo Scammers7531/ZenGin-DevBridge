@@ -121,8 +121,20 @@ struct PendingCombatController {
     int maxAttackAttempts = 0;
     int attackAttempts = 0;
     int blockAttempts = 0;
+    int blockParryEffects = 0;
+    int blockParryEffectsThisAttempt = 0;
+    int lastBlockAttackAttemptCount = -1;
     int blockMessageSubmissions = 0;
     int blockMessageSubmissionsThisAttempt = 0;
+    int blockDefendOverlaySubmissions = 0;
+    int blockDefendOverlaySubmissionsThisAttempt = 0;
+    int blockDefendOverlayCancellations = 0;
+    int blockDefendOverlayCancellationsThisAttempt = 0;
+    zCEventManager* blockQueuedMessageManager = nullptr;
+    oCMsgAttack* blockQueuedMessage = nullptr;
+    oCNpc* blockQueuedMessageTarget = nullptr;
+    int blockQueuedMessageSubtype = 0;
+    std::string blockQueuedMessageSource;
     int blockInputSubmissions = 0;
     int blockInputSubmissionsThisAttempt = 0;
     int blockDefendingObservations = 0;
@@ -136,6 +148,9 @@ struct PendingCombatController {
     int blockParadeFightMoveFrames = 0;
     std::uint64_t blockWindowUntilMs = 0;
     std::uint64_t nextBlockMessageAtMs = 0;
+    std::uint64_t blockTargetLastIncomingAttackAtMs = 0;
+    int blockWindowDurationMs = 0;
+    std::string blockWindowReleaseReason;
     std::uint64_t postAttackGuardAtMs = 0;
     int requiredHits = 1;
     int targetHits = 0;
@@ -149,7 +164,10 @@ struct PendingCombatController {
     bool weaponDrawAttempted = false;
     bool blockAttemptPending = false;
     bool blockAttemptDefendingObserved = false;
-    bool blockAttemptProactive = false;
+    bool openingGuardWaitStarted = false;
+    std::uint64_t openingGuardWaitUntilMs = 0;
+    std::string blockAttemptTriggerPhase;
+    std::string blockAttemptMessageSource;
     bool targetAiSampleValid = false;
     int targetAiFightMoveLast = -1;
     bool targetAiSelfMatchesLast = false;
@@ -164,8 +182,12 @@ json lastCombatResult = nullptr;
 zVEC3 vobPosition(zCVob* vob);
 bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit);
 
-void recordResolvedNpcDamage(oCNpc* victim, int healthBefore,
+void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendingBeforeDamage,
+                             int victimFightMoveBeforeDamage, int victimCanParadeAttackerBeforeDamage,
                              const oCNpc::oSDamageDescriptor& damage);
+void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attacker,
+                              int playerHealthBefore, bool playerDefendingBefore,
+                              int playerFightMoveBefore);
 void recordPendingCombatActionCompletion();
 void updatePendingCombatDodgeObservation(bool forceFinalize = false);
 void processPendingCombatDodgeObservation();
@@ -180,6 +202,12 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
 auto NpcOnDamageHook = Union::CreateHook(
     SIGNATURE_OF(static_cast<void(oCNpc::*)(oCNpc::oSDamageDescriptor&)>(&oCNpc::OnDamage)),
     &BridgeNpcOnDamage, Union::HookType::Hook_Detours);
+
+using ParadeEffectsHookProc = void(__fastcall*)(oCAniCtrl_Human*, void*, oCNpc*);
+void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker);
+auto StartParadeEffectsHook = Union::CreateHook(
+    SIGNATURE_OF(&oCAniCtrl_Human::StartParadeEffects),
+    &BridgeStartParadeEffects, Union::HookType::Hook_Detours);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     // Sample the selected enemy's AI before its current frame can resolve a hit.
@@ -290,8 +318,28 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
 
 void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
     const int healthBefore = self ? self->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    const bool victimDefendingBeforeDamage = self && self->isDefending != 0;
+    const int victimFightMoveBeforeDamage = self ? self->GetCurrentFightMove() : -1;
+    int victimCanParadeAttackerBeforeDamage = -1;
+    if (self && damage.pNpcAttacker) {
+        oCAniCtrl_Human* animationController = self->GetAnictrl();
+        if (animationController)
+            victimCanParadeAttackerBeforeDamage = animationController->CanParade(damage.pNpcAttacker);
+    }
     NpcOnDamageHook(self, edx, damage);
-    if (self) recordResolvedNpcDamage(self, healthBefore, damage);
+    if (self) recordResolvedNpcDamage(self, healthBefore, victimDefendingBeforeDamage,
+        victimFightMoveBeforeDamage, victimCanParadeAttackerBeforeDamage, damage);
+}
+
+void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker) {
+    oCNpc* player = oCNpc::player;
+    const bool playerController = player && player->GetAnictrl() == self;
+    const int playerHealthBefore = playerController ? player->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    const bool playerDefendingBefore = playerController && player->isDefending != 0;
+    const int playerFightMoveBefore = playerController ? player->GetCurrentFightMove() : -1;
+    StartParadeEffectsHook(self, edx, attacker);
+    if (playerController) recordCombatParadeEffect(self, attacker,
+        playerHealthBefore, playerDefendingBefore, playerFightMoveBefore);
 }
 
 struct PendingScreenshot {
