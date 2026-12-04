@@ -96,6 +96,35 @@ try {
         if ($fakeGameProcess.HasExited) { throw 'Watcher stopped the observed process.' }
     } finally { $process.Dispose() }
 
+    $loadRequestId = 'watcher-load-state-fixture'
+    $loadRequest = [ordered]@{ command='save_status'; id=$loadRequestId; protocol_version=1; expires_at_unix_ms=([DateTimeOffset]::UtcNow.AddSeconds(30).ToUnixTimeMilliseconds()) }
+    $loadResponse = [ordered]@{
+        ok=$true; id=$loadRequestId; command='save_status'; protocol_version=1; plugin_version='0.4.0'
+        last_operation=@{type='save_load';operation_id='watcher-load-operation';status='loading';result_confirmed=$false}
+        loading_or_saving=$true; world_transition=$false; world_ready=$true
+    }
+    [IO.File]::WriteAllText((Join-Path $exchangePath 'request.json'),($loadRequest | ConvertTo-Json -Compress -Depth 6),[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $exchangePath 'response.json'),($loadResponse | ConvertTo-Json -Compress -Depth 8),[Text.UTF8Encoding]::new($false))
+    $loadStateOutputPath = Join-Path $tempRoot 'load-state-watch.json'
+    $loadStateArgs = @('-NoProfile','-File',$Watcher,'-GameRoot',$tempRoot,'-ProcessId',[string]$fakeGameProcess.Id,'-Once','-OutputPath',$loadStateOutputPath)
+    $loadStateStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
+    $loadStateStart.UseShellExecute = $false; $loadStateStart.RedirectStandardOutput = $true; $loadStateStart.RedirectStandardError = $true
+    foreach ($argument in $loadStateArgs) { [void]$loadStateStart.ArgumentList.Add($argument) }
+    $loadStateProcess = [Diagnostics.Process]::new(); $loadStateProcess.StartInfo = $loadStateStart
+    try {
+        [void]$loadStateProcess.Start(); $loadStateStderr = $loadStateProcess.StandardError.ReadToEndAsync()
+        if (-not $loadStateProcess.WaitForExit(10000)) { $loadStateProcess.Kill($true); throw 'Watcher load-state fixture exceeded 10 seconds.' }
+        if ($loadStateProcess.ExitCode -ne 0) { throw "Watcher load-state fixture failed: $($loadStateStderr.GetAwaiter().GetResult())" }
+        $loadStateRow = @(Get-Content -LiteralPath $loadStateOutputPath -Raw -Encoding UTF8 | ConvertFrom-Json)[0]
+        if ($loadStateRow.api_request_state -ne 'response_observed' -or $loadStateRow.api_command -ne 'save_status' -or
+            $loadStateRow.game_activity_state -ne 'loading_or_transition_observed' -or
+            $loadStateRow.api_response_relation -ne 'matching_request') {
+            throw 'Watcher did not distinguish an observed loading operation from an API timeout.'
+        }
+        if ($loadStateRow.api_note -match 'confirmed game hang|confirmed crash') { throw 'Watcher mislabeled an observed load state as a confirmed game failure.' }
+        if ($fakeGameProcess.HasExited) { throw 'Watcher stopped the process during observed loading.' }
+    } finally { $loadStateProcess.Dispose() }
+
     Remove-Item -LiteralPath (Join-Path $exchangePath 'request.json') -Force
     Remove-Item -LiteralPath (Join-Path $exchangePath 'response.json') -Force -ErrorAction SilentlyContinue
     $probeOutputPath = Join-Path $tempRoot 'probe-watch.json'
@@ -205,6 +234,7 @@ try {
     $fakeGameProcess.Dispose(); $fakeGameProcess = $null
     'PASS: watcher detects an expired API request without calling it a confirmed game hang'
     'PASS: watcher reports external loading and error log lines without modifying the exchange request'
+    'PASS: watcher recognizes an observed save_load status separately from an API timeout'
     'PASS: opt-in ping probe correlates its response by ID and reports plugin version and world readiness'
     'PASS: opt-in ping probe preserves an existing request, client lock, and response'
     'PASS: opt-in ping probe preserves its timed-out request and cancellation marker while releasing the lock'
