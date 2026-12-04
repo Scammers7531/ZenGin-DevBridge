@@ -56,6 +56,9 @@ std::deque<json> runtimeEvents;
 std::uint64_t nextRuntimeEventId = 1;
 std::deque<json> combatDamageHistory;
 std::uint64_t nextCombatDamageEventId = 1;
+std::unordered_map<std::string, json> npcAiObservationSnapshots;
+std::deque<std::string> npcAiObservationOrder;
+constexpr size_t kMaxNpcAiObservationSnapshots = 512;
 json lastCombatActionResult = nullptr;
 LifecycleSample lastLifecycleSample;
 DWORD lastLifecycleSampleTick = 0;
@@ -445,7 +448,7 @@ std::string runtimeEventCaptureMode(const std::string& type) {
         return "controller_action_submission";
     if (type == "dialogue.choice_selected" || type == "trade.transfer_staged" ||
         type == "trade.transfer_rollback" || type == "trade.cancelled" ||
-        type == "world.npc_observed" ||
+        type == "world.npc_observed" || type == "world.npc_state_transition" ||
         type == "world.mob_observed" || type == "world.mover_observed" ||
         type == "world.trigger_observed")
         return "result_observation";
@@ -479,6 +482,47 @@ void appendRuntimeEvent(const std::string& type, json details = json::object()) 
         runtimeEvents.pop_front();
         ++runtimeEventsDropped;
     }
+}
+
+void recordNpcInspectionEvents(const json& inspection) {
+    if (!inspection.value("ok", false)) return;
+    appendRuntimeEvent("world.npc_observed", inspection);
+    if (!runtimeEventRecording) return;
+
+    const std::string npcId = inspection.value("vob_id", std::string{});
+    if (npcId.empty()) return;
+    const std::string cacheKey = std::to_string(vobHandleRegistry.worldGeneration) + ":" + npcId;
+    const json ai = inspection.value("ai", json::object());
+    const json perception = inspection.value("perception", json::object());
+    const json signature = {
+        {"state_id", ai.value("state_id", -1)},
+        {"state", ai.value("state", std::string{})},
+        {"routine", ai.value("routine", std::string{})},
+        {"routine_active", ai.value("routine_active", false)},
+        {"current_action", ai.value("current_action", std::string{})},
+        {"next_action", ai.value("next_action", std::string{})},
+        {"action_phase", ai.value("action_phase", -1)},
+        {"perception_active_raw", perception.value("active_raw", -1)}
+    };
+
+    auto previous = npcAiObservationSnapshots.find(cacheKey);
+    if (previous == npcAiObservationSnapshots.end()) {
+        if (npcAiObservationSnapshots.size() >= kMaxNpcAiObservationSnapshots &&
+            !npcAiObservationOrder.empty()) {
+            npcAiObservationSnapshots.erase(npcAiObservationOrder.front());
+            npcAiObservationOrder.pop_front();
+        }
+        npcAiObservationOrder.push_back(cacheKey);
+        npcAiObservationSnapshots.emplace(cacheKey, signature);
+        return;
+    }
+    if (previous->second == signature) return;
+
+    appendRuntimeEvent("world.npc_state_transition", {
+        {"vob_id", npcId}, {"name", inspection.value("name", std::string{})},
+        {"before", previous->second}, {"after", signature},
+        {"observation_method", "npc_inspect_sampling"}});
+    previous->second = signature;
 }
 
 void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attacker,
@@ -3850,6 +3894,8 @@ json eventsStartResponse(const json& request) {
         }
     }
     runtimeEventRecording = true;
+    npcAiObservationSnapshots.clear();
+    npcAiObservationOrder.clear();
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
@@ -3858,12 +3904,14 @@ json eventsStartResponse(const json& request) {
             "result_observation", "plugin_observation"})},
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
             "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
-            "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission",
+            "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission", "npc_ai_observation",
             "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
 }
 
 json eventsStopResponse() {
     runtimeEventRecording = false;
+    npcAiObservationSnapshots.clear();
+    npcAiObservationOrder.clear();
     return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }

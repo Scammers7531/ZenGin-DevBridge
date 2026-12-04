@@ -1053,7 +1053,7 @@ void processRequest() {
                 result = npcSearch(request, world);
             } else if (command == "npc_inspect") {
                 result = npcInspect(request, world);
-                if (result.value("ok", false)) appendRuntimeEvent("world.npc_observed", result);
+                recordNpcInspectionEvents(result);
             } else if (command == "player_state") {
                 result = playerState(world);
             } else if (command == "player_collision") {

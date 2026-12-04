@@ -1,7 +1,19 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Latest v0.4.0 build — 4714A307 (unpublished)
+## Latest v0.4.0 build — C70A351C (unpublished)
+
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `C70A351C63415862D2A49F3C2438455B26F5BF1C3FE4FAE8CF363EF880374BA1` (built 2026-12-04 22:31). The build completed successfully; warnings came from Union/Gothic API dependencies. Protocol mocks exited 0 with 8/8 checks and 79/79 command names.
+
+In Gothic runtime on the exact C70A351C DLL, `npc_inspect` emitted a `world.npc_observed` snapshot, and a filtered read returned `world.npc_state_transition` in `result_observation` mode, event ID 5. It compared Xardas `NONE_100_XARDAS`: `ZS_READ_BOOKSTAND_LOOP/R/(2) Ref:5`→`ZS_READ_BOOKSTAND_LOOP/R/(7) Ref:3`; action `ZS_READ_BOOKSTAND`, routine `RTN_START_100`, phase 0, and all 15 active perception callbacks remained unchanged. This confirms an observed substate change between explicit `npc_inspect` calls; it is not a continuous or complete AI history.
+
+In the same run, the `world.trigger_observed` filter returned 3 records. A capacity-32 ring reported overflow, retained 32 records, and reported 11 dropped (IDs 12–43); 130 triggers and 2 movers were found, with 3 triggers and 1 mover passively inspected. Route execution was skipped; no combat, trade, trigger, or mover action was run. Slot 10 loaded with confirmation after 18,809 ms.
+
+Testbed PID 592 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after verifying PID/path and after normal shutdown/Alt+F4 failed. DLL/config/response restoration and save-hash verification passed; no request/lock remained, and the final check found 0 testbed processes. No benchmark was run on C70A351C. The local ZIP from December 2 (SHA `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`) contains DLL `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`, not C70A351C.
+
+The results below are from earlier DLLs and are not a full regression for C70A351C.
+
+## Previous candidate — build 4714A307 (unpublished)
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `4714A307FA208204845BC4672358E1AB3C30CEEDCD1685949034FE98CD36A435` (built 2026-12-04 22:08). The build completed successfully; protocol mocks passed all 8 groups and routed 79/79 command names. The API command count is unchanged at 79.
 
