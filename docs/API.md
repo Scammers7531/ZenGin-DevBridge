@@ -537,6 +537,8 @@ Przed pierwszą próbą ataku kontroler wykonuje krótką obserwację początkow
 
 Na DLL F2A7CD6C sekwencja `combat-cancel.pl.json` anulowała aktywny kontroler przed pierwszym atakiem: `combat_cancel` zwróciło `cancelled:true`, `input_released:true`, 0 prób i 0 trafień; gracz zachował 40/40 HP. Późniejsze `combat_status` zwróciło `status:"cancelled"` i `input_released:true` z `ok:false`, ponieważ cel walki nie został osiągnięty. Odpowiedź `combat_cancel` sama ma `ok:true`; klient sekwencji może asertywnie sprawdzić jej zagnieżdżone `result`.
 
+Na DLL F2A7CD6C kontroler z limitem `max_duration_seconds:5` na żywej owcy zakończył się po 5,011 ms wynikiem `status:"timed_out"`, `reason:"timed_out"`, 2 próbami i 0 trafień. Owca pozostała 10/10 HP, gracz 40/40 HP, `input_released:true`; kolejny `ping` działał.
+
 ### Wyposażenie, handel i interaktywne obiekty
 
 `inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. `inventory_equip` i `item_drop` używają standardowych komunikatów `oCMsgManipulate::EV_EQUIPITEM` i `oCMsgManipulate::EV_DROPVOB`; `inventory_unequip` wywołuje `oCNpc::UnequipItem`. Sprawdź zmianę przez `inventory_list`, `player_state` albo wyszukanie VOba. Wyposażenie respektuje `CanUse`. Przed zdjęciem dobytej broni użyj `weapon_sheath`: `inventory_unequip` nie usuwa przedmiotu z dłoni.

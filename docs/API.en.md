@@ -539,6 +539,8 @@ Before its first attack attempt, the controller performs a short initial observa
 
 On DLL F2A7CD6C, `combat-cancel.en.json` cancelled the active controller before its first attack: `combat_cancel` returned `cancelled:true`, `input_released:true`, 0 attempts, and 0 hits; the player remained at 40/40 HP. A later `combat_status` returned `status:"cancelled"` and `input_released:true` with `ok:false` because the combat objective was not reached. The `combat_cancel` response itself has `ok:true`; a sequence client can assert its nested `result`.
 
+On DLL F2A7CD6C, a controller with `max_duration_seconds:5` against a live sheep ended after 5,011 ms with `status:"timed_out"`, `reason:"timed_out"`, 2 attempts, and 0 hits. The sheep remained at 10/10 HP, the player at 40/40 HP, `input_released:true`, and the next `ping` succeeded.
+
 ### Equipment, trade, and interactive objects
 
 `inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. `inventory_equip` and `item_drop` use the standard `oCMsgManipulate::EV_EQUIPITEM` and `oCMsgManipulate::EV_DROPVOB` messages; `inventory_unequip` calls `oCNpc::UnequipItem`. Check the change with `inventory_list`, `player_state`, or a VOb search. Equipping respects `CanUse`. Before unequipping a drawn weapon, use `weapon_sheath`; `inventory_unequip` does not remove an item from the hands.
