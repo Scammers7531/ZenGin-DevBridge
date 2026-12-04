@@ -2588,6 +2588,34 @@ json triggerInformation(zCVob* vob, zCWorld* world) {
         {"resolved_target", resolvedTarget ? vobReference(resolvedTarget) : json(nullptr)},
         {"target_resolution", configuredTarget.empty() ? "not_configured" : resolvedTarget ? "resolved_by_name" : "unresolved"},
         {"activation_history_available", false}, {"dynamic_script_links_enumerated", false} };
+    if (zCCodeMaster::classDef && classIsOrDerives(vob, zCCodeMaster::classDef)) {
+        auto* codeMaster = static_cast<zCCodeMaster*>(vob);
+        json configuredSlaves = json::array();
+        for (int index = 0; index < MAX_SLAVES; ++index) {
+            const std::string slaveName = transcode(codeMaster->slaveVobNameList[index].ToChar(), 1250, CP_UTF8);
+            if (slaveName.empty()) continue;
+            zCVob* resolvedSlave = findVobByName(world, slaveName);
+            configuredSlaves.push_back({
+                {"index", index}, {"name", slaveName},
+                {"resolved_vob", resolvedSlave ? vobReference(resolvedSlave) : json(nullptr)},
+                {"resolution", resolvedSlave ? "resolved_by_name" : "unresolved"}
+            });
+        }
+        const int triggeredRaw = codeMaster->numSlavesTriggered;
+        const int triggeredCount = std::max(0, std::min(MAX_SLAVES, triggeredRaw));
+        result["code_master"] = {
+            {"failure_target_name", transcode(codeMaster->triggerTargetFailure.ToChar(), 1250, CP_UTF8)},
+            {"order_relevant", codeMaster->flags.orderRelevant != 0},
+            {"untrigger_cancels", codeMaster->flags.untriggerCancels != 0},
+            {"first_false_is_failure", codeMaster->flags.firstFalseIsFailure != 0},
+            {"num_slaves_configured", configuredSlaves.size()},
+            {"configured_slaves", std::move(configuredSlaves)},
+            {"num_slaves_triggered_raw", triggeredRaw},
+            {"num_slaves_triggered_clamped", triggeredCount},
+            {"triggered_slave_vob_ids", codeMasterTriggeredSlaves(codeMaster)},
+            {"triggered_list_truncated", triggeredRaw < 0 || triggeredRaw > MAX_SLAVES}
+        };
+    } else result["code_master"] = nullptr;
     if (classIsOrDerives(vob, zCTrigger::classDef)) {
         auto* trigger = static_cast<zCTrigger*>(vob);
         const int remaining = trigger->numCanBeActivated < 0 ? -1 :

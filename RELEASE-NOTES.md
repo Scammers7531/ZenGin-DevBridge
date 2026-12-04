@@ -15,14 +15,15 @@
 
 ## Weryfikacja
 
-- Aktualny lokalny kandydat x86 Release: build `6DAC53FE`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C`. Wyników starszych DLL nie przypisuje się temu SHA.
+- Aktualny lokalny kandydat x86 Release: build `8D79A7F7`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1`. Wyników starszych DLL nie przypisuje się temu SHA.
+- Na tym kandydacie pasywna inspekcja CodeMastera w rzeczywistym Gothicu zwróciła trzy skonfigurowane przełączniki z rozwiązanymi referencjami VObów, licznik aktywacji 0, prawidłowy filtr zdarzeń i overflow 7 wpisów przy pojemności 32. Nie uruchomiono triggera ani movera. Pozostałe poniższe wyniki runtime dotyczą builda `6DAC53FE` i nie są przypisywane aktualnemu SHA.
 - Rzeczywisty runtime B/F na slocie 10: sekwencja z Orlanem PASS 23/23 (69,111 ms); sprzedaż sztyletu zatwierdzona (ekwipunek 1→0, złoto 0→1), zakup strzały zatwierdzony (stan NPC 21→20, gracz 0→1, złoto 1→0). `dialogue_advance` przetworzył 1 klatkę AI, zwolnił wejście i potwierdził zmianę tekstu. Oddzielne przebiegi na tej DLL potwierdziły `item_drop`/`item_pickup` 1→0→1 i cykl equip/draw/sheath/unequip 7/7. Zapisów gry nie zmieniono.
 - Rzeczywisty runtime E: trasa WayNet 18/18 do touchplate’u, zwykła interakcja `GAME_ACTION`, potwierdzony switch 0/0→1/1 i pełna droga powiązanego movera `closed`→`open`, keyframe 0→1. Zarejestrowano `world.mover_callback`; `world.trigger_callback` nie wystąpił w tym scenariuszu, a hooków CodeMaster nie uznaje się za potwierdzone runtime.
 - Rzeczywisty runtime G: jedno zlecenie wieloodcinkowe 4/4 `target_reached`, ze sprawdzeniem stanu gracza po każdym odcinku; 3,478.447 jednostki łącznie, bez teleportacji, obrażeń ani walki. Walidator wykrywania śmierci PASS 3/3 (symulowane gałęzie śmierci i zdrowy przypadek).
 - Rzeczywisty runtime D/C: filtrowanie dokładnego typu i bufor capacity 32 potwierdzone; po przepełnieniu pozostały 32 wpisy, `dropped_total:44`, `overflow:true`. Dwa odczyty Xardasa oddalone o 9,5 s na tym SHA wykazały zmianę podstanu `(0) Ref:3`→`(9) Ref:3`, przy stałej czynności `ZS_READ_BOOKSTAND` i 15 zarejestrowanych callbackach percepcji w obu odczytach. To potwierdza zmianę obserwowanego stanu w tej rutynie, nie pełną historię AI ani percepcję celów.
 - Rzeczywisty runtime I/H: fallback strafingu przesunął postać 212.278 w lewo i 212.021 w prawo; kierunki potwierdzone, orientacja odtworzona i wejście zwolnione. Watcher zaobserwował 6 próbek procesu, 6/6 skorelowanych pingów i `exit_observed`. Sterowanie boczne jest fallbackiem kierunku/chodu, a nie potwierdzeniem natywnych wejść `GAME_STRAFELEFT/RIGHT`.
 - Automatycznie na aktualnym źródle: routing 79/79 nazw komend, mock 8/8 grup, walidacja sekwencji testowych oraz helpera trasy PASS; nie oznacza to semantycznego wykonania wszystkich komend w silniku. Test sekwencji timeoutu kontrolera na 6DAC przeszedł 5/5, ze zwolnieniem wejścia, post-checkiem i kolejnym pingiem. Osobny runtime zgodności v0.3.0 na 6DAC przeszedł 7/7 kontroli: `ping`, `vob`, `raycast`, `raycast_batch`, `surface_grid`, `camera_get` i `camera_restore`.
-- Nie wykonano porównywalnego benchmarku tej DLL. Lokalny ZIP zawiera starszą DLL i nie jest zweryfikowaną paczką dla 6DAC. Kandydat nie został opublikowany.
+- Nie wykonano porównywalnego benchmarku tej DLL. Lokalny ZIP zawiera starszą DLL i nie jest zweryfikowaną paczką dla `8D79A7F7`. Kandydat nie został opublikowany.
 
 ## Wyniki historyczne — build 72DABD
 
@@ -89,7 +90,7 @@ Osobny test guarda na wcześniejszej DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D
 
 ## Candidate files
 
-- Istniejący lokalny ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` zawiera starszą DLL o SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; nie jest paczką dla bieżącego kandydata 72DABD i wymaga ponownego zbudowania oraz weryfikacji.
+- Istniejący lokalny ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` zawiera starszą DLL o SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; nie jest paczką dla bieżącego kandydata `8D79A7F7` i wymaga ponownego zbudowania oraz weryfikacji.
 - Suma SHA-256 obecnego ZIP-a to `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`; plik `release/SHA256SUMS-v0.4.0.txt` nadal opisuje starsze archiwum i wymaga odświeżenia po akceptacji.
 - Bieżący kandydat nie został opublikowany, nie ma taga `v0.4.0` ani paczki publicznej i nie został wdrożony do GO3 ani GO3 DEV.
 

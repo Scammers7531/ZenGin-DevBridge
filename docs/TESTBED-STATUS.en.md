@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Latest v0.4.0 build — C70A351C (unpublished)
+## Latest v0.4.0 build — 8D79A7F7 (local, unpublished)
+
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (built 2026-12-05 00:18). Build exited 0; existing warnings remain in dependencies and MSVC/Union/Gothic API headers. The API still has 79 commands.
+
+In isolated Gothic runtime on the exact `8D79A7F7` DLL and owned slot 10, passive `trigger_inspect` of CodeMaster `EVT_ORNAMENT_CODEMASTER_BIGFARM_01` (`w2-v3`) returned target `EVT_ORNAMENT_TRIGGER_BIGFARM_01`, three configured switches, and three resolved `oCMobSwitch` VOb references. Flags `order_relevant`, `untrigger_cancels`, and `first_false_is_failure` were false; the activated-slave count was 0 and its handle list was empty. `trigger_search` scanned all 130 triggers without truncation and found six CodeMasters. Three inspections, the exact `world.trigger_observed` filter, capacity-32 ring overflow (7 dropped records), and a follow-up `ping` passed.
+
+The test was passive: no CodeMaster or mover was activated. It confirms the build and the shape/readout of the new fields, but not `OnTrigger`, a trigger effect, or mover movement. One NPC sample for Xardas (`ZS_READ_BOOKSTAND_LOOP/R/(0) Ref:3`, `ZS_READ_BOOKSTAND`, `RTN_START_100`) is not enough to conclude that AI changed.
+
+Testbed PID 7232 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after verifying PID/path and after normal shutdown/Alt+F4 failed. All existing save files retained their SHA-256 values; the baseline Autorun DLL, config, System DLL, and response were restored; no request/lock remained; and the final check found 0 testbed processes. No benchmark was run on this DLL. The local v0.4.0 package has not been built/verified for this SHA; the existing ZIP contains an older `019F6C…` DLL.
+
+## Previous v0.4.0 build — C70A351C (unpublished)
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `C70A351C63415862D2A49F3C2438455B26F5BF1C3FE4FAE8CF363EF880374BA1` (built 2026-12-04 22:31). The build completed successfully; warnings came from Union/Gothic API dependencies. Protocol mocks exited 0 with 8/8 checks and 79/79 command names.
 

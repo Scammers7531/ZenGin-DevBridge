@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Najnowsza kompilacja v0.4.0 — build C70A351C (nieopublikowana)
+## Najnowsza kompilacja v0.4.0 — build 8D79A7F7 (lokalna, nieopublikowana)
+
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (kompilacja 2026-12-05 00:18). Build zakończył się kodem 0; pozostały ostrzeżenia istniejące w zależnościach i nagłówkach MSVC/Union/Gothic API. Liczba komend API nadal wynosi 79.
+
+W izolowanym Gothicu na dokładnej DLL `8D79A7F7`, własny slot 10, pasywne `trigger_inspect` CodeMastera `EVT_ORNAMENT_CODEMASTER_BIGFARM_01` (`w2-v3`) zwróciło nazwę celu `EVT_ORNAMENT_TRIGGER_BIGFARM_01`, trzy skonfigurowane przełączniki oraz trzy rozwiązane referencje do VObów klasy `oCMobSwitch`. Flagi `order_relevant`, `untrigger_cancels` i `first_false_is_failure` miały wartość false; licznik aktywowanych slave’ów wynosił 0, lista uchwytów była pusta. `trigger_search` przeskanował 130 triggerów bez ucięcia i znalazł 6 CodeMasterów. Trzy inspekcje, dokładny filtr `world.trigger_observed`, overflow pierścienia o pojemności 32 (7 utraconych wpisów) oraz kolejny `ping` przeszły.
+
+Test był pasywny: nie aktywowano CodeMastera ani movera. Potwierdza kompilację i kształt/odczyt nowych pól, ale nie `OnTrigger`, efekt triggera ani ruch movera. Jedna próbka NPC Xardasa (`ZS_READ_BOOKSTAND_LOOP/R/(0) Ref:3`, `ZS_READ_BOOKSTAND`, `RTN_START_100`) nie wystarcza do wniosku o zmianie AI.
+
+Testbed PID 7232 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zamknięto po weryfikacji PID i ścieżki oraz nieudanym normalnym zamknięciu/Alt+F4. Wszystkie istniejące save zachowały SHA-256; bazowa Autorun DLL, konfiguracja, System DLL i response zostały przywrócone, request/lock nie pozostały, końcowa kontrola wykazała 0 procesów testbedu. Benchmarku tej DLL nie wykonano. Lokalna paczka v0.4.0 nadal nie została zbudowana/zweryfikowana dla tego SHA; istniejący ZIP zawiera starszą DLL `019F6C…`.
+
+## Poprzednia kompilacja v0.4.0 — build C70A351C (nieopublikowana)
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `C70A351C63415862D2A49F3C2438455B26F5BF1C3FE4FAE8CF363EF880374BA1` (kompilacja 2026-12-04 22:31). Kompilacja zakończyła się powodzeniem; ostrzeżenia pochodziły z zależności Union/Gothic API. Mock protokołu zakończył się kodem 0: 8/8 kontroli i 79/79 nazw komend.
 

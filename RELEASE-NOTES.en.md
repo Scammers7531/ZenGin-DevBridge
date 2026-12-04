@@ -15,14 +15,15 @@
 
 ## Verification
 
-- Current local x86 Release candidate: build `6DAC53FE`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C`. Results from older DLLs are not attributed to this SHA.
+- Current local x86 Release candidate: build `8D79A7F7`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1`. Results from older DLLs are not attributed to this SHA.
+- On this candidate, passive CodeMaster inspection in real Gothic returned three configured switches with resolved VOb references, activation count 0, a correct event filter, and overflow of 7 records at capacity 32. No trigger or mover was activated. The other runtime results below are for build `6DAC53FE` and are not attributed to the current SHA.
 - Actual B/F runtime on test slot 10: the Orlan sequence passed 23/23 (69,111 ms); dagger sale committed (inventory 1→0, gold 0→1), arrow purchase committed (NPC stock 21→20, player 0→1, gold 1→0). `dialogue_advance` processed one AI frame, released input, and confirmed a text change. Separate runs on this DLL confirmed `item_drop`/`item_pickup` 1→0→1 and the 7/7 equip/draw/sheath/unequip cycle. No game save was changed.
 - Actual E runtime: an 18/18 WayNet route reached the touchplate, normal `GAME_ACTION` interaction confirmed switch state 0/0→1/1, and its linked mover completed `closed`→`open`, keyframe 0→1. One `world.mover_callback` was recorded; `world.trigger_callback` did not occur in this scenario, and CodeMaster hooks are not considered runtime-confirmed.
 - Actual G runtime: one multi-segment request reached 4/4 targets, with a player-state check after every segment; total movement was 3,478.447 units, without teleportation, damage, or combat. Route death-detection helper validation passed 3/3 (simulated death branches plus a healthy case).
 - Actual D/C runtime: exact-type filtering and a capacity-32 event buffer were confirmed; after overflow, 32 entries remained, `dropped_total:44`, `overflow:true`. Two Xardas reads 9.5 s apart on this SHA showed a substate change from `(0) Ref:3` to `(9) Ref:3`, while action `ZS_READ_BOOKSTAND` remained constant and all 15 registered perception callbacks remained present. This confirms an observed state change within that routine, not a full AI history or target-perception history.
 - Actual I/H runtime: fallback strafing moved the player 212.278 units left and 212.021 right; direction was correct, orientation restored, and input released. The watcher recorded 6 process samples, 6/6 correlated pings, and `exit_observed`. Lateral motion uses a heading/walk fallback; this does not confirm native `GAME_STRAFELEFT/RIGHT` input.
 - Automated checks on current source: routing of 79/79 command names, mock 8/8 groups, sequence-runner validation, and route-helper validation passed; these do not constitute semantic execution of all commands in the engine. A controller-timeout sequence on 6DAC passed 5/5, with input release, a post-check, and a follow-up ping. A separate v0.3.0 runtime compatibility regression on 6DAC passed 7/7 checks: `ping`, `vob`, `raycast`, `raycast_batch`, `surface_grid`, `camera_get`, and `camera_restore`.
-- No comparable benchmark was taken for this DLL. The existing local ZIP contains an older DLL and is not a verified package for 6DAC. The candidate is unpublished.
+- No comparable benchmark was taken for this DLL. The existing local ZIP contains an older DLL and is not a verified package for `8D79A7F7`. The candidate is unpublished.
 
 ## Historical results — build 72DABD
 
@@ -49,7 +50,7 @@ A separate guard test on earlier DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D2821
 
 ## Candidate files
 
-- The existing local ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` contains an older DLL with SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; it is not a verified package for current candidate 6DAC53FE and must be rebuilt and verified.
+- The existing local ZIP `release/ZenGinDevBridge-0.4.0-win32.zip` contains an older DLL with SHA-256 `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; it is not a verified package for current candidate `8D79A7F7` and must be rebuilt and verified.
 - The current ZIP SHA-256 is `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`; `release/SHA256SUMS-v0.4.0.txt` still describes the older archive and must be refreshed after acceptance.
 - The current candidate has not been published, has no `v0.4.0` tag or public package, and has not been deployed to GO3 or GO3 DEV.
 
