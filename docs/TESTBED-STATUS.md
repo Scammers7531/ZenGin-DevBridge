@@ -13,6 +13,10 @@ Po raporcie walidacja helpera trasy przeszła 4/4: śmierć wykryta przy zerowym
 
 Watcher uruchomiony przed rzeczywistym wczytaniem slotu 10 zarejestrował 14 próbek `loading_or_transition_observed`; w tych próbkach Windows zgłaszał `window_not_responding`. Sam sygnał okna nie jest dowodem zawieszenia: `save_load` zakończył się z `result_confirmed:true` po 20,112 ms, a proces później dał `exit_observed`. Watcher zebrał 73 próbki `running`; pełny raport ma 89 wierszy. Nie wykonano równoległego API probe, by nie konkurować o wymianę jednego żądania. W teście nie było rzeczywistego pliku `zSpy`, więc zewnętrzny `LogPath` pozostaje niezweryfikowany. Test automatyczny watchera przechodzi teraz 8/8 grup, w tym rozróżnienie odpowiedzi `save_status` z trwającym `save_load` od timeoutu API.
 
+## I — anulowanie ruchu bocznego na bieżącej DLL
+
+Na dokładnej DLL `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C` test w slocie 10 anulował `player_move` `strafe_left` po 509 ms i 145,325 jednostki ruchu. Odpowiedź zawierała `reason=cancelled`, 33 klatki AI/wejścia, `input_released:true`, `orientation_restored:true` i `world_matched:true`; bohater pozostał żywy i 40/40 HP, heading dot wyniósł 0,99999998, a kolejny ping przeszedł. Działała metoda `lateral_heading_forward`. To potwierdza anulowanie fallbacku na tej DLL; natywne `GAME_STRAFELEFT/RIGHT`, omijanie przeszkód i unik bojowy nadal nie są potwierdzone. Bazowa DLL, konfiguracja i System DLL wróciły do zapisanych SHA; 60 ścieżek zapisów pozostało bez zmian, a request/lock i procesy testbedu nie pozostały.
+
 Nie wykonano porównywalnego benchmarku. Paczka instalacyjna v0.4.0 nie została zbudowana/zweryfikowana względem 6DAC; kandydat pozostaje lokalny i nie jest gotowy do publikacji.
 
 ## Historyczny kandydat v0.4.0 — build BB2CC3D6 (nieopublikowany)

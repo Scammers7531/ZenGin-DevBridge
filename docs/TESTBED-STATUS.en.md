@@ -13,6 +13,10 @@ After the progress report, route-helper validation passed 4/4: death observed wi
 
 Started before loading owned slot 10, the watcher recorded 14 `loading_or_transition_observed` samples; Windows reported `window_not_responding` in those samples. A window-responsiveness signal alone does not establish a hang: `save_load` completed with `result_confirmed:true` after 20,112 ms, and the process later produced `exit_observed`. The watcher collected 73 `running` samples; the full report contains 89 rows. No concurrent API probe was run, to avoid contention with the single-request exchange. No real `zSpy` file was present, so external `LogPath` handling remains unverified. Automated watcher validation now passes 8/8 groups, including the distinction between an observed `save_status` response with an active `save_load` and an API timeout.
 
+## I — lateral-movement cancellation on the current DLL
+
+On the exact DLL `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C`, the slot 10 test cancelled `player_move` `strafe_left` after 509 ms and 145.325 units of movement. The response reported `reason=cancelled`, 33 AI/input frames, `input_released:true`, `orientation_restored:true`, and `world_matched:true`; the player remained alive at 40/40 HP, heading dot was 0.99999998, and the next ping passed. The movement method was `lateral_heading_forward`. This confirms cancellation of the fallback on this DLL; native `GAME_STRAFELEFT/RIGHT`, obstacle avoidance, and combat dodging remain unconfirmed. The baseline DLL, configuration, and System DLL were restored to their recorded hashes; all 60 save paths were unchanged, and no request/lock or testbed process remained.
+
 No comparable benchmark has been performed. The v0.4.0 installation package has not been built or verified against 6DAC; the candidate remains local and is not ready to publish.
 
 ## Historical v0.4.0 candidate — build BB2CC3D6 (unpublished)
