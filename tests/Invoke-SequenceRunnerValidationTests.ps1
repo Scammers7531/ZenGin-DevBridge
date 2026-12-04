@@ -88,6 +88,22 @@ try {
     $waitTimeoutValidation = Invoke-Validation $waitTimeoutPath
     if ($waitTimeoutValidation.ExitCode -ne 0) { throw 'A bounded wait timeout did not pass schema validation.' }
 
+    $retryLimitPath = Join-Path $tempRoot 'retry-limit.json'
+    $retryLimitSource = @'
+{"sequence_version":1,"name":"retry limit","max_duration_seconds":10,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"retry_on_transport_error":3}]}
+'@
+    [IO.File]::WriteAllText($retryLimitPath,$retryLimitSource,[Text.UTF8Encoding]::new($false))
+    $retryLimitValidation = Invoke-Validation $retryLimitPath
+    if ($retryLimitValidation.ExitCode -eq 0 -or $retryLimitValidation.Stderr -notmatch 'between 0 and 2') { throw 'Retry limits above two were accepted.' }
+
+    $mutatingRetryPath = Join-Path $tempRoot 'mutating-retry.json'
+    $mutatingRetrySource = @'
+{"sequence_version":1,"name":"mutating retry","max_duration_seconds":10,"requires_mutations":true,"steps":[{"id":"drop","command":"item_drop","timeout_seconds":2,"retry_on_transport_error":1,"payload":{"instance_id":6760}}]}
+'@
+    [IO.File]::WriteAllText($mutatingRetryPath,$mutatingRetrySource,[Text.UTF8Encoding]::new($false))
+    $mutatingRetryValidation = Invoke-Validation $mutatingRetryPath
+    if ($mutatingRetryValidation.ExitCode -eq 0 -or $mutatingRetryValidation.Stderr -notmatch 'cannot be retried automatically') { throw 'A non-idempotent mutation was accepted for automatic retry.' }
+
     $failedAssertionPath = Join-Path $tempRoot 'failed-assertion.json'
     $failedAssertionSource = @'
 {"sequence_version":1,"name":"expected assertion failure","max_duration_seconds":10,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"assertions":[{"path":"ok","equals":false}]}]}
@@ -105,6 +121,17 @@ $statePath=Join-Path $PSScriptRoot 'equipment-state.json'
 $state=[ordered]@{desired_equipped=$false;observed_equipped=$false;desired_drawn=$false;observed_drawn=$false;poll_count=0}
 if (Test-Path -LiteralPath $statePath) { $state=Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json -AsHashtable }
 switch ($Command) {
+  'ping' {
+    $retryFlag=Join-Path $PSScriptRoot 'fail-first-two-pings.flag'
+    if (Test-Path -LiteralPath $retryFlag) {
+      $retryStatePath=Join-Path $PSScriptRoot 'retry-count.txt'
+      $retryCount=0
+      if (Test-Path -LiteralPath $retryStatePath) { $retryCount=[int](Get-Content -LiteralPath $retryStatePath -Raw) }
+      $retryCount++
+      [IO.File]::WriteAllText($retryStatePath,[string]$retryCount,[Text.UTF8Encoding]::new($false))
+      if ($retryCount -le 2) { [Console]::Error.WriteLine('simulated transport failure'); exit 7 }
+    }
+  }
   'dialogue_state' { $response.available=$true; $response.active=$false }
   'vob_search' { $response.results=@(@{vob_id='mock-vob-1';class='oCMobInter'}) }
   'vob_interact' { $response.status='submitted' }
@@ -187,6 +214,19 @@ Write-Output $json
         throw 'An unmet wait condition was not reported as TIMEOUT.'
     }
 
+    $retrySequencePath = Join-Path $tempRoot 'bounded-retry.json'
+    $retrySequenceSource = @'
+{"sequence_version":1,"name":"bounded read retry","max_duration_seconds":20,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"retry_on_transport_error":2,"assertions":[{"path":"ok","equals":true}]}]}
+'@
+    [IO.File]::WriteAllText($retrySequencePath,$retrySequenceSource,[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $tempRoot 'fail-first-two-pings.flag'),'enabled',[Text.UTF8Encoding]::new($false))
+    $retryReport = Join-Path $tempRoot 'bounded-retry-result.json'
+    $retryRun = Invoke-Runner $retrySequencePath $mockClient $retryReport
+    if ($retryRun.ExitCode -ne 0) { throw "Bounded read-only retry failed: $($retryRun.Stderr)" }
+    $retryResult = Get-Content -LiteralPath $retryReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    $retryCount = [int](Get-Content -LiteralPath (Join-Path $tempRoot 'retry-count.txt') -Raw)
+    if ($retryResult.status -ne 'PASS' -or $retryResult.steps[0].attempt -ne 3 -or $retryCount -ne 3) { throw 'Runner did not stop after two retries or preserve the final attempt count.' }
+
     "PASS: all $($fixtures.Count) checked-in sequence examples pass schema validation"
     'PASS: arbitrary script properties are rejected'
     'PASS: duplicate step identifiers are rejected'
@@ -197,6 +237,9 @@ Write-Output $json
     'PASS: wait_for rejects mutating poll commands'
     'PASS: wait_for polls a read-only command, captures its response, and asserts the observed state'
     'PASS: wait_for reports TIMEOUT when its observation condition is not met'
+    'PASS: transport retries are bounded and the final attempt is reported'
+    'PASS: mutating commands cannot be retried automatically'
+    'PASS: retry counts above two are rejected'
 } finally {
     $resolvedTemp = [IO.Path]::GetFullPath($tempRoot)
     $systemTemp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())

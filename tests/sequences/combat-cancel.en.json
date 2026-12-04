@@ -1,0 +1,82 @@
+{
+  "sequence_version": 1,
+  "name": "Cancel an active combat controller",
+  "description": "Starts the controller against a living sheep in test slot 10, cancels it before the first attack, and checks the result, player health, and input release.",
+  "max_duration_seconds": 45,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "player_before",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        { "path": "health.current", "greater_than": 0 },
+        { "path": "life.dead", "equals": false }
+      ]
+    },
+    {
+      "id": "find_test_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "SHEEP",
+        "center_vob": "PC_HERO",
+        "radius": 800,
+        "limit": 1,
+        "scan_limit": 50000
+      },
+      "assertions": [
+        { "path": "results[0].health", "greater_than": 0 },
+        { "path": "results[0].dead", "equals": false }
+      ]
+    },
+    {
+      "id": "combat_engage",
+      "command": "combat_engage",
+      "timeout_seconds": 8,
+      "payload": {
+        "target_vob_id": { "$ref": "find_test_target.results[0].vob_id" },
+        "max_duration_seconds": 30,
+        "max_attack_attempts": 20,
+        "minimum_player_health": 1,
+        "no_progress_seconds": 30,
+        "stop_condition": "target_neutralized"
+      },
+      "assertions": [
+        { "path": "status", "equals": "running" }
+      ]
+    },
+    {
+      "id": "combat_cancel",
+      "command": "combat_cancel",
+      "timeout_seconds": 8,
+      "payload": {
+        "combat_id": { "$ref": "combat_engage.combat_id" }
+      },
+      "assertions": [
+        { "path": "cancelled", "equals": true },
+        { "path": "input_released", "equals": true },
+        { "path": "result.status", "equals": "cancelled" },
+        { "path": "result.attack_attempts", "equals": 0 },
+        { "path": "result.confirmed_player_hits", "equals": 0 }
+      ]
+    },
+    {
+      "id": "player_after",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        { "path": "health.current", "greater_than": 0 },
+        { "path": "life.dead", "equals": false }
+      ]
+    },
+    {
+      "id": "follow_up_ping",
+      "command": "ping",
+      "timeout_seconds": 5,
+      "assertions": [
+        { "path": "world_ready", "equals": true }
+      ]
+    }
+  ]
+}
