@@ -9,6 +9,8 @@ In isolated Gothic runtime on the exact `8D79A7F7` DLL and owned slot 10, passiv
 
 The test was passive: no CodeMaster or mover was activated. It confirms the build and the shape/readout of the new fields, but not `OnTrigger`, a trigger effect, or mover movement. One NPC sample for Xardas (`ZS_READ_BOOKSTAND_LOOP/R/(0) Ref:3`, `ZS_READ_BOOKSTAND`, `RTN_START_100`) is not enough to conclude that AI changed.
 
+On the same `8D79A7F7` SHA, Orlan's trade sequence passed 23/23 in 55,243 ms. The dagger sale was committed (inventory 1→0, gold 0→1), and the one-arrow purchase was also committed (NPC stock 21→20, inventory 0→1, gold 1→0); `trade.transaction_confirmed` identified source `npc`, the final inventory contained only one arrow, and a follow-up `ping` returned `world_ready:true`. The sequence used normal trade/dialogue operations without directly changing gold or inventory; no game save was written. PID 3240 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified and closed; all 60 existing save files retained their SHA-256 values, baseline DLL/config/System DLL/response were restored, no request/lock remained, and the final check found 0 testbed processes.
+
 Testbed PID 7232 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after verifying PID/path and after normal shutdown/Alt+F4 failed. All existing save files retained their SHA-256 values; the baseline Autorun DLL, config, System DLL, and response were restored; no request/lock remained; and the final check found 0 testbed processes. No benchmark was run on this DLL. The local v0.4.0 package has not been built/verified for this SHA; the existing ZIP contains an older `019F6C…` DLL.
 
 ## Previous v0.4.0 build — C70A351C (unpublished)

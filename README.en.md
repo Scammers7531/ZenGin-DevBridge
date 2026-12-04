@@ -130,7 +130,7 @@ pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30 -ProbeApi
 ```
 
-See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for scope and DLL SHA-256. The current compiled x86 DLL from 2026-12-05 has SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1`. On this DLL, passive CodeMaster inspection in Gothic confirmed three configured switches and resolved VOb references; activation was not tested. The protocol mock confirms 79/79 names, and sequence and route validations pass automatically; these do not prove every command's in-game semantics. The candidate remains local: the v0.4.0 package has not been verified for this SHA, and there is no tag or public release.
+See the [local candidate notes](RELEASE-NOTES.en.md) and [testbed report](docs/TESTBED-STATUS.en.md) for scope and DLL SHA-256. The current compiled x86 DLL from 2026-12-05 has SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1`. On this DLL, passive CodeMaster inspection in Gothic confirmed three configured switches and resolved VOb references; activation was not tested. Orlan's actual trade sequence passed 23/23: the dagger sale and one-arrow purchase were committed, and the gold, NPC stock, and inventory states matched. The protocol mock confirms 79/79 names, and sequence and route validations pass automatically; these do not prove every command's in-game semantics. The candidate remains local: the v0.4.0 package has not been verified for this SHA, and there is no tag or public release.
 
 ## Public v0.3.0 release
 

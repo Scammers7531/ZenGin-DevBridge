@@ -9,6 +9,8 @@ W izolowanym Gothicu na dokładnej DLL `8D79A7F7`, własny slot 10, pasywne `tri
 
 Test był pasywny: nie aktywowano CodeMastera ani movera. Potwierdza kompilację i kształt/odczyt nowych pól, ale nie `OnTrigger`, efekt triggera ani ruch movera. Jedna próbka NPC Xardasa (`ZS_READ_BOOKSTAND_LOOP/R/(0) Ref:3`, `ZS_READ_BOOKSTAND`, `RTN_START_100`) nie wystarcza do wniosku o zmianie AI.
 
+Na tym samym SHA `8D79A7F7` sekwencja handlu Orlana przeszła 23/23 w 55 243 ms. Sprzedaż jednego sztyletu została zatwierdzona (ekwipunek 1→0, złoto 0→1), a zakup jednej strzały również (zapas NPC 21→20, ekwipunek 0→1, złoto 1→0); `trade.transaction_confirmed` wskazało źródło `npc`, końcowy ekwipunek zawierał wyłącznie jedną strzałę, a follow-up `ping` potwierdził `world_ready:true`. Sekwencja użyła zwykłych operacji handlu/dialogu, bez bezpośredniej zmiany złota lub ekwipunku; nie zapisano gry. PID 3240 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano i zamknięto; 60 istniejących plików zapisów zachowało SHA-256, bazowa DLL/config/System DLL/response zostały przywrócone, request/lock nie pozostały i końcowo było 0 procesów testbedu.
+
 Testbed PID 7232 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zamknięto po weryfikacji PID i ścieżki oraz nieudanym normalnym zamknięciu/Alt+F4. Wszystkie istniejące save zachowały SHA-256; bazowa Autorun DLL, konfiguracja, System DLL i response zostały przywrócone, request/lock nie pozostały, końcowa kontrola wykazała 0 procesów testbedu. Benchmarku tej DLL nie wykonano. Lokalna paczka v0.4.0 nadal nie została zbudowana/zweryfikowana dla tego SHA; istniejący ZIP zawiera starszą DLL `019F6C…`.
 
 ## Poprzednia kompilacja v0.4.0 — build C70A351C (nieopublikowana)
