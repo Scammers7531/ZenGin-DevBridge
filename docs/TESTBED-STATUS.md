@@ -9,6 +9,8 @@ W ukierunkowanym runtime na dokładnej DLL 4714A307 `npc_inspect` Xardasa włąc
 
 Slot testowy 10 wczytał się z `result_confirmed:true` po 19,334 ms. Testbed PID 12272 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) został zamknięty przez harness po nieskutecznym normalnym zamknięciu i Alt+F4, po sprawdzeniu PID i ścieżki. Przywrócenie bazowej DLL/config/response i weryfikacja hashy zapisów przeszły; request/lock nie pozostały, końcowa kontrola wykazała 0 procesów testbedu.
 
+Benchmarku 4714A307 nie wykonano. Istnieje jedynie historyczne krótkie porównanie bezczynności w scenie intro: dwie próbki po 15,02 s dały 15,234 s CPU bez DLL i 15,188 s z pluginem (różnica 0,35 punktu procentowego, w granicach szumu); nie jest to pomiar aktualnej DLL ani aktywnych skanów. Lokalny ZIP z 2026-12-02 ma SHA-256 `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`, a zawarta w nim DLL ma SHA `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; paczka nie zawiera 4714A307 i nie jest kandydatem do publikacji.
+
 Pozostałe wyniki poniżej pochodzą z wcześniejszej DLL 6DAC53FE i nie są regresją na 4714A307.
 
 ## Poprzedni kandydat runtime v0.4.0 — build 6DAC53FE

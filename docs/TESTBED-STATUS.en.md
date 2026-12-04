@@ -9,6 +9,8 @@ In a targeted runtime test on the exact 4714A307 DLL, `npc_inspect` of Xardas re
 
 Owned test slot 10 loaded with `result_confirmed:true` after 19,334 ms. Testbed PID 12272 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed by the harness after normal shutdown and Alt+F4 failed, after verifying PID and path. Baseline DLL/config/response restoration and save-hash verification passed; no request/lock remained, and the final check found 0 testbed processes.
 
+No benchmark was run on 4714A307. The only recorded result is a short historical idle comparison in the intro scene: two 15.02 s samples used 15.234 s of process CPU without the DLL and 15.188 s with the plugin (a 0.35 percentage-point difference, within noise); this does not measure the current DLL or active scans. The local ZIP dated 2026-12-02 has SHA-256 `95F66127D3688618E283DBB949631D7053C43D413E57956DE7B68015673E8C9E`, and its embedded DLL has SHA `019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9`; it does not contain 4714A307 and is not a publication candidate.
+
 The results below are from the earlier 6DAC53FE DLL and are not regressions on 4714A307.
 
 ## Previous v0.4.0 runtime candidate — build 6DAC53FE
