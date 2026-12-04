@@ -445,6 +445,7 @@ std::string runtimeEventCaptureMode(const std::string& type) {
         return "controller_action_submission";
     if (type == "dialogue.choice_selected" || type == "trade.transfer_staged" ||
         type == "trade.transfer_rollback" || type == "trade.cancelled" ||
+        type == "world.npc_observed" ||
         type == "world.mob_observed" || type == "world.mover_observed" ||
         type == "world.trigger_observed")
         return "result_observation";

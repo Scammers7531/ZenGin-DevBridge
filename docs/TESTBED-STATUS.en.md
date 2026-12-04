@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 candidate — build 6DAC53FE (unpublished)
+## Latest v0.4.0 build — 4714A307 (unpublished)
+
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `4714A307FA208204845BC4672358E1AB3C30CEEDCD1685949034FE98CD36A435` (built 2026-12-04 22:08). The build completed successfully; protocol mocks passed all 8 groups and routed 79/79 command names. The API command count is unchanged at 79.
+
+In a targeted runtime test on the exact 4714A307 DLL, `npc_inspect` of Xardas recorded `world.npc_observed`; the filtered read returned one matching snapshot in `result_observation` mode (event ID 3), with action `ZS_READ_BOOKSTAND`, 760/760 HP, and 15 perception callbacks. This confirms recording an explicitly requested snapshot, not an automatic AI history. In the same run, the `world.trigger_observed` filter returned 3 records, and a 32-entry ring reported overflow, retained 32 records, and reported 9 dropped; 130 triggers and 2 movers were found, with 3 triggers and 1 mover passively inspected. Route execution was skipped; no trigger or mover was activated.
+
+Owned test slot 10 loaded with `result_confirmed:true` after 19,334 ms. Testbed PID 12272 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed by the harness after normal shutdown and Alt+F4 failed, after verifying PID and path. Baseline DLL/config/response restoration and save-hash verification passed; no request/lock remained, and the final check found 0 testbed processes.
+
+The results below are from the earlier 6DAC53FE DLL and are not regressions on 4714A307.
+
+## Previous v0.4.0 runtime candidate — build 6DAC53FE
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C` (built 2026-12-04 16:01). The API has 79 command names. The build passed; mock and client-test results apply to the automated layer and do not prove every command's in-engine semantics.
 

@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Bieżący kandydat v0.4.0 — build 6DAC53FE (nieopublikowany)
+## Najnowsza kompilacja v0.4.0 — build 4714A307 (nieopublikowana)
+
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `4714A307FA208204845BC4672358E1AB3C30CEEDCD1685949034FE98CD36A435` (kompilacja 2026-12-04 22:08). Build zakończył się powodzeniem; mock protokołu zaliczył wszystkie 8 grup i routing 79/79 komend. Liczba komend API nie zmieniła się: 79.
+
+W ukierunkowanym runtime na dokładnej DLL 4714A307 `npc_inspect` Xardasa włączył zapis `world.npc_observed`; odczyt filtrowany zwrócił jeden zgodny snapshot w trybie `result_observation` (event ID 3), z akcją `ZS_READ_BOOKSTAND`, 760/760 HP i 15 callbackami percepcji. To potwierdza zapis jawnego snapshotu, nie automatyczną historię zmian AI. W tym samym przebiegu filtr `world.trigger_observed` zwrócił 3 rekordy, a ring o pojemności 32 zgłosił overflow, zachował 32 wpisy i podał 9 utraconych; znaleziono 130 triggerów i 2 movery, z czego 3 triggery oraz 1 mover poddano pasywnej inspekcji. Trasa została pominięta; nie aktywowano triggera ani movera.
+
+Slot testowy 10 wczytał się z `result_confirmed:true` po 19,334 ms. Testbed PID 12272 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) został zamknięty przez harness po nieskutecznym normalnym zamknięciu i Alt+F4, po sprawdzeniu PID i ścieżki. Przywrócenie bazowej DLL/config/response i weryfikacja hashy zapisów przeszły; request/lock nie pozostały, końcowa kontrola wykazała 0 procesów testbedu.
+
+Pozostałe wyniki poniżej pochodzą z wcześniejszej DLL 6DAC53FE i nie są regresją na 4714A307.
+
+## Poprzedni kandydat runtime v0.4.0 — build 6DAC53FE
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C` (kompilacja 2026-12-04 16:01). API ma 79 nazw komend. Build przeszedł; wyniki mocków i testów klienta dotyczą automatycznej warstwy i nie dowodzą semantycznego działania wszystkich komend.
 
