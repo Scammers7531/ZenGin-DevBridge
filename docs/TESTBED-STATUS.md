@@ -17,7 +17,7 @@ Watcher uruchomiony przed rzeczywistym wczytaniem slotu 10 zarejestrował 14 pr�
 
 ## H — rzeczywisty zewnętrzny LogPath
 
-Podczas osobnej aktywnej sesji testbedu watcher obserwował responsywny proces z pluginem 0.4.0 i odczytał istniejący Gothic2.RPT. Zwrócił osiem possible_error wpisów z historycznych nagłówków UNHANDLED EXCEPTION. Raport pochodził z 27 listopada, a jego SHA pozostała niezmieniona; te wpisy nie opisują błędu w sesji DLL 6DAC. Potwierdza to odczyt i klasyfikację zewnętrznego pliku. Bieżącego strumienia zSpy ani nowego wpisu logu podczas działania nie testowano.
+Podczas osobnej aktywnej sesji testbedu watcher obserwował responsywny proces z pluginem 0.4.0 i odczytał istniejący Gothic2.RPT. Zwrócił osiem possible_error wpisów z historycznych nagłówków UNHANDLED EXCEPTION. Raport pochodził z 27 listopada, a jego SHA pozostała niezmieniona; te wpisy nie opisują błędu w sesji DLL 6DAC. Potwierdza to odczyt i klasyfikację zewnętrznego pliku. Bieżącego strumienia zSpy ani nowego wpisu logu gry podczas działania nie testowano. Osobny test automatyczny watchera na syntetycznym procesie sprawdził wielokrotne próbkowanie: dopisaną w trakcie obserwacji linię `ERROR` wykryto dokładnie raz, bez zgłaszania neutralnej wcześniejszej linii. To test inkrementalnego odczytu helpera, nie runtime logu Gothica.
 
 ## I — anulowanie ruchu bocznego na bieżącej DLL
 

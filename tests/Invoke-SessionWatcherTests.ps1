@@ -96,6 +96,33 @@ try {
         if ($fakeGameProcess.HasExited) { throw 'Watcher stopped the observed process.' }
     } finally { $process.Dispose() }
 
+    $liveLogPath = Join-Path $tempRoot 'System\zSpyLiveAppend.log'
+    [IO.File]::WriteAllText($liveLogPath,'Startup complete' + [Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $liveOutputPath = Join-Path $tempRoot 'live-log-watch.json'
+    $liveWatchArgs = @('-NoProfile','-File',$Watcher,'-GameRoot',$tempRoot,'-ProcessId',[string]$fakeGameProcess.Id,
+        '-DurationSeconds','4','-IntervalSeconds','1','-LogPath',$liveLogPath,'-OutputPath',$liveOutputPath)
+    $liveWatchStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
+    $liveWatchStart.UseShellExecute = $false; $liveWatchStart.RedirectStandardOutput = $true; $liveWatchStart.RedirectStandardError = $true
+    foreach ($argument in $liveWatchArgs) { [void]$liveWatchStart.ArgumentList.Add($argument) }
+    $liveWatchProcess = [Diagnostics.Process]::new(); $liveWatchProcess.StartInfo = $liveWatchStart
+    try {
+        [void]$liveWatchProcess.Start(); $liveWatchStdout = $liveWatchProcess.StandardOutput.ReadToEndAsync(); $liveWatchStderr = $liveWatchProcess.StandardError.ReadToEndAsync()
+        Start-Sleep -Milliseconds 1400
+        [IO.File]::AppendAllText($liveLogPath,'ERROR: appended during active watcher' + [Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+        if (-not $liveWatchProcess.WaitForExit(15000)) { $liveWatchProcess.Kill($true); throw 'Live-log watcher fixture exceeded 15 seconds.' }
+        $null = $liveWatchStdout.GetAwaiter().GetResult()
+        $liveWatchErrorText = $liveWatchStderr.GetAwaiter().GetResult()
+        if ($liveWatchProcess.ExitCode -ne 0) { throw "Live-log watcher fixture failed: $liveWatchErrorText" }
+        $liveRows = @(Get-Content -LiteralPath $liveOutputPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+        $liveFindings = @($liveRows | ForEach-Object { $_.external_log_findings } | Where-Object { $_.category -eq 'possible_error' -and $_.text -like '*appended during active watcher*' })
+        if ($liveRows.Count -lt 2 -or $liveFindings.Count -ne 1) {
+            throw "Watcher did not capture exactly one newly appended error line across multiple polls (rows=$($liveRows.Count), findings=$($liveFindings.Count))."
+        }
+        if (@($liveRows | ForEach-Object { $_.external_log_findings } | Where-Object { $_.text -eq 'Startup complete' }).Count -ne 0) {
+            throw 'Watcher incorrectly classified a neutral historical line as a finding.'
+        }
+    } finally { $liveWatchProcess.Dispose() }
+
     $loadRequestId = 'watcher-load-state-fixture'
     $loadRequest = [ordered]@{ command='save_status'; id=$loadRequestId; protocol_version=1; expires_at_unix_ms=([DateTimeOffset]::UtcNow.AddSeconds(30).ToUnixTimeMilliseconds()) }
     $loadResponse = [ordered]@{
@@ -234,6 +261,7 @@ try {
     $fakeGameProcess.Dispose(); $fakeGameProcess = $null
     'PASS: watcher detects an expired API request without calling it a confirmed game hang'
     'PASS: watcher reports external loading and error log lines without modifying the exchange request'
+    'PASS: watcher detects a newly appended external log error once across repeated polls'
     'PASS: watcher recognizes an observed save_load status separately from an API timeout'
     'PASS: opt-in ping probe correlates its response by ID and reports plugin version and world readiness'
     'PASS: opt-in ping probe preserves an existing request, client lock, and response'

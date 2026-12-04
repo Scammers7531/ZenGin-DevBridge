@@ -17,7 +17,7 @@ Started before loading owned slot 10, the watcher recorded 14 `loading_or_transi
 
 ## H — actual external LogPath
 
-During a separate active testbed session, the watcher observed a responsive process with plugin 0.4.0 and read the existing Gothic2.RPT. It returned eight possible_error entries from historical UNHANDLED EXCEPTION headers. The report dated from November 27 and its SHA was unchanged; these entries do not describe an error in the 6DAC session. This confirms reading and classification of an external file. A live zSpy stream and a newly appended log entry during operation were not tested.
+During a separate active testbed session, the watcher observed a responsive process with plugin 0.4.0 and read the existing Gothic2.RPT. It returned eight possible_error entries from historical UNHANDLED EXCEPTION headers. The report dated from November 27 and its SHA was unchanged; these entries do not describe an error in the 6DAC session. This confirms reading and classification of an external file. A live zSpy stream or new game-generated log entry was not tested. A separate automated watcher test with a synthetic process exercised repeated polling: a line appended during observation was detected exactly once, while an earlier neutral line was not reported. This verifies incremental helper reads, not a Gothic log stream.
 
 ## I — lateral-movement cancellation on the current DLL
 
