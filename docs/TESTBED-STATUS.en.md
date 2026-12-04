@@ -1,13 +1,49 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 candidate — build B9F0E1E9 (unpublished)
+## Current v0.4.0 candidate — build 6DAC53FE (unpublished)
 
-Current x86 DLL SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96. In isolated Gothic, the controller made 1 attack and 1 block attempt; the Goblin and player hit each other for 5 HP (20→15, 40→35). Runtime later recorded 51 isDefending/PARADE frames, but the Goblin hit resolved with victim_defending_at_resolution:false. The controller ended after 4,100 ms with max_attack_attempts; input_released:true and a follow-up ping worked. Damage reduction and target defeat are unconfirmed on this SHA.
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C` (built 2026-12-04 16:01). The API has 79 command names. The build passed; mock and client-test results apply to the automated layer and do not prove every command's in-engine semantics.
 
-The source mock test passed routing for 79/79 command names, selected payload fields and JSON types, slot confirmation, deadlines, and cancellation; this is not semantic command execution in the engine. The mock test was not repeated after the current AI-hook changes.
+Isolated Gothic runtime on exactly 6DAC confirmed: Orlan trade 23/23 with the sale and purchase committed by the engine; drop/pickup 5/5; equip/draw/sheath/unequip 7/7; unlocked chest state 0/0→1/1; an attack regression (Sheep 10→5 HP), controller cancellation and timeout with `input_released:true` and a follow-up ping. An outer route reached 4/4 segments, and a separate route inside the tower reached 18/18 segments without teleporting. The `lateral_heading_forward` fallback moved the player 212.278/212.021 units in the two directions. Two Xardas runs showed a substate change within the same action (15 perception callbacks remained registered). Event filtering and a 32-entry buffer overflow were confirmed. A normal touchplate interaction changed 0/0→1/1; its linked mover reached `closed`→`open`, keyframe 0→1, and a mover callback was recorded.
 
-The local v0.4.0 ZIP still contains the earlier 019F6C38 DLL and does not match candidate B9F0E1E9. The candidate remains local, with no tag or public package. The testbed was restored to its baseline DLL and configuration, all 66 save files remained unchanged, and no testbed process remained.
+Limitations: the attack on this SHA was not a target-defeat run; target defeat remains accepted evidence from a historical build. Parry and dodging remain experimental. A locked door rejected interaction without a key; slot 9 lacked `ITKE_XARDAS`, so the harness did not try the locked chest. CodeMaster hooks, full event/NPC diagnostic coverage, runtime route death/stuck cases, watcher behavior during `save_load`, and native strafe remain incomplete. The core v0.3.0 commands passed 7/7 runtime compatibility checks on 6DAC.
+
+After the progress report, automated route-helper validation passed 3/3, sequence-runner validation passed all reported cases, and the protocol mock passed 79/79 commands plus its 8 other groups. A passive C test showed Xardas substate `(0) Ref:3`→`(9) Ref:3` across 9.5 s with `ZS_READ_BOOKSTAND` unchanged and 15 callbacks stable; a repeat with v0.3.0 compatibility checks showed `(14) Ref:3`→`(18) Ref:3`. All 7 compatibility checks passed on 6DAC. A slot 9 run confirmed a successful load, `inventory_list.total=0`, Xardas at 760/760 HP and 15 callbacks; route execution was skipped and no interaction was sent. The event filter returned 3 records, and the 32-entry ring reported overflow and 44 dropped records. All save hashes and baseline files were preserved, and testbed processes were closed.
+
+No comparable benchmark has been performed. The v0.4.0 installation package has not been built or verified against 6DAC; the candidate remains local and is not ready to publish.
+
+## Historical v0.4.0 candidate — build BB2CC3D6 (unpublished)
+
+The historical x86 Release DLL had SHA-256 `BB2CC3D65EAC60E575514672674DACB71D0A265BB50C348FC13C201571E6029C`. The build passed (exit code 0); mock routing passed 79/79 commands, sequence validation passed 13/13, and route-helper logic passed 3/3. These are build and automated-test results, not runtime proof for every command.
+
+Runtime in isolated slot 10 confirmed `npc_inspect` and the new `perception` fields for a living Xardas (760/760 HP): `active_raw:15`, 15 registered callbacks, and raw function IDs. Two snapshots 4,011 ms apart showed `active_time_raw` 158→169, `action_elapsed` +4,011 ms, and `ZS_READ_BOOKSTAND_LOOP` moving from `Ref:3` to `Ref:4` while `ZS_READ_BOOKSTAND` remained the action. This observes one NPC while reading; it does not test perception during combat/dialogue or establish a general cause of AI behavior.
+
+On the same SHA, `trigger_search` found 130 objects; passive inspections performed 3 `trigger_inspect` calls and 1 `mover_inspect` out of 2 found movers. The `world.trigger_observed` filter returned only matching records, and a capacity-32 ring reported `overflow:true`, `dropped_total:7`, and retained 32 records after 33 further inspections. Nothing was activated.
+
+The watcher on this build recorded 7 `running` observations (`responding:true`), 7 successful pings for plugin 0.4.0 with the world ready (212–1,206 ms), and one `exit_observed` row for testbed PID 12008; the watcher itself exited with code 0. Load-vs-hang classification and external log reading have not yet been tested. Session telemetry is not a benchmark. Cleanup passed: saves were unchanged, baseline DLL/config/System DLL and response were restored, no request/lock remained, and no testbed process is running.
+
+The complete route and trade results below belong to the previous DLL `0827D7B3`, not current SHA `BB2CC3D6`. The v0.4.0 installation package has not been updated or verified against `BB2CC3D6`; the candidate remains local and is not ready to publish.
+
+## Previous v0.4.0 candidate — build 0827D7B3
+
+The x86 Release DLL had SHA-256 `0827D7B32428A82970F20921CA650A45B25C184434A9D0FAE6D4B136F658E0F0`; runtime reported plugin `0.4.0`, protocol 1. On this build, Orlan dialogue and a 22/22 sale/commit and buy/cancel sequence were confirmed, as was reading packed inventory through the engine's `UnpackAllItems`.
+
+In isolated slot 10, the route helper moved to `NW_XARDAS_TOWER_04` without teleporting, then reached `_03`, `_02`, and `NW_XARDAS_TOWER_PATH_01`: 4/4 `target_reached`, `input_released:true`, 3,492.605 units total, and HP 40→40. After each segment the helper performed a mandatory `player_state` read; runtime detected no death, health loss, or enemy. Separate route-report logic tests simulated death after an apparent arrival and in the movement response (3/3 tests); no death was deliberately induced in Gothic.
+
+On this build, `trigger_search` found 130 objects; passive trigger/mover inspections generated events that were read with a type filter. The `world.trigger_observed` filter returned the 3 matching records, while the unfiltered read also contained `runtime.initialized` and `world.mover_observed`. After 33 further inspections, a capacity-32 buffer reported `overflow:true`, `dropped_total:7`, and retained 32 records. No trigger or mover was activated; their effects and activation history remain unconfirmed.
+
+An additional runtime test on the same SHA (isolated slot 10, Gothic PID 10344) found a living `NONE_100_XARDAS` (760/760 HP). `npc_inspect` returned active routine `RTN_START_100`, current/next action `ZS_READ_BOOKSTAND`, and state `ZS_READ_BOOKSTAND_LOOP`; this confirms diagnostic fields for one snapshot, not an AI state change over time. The watcher recorded 5 `running` observations, 4 `ping` responses (229–411 ms) for plugin 0.4.0 with the world ready, and one `exit_observed` row for the selected PID and path. All samples reported `responding:true`. Loading/hang classification and external log analysis have not yet been tested. Memory telemetry in this short session was about 465 MB working set and 476 MB private bytes; it is not a comparable benchmark or a measurement of plugin overhead.
+
+The protocol mock passed routing for 79/79 commands and sequence validation passed 13/13. These automated results are separate from the runtime tests above. The candidate and modified route-helper script remain local; no release was published. The testbed baseline DLL/config/System DLL were restored; prior save files remained unchanged, no request/lock remained, and no testbed process is running.
+
+## Historical v0.4.0 candidate — build B9F0E1E9
+
+The historical x86 DLL had SHA-256 `B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96`. In isolated Gothic, the controller made 1 attack and 1 block attempt; the Goblin and player hit each other for 5 HP (20→15, 40→35). Runtime later recorded 51 isDefending/PARADE frames, but the Goblin hit resolved with victim_defending_at_resolution:false. The controller ended after 4,100 ms with max_attack_attempts; input_released:true and a follow-up ping worked. Damage reduction and target defeat are unconfirmed on this SHA.
+
+The source mock test passed routing for 79/79 command names, selected payload fields and JSON types, slot confirmation, deadlines, and cancellation; this is not semantic command execution in the engine. The mock test was not repeated after those AI-hook changes.
+
+The local v0.4.0 ZIP at that time contained the `019F6C38` DLL and did not match candidate `B9F0E1E9`. The candidate remained local; no tag or public package existed. The testbed was restored to its baseline DLL and configuration, saves remained unchanged, and no testbed process remained.
 
 ## Historical v0.4.0 candidate — build 019F6C38
 

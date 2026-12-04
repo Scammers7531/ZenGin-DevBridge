@@ -1,13 +1,49 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Bieżący kandydat v0.4.0 — build B9F0E1E9 (nieopublikowany)
+## Bieżący kandydat v0.4.0 — build 6DAC53FE (nieopublikowany)
 
-Bieżąca DLL x86 SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96. W izolowanym Gothicu kontroler wykonał 1 atak i 1 próbę bloku; Goblin i gracz trafili się wzajemnie po 5 HP (20→15, 40→35). Później zarejestrowano 51 klatek isDefending/PARADE, ale obrażenie Goblina rozstrzygnęło się przy victim_defending_at_resolution:false. Kontroler zakończył po 4,100 ms z max_attack_attempts; input_released:true, kolejny ping działał. Redukcja obrażeń i pokonanie celu nie są potwierdzone na tym SHA.
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `6DAC53FE96657F36CC925A85E73A580F418BCDEEF98B501CCADE824597BCE53C` (kompilacja 2026-12-04 16:01). API ma 79 nazw komend. Build przeszedł; wyniki mocków i testów klienta dotyczą automatycznej warstwy i nie dowodzą semantycznego działania wszystkich komend.
 
-Test mock na źródle zaliczył routing 79/79 nazw komend, wybrane pola payloadu i typy JSON, potwierdzenie slota, deadline oraz anulowanie; nie jest to semantyczne wykonanie komend w silniku. Po bieżących zmianach hooka testu mock nie powtarzano.
+Runtime w izolowanym Gothicu na dokładnie 6DAC potwierdził: handel Orlana 23/23 ze sprzedażą i zakupem zatwierdzonymi przez silnik; drop/pickup 5/5; equip/draw/sheath/unequip 7/7; odblokowaną skrzynię 0/0→1/1; regresję ataku (owca 10→5 HP), anulowanie i timeout kontrolera z `input_released:true` oraz kolejnym pingiem. Trasa zewnętrzna osiągnęła 4/4 segmenty, a trasa wewnątrz wieży 18/18 segmentów bez teleportacji. Fallback boczny `lateral_heading_forward` przesunął gracza 212.278/212.021 jednostki w obu kierunkach. Dwa testy Xardasa wykazały zmianę podstanu tej samej czynności między próbkami (15 callbacków percepcji pozostawało zarejestrowanych). Zdarzenia: filtr i przepełnienie bufora 32 elementów. Touchplate normalnie zmienił 0/0→1/1, powiązany mover przeszedł `closed`→`open`, keyframe 0→1, a callback movera został zarejestrowany.
 
-Lokalny ZIP v0.4.0 nadal zawiera wcześniejszą DLL 019F6C38 i nie odpowiada kandydatowi 57514702. Kandydat pozostaje lokalny; nie ma taga ani paczki publicznej. Testbed przywrócono do bazowej DLL i konfiguracji, wszystkie 66 zapisów pozostały bez zmian i nie pozostał żaden proces testbedu.
+Ograniczenia: atak na tym SHA nie był próbą pokonania przeciwnika; pokonanie celu jest zaakceptowanym dowodem z historycznego builda. Parowanie i uniki pozostają eksperymentalne. Zamknięte drzwi odmówiły interakcji bez klucza; slot 9 nie zawierał `ITKE_XARDAS`, więc harness nie próbował otwierać zamkniętej skrzyni. Hook CodeMaster, pełna diagnostyka zdarzeń/NPC, nawigacja śmierci/utknięcia w runtime, watcher podczas `save_load` i natywne strafe pozostają nieukończone. Zgodność podstawowych poleceń v0.3.0 przeszła 7/7 kontroli runtime na 6DAC.
+
+Po raporcie ponownie przeszły automatyczne walidacje helpera trasy 3/3, runnera sekwencji (wszystkie wypisane przypadki) i mock protokołu 79/79 oraz 8 pozostałych grup. Pasywny test C wykazał zmianę podstanu Xardasa `(0) Ref:3`→`(9) Ref:3` w 9,5 s przy stałym `ZS_READ_BOOKSTAND` i stabilnych 15 callbackach; powtórka z regresją v0.3.0 wykazała `(14) Ref:3`→`(18) Ref:3`. Wszystkie 7 kontroli kompatybilności przeszło na 6DAC. Próba slotu 9 potwierdziła poprawne wczytanie, `inventory_list.total=0`, Xardasa 760/760 HP i 15 callbacków; trasa została pominięta, nie wysłano interakcji, filtr zdarzeń zwrócił 3 rekordy, a ring 32 zgłosił overflow i 44 utracone wpisy. Wszystkie save SHA i pliki bazowe zachowano, procesy testbedu zamknięto.
+
+Nie wykonano porównywalnego benchmarku. Paczka instalacyjna v0.4.0 nie została zbudowana/zweryfikowana względem 6DAC; kandydat pozostaje lokalny i nie jest gotowy do publikacji.
+
+## Historyczny kandydat v0.4.0 — build BB2CC3D6 (nieopublikowany)
+
+Historyczna DLL x86 Release miała SHA-256 `BB2CC3D65EAC60E575514672674DACB71D0A265BB50C348FC13C201571E6029C`. Build przeszedł (kod 0); mock routingu zaliczył 79/79 komend, walidacja sekwencji 13/13, a logika route helpera 3/3. To wyniki kompilacji i testów automatycznych, nie dowód runtime dla wszystkich komend.
+
+Runtime w izolowanym slocie 10 potwierdził `npc_inspect` i nowe pola `perception` dla żywego Xardasa (760/760 HP): `active_raw:15`, 15 zarejestrowanych callbacków oraz surowe identyfikatory funkcji. Dwa snapshoty oddalone o 4,011 ms pokazały `active_time_raw` 158→169, `action_elapsed` +4,011 ms i przejście `ZS_READ_BOOKSTAND_LOOP` z `Ref:3` do `Ref:4`, przy niezmienionym `ZS_READ_BOOKSTAND`. To obserwacja jednego NPC podczas czytania, nie test percepcji/walki/dialogu ani ogólna diagnoza przyczyn AI.
+
+Na tym samym SHA `trigger_search` znalazł 130 obiektów; pasywne inspekcje dały 3 `trigger_inspect` i 1 `mover_inspect` z 2 znalezionych moverów. Filtr `world.trigger_observed` zwrócił tylko pasujące rekordy, a ring o pojemności 32 po 33 kolejnych inspekcjach zgłosił `overflow:true`, `dropped_total:7` i zachował 32 wpisy. Niczego nie aktywowano.
+
+Watcher na tym buildzie zapisał 7 próbek `running` (`responding:true`), 7 poprawnych pingów pluginu 0.4.0 ze światem gotowym (212–1,206 ms) oraz jeden `exit_observed` dla testbed PID 12008; sam watcher zakończył kodem 0. Nie testowano jeszcze load-vs-hang ani czytania zewnętrznych logów. Telemetria tej sesji nie jest benchmarkiem. Cleanup PASS: zapisy bez zmian, baseline DLL/config/System DLL i response przywrócone, brak request/lock i procesów testbedu.
+
+Pełna trasa i transakcje handlowe poniżej dotyczą poprzedniej DLL `0827D7B3`, nie bieżącego SHA `BB2CC3D6`. Paczka instalacyjna v0.4.0 nie została zaktualizowana ani zweryfikowana względem `BB2CC3D6`; kandydat pozostaje lokalny i nie jest gotowy do publikacji.
+
+## Poprzedni kandydat v0.4.0 — build 0827D7B3
+
+DLL x86 Release miała SHA-256 `0827D7B32428A82970F20921CA650A45B25C184434A9D0FAE6D4B136F658E0F0`; runtime zgłosił plugin `0.4.0`, protokół 1. Na tym buildzie potwierdzono dialog Orlana, sekwencję sprzedaży/commitu i zakupu/anulowania w 22/22 krokach, a także odczyt spakowanego ekwipunku przez `UnpackAllItems`.
+
+W izolowanym slocie 10 route helper wykonał bez teleportacji podejście do `NW_XARDAS_TOWER_04`, a następnie odcinki do `_03`, `_02` i `NW_XARDAS_TOWER_PATH_01`: 4/4 `target_reached`, `input_released:true`, 3492.605 jednostki łącznie, HP 40→40. Po każdym odcinku helper wykonał obowiązkowy `player_state`; runtime nie wykrył śmierci, spadku HP ani wroga. Osobna walidacja logiki raportu trasy symulowała śmierć po osiągnięciu punktu i w odpowiedzi ruchu (3/3 testy); nie doprowadzano celowo do śmierci w Gothicu.
+
+Na tym buildzie `trigger_search` znalazł 130 obiektów; pasywne inspekcje triggerów/movera wygenerowały zdarzenia filtrowane po `type`. Filtr `world.trigger_observed` zwrócił 3 właściwe wpisy, podczas gdy odczyt bez filtra zawierał również `runtime.initialized` i `world.mover_observed`. Po 33 kolejnych inspekcjach bufor o pojemności 32 zgłosił `overflow:true`, `dropped_total:7` i zachował 32 wpisy. Nie aktywowano triggera ani movera; ich skutki i historia aktywacji pozostają niepotwierdzone.
+
+Dodatkowy test runtime na tym samym SHA (izolowany slot 10, PID Gothica 10344) znalazł żywego `NONE_100_XARDAS` (760/760 HP). `npc_inspect` zwrócił aktywną rutynę `RTN_START_100`, bieżące/następne działanie `ZS_READ_BOOKSTAND` i stan `ZS_READ_BOOKSTAND_LOOP`; to potwierdza dostępność diagnostycznych pól dla jednej migawki, nie zmianę AI w czasie. Watcher potwierdził 5 próbek stanu `running`, 4 odpowiedzi `ping` (229–411 ms) dla pluginu 0.4.0 ze światem gotowym oraz 1 `exit_observed` dla wybranego PID i ścieżki. Wszystkie próbki miały `responding:true`. Nie testowano jeszcze rozpoznawania ładowania/zawieszenia ani analizy logów. Telemetria pamięci w tej krótkiej sesji wynosiła około 465 MB working set i 476 MB private bytes; nie jest to porównywalny benchmark ani pomiar narzutu pluginu.
+
+Mock protokołu zaliczył routing 79/79 komend, a walidacja sekwencji 13/13. Są to dowody automatyczne, odrębne od powyższych testów runtime. Kandydat oraz zmieniony skrypt route helper pozostają lokalne; nie opublikowano wydania. Po testach przywrócono bazową DLL/config/System DLL; wcześniejsze pliki zapisów pozostały niezmienione, request/lock nie pozostały i żaden proces testbedu nie działa.
+
+## Historyczny kandydat v0.4.0 — build B9F0E1E9
+
+Historyczna DLL x86 miała SHA-256 `B9F0E1E9978D3051921331CD09F3989BA48158630BD1DEBDF3A1878FF92DBC96`. W izolowanym Gothicu kontroler wykonał 1 atak i 1 próbę bloku; Goblin i gracz trafili się wzajemnie po 5 HP (20→15, 40→35). Później zarejestrowano 51 klatek isDefending/PARADE, ale obrażenie Goblina rozstrzygnęło się przy victim_defending_at_resolution:false. Kontroler zakończył po 4,100 ms z max_attack_attempts; input_released:true, kolejny ping działał. Redukcja obrażeń i pokonanie celu nie są potwierdzone na tym SHA.
+
+Test mock na źródle zaliczył routing 79/79 nazw komend, wybrane pola payloadu i typy JSON, potwierdzenie slota, deadline oraz anulowanie; nie jest to semantyczne wykonanie komend w silniku. Po tamtych zmianach hooka testu mock nie powtarzano.
+
+Lokalny ZIP v0.4.0 zawierał wówczas DLL `019F6C38` i nie odpowiadał kandydatowi `B9F0E1E9`. Kandydat pozostał lokalny; nie było taga ani paczki publicznej. Testbed przywrócono do bazowej DLL i konfiguracji, zapisy pozostały bez zmian i procesów testbedu nie pozostawiono.
 
 ## Historyczny kandydat v0.4.0 — build 019F6C38
 

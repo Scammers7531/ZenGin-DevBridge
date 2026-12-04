@@ -147,6 +147,8 @@ try {
         $commandJob = Start-MockBridge $commandPath 'ping'
         if ($command -eq 'vob') {
             $commandResult = Invoke-Client $commandPath 15 $command '' 'PC_HERO'
+        } elseif ($command -eq 'vob_search') {
+            $commandResult = Invoke-Client $commandPath 15 $command '{"visual_contains":"CHEST","class_contains":"oCMobInter"}'
         } elseif ($command -in @('npc_inspect','mover_inspect','mob_inspect','lock_state','trigger_inspect')) {
             $commandResult = Invoke-Client $commandPath 15 $command '' 'TEST_TARGET'
         } elseif ($command -eq 'raycast') {
@@ -166,6 +168,9 @@ try {
         if ($captured.command -ne $command) { throw "Client changed the command name for $command." }
         if ($command -in @('vob','npc_inspect','mover_inspect','mob_inspect','lock_state','trigger_inspect') -and $captured.name -ne $(if ($command -eq 'vob') { 'PC_HERO' } else { 'TEST_TARGET' })) {
             throw "Client did not pass the -Name value for $command."
+        }
+        if ($command -eq 'vob_search' -and ($captured.visual_contains -ne 'CHEST' -or $captured.class_contains -ne 'oCMobInter')) {
+            throw 'Client did not preserve the visual and class filters for vob_search.'
         }
         Remove-Job $commandJob -Force
     }
@@ -231,6 +236,23 @@ try {
         $vobInteractionBody.Groups['body'].Value -match 'EV_USEMOB|eventManager->OnMessage') {
         throw 'vob_interact must use the normal player GAME_ACTION path and must not send EV_USEMOB directly.'
     }
+    $dialogueAdvanceBody = [regex]::Match($lifecycleSource,
+        'json dialogueAdvanceResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson npcInteractResponse\(')
+    $diagnosticsSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw
+    $playerAiHook = [regex]::Match($diagnosticsSource,
+        'void __fastcall BridgePlayerHumanDoAI\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\nvoid __fastcall BridgeNpcOnDamage\(')
+    if (-not $dialogueAdvanceBody.Success -or
+        $dialogueAdvanceBody.Groups['body'].Value -notmatch 'pendingDialogueAdvance = advance' -or
+        $dialogueAdvanceBody.Groups['body'].Value -notmatch '"GAME_ACTION"' -or
+        $dialogueAdvanceBody.Groups['body'].Value -notmatch '"status", "submitted"' -or
+        $dialogueAdvanceBody.Groups['body'].Value -notmatch '"result_confirmed", false' -or
+        -not $playerAiHook.Success -or
+        $playerAiHook.Groups['body'].Value -notmatch 'observeDialogueSession\(manager\)' -or
+        $playerAiHook.Groups['body'].Value -notmatch 'dialogueViewText\(manager\)' -or
+        $playerAiHook.Groups['body'].Value -notmatch 'injectDialogueAdvance' -or
+        $playerAiHook.Groups['body'].Value -notmatch 'dialogue\.advance_input_dispatched') {
+        throw 'dialogue_advance must queue one session-validated GAME_ACTION frame through the player AI hook and report its dispatch separately from the result.'
+    }
     $lifecycleEventsBody = [regex]::Match($lifecycleSource,
         'void sampleLifecycleEvents\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\nvoid processPendingNpcInteraction\(')
     if (-not $lifecycleEventsBody.Success -or
@@ -245,7 +267,10 @@ try {
     $vobSearchBody = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw),
         'json vobSearch\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobHierarchy\(')
     if (-not $vobSearchBody.Success -or
-        $vobSearchBody.Groups['body'].Value -notmatch 'if \(!nameExact\.empty\(\) \|\| !nameContains\.empty\(\)\)') {
+        $vobSearchBody.Groups['body'].Value -notmatch 'if \(!nameExact\.empty\(\) \|\| !nameContains\.empty\(\)\)' -or
+        $vobSearchBody.Groups['body'].Value -notmatch 'visual_contains' -or
+        $vobSearchBody.Groups['body'].Value -notmatch 'classIndexedSearch' -or
+        $vobSearchBody.Groups['body'].Value -notmatch 'scan_scope') {
         throw 'VOb search must avoid converting every VOb name when no name filter is requested.'
     }
 

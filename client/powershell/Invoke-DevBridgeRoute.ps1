@@ -117,11 +117,11 @@ if ($Execute) {
             waypoint=$waypoint;duration_ms=$DurationMs;tolerance=$Tolerance;stagnation_ms=$StagnationMs
         }) ([Math]::Min(40,[Math]::Ceiling($DurationMs/1000)+8))
         $segmentStatus=if($response.ok -and $response.target_reached){'REACHED'}
-            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged')){'FAILED'}
+            elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged','player_unavailable')){'FAILED'}
             elseif($response.ok){'FAILED'}else{'ERROR'}
         $postObservation=$null
         $observationReason=$null
-        if ($segmentStatus -eq 'REACHED' -and $ObservationWindowMs -gt 0) {
+        if ($segmentStatus -eq 'REACHED') {
             $expectedHealth=$response.player_health_end
             if ($null -eq $expectedHealth) {
                 $observationReason='health_observation_unavailable'
@@ -149,7 +149,11 @@ if ($Execute) {
                         combat_enemy_vob_id=if($enemy){$enemy.vob_id}else{$null}
                         combat_enemy_hostile=$enemyHostile
                     }
-                    if ($observed.life.dead -or $observedHealth -lt [int]$expectedHealth) {
+                    if ($observed.life.dead) {
+                        $observationReason='player_dead'
+                        break
+                    }
+                    if ($observedHealth -lt [int]$expectedHealth) {
                         $observationReason='player_damaged'
                         break
                     }
@@ -168,6 +172,8 @@ if ($Execute) {
             }
         }
         $segmentReason=if($observationReason){$observationReason}else{$response.reason}
+        $segmentPlayerDied = $observationReason -eq 'player_dead' -or $response.error_code -eq 'player_dead'
+        if ($null -ne $response.player_health_end -and [int]$response.player_health_end -le 0) { $segmentPlayerDied = $true }
         $segments.Add([pscustomobject]@{
             index=$index;kind=$executionTargets[$index].kind;waypoint=$waypoint;status=$segmentStatus;reason=$segmentReason
             start_position=$response.start_position;end_position=$response.end_position
@@ -175,8 +181,9 @@ if ($Execute) {
             target_reached=$response.target_reached;input_released=$response.input_released
             control_ai_frames=$response.control_ai_frames;elapsed_ms=$response.elapsed_ms
             player_health_start=$response.player_health_start;player_health_end=$response.player_health_end
+            player_died=$segmentPlayerDied
             player_health_observed_end=if($postObservation){$postObservation.player_health}else{$response.player_health_end}
-            combat_interrupted=($response.combat_interrupted -eq $true -or $observationReason -in @('combat_started','player_damaged'))
+            combat_interrupted=($response.combat_interrupted -eq $true -or $observationReason -in @('combat_started','player_damaged','player_dead'))
             post_observation=$postObservation
             error_code=$response.error_code;error=$response.error
         })
@@ -189,13 +196,14 @@ if ($Execute) {
 $healthStart=if($segments.Count -gt 0){$segments[0].player_health_start}else{$null}
 $healthEnd=if($segments.Count -gt 0){$segments[$segments.Count-1].player_health_observed_end}else{$null}
 $combatInterrupted=@($segments | Where-Object { $_.combat_interrupted -eq $true }).Count -gt 0
+$playerDied=@($segments | Where-Object { $_.player_died -eq $true }).Count -gt 0
 $result=[pscustomobject]@{
     status=$status;plugin_version=$ping.plugin_version;protocol_version=$ping.protocol_version
     start=$Start;target=$Target;algorithm=$route.algorithm;graph_cost=$route.cost
     graph_walkability_verified=$route.physical_walkability_verified
     player_start_position=$playerPosition;start_waypoint_position=$startPosition;player_distance_to_start=$startDistance
     control_state_verified=($gameState.normal_control_likely_available -eq $true -and -not $player.dialogue.active -and -not $menu.active)
-    player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted
+    player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted;player_died=$playerDied
     planned_waypoints=@($steps | ForEach-Object { $_.name })
     executed_segments=$segments.ToArray();segments_reached=@($segments | Where-Object status -eq 'REACHED').Count
     all_waypoints_reached=($status -eq 'COMPLETED' -and ($segments.Count -eq ([Math]::Max(0,$steps.Count-1)+[int]($startDistance -gt $Tolerance))))

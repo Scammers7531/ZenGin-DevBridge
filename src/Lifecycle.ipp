@@ -434,8 +434,11 @@ json playerInventorySnapshot(oCNpc* player) {
 }
 
 std::string runtimeEventCaptureMode(const std::string& type) {
-    if (type == "combat.damage_resolved" || type == "combat.parry_effect") return "engine_hook";
-    if (type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
+    if (type == "combat.damage_resolved" || type == "combat.parry_effect" ||
+        type == "world.trigger_callback" || type == "world.mover_callback" ||
+        type == "world.trigger_message" || type == "world.mover_message" || type == "world.codemaster_callback" ||
+        type == "world.mob_trigger_callback" || type == "world.mob_untrigger_callback") return "engine_hook";
+    if (type == "dialogue.advance_input_dispatched" || type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
         type == "combat.block_observed" || type == "combat.target_ai_frame_observed")
         return "engine_frame_observation";
     if (type == "combat.attack_submitted" || type == "combat.block_submitted")
@@ -996,7 +999,7 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     const BridgeSettings& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowCombatControl)
         fail("capability_disabled", "combat control is disabled in local configuration");
-    if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
+    if (pendingCombatController.active || pendingCombatAction.active || pendingDialogueAdvance.active || pendingPlayerControl.active ||
         pendingNpcInteraction.active || pendingVobInteraction.active || pendingMonitor.active || pendingScan.active)
         fail("operation_busy", "another controller, movement, interaction, or scan is active");
     oCNpc* player = oCNpc::player;
@@ -1104,7 +1107,7 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     const BridgeSettings& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowCombatControl)
         fail("capability_disabled", "combat controls are disabled in local configuration");
-    if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
+    if (pendingCombatController.active || pendingCombatAction.active || pendingDialogueAdvance.active || pendingPlayerControl.active ||
         pendingNpcInteraction.active || pendingVobInteraction.active || pendingMonitor.active)
         fail("operation_busy", "another player action or controller is active");
     oCNpc* player = oCNpc::player;
@@ -2171,6 +2174,88 @@ void processPendingNpcInteraction() {
     }
 }
 
+void processPendingDialogueAdvance() {
+    if (!pendingDialogueAdvance.active) return;
+
+    const PendingDialogueAdvance advance = pendingDialogueAdvance;
+    const std::uint64_t now = unixTimeMs();
+    zCWorld* world = currentWorld();
+    oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    const bool sameContext = world == advance.world && activePlayer == advance.player && activePlayer &&
+        !activePlayer->IsDead() && !activePlayer->IsUnconscious();
+    oCInformationManager* manager = sameContext ? activeInformationManager() : nullptr;
+    const bool active = manager && dialogueIsActive(manager);
+    const std::uint64_t sessionAfter = active ? observeDialogueSession(manager) : 0;
+    const std::string textAfter = active ? dialogueViewText(manager) : std::string{};
+    const std::string topicAfter = active ? dialogueTopicName(manager) : std::string{};
+    const bool waitingForScriptAfter = active && manager->IsWaitingForScript != 0;
+    const bool waitingForSelectionAfter = active && manager->IsWaitingForSelection != 0;
+    const std::string& comparisonText = advance.inputInjected ? advance.textAtInput : advance.textBefore;
+    const std::string& comparisonTopic = advance.inputInjected ? advance.topicAtInput : advance.topicBefore;
+    const bool comparisonWaitingForScript = advance.inputInjected ?
+        advance.waitingForScriptAtInput : advance.waitingForScriptBefore;
+    const bool comparisonWaitingForSelection = advance.inputInjected ?
+        advance.waitingForSelectionAtInput : advance.waitingForSelectionBefore;
+    const bool progressed = !active || textAfter != comparisonText || topicAfter != comparisonTopic ||
+        waitingForScriptAfter != comparisonWaitingForScript ||
+        waitingForSelectionAfter != comparisonWaitingForSelection || sessionAfter != advance.dialogueSession;
+    const bool supersededBeforeInput = !active || sessionAfter != advance.dialogueSession ||
+        topicAfter != advance.topicBefore || waitingForScriptAfter != advance.waitingForScriptBefore ||
+        waitingForSelectionAfter;
+
+    if (sameContext && progressed && advance.inputInjected) {
+        appendRuntimeEvent("dialogue.advance_confirmed", {
+            {"operation_id", advance.operationId}, {"dialogue_id", advance.dialogueId},
+            {"input", "GAME_ACTION"}, {"advance_route", "player_human_ai"},
+            {"control_ai_frames", advance.controlAiFrames}, {"input_released", true},
+            {"result_confirmed", true}, {"dialogue_active_after", active},
+            {"topic_before", advance.topicAtInput}, {"topic_after", topicAfter},
+            {"text_before", advance.textAtInput}, {"text_after", textAfter},
+            {"session_after", sessionAfter},
+            {"waiting_for_script_before", advance.waitingForScriptAtInput},
+            {"waiting_for_script_after", waitingForScriptAfter},
+            {"waiting_for_selection_before", advance.waitingForSelectionAtInput},
+            {"waiting_for_selection_after", waitingForSelectionAfter}});
+        pendingDialogueAdvance = PendingDialogueAdvance{};
+        return;
+    }
+
+    if (sameContext && supersededBeforeInput && !advance.inputInjected) {
+        appendRuntimeEvent("dialogue.advance_unconfirmed", {
+            {"operation_id", advance.operationId}, {"dialogue_id", advance.dialogueId},
+            {"reason", "dialogue_changed_before_input"}, {"input", "GAME_ACTION"},
+            {"advance_route", "player_human_ai"}, {"control_ai_frames", advance.controlAiFrames},
+            {"input_released", true}, {"result_confirmed", false},
+            {"dialogue_active_after", active}, {"topic_before", advance.topicBefore},
+            {"topic_after", topicAfter}, {"text_before", advance.textBefore}, {"text_after", textAfter},
+            {"session_after", sessionAfter},
+            {"waiting_for_script_before", advance.waitingForScriptBefore},
+            {"waiting_for_script_after", waitingForScriptAfter},
+            {"waiting_for_selection_before", advance.waitingForSelectionBefore},
+            {"waiting_for_selection_after", waitingForSelectionAfter}});
+        pendingDialogueAdvance = PendingDialogueAdvance{};
+        return;
+    }
+
+    if (!sameContext || now >= advance.resultDeadlineMs) {
+        appendRuntimeEvent("dialogue.advance_unconfirmed", {
+            {"operation_id", advance.operationId}, {"dialogue_id", advance.dialogueId},
+            {"reason", !sameContext ? "world_or_player_changed" :
+                (advance.inputInjected ? "engine_did_not_advance" : "player_ai_did_not_process_input")},
+            {"input", "GAME_ACTION"}, {"advance_route", "player_human_ai"},
+            {"control_ai_frames", advance.controlAiFrames}, {"input_released", true},
+            {"result_confirmed", false}, {"dialogue_active_after", active},
+            {"topic_before", advance.topicBefore}, {"topic_after", topicAfter},
+            {"text_before", advance.textBefore}, {"text_after", textAfter},
+            {"session_after", sessionAfter},
+            {"waiting_for_script_before", advance.waitingForScriptBefore},
+            {"waiting_for_script_after", waitingForScriptAfter},
+            {"waiting_for_selection_before", advance.waitingForSelectionBefore},
+            {"waiting_for_selection_after", waitingForSelectionAfter}});
+        pendingDialogueAdvance = PendingDialogueAdvance{};
+    }
+}
+
 void processPendingVobInteraction() {
     if (!pendingVobInteraction.active) return;
 
@@ -2869,6 +2954,8 @@ void requireActiveTrade(oCNpc*& playerNpc, zCWorld*& world, oCInformationManager
                         oCViewDialogTrade*& dialog) {
     requireDialogueControl();
     requireWorldInteractions();
+    if (pendingDialogueAdvance.active)
+        fail("operation_busy", "a dialogue advance is waiting for its engine result");
     playerNpc = oCNpc::player;
     world = currentWorld();
     manager = activeInformationManager();
@@ -2891,6 +2978,8 @@ zCVob* requireVobHandle(const json& request, zCWorld* world) {
 
 json dialogueSelectResponse(const json& request) {
     requireDialogueControl();
+    if (pendingDialogueAdvance.active)
+        fail("operation_busy", "a dialogue advance is waiting for its engine result");
     oCInformationManager* manager = activeInformationManager();
     if (!manager || !dialogueIsActive(manager)) fail("dialogue_not_active", "there is no active dialogue");
     if (!manager->IsWaitingForSelection) fail("dialogue_not_waiting_for_choice", "dialogue is not waiting for a choice");
@@ -2947,20 +3036,47 @@ json dialogueAdvanceResponse() {
     requireDialogueControl();
     oCInformationManager* manager = activeInformationManager();
     if (!manager || !dialogueIsActive(manager)) fail("dialogue_not_active", "there is no active dialogue");
-    const std::string dialogueId = "d" + std::to_string(observeDialogueSession(manager));
     if (manager->IsWaitingForSelection) fail("dialogue_choice_required", "select an available choice before advancing");
-    zCViewDialogChoice* view = dialogueStatusViewActive(manager) ? manager->DlgStatus :
-        (dialogueChoiceViewActive(manager) ? manager->DlgChoice : nullptr);
-    if (!view || !view->IsActive()) fail("dialogue_view_unavailable", "engine dialogue view is unavailable");
-    const std::string before = dialogueViewText(manager);
-    const int handled = view->HandleEvent(KEY_RETURN);
-    const std::string after = dialogueViewText(manager);
-    appendRuntimeEvent("dialogue.advance_requested", {{"dialogue_id", dialogueId},
-        {"engine_handled", handled != 0}, {"text_changed", before != after},
-        {"dialogue_active_after", dialogueIsActive(manager)}});
-    return {{"ok", true}, {"engine_handled", handled != 0}, {"text_before", before},
-            {"text_after", after}, {"dialogue_active_after", dialogueIsActive(manager)},
-            {"result_confirmed", before != after || !dialogueIsActive(manager)}};
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    zCWorld* world = currentWorld();
+    if (!gameMan || !gameMan->IsGameRunning() || !ogame || !world || !player ||
+        player->IsDead() || player->IsUnconscious() || ogame->inLoadSaveGame || ogame->inLevelChange ||
+        ogame->IsOnPause() || ogame->pause_screen ||
+        ogame->array_view_visible[oCGame::GAME_VIEW_CINEMA] || player->IsInGlobalCutscene())
+        fail("game_state_blocked", "dialogue advance requires a live, unpaused dialogue session");
+    if (!zinput || !player->human_ai)
+        fail("input_unavailable", "player AI or game input is unavailable");
+    if (pendingDialogueAdvance.active || pendingNpcInteraction.active || pendingVobInteraction.active ||
+        pendingPlayerControl.active || pendingCombatController.active || pendingCombatAction.active ||
+        pendingMonitor.active || pendingScan.active)
+        fail("operation_busy", "another player action, interaction, controller, or scan is active");
+    zCViewDialogChoice* view = manager->DlgStatus && manager->DlgStatus->IsActive()
+        ? manager->DlgStatus : (dialogueChoiceViewActive(manager) ? manager->DlgChoice : nullptr);
+    if (!manager->IsWaitingForScript && (!view || !view->IsActive()))
+        fail("dialogue_view_unavailable", "engine dialogue view is unavailable");
+    PendingDialogueAdvance advance;
+    advance.active = true;
+    advance.operationId = requestState.id;
+    advance.dialogueSession = observeDialogueSession(manager);
+    advance.dialogueId = "d" + std::to_string(advance.dialogueSession);
+    advance.textBefore = dialogueViewText(manager);
+    advance.topicBefore = dialogueTopicName(manager);
+    advance.waitingForScriptBefore = manager->IsWaitingForScript != 0;
+    advance.waitingForSelectionBefore = manager->IsWaitingForSelection != 0;
+    advance.world = world;
+    advance.player = player;
+    advance.startedMs = unixTimeMs();
+    advance.resultDeadlineMs = advance.startedMs + 3000;
+    pendingDialogueAdvance = advance;
+    appendRuntimeEvent("dialogue.advance_requested", {{"dialogue_id", advance.dialogueId},
+        {"operation_id", advance.operationId}, {"input", "GAME_ACTION"},
+        {"advance_route", "player_human_ai"}, {"waiting_for_script", advance.waitingForScriptBefore},
+        {"text_before", advance.textBefore}, {"dispatch", "submitted"}});
+    return {{"ok", true}, {"status", "submitted"}, {"operation_id", advance.operationId},
+            {"dialogue_id", advance.dialogueId}, {"engine_handled", false},
+            {"input", "GAME_ACTION"}, {"control_ai_frames", 0}, {"text_before", advance.textBefore},
+            {"text_after", advance.textBefore}, {"dialogue_active_after", true},
+            {"result_confirmed", false}, {"advance_route", "player_human_ai"}};
 }
 
 json npcInteractResponse(const json& request, zCWorld* world) {
@@ -2970,7 +3086,8 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     zCWorld* current = nullptr;
     requireInteractivePlayer(playerNpc, current);
     if (current != world) fail("world_changed", "active world changed during the request");
-    if (pendingNpcInteraction.active || pendingVobInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
+    if (pendingNpcInteraction.active || pendingVobInteraction.active || pendingDialogueAdvance.active ||
+        pendingPlayerControl.active || pendingMonitor.active)
         fail("operation_busy", "another player interaction, movement, or monitoring operation is active");
     zCVob* targetVob = requireVobHandle(request, world);
     if (!classIsOrDerives(targetVob, oCNpc::classDef)) fail("invalid_target", "vob_id does not identify an NPC");
@@ -3034,7 +3151,8 @@ json vobInteractResponse(const json& request, zCWorld* world) {
     if (!std::isfinite(distance)) fail("interaction_unavailable", "mob distance is unavailable");
     if (distance > 300.0f) fail("target_too_far", "interactive mob is outside normal interaction range");
     if (!mob->CanInteractWith(playerNpc)) fail("interaction_unavailable", "engine rejected interaction with this mob");
-    if (pendingVobInteraction.active || pendingNpcInteraction.active || pendingPlayerControl.active || pendingMonitor.active)
+    if (pendingVobInteraction.active || pendingNpcInteraction.active || pendingDialogueAdvance.active ||
+        pendingPlayerControl.active || pendingMonitor.active)
         fail("operation_busy", "another player interaction, movement, or monitoring operation is active");
     if (!zinput) fail("input_unavailable", "game input system is unavailable");
 
@@ -3308,6 +3426,13 @@ zCViewDialog* tradeSourceView(oCViewDialogTrade* dialog, bool sourceIsPlayer) {
     return dialog->DlgInventoryNpc;
 }
 
+void unpackTradePlayerInventory(oCNpc* player) {
+    // A freshly loaded save may still hold items in the packed save representation.
+    // The trade inventory view enumerates the unpacked list, as does inventory_list.
+    if (player && player->inventory2.GetNumItemsInPackString() > 0)
+        player->inventory2.UnpackAllItems();
+}
+
 json tradeItemsResponse(const json& request) {
     oCInformationManager* manager = activeInformationManager();
     const bool active = manager && manager->Mode == oCInformationManager::INFO_MGR_MODE_TRADE && manager->DlgTrade;
@@ -3329,6 +3454,7 @@ json tradeItemsResponse(const json& request) {
     const int offset = boundedRequestInt(request, "offset", 0, 0, 4095);
     const int limit = boundedRequestInt(request, "limit", 50, 1, 100);
     const bool sourceIsPlayer = side == "player";
+    if (sourceIsPlayer) unpackTradePlayerInventory(oCNpc::player);
     oCItemContainer* container = tradeSourceContainer(dialog, sourceIsPlayer);
     zCListSort<oCItem>* node = container ? container->GetContents() : nullptr;
     const int selected = container ? container->selectedItem : -1;
@@ -3387,6 +3513,7 @@ json tradeTransferResponse(const json& request) {
     if (expectedNameId.size() > 128) fail("invalid_request", "name_id exceeds the supported length");
     const int amount = boundedRequestInt(request, "amount", 1, 1, 32767);
     const bool sourceIsPlayer = side == "player";
+    if (sourceIsPlayer) unpackTradePlayerInventory(player);
     if ((sourceIsPlayer && dialog->NpcRight != player) || (!sourceIsPlayer && dialog->NpcLeft == player))
         fail("trade_side_unavailable", "the requested side does not match the active trade participants");
     oCItemContainer* container = tradeSourceContainer(dialog, sourceIsPlayer);

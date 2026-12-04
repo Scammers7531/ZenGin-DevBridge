@@ -154,6 +154,8 @@ switch ($Command) {
     if ($state.observed_drawn) { $rightHand=@{instance='ITMW_1H_VLK_DAGGER';amount=1} }
     $response.player=@{equipped_weapon=$equipped;hands=@{right=$rightHand};weapon_drawn_estimate=[bool]$state.observed_drawn;weapon_mode_raw=$(if($state.observed_drawn){3}else{0})}
   }
+  'combat_engage' { $response.status='running'; $response.combat_id='mock-combat-1' }
+  'combat_status' { $response.ok=$false; $response.status='timed_out'; $response.reason='timed_out'; $response.input_released=$true; $response.combat_id='mock-combat-1' }
 }
 $stateJson=ConvertTo-Json -InputObject $state -Compress -Depth 10
 [IO.File]::WriteAllText($statePath,$stateJson,[Text.UTF8Encoding]::new($false))
@@ -214,6 +216,32 @@ Write-Output $json
         throw 'An unmet wait condition was not reported as TIMEOUT.'
     }
 
+    $terminalWaitPath = Join-Path $tempRoot 'terminal-combat-wait.json'
+    $terminalWaitSource = @'
+{"sequence_version":1,"name":"expected combat timeout","max_duration_seconds":10,"requires_mutations":true,"steps":[{"id":"engage","command":"combat_engage","timeout_seconds":2,"assertions":[{"path":"status","equals":"running"}],"wait_for":{"command":"combat_status","timeout_seconds":2,"interval_ms":100,"payload":{"combat_id":{"$ref":"engage.combat_id"}},"assertions":[{"path":"status","equals":"timed_out"},{"path":"reason","equals":"timed_out"},{"path":"input_released","equals":true}]}}]}
+'@
+    [IO.File]::WriteAllText($terminalWaitPath,$terminalWaitSource,[Text.UTF8Encoding]::new($false))
+    $terminalWaitReport = Join-Path $tempRoot 'terminal-combat-wait-result.json'
+    $terminalWaitRun = Invoke-Runner $terminalWaitPath $mockClient $terminalWaitReport -Allow
+    if ($terminalWaitRun.ExitCode -ne 0) { throw "Expected combat terminal result did not pass wait_for: $($terminalWaitRun.Stderr)" }
+    $terminalWaitResult = Get-Content -LiteralPath $terminalWaitReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($terminalWaitResult.status -ne 'PASS' -or $terminalWaitResult.steps[0].wait_for.status -ne 'PASS' -or
+        $terminalWaitResult.steps[0].response.wait_response.status -ne 'timed_out' -or
+        $terminalWaitResult.steps[0].response.wait_response.input_released -ne $true) {
+        throw 'Expected timed_out combat_status response was not asserted and captured.'
+    }
+
+    $unexpectedTerminalPath = Join-Path $tempRoot 'unexpected-combat-terminal.json'
+    $unexpectedTerminalSource = $terminalWaitSource.Replace('"timed_out"','"completed"')
+    [IO.File]::WriteAllText($unexpectedTerminalPath,$unexpectedTerminalSource,[Text.UTF8Encoding]::new($false))
+    $unexpectedTerminalReport = Join-Path $tempRoot 'unexpected-combat-terminal-result.json'
+    $unexpectedTerminalRun = Invoke-Runner $unexpectedTerminalPath $mockClient $unexpectedTerminalReport -Allow
+    if ($unexpectedTerminalRun.ExitCode -eq 0) { throw 'An unexpected terminal combat status incorrectly passed wait_for.' }
+    $unexpectedTerminalResult = Get-Content -LiteralPath $unexpectedTerminalReport -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($unexpectedTerminalResult.steps[0].wait_for.status -ne 'FAIL' -or $unexpectedTerminalResult.steps[0].wait_for.reason -notmatch 'ended with status') {
+        throw 'An unexpected terminal combat status was not reported as FAIL.'
+    }
+
     $retrySequencePath = Join-Path $tempRoot 'bounded-retry.json'
     $retrySequenceSource = @'
 {"sequence_version":1,"name":"bounded read retry","max_duration_seconds":20,"requires_mutations":false,"steps":[{"id":"ping","command":"ping","timeout_seconds":2,"retry_on_transport_error":2,"assertions":[{"path":"ok","equals":true}]}]}
@@ -237,6 +265,8 @@ Write-Output $json
     'PASS: wait_for rejects mutating poll commands'
     'PASS: wait_for polls a read-only command, captures its response, and asserts the observed state'
     'PASS: wait_for reports TIMEOUT when its observation condition is not met'
+    'PASS: wait_for asserts and captures expected non-ok terminal combat results'
+    'PASS: wait_for fails immediately on an unexpected terminal combat result'
     'PASS: transport retries are bounded and the final attempt is reported'
     'PASS: mutating commands cannot be retried automatically'
     'PASS: retry counts above two are rejected'

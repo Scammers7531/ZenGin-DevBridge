@@ -1,0 +1,111 @@
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$routeScript = Join-Path $repoRoot 'client\powershell\Invoke-DevBridgeRoute.ps1'
+$pwsh = (Get-Command pwsh -ErrorAction Stop).Source
+$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("DevBridgeRouteValidation-" + [guid]::NewGuid().ToString('N'))
+$gameRoot = Join-Path $fixtureRoot 'Game'
+$systemRoot = Join-Path $gameRoot 'System'
+[void][IO.Directory]::CreateDirectory($systemRoot)
+[IO.File]::WriteAllBytes((Join-Path $systemRoot 'Gothic2.exe'), [byte[]]@())
+[IO.File]::WriteAllText((Join-Path $gameRoot 'ZenGinDevBridge.config.json'), '{"exchange_directory":"ZenGinDevBridge","allow_player_control":true}')
+
+$mockClient = Join-Path $fixtureRoot 'Mock-DevBridgeClient.ps1'
+$mockSource = @'
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$Command,
+    [int]$TimeoutSeconds = 10,
+    [string]$GameRoot,
+    [string]$PayloadJson
+)
+$ErrorActionPreference = 'Stop'
+$response = switch ($Command) {
+    'ping' {
+        @{ok=$true;plugin_version='0.4.0';protocol_version=1;capabilities=@{mutating=@{player_control=$true}}}
+    }
+    'game_state' { @{ok=$true;normal_control_likely_available=$true} }
+    'player_state' {
+        $count = 0
+        if (Test-Path -LiteralPath $env:DEVBRIDGE_ROUTE_VALIDATION_STATE) {
+            $count = [int](Get-Content -LiteralPath $env:DEVBRIDGE_ROUTE_VALIDATION_STATE -Raw)
+        }
+        [IO.File]::WriteAllText($env:DEVBRIDGE_ROUTE_VALIDATION_STATE, [string]($count + 1))
+        $dead = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'dead' -and $count -ge 1
+        @{ok=$true;position=@(0,0,0);health=@{current=$(if($dead){0}else{40})};life=@{dead=$dead;unconscious=$false};dialogue=@{active=$false};combat=@{enemy=$null}}
+    }
+    'menu_state' { @{ok=$true;active=$false} }
+    'waypoint_inspect' { @{ok=$true;name='WP_START';position=@(0,0,0)} }
+    'waynet_route' {
+        @{ok=$true;found=$true;algorithm='Dijkstra over WayNet edges';cost=10;physical_walkability_verified=$false;steps=@(@{name='WP_START'},@{name='WP_TARGET'})}
+    }
+    'player_walk_to' {
+        if ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'death-during-segment') {
+            @{ok=$false;error_code='player_unavailable';reason='player_unavailable';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$false;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
+        } else {
+            @{ok=$true;reason='target_reached';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$true;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=40;combat_interrupted=$false}
+        }
+    }
+    default { throw "Unexpected mocked command: $Command" }
+}
+ConvertTo-Json -InputObject $response -Compress -Depth 12
+'@
+[IO.File]::WriteAllText($mockClient, $mockSource, [Text.UTF8Encoding]::new($false))
+
+$oldStatePath = $env:DEVBRIDGE_ROUTE_VALIDATION_STATE
+$oldMode = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE
+try {
+    $results = [Collections.Generic.List[object]]::new()
+    foreach ($case in @(
+        @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedReason='player_dead'},
+        @{name='death reported by failed movement response';mode='death-during-segment';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedReason='player_unavailable'},
+        @{name='healthy route remains complete with zero observation window';mode='alive';expectedExit=0;expectedStatus='COMPLETED';expectedDead=$false;expectedReason=$null}
+    )) {
+        $statePath = Join-Path $fixtureRoot ($case.mode + '-player-state-count.txt')
+        Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+        $env:DEVBRIDGE_ROUTE_VALIDATION_STATE = $statePath
+        $env:DEVBRIDGE_ROUTE_VALIDATION_MODE = $case.mode
+        $reportPath = Join-Path $fixtureRoot ($case.mode + '-route-report.json')
+        $startInfo = [Diagnostics.ProcessStartInfo]::new($pwsh)
+        $startInfo.UseShellExecute = $false
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        foreach ($argument in @('-NoProfile','-File',$routeScript,'-Start','WP_START','-Target','WP_TARGET',
+            '-GameRoot',$gameRoot,'-Execute','-AllowControl','-ObservationWindowMs','0','-ReportPath',$reportPath,
+            '-ClientScript',$mockClient)) { [void]$startInfo.ArgumentList.Add($argument) }
+        $process = [Diagnostics.Process]::new()
+        $process.StartInfo = $startInfo
+        [void]$process.Start()
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(30000)) {
+            try { $process.Kill($true) } catch {}
+            throw "Route validation case timed out: $($case.name)"
+        }
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+        $exitCode = $process.ExitCode
+        $process.Dispose()
+        if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+            throw "Route validation case did not write a report: $($case.name). $stderr $stdout"
+        }
+        $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($exitCode -ne $case.expectedExit) { throw "Unexpected exit code for '$($case.name)': $exitCode. $stderr" }
+        if ($report.status -ne $case.expectedStatus) { throw "Unexpected route status for '$($case.name)': $($report.status)" }
+        if ([bool]$report.player_died -ne $case.expectedDead) { throw "Unexpected player_died value for '$($case.name)'" }
+        if ($report.all_waypoints_reached -ne (-not $case.expectedDead)) { throw "Unexpected all_waypoints_reached value for '$($case.name)'" }
+        if ($case.expectedReason -and $report.executed_segments[0].reason -ne $case.expectedReason) {
+            throw "Expected segment reason '$($case.expectedReason)' for '$($case.name)', got '$($report.executed_segments[0].reason)'"
+        }
+        $expectedStateReads = if ($case.mode -eq 'death-during-segment') { 1 } else { 2 }
+        if ([int](Get-Content -LiteralPath $statePath -Raw) -ne $expectedStateReads) { throw "Unexpected player_state read count for '$($case.name)'" }
+        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached})
+    }
+    [pscustomobject]@{status='PASS';tests=$results.ToArray();passed=$results.Count;failed=0} | ConvertTo-Json -Depth 6
+} finally {
+    $env:DEVBRIDGE_ROUTE_VALIDATION_STATE = $oldStatePath
+    $env:DEVBRIDGE_ROUTE_VALIDATION_MODE = $oldMode
+    if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
+}

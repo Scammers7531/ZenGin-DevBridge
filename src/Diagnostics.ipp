@@ -27,6 +27,29 @@ struct PendingPlayerControl {
 };
 PendingPlayerControl pendingPlayerControl;
 
+struct PendingDialogueAdvance {
+    bool active = false;
+    bool inputInjected = false;
+    std::string operationId;
+    std::string dialogueId;
+    std::string textBefore;
+    std::string textAtInput;
+    std::string topicBefore;
+    std::string topicAtInput;
+    bool waitingForScriptBefore = false;
+    bool waitingForScriptAtInput = false;
+    bool waitingForSelectionBefore = false;
+    bool waitingForSelectionAtInput = false;
+    std::uint64_t dialogueSession = 0;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    std::uint64_t startedMs = 0;
+    std::uint64_t resultDeadlineMs = 0;
+    std::uint64_t controlAiFrames = 0;
+    unsigned short inputKey = GAME_ACTION;
+};
+PendingDialogueAdvance pendingDialogueAdvance;
+
 struct PendingNpcInteraction {
     bool active = false;
     bool inputInjected = false;
@@ -112,6 +135,14 @@ struct PendingCombatDodgeObservation {
     std::uint64_t deadlineMs = 0;
 };
 PendingCombatDodgeObservation pendingCombatDodgeObservation;
+
+oCInformationManager* activeInformationManager();
+bool dialogueIsActive(oCInformationManager* manager);
+std::uint64_t observeDialogueSession(oCInformationManager* manager);
+std::string dialogueTopicName(oCInformationManager* manager);
+std::string dialogueViewText(oCInformationManager* manager);
+void appendRuntimeEvent(const std::string& type, json details);
+extern bool runtimeEventRecording;
 
 struct PendingCombatController {
     bool active = false;
@@ -265,24 +296,46 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
-    const bool injectMovement = pendingPlayerControl.active && self && vob && player &&
+    const bool injectMovement = pendingPlayerControl.active && !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingPlayerControl.world && zinput;
     const bool injectInteraction = pendingNpcInteraction.active && !pendingNpcInteraction.inputInjected &&
+        !pendingDialogueAdvance.active &&
         !injectMovement && self && vob && player && vob == player && player == pendingNpcInteraction.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingNpcInteraction.world && zinput;
     const bool injectVobInteraction = pendingVobInteraction.active && !pendingVobInteraction.inputInjected &&
+        !pendingDialogueAdvance.active &&
         !injectMovement && !injectInteraction && self && vob && player && vob == player &&
         player == pendingVobInteraction.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingVobInteraction.world && zinput;
     bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
+        !pendingDialogueAdvance.active &&
         !injectMovement && !injectInteraction && !injectVobInteraction && !pendingCombatController.active &&
         self && vob && player && vob == player && player == pendingCombatAction.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatAction.world && zinput;
+    bool injectDialogueAdvance = pendingDialogueAdvance.active && !pendingDialogueAdvance.inputInjected &&
+        !pendingPlayerControl.active && !pendingNpcInteraction.active && !pendingVobInteraction.active &&
+        !pendingCombatAction.active && !pendingCombatController.active &&
+        self && vob && player && vob == player && player == pendingDialogueAdvance.player &&
+        self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
+        currentWorld() == pendingDialogueAdvance.world && zinput;
+    if (injectDialogueAdvance) {
+        oCInformationManager* manager = activeInformationManager();
+        injectDialogueAdvance = manager && dialogueIsActive(manager) && !manager->IsWaitingForSelection &&
+            observeDialogueSession(manager) == pendingDialogueAdvance.dialogueSession &&
+            dialogueTopicName(manager) == pendingDialogueAdvance.topicBefore &&
+            (manager->IsWaitingForScript != 0) == pendingDialogueAdvance.waitingForScriptBefore;
+        if (injectDialogueAdvance) {
+            pendingDialogueAdvance.textAtInput = dialogueViewText(manager);
+            pendingDialogueAdvance.topicAtInput = dialogueTopicName(manager);
+            pendingDialogueAdvance.waitingForScriptAtInput = manager->IsWaitingForScript != 0;
+            pendingDialogueAdvance.waitingForSelectionAtInput = manager->IsWaitingForSelection != 0;
+        }
+    }
     if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
         !pendingCombatAction.attackWindowValidatedForInput) {
         zCVob* liveTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
@@ -325,20 +378,21 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         unixTimeMs() < pendingCombatController.blockWindowUntilMs;
     const bool injectCombatController = pendingCombatController.active &&
         (pendingCombatController.inputFramesRemaining > 0 || combatGuardInputWindowActive) &&
+        !pendingDialogueAdvance.active &&
         !injectMovement && !injectInteraction &&
         !injectVobInteraction && !injectCombatAction && self && vob && player && vob == player &&
         player == pendingCombatController.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatController.world && zinput;
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
-        !injectCombatAction && !injectCombatController) {
+        !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
         PlayerHumanDoAIHook(self, edx, vob, result);
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
         return;
     }
 
     const unsigned short inputKey = injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
-        (injectInteraction ? pendingNpcInteraction.inputKey :
+        (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
         injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
     const unsigned short secondaryInputKey = injectCombatAction ? pendingCombatAction.secondaryInputKey :
@@ -370,6 +424,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     }
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
+    if (injectDialogueAdvance) ++pendingDialogueAdvance.controlAiFrames;
     if (injectCombatAction) ++pendingCombatAction.controlAiFrames;
     if (injectCombatController) ++pendingCombatController.controlAiFrames;
     if (injectCombatController && combatGuardInputWindowActive) {
@@ -399,6 +454,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
         !retainCombatGuardInput};
     PlayerHumanDoAIHook(self, edx, vob, result);
+    if (injectDialogueAdvance && restore.restorePrimary) {
+        restore.input->SetState(restore.primary, restore.primaryState);
+        restore.restorePrimary = false;
+    }
     if (retainCombatGuardInput && pendingCombatController.active &&
         currentWorld() == pendingCombatController.world &&
         pendingCombatController.blockAttemptPending &&
@@ -409,6 +468,20 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)
         pendingVobInteraction.inputInjected = true;
+    if (injectDialogueAdvance && pendingDialogueAdvance.active) {
+        pendingDialogueAdvance.inputInjected = true;
+        appendRuntimeEvent("dialogue.advance_input_dispatched", {
+            {"operation_id", pendingDialogueAdvance.operationId},
+            {"dialogue_id", pendingDialogueAdvance.dialogueId},
+            {"dialogue_session", pendingDialogueAdvance.dialogueSession},
+            {"input", "GAME_ACTION"}, {"advance_route", "player_human_ai"},
+            {"control_ai_frames", pendingDialogueAdvance.controlAiFrames},
+            {"text_at_input", pendingDialogueAdvance.textAtInput},
+            {"topic_at_input", pendingDialogueAdvance.topicAtInput},
+            {"waiting_for_script_at_input", pendingDialogueAdvance.waitingForScriptAtInput},
+            {"waiting_for_selection_at_input", pendingDialogueAdvance.waitingForSelectionAtInput},
+            {"input_released", true}, {"engine_handled", false}});
+    }
     if (injectCombatAction && pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0) {
         if (pendingCombatAction.command == "combat_block" && player->isDefending != 0)
             pendingCombatAction.playerDefendingObserved = true;
@@ -552,6 +625,512 @@ float distanceBetween(const zVEC3& a, const zVEC3& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+void __fastcall BridgeTriggerOnTrigger(zCTrigger* self, void* edx, zCVob* other, zCVob* instigator);
+auto TriggerOnTriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&zCTrigger::OnTrigger), &BridgeTriggerOnTrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeTriggerOnTrigger(zCTrigger* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        TriggerOnTriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* triggerWorld = nullptr;
+    short activationBefore = 0;
+    float nextTriggerableBefore = 0.0f;
+    zCVob* savedOtherBefore = nullptr;
+    std::string triggerId;
+    std::string triggerName;
+    std::string triggerTarget;
+    std::string otherId;
+    std::string instigatorId;
+    std::string savedOtherBeforeId;
+    bool beforeCaptured = false;
+    try {
+        triggerWorld = currentWorld();
+        activationBefore = self->countCanBeActivated;
+        nextTriggerableBefore = self->nextTimeTriggerable;
+        savedOtherBefore = self->savedOtherVob;
+        triggerId = vobHandle(self);
+        triggerName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        savedOtherBeforeId = savedOtherBefore ? vobHandle(savedOtherBefore) : std::string{};
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    TriggerOnTriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !triggerWorld) return;
+    try {
+        if (currentWorld() != triggerWorld || resolveVobHandle(triggerId, triggerWorld) != self) return;
+        const short activationAfter = self->countCanBeActivated;
+        const float nextTriggerableAfter = self->nextTimeTriggerable;
+        zCVob* const savedOtherAfter = self->savedOtherVob;
+        const bool activationObserved = activationAfter != activationBefore ||
+            (std::isfinite(nextTriggerableBefore) && std::isfinite(nextTriggerableAfter) &&
+             std::fabs(nextTriggerableAfter - nextTriggerableBefore) > 0.0001f) ||
+            savedOtherAfter != savedOtherBefore;
+        appendRuntimeEvent("world.trigger_callback", {
+            {"callback", "zCTrigger::OnTrigger"}, {"vob_id", triggerId}, {"name", triggerName},
+            {"trigger_target_name", triggerTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"activation_count_before", static_cast<int>(activationBefore)},
+            {"activation_count_after", static_cast<int>(activationAfter)},
+            {"next_triggerable_before", std::isfinite(nextTriggerableBefore) ? json(nextTriggerableBefore) : json(nullptr)},
+            {"next_triggerable_after", std::isfinite(nextTriggerableAfter) ? json(nextTriggerableAfter) : json(nullptr)},
+            {"saved_other_before", savedOtherBeforeId.empty() ? json(nullptr) : json(savedOtherBeforeId)},
+            {"saved_other_changed", savedOtherAfter != savedOtherBefore},
+            {"activation_observed", activationObserved}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("trigger_event_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeMoverOnTrigger(zCMover* self, void* edx, zCVob* other, zCVob* instigator);
+auto MoverOnTriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&zCMover::OnTrigger), &BridgeMoverOnTrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMoverOnTrigger(zCMover* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        MoverOnTriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* moverWorld = nullptr;
+    int stateBefore = 0;
+    int keyframeBefore = 0;
+    float fractionBefore = 0.0f;
+    zVEC3 positionBefore(0.0f, 0.0f, 0.0f);
+    std::string moverId;
+    std::string moverName;
+    std::string triggerTarget;
+    std::string otherId;
+    std::string instigatorId;
+    bool beforeCaptured = false;
+    try {
+        moverWorld = currentWorld();
+        stateBefore = static_cast<int>(self->moverState);
+        keyframeBefore = self->actKeyframe;
+        fractionBefore = self->actKeyframeF;
+        positionBefore = vobPosition(self);
+        moverId = vobHandle(self);
+        moverName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    MoverOnTriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !moverWorld) return;
+    try {
+        if (currentWorld() != moverWorld || resolveVobHandle(moverId, moverWorld) != self) return;
+        const int stateAfter = static_cast<int>(self->moverState);
+        const int keyframeAfter = self->actKeyframe;
+        const float fractionAfter = self->actKeyframeF;
+        const zVEC3 positionAfter = vobPosition(self);
+        const bool motionObserved = stateAfter != stateBefore || keyframeAfter != keyframeBefore ||
+            std::fabs(fractionAfter - fractionBefore) > 0.001f ||
+            distanceBetween(positionAfter, positionBefore) > 0.5f;
+        appendRuntimeEvent("world.mover_callback", {
+            {"callback", "zCMover::OnTrigger"}, {"vob_id", moverId}, {"name", moverName},
+            {"trigger_target_name", triggerTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"mover_state_before", stateBefore}, {"mover_state_after", stateAfter},
+            {"keyframe_before", keyframeBefore}, {"keyframe_after", keyframeAfter},
+            {"keyframe_fraction_before", std::isfinite(fractionBefore) ? json(fractionBefore) : json(nullptr)},
+            {"keyframe_fraction_after", std::isfinite(fractionAfter) ? json(fractionAfter) : json(nullptr)},
+            {"position_before", vec(positionBefore)}, {"position_after", vec(positionAfter)},
+            {"motion_observed", motionObserved}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("mover_event_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeMobInterOnTrigger(oCMobInter* self, void* edx, zCVob* other, zCVob* instigator);
+auto MobInterOnTriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&oCMobInter::OnTrigger), &BridgeMobInterOnTrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMobInterOnTrigger(oCMobInter* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        MobInterOnTriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* mobWorld = nullptr;
+    int stateBefore = 0;
+    int stateTargetBefore = 0;
+    int tempStateBefore = 0;
+    int npcCountBefore = 0;
+    zCVob* inUseBefore = nullptr;
+    std::string mobId;
+    std::string mobName;
+    std::string scheme;
+    std::string triggerTarget;
+    std::string otherId;
+    std::string instigatorId;
+    std::string inUseBeforeId;
+    bool beforeCaptured = false;
+    try {
+        mobWorld = currentWorld();
+        stateBefore = self->state;
+        stateTargetBefore = self->state_target;
+        tempStateBefore = self->tmpState;
+        npcCountBefore = self->npcsCurrent;
+        inUseBefore = self->inUseVob;
+        mobId = vobHandle(self);
+        mobName = transcode(self->name.ToChar(), 1250, CP_UTF8);
+        scheme = transcode(self->sceme.ToChar(), 1250, CP_UTF8);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        inUseBeforeId = inUseBefore ? vobHandle(inUseBefore) : std::string{};
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    MobInterOnTriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !mobWorld) return;
+    try {
+        if (currentWorld() != mobWorld || resolveVobHandle(mobId, mobWorld) != self) return;
+        const int stateAfter = self->state;
+        const int stateTargetAfter = self->state_target;
+        const int tempStateAfter = self->tmpState;
+        const int npcCountAfter = self->npcsCurrent;
+        zCVob* const inUseAfter = self->inUseVob;
+        const std::string inUseAfterId = inUseAfter ? vobHandle(inUseAfter) : std::string{};
+        appendRuntimeEvent("world.mob_trigger_callback", {
+            {"callback", "oCMobInter::OnTrigger"}, {"vob_id", mobId}, {"name", mobName},
+            {"scheme", scheme}, {"trigger_target_name", triggerTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"state_before", stateBefore}, {"state_after", stateAfter},
+            {"state_target_before", stateTargetBefore}, {"state_target_after", stateTargetAfter},
+            {"temporary_state_before", tempStateBefore}, {"temporary_state_after", tempStateAfter},
+            {"npc_count_before", npcCountBefore}, {"npc_count_after", npcCountAfter},
+            {"in_use_vob_before", inUseBeforeId.empty() ? json(nullptr) : json(inUseBeforeId)},
+            {"in_use_vob_after", inUseAfterId.empty() ? json(nullptr) : json(inUseAfterId)},
+            {"state_changed", stateBefore != stateAfter || stateTargetBefore != stateTargetAfter ||
+                tempStateBefore != tempStateAfter || npcCountBefore != npcCountAfter ||
+                inUseBefore != inUseAfter}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("mob_trigger_event_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeMobInterOnUntrigger(oCMobInter* self, void* edx, zCVob* other, zCVob* instigator);
+auto MobInterOnUntriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&oCMobInter::OnUntrigger), &BridgeMobInterOnUntrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMobInterOnUntrigger(oCMobInter* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        MobInterOnUntriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* mobWorld = nullptr;
+    int stateBefore = 0;
+    int stateTargetBefore = 0;
+    int tempStateBefore = 0;
+    int npcCountBefore = 0;
+    zCVob* inUseBefore = nullptr;
+    std::string mobId;
+    std::string mobName;
+    std::string scheme;
+    std::string triggerTarget;
+    std::string otherId;
+    std::string instigatorId;
+    std::string inUseBeforeId;
+    bool beforeCaptured = false;
+    try {
+        mobWorld = currentWorld();
+        stateBefore = self->state;
+        stateTargetBefore = self->state_target;
+        tempStateBefore = self->tmpState;
+        npcCountBefore = self->npcsCurrent;
+        inUseBefore = self->inUseVob;
+        mobId = vobHandle(self);
+        mobName = transcode(self->name.ToChar(), 1250, CP_UTF8);
+        scheme = transcode(self->sceme.ToChar(), 1250, CP_UTF8);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        inUseBeforeId = inUseBefore ? vobHandle(inUseBefore) : std::string{};
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    MobInterOnUntriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !mobWorld) return;
+    try {
+        if (currentWorld() != mobWorld || resolveVobHandle(mobId, mobWorld) != self) return;
+        const int stateAfter = self->state;
+        const int stateTargetAfter = self->state_target;
+        const int tempStateAfter = self->tmpState;
+        const int npcCountAfter = self->npcsCurrent;
+        zCVob* const inUseAfter = self->inUseVob;
+        const std::string inUseAfterId = inUseAfter ? vobHandle(inUseAfter) : std::string{};
+        appendRuntimeEvent("world.mob_untrigger_callback", {
+            {"callback", "oCMobInter::OnUntrigger"}, {"vob_id", mobId}, {"name", mobName},
+            {"scheme", scheme}, {"trigger_target_name", triggerTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"state_before", stateBefore}, {"state_after", stateAfter},
+            {"state_target_before", stateTargetBefore}, {"state_target_after", stateTargetAfter},
+            {"temporary_state_before", tempStateBefore}, {"temporary_state_after", tempStateAfter},
+            {"npc_count_before", npcCountBefore}, {"npc_count_after", npcCountAfter},
+            {"in_use_vob_before", inUseBeforeId.empty() ? json(nullptr) : json(inUseBeforeId)},
+            {"in_use_vob_after", inUseAfterId.empty() ? json(nullptr) : json(inUseAfterId)},
+            {"state_changed", stateBefore != stateAfter || stateTargetBefore != stateTargetAfter ||
+                tempStateBefore != tempStateAfter || npcCountBefore != npcCountAfter ||
+                inUseBefore != inUseAfter}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("mob_untrigger_event_capture_failed"); } catch (...) {}
+    }
+}
+
+json codeMasterTriggeredSlaves(zCCodeMaster* self) {
+    json slaves = json::array();
+    if (!self) return slaves;
+    const int count = std::max(0, std::min(MAX_SLAVES, self->numSlavesTriggered));
+    for (int index = 0; index < count; ++index) {
+        zCVob* slave = self->slaveTriggeredList[index];
+        slaves.push_back(slave ? json(vobHandle(slave)) : json(nullptr));
+    }
+    return slaves;
+}
+
+void __fastcall BridgeCodeMasterOnTrigger(zCCodeMaster* self, void* edx, zCVob* other, zCVob* instigator);
+auto CodeMasterOnTriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&zCCodeMaster::OnTrigger), &BridgeCodeMasterOnTrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeCodeMasterOnTrigger(zCCodeMaster* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        CodeMasterOnTriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* codeMasterWorld = nullptr;
+    int triggeredBefore = 0;
+    std::string codeMasterId, codeMasterName, triggerTarget, failureTarget, otherId, instigatorId;
+    json slavesBefore = json::array();
+    bool beforeCaptured = false;
+    try {
+        codeMasterWorld = currentWorld();
+        triggeredBefore = self->numSlavesTriggered;
+        codeMasterId = vobHandle(self);
+        codeMasterName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        failureTarget = transcode(self->triggerTargetFailure.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        slavesBefore = codeMasterTriggeredSlaves(self);
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    CodeMasterOnTriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !codeMasterWorld) return;
+    try {
+        if (currentWorld() != codeMasterWorld || resolveVobHandle(codeMasterId, codeMasterWorld) != self) return;
+        const int triggeredAfter = self->numSlavesTriggered;
+        const json slavesAfter = codeMasterTriggeredSlaves(self);
+        appendRuntimeEvent("world.codemaster_callback", {
+            {"callback", "zCCodeMaster::OnTrigger"}, {"vob_id", codeMasterId}, {"name", codeMasterName},
+            {"trigger_target_name", triggerTarget}, {"failure_target_name", failureTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"num_slaves_triggered_before", triggeredBefore}, {"num_slaves_triggered_after", triggeredAfter},
+            {"slave_triggered_ids_before", slavesBefore}, {"slave_triggered_ids_after", slavesAfter},
+            {"state_changed", triggeredBefore != triggeredAfter || slavesBefore != slavesAfter},
+            {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("codemaster_trigger_event_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeCodeMasterOnUntrigger(zCCodeMaster* self, void* edx, zCVob* other, zCVob* instigator);
+auto CodeMasterOnUntriggerHook = Union::CreateHook(
+    SIGNATURE_OF(&zCCodeMaster::OnUntrigger), &BridgeCodeMasterOnUntrigger, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeCodeMasterOnUntrigger(zCCodeMaster* self, void* edx, zCVob* other, zCVob* instigator) {
+    if (!self || !runtimeEventRecording) {
+        CodeMasterOnUntriggerHook(self, edx, other, instigator);
+        return;
+    }
+    zCWorld* codeMasterWorld = nullptr;
+    int triggeredBefore = 0;
+    std::string codeMasterId, codeMasterName, triggerTarget, failureTarget, otherId, instigatorId;
+    json slavesBefore = json::array();
+    bool beforeCaptured = false;
+    try {
+        codeMasterWorld = currentWorld();
+        triggeredBefore = self->numSlavesTriggered;
+        codeMasterId = vobHandle(self);
+        codeMasterName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        failureTarget = transcode(self->triggerTargetFailure.ToChar(), 1250, CP_UTF8);
+        otherId = other ? vobHandle(other) : std::string{};
+        instigatorId = instigator ? vobHandle(instigator) : std::string{};
+        slavesBefore = codeMasterTriggeredSlaves(self);
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    CodeMasterOnUntriggerHook(self, edx, other, instigator);
+    if (!beforeCaptured || !codeMasterWorld) return;
+    try {
+        if (currentWorld() != codeMasterWorld || resolveVobHandle(codeMasterId, codeMasterWorld) != self) return;
+        const int triggeredAfter = self->numSlavesTriggered;
+        const json slavesAfter = codeMasterTriggeredSlaves(self);
+        appendRuntimeEvent("world.codemaster_callback", {
+            {"callback", "zCCodeMaster::OnUntrigger"}, {"vob_id", codeMasterId}, {"name", codeMasterName},
+            {"trigger_target_name", triggerTarget}, {"failure_target_name", failureTarget},
+            {"other_vob_id", otherId.empty() ? json(nullptr) : json(otherId)},
+            {"instigator_vob_id", instigatorId.empty() ? json(nullptr) : json(instigatorId)},
+            {"num_slaves_triggered_before", triggeredBefore}, {"num_slaves_triggered_after", triggeredAfter},
+            {"slave_triggered_ids_before", slavesBefore}, {"slave_triggered_ids_after", slavesAfter},
+            {"state_changed", triggeredBefore != triggeredAfter || slavesBefore != slavesAfter},
+            {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("codemaster_untrigger_event_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeTriggerOnMessage(zCTrigger* self, void* edx, zCEventMessage* message, zCVob* sender);
+auto TriggerOnMessageHook = Union::CreateHook(
+    SIGNATURE_OF(&zCTrigger::OnMessage), &BridgeTriggerOnMessage, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeTriggerOnMessage(zCTrigger* self, void* edx, zCEventMessage* message, zCVob* sender) {
+    if (!self || !runtimeEventRecording) {
+        TriggerOnMessageHook(self, edx, message, sender);
+        return;
+    }
+    zCWorld* triggerWorld = nullptr;
+    short activationBefore = 0;
+    float nextTriggerableBefore = 0.0f;
+    std::string triggerId;
+    std::string triggerName;
+    std::string triggerTarget;
+    std::string senderId;
+    std::string messageClass;
+    unsigned long messageId = 0;
+    unsigned short messageSubtype = 0;
+    bool beforeCaptured = false;
+    try {
+        triggerWorld = currentWorld();
+        activationBefore = self->countCanBeActivated;
+        nextTriggerableBefore = self->nextTimeTriggerable;
+        triggerId = vobHandle(self);
+        triggerName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        senderId = sender ? vobHandle(sender) : std::string{};
+        if (message) {
+            messageId = message->GetMessageID();
+            messageSubtype = message->GetSubType();
+            zCClassDef* const messageDef = message->_GetClassDef();
+            if (messageDef) messageClass = transcode(messageDef->className.ToChar(), 1250, CP_UTF8);
+        }
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    TriggerOnMessageHook(self, edx, message, sender);
+    if (!beforeCaptured || !triggerWorld) return;
+    try {
+        if (currentWorld() != triggerWorld || resolveVobHandle(triggerId, triggerWorld) != self) return;
+        const short activationAfter = self->countCanBeActivated;
+        const float nextTriggerableAfter = self->nextTimeTriggerable;
+        appendRuntimeEvent("world.trigger_message", {
+            {"callback", "zCTrigger::OnMessage"}, {"vob_id", triggerId}, {"name", triggerName},
+            {"trigger_target_name", triggerTarget},
+            {"sender_vob_id", senderId.empty() ? json(nullptr) : json(senderId)},
+            {"message_class", messageClass}, {"message_id", messageId}, {"message_subtype", messageSubtype},
+            {"activation_count_before", static_cast<int>(activationBefore)},
+            {"activation_count_after", static_cast<int>(activationAfter)},
+            {"next_triggerable_before", std::isfinite(nextTriggerableBefore) ? json(nextTriggerableBefore) : json(nullptr)},
+            {"next_triggerable_after", std::isfinite(nextTriggerableAfter) ? json(nextTriggerableAfter) : json(nullptr)},
+            {"activation_observed", activationAfter != activationBefore}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("trigger_message_capture_failed"); } catch (...) {}
+    }
+}
+
+void __fastcall BridgeMoverOnMessage(zCMover* self, void* edx, zCEventMessage* message, zCVob* sender);
+auto MoverOnMessageHook = Union::CreateHook(
+    SIGNATURE_OF(&zCMover::OnMessage), &BridgeMoverOnMessage, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeMoverOnMessage(zCMover* self, void* edx, zCEventMessage* message, zCVob* sender) {
+    if (!self || !runtimeEventRecording) {
+        MoverOnMessageHook(self, edx, message, sender);
+        return;
+    }
+    zCWorld* moverWorld = nullptr;
+    int stateBefore = 0;
+    int keyframeBefore = 0;
+    float fractionBefore = 0.0f;
+    zVEC3 positionBefore(0.0f, 0.0f, 0.0f);
+    std::string moverId;
+    std::string moverName;
+    std::string triggerTarget;
+    std::string senderId;
+    std::string messageClass;
+    unsigned long messageId = 0;
+    unsigned short messageSubtype = 0;
+    int targetKeyframe = -1;
+    bool beforeCaptured = false;
+    try {
+        moverWorld = currentWorld();
+        stateBefore = static_cast<int>(self->moverState);
+        keyframeBefore = self->actKeyframe;
+        fractionBefore = self->actKeyframeF;
+        positionBefore = vobPosition(self);
+        moverId = vobHandle(self);
+        moverName = vobNameUtf8(self);
+        triggerTarget = transcode(self->triggerTarget.ToChar(), 1250, CP_UTF8);
+        senderId = sender ? vobHandle(sender) : std::string{};
+        if (message) {
+            messageId = message->GetMessageID();
+            messageSubtype = message->GetSubType();
+            zCClassDef* const messageDef = message->_GetClassDef();
+            if (messageDef) {
+                messageClass = transcode(messageDef->className.ToChar(), 1250, CP_UTF8);
+                if (messageDef == zCEventMover::classDef)
+                    targetKeyframe = static_cast<zCEventMover*>(message)->gotoFixedKeyframe;
+            }
+        }
+        beforeCaptured = true;
+    } catch (...) {
+        beforeCaptured = false;
+    }
+    MoverOnMessageHook(self, edx, message, sender);
+    if (!beforeCaptured || !moverWorld) return;
+    try {
+        if (currentWorld() != moverWorld || resolveVobHandle(moverId, moverWorld) != self) return;
+        const int stateAfter = static_cast<int>(self->moverState);
+        const int keyframeAfter = self->actKeyframe;
+        const float fractionAfter = self->actKeyframeF;
+        const zVEC3 positionAfter = vobPosition(self);
+        const bool motionObserved = stateAfter != stateBefore || keyframeAfter != keyframeBefore ||
+            std::fabs(fractionAfter - fractionBefore) > 0.001f ||
+            distanceBetween(positionAfter, positionBefore) > 0.5f;
+        appendRuntimeEvent("world.mover_message", {
+            {"callback", "zCMover::OnMessage"}, {"vob_id", moverId}, {"name", moverName},
+            {"trigger_target_name", triggerTarget},
+            {"sender_vob_id", senderId.empty() ? json(nullptr) : json(senderId)},
+            {"message_class", messageClass}, {"message_id", messageId}, {"message_subtype", messageSubtype},
+            {"target_keyframe", targetKeyframe}, {"mover_state_before", stateBefore},
+            {"mover_state_after", stateAfter}, {"keyframe_before", keyframeBefore},
+            {"keyframe_after", keyframeAfter},
+            {"keyframe_fraction_before", std::isfinite(fractionBefore) ? json(fractionBefore) : json(nullptr)},
+            {"keyframe_fraction_after", std::isfinite(fractionAfter) ? json(fractionAfter) : json(nullptr)},
+            {"position_before", vec(positionBefore)}, {"position_after", vec(positionAfter)},
+            {"motion_observed", motionObserved}, {"capture_mode", "engine_hook"}});
+    } catch (...) {
+        try { writeDiagnostic("mover_message_capture_failed"); } catch (...) {}
+    }
+}
+
 bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit) {
     const float lengthSquared = direction.n[0] * direction.n[0] +
                                 direction.n[2] * direction.n[2];
@@ -627,7 +1206,8 @@ json vobSearch(const json& request, zCWorld* world) {
     const std::string nameExact = request.value("name_exact", std::string{});
     const std::string nameContains = request.value("name_contains", std::string{});
     const std::string classContains = request.value("class_contains", std::string{});
-    for (const std::string* filter : {&nameExact, &nameContains, &classContains})
+    const std::string visualContains = request.value("visual_contains", std::string{});
+    for (const std::string* filter : {&nameExact, &nameContains, &classContains, &visualContains})
         if (filter->size() > 128 || filter->find('\0') != std::string::npos)
             fail("invalid_request", "VOb search filters must be at most 128 characters");
 
@@ -657,9 +1237,24 @@ json vobSearch(const json& request, zCWorld* world) {
 
     zCArray<zCVob*> vobs;
     if (!zCVob::classDef) fail("vob_search_unavailable", "VOb class metadata is unavailable");
-    world->SearchVobListByBaseClass(zCVob::classDef, vobs, &world->globalVobTree);
-    const int totalVobs = std::max(0, vobs.numInArray);
-    const int effectiveLimit = std::min(scanLimit, totalVobs);
+    bool classIndexedSearch = false;
+    if (classContains == "oCMobInter" && oCMobInter::classDef) {
+        world->SearchVobListByBaseClass(oCMobInter::classDef, vobs, &world->globalVobTree);
+        classIndexedSearch = true;
+    } else if (classContains == "oCMobLockable" && oCMobLockable::classDef) {
+        world->SearchVobListByBaseClass(oCMobLockable::classDef, vobs, &world->globalVobTree);
+        classIndexedSearch = true;
+    } else {
+        world->SearchVobListByBaseClass(zCVob::classDef, vobs, &world->globalVobTree);
+    }
+    const int candidateTotal = std::max(0, vobs.numInArray);
+    int totalVobs = candidateTotal;
+    if (classIndexedSearch) {
+        zCArray<zCVob*> allVobs;
+        world->SearchVobListByBaseClass(zCVob::classDef, allVobs, &world->globalVobTree);
+        totalVobs = std::max(0, allVobs.numInArray);
+    }
+    const int effectiveLimit = std::min(scanLimit, candidateTotal);
     struct Match { zCVob* vob; float distance; };
     std::vector<Match> matches;
     int scanned = 0;
@@ -681,9 +1276,14 @@ json vobSearch(const json& request, zCWorld* world) {
                 nameMatches = (nameExact.empty() || name == nameExact) &&
                     (nameContains.empty() || name.find(nameContains) != std::string::npos);
             }
-            const bool typeMatches = classContains.empty() ||
+            const bool typeMatches = classIndexedSearch || classContains.empty() ||
                 className(vob).find(classContains) != std::string::npos;
-            if (nameMatches && typeMatches) {
+            bool visualMatches = visualContains.empty();
+            if (!visualMatches && vob->visual) {
+                const zSTRING visualName = vob->visual->GetVisualName();
+                visualMatches = transcode(visualName.ToChar(), 1250, CP_UTF8).find(visualContains) != std::string::npos;
+            }
+            if (nameMatches && typeMatches && visualMatches) {
                 const float distance = hasCenter ? distanceBetween(vobPosition(vob), center) : 0.0f;
                 if (!request.contains("radius") || distance <= radius)
                     matches.push_back(Match{vob, distance});
@@ -705,7 +1305,8 @@ json vobSearch(const json& request, zCWorld* world) {
     }
     return json{{"ok", true}, {"results", std::move(rows)}, {"count", end - begin},
                 {"matches_scanned", matches.size()}, {"nodes_scanned", scanned},
-                {"total_vobs", totalVobs}, {"scan_limit", scanLimit}, {"scan_truncated", scanned < totalVobs},
+                {"candidate_total", candidateTotal}, {"scan_scope", classIndexedSearch ? "class_indexed" : "world"},
+                {"total_vobs", totalVobs}, {"scan_limit", scanLimit}, {"scan_truncated", scanned < candidateTotal},
                 {"scan_time_limited", timeLimited},
                 {"offset", offset}, {"limit", limit},
                 {"sort_by", sortBy.empty() ? "tree_order" : sortBy}};
@@ -808,6 +1409,19 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     const zSTRING bodyState = npc->GetBodyStateName();
     const zSTRING aiState = npc->state.GetStateInfo();
     const zSTRING routine = npc->state.GetRoutineName();
+    json registeredPerceptions = json::array();
+    for (int perceptionId = 1; perceptionId < NPC_PERC_MAX; ++perceptionId) {
+        if (!npc->HasPerception(perceptionId)) continue;
+        registeredPerceptions.push_back(json{{"id", perceptionId},
+            {"function_id", npc->GetPerceptionFunc(perceptionId)}});
+    }
+    const json perception = {
+        {"active_raw", npc->percActive},
+        {"active_time_raw", std::isfinite(npc->percActiveTime) ? json(npc->percActiveTime) : json(nullptr)},
+        {"active_delta_raw", std::isfinite(npc->percActiveDelta) ? json(npc->percActiveDelta) : json(nullptr)},
+        {"registered_callbacks", registeredPerceptions},
+        {"registered_count", registeredPerceptions.size()}
+    };
     json hands = { {"right", vobHandReference(npc->GetRightHand())},
                    {"left", vobHandReference(npc->GetLeftHand())} };
     json inventory = { {"packed_item_count", std::max(0, npc->inventory2.GetNumItemsInPackString())},
@@ -831,6 +1445,7 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
                      {"action_elapsed", std::isfinite(npc->state.curState.stateTime) ?
                          json(npc->state.curState.stateTime) : json(nullptr)},
                      {"next_action", transcode(npc->state.nextState.name.ToChar(), 1250, CP_UTF8)}}},
+        {"perception", perception},
         {"waypoint_name", transcode(npc->wpname.ToChar(), 1250, CP_UTF8)},
         {"combat", json{{"enemy", vobReference(npc->enemy)},
                          {"enemy_hostile", npcHasHostileCombatTarget(npc)},
@@ -1102,8 +1717,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     const BridgeSettings& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowPlayerControl)
         fail("capability_disabled", "player control is disabled in local configuration");
-    if (pendingPlayerControl.active || pendingNpcInteraction.active || pendingVobInteraction.active)
-        fail("operation_busy", "another player interaction or movement operation is active");
+    if (pendingPlayerControl.active || pendingDialogueAdvance.active || pendingNpcInteraction.active || pendingVobInteraction.active)
+        fail("operation_busy", "another player action, dialogue advance, interaction, or movement operation is active");
     if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player) fail("player_unavailable", "player NPC is unavailable");

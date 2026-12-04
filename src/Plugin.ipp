@@ -1330,6 +1330,7 @@ void pumpBridgeRuntime() {
     try {
         observeWorldChange();
         sampleLifecycleEvents();
+        processPendingDialogueAdvance();
         processPendingNpcInteraction();
         processPendingVobInteraction();
         processPendingCombatAction();

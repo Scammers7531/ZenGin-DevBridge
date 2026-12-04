@@ -290,13 +290,10 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
             break
         }
         $lastResponse = $invoked.response
-        if ($lastResponse.ok -ne $true) {
+        $terminalCombatResult = $Wait.command -eq 'combat_status' -and
+            [string]$lastResponse.status -in @('completed','cancelled','timed_out','failed')
+        if ($lastResponse.ok -ne $true -and -not $terminalCombatResult) {
             $errorCode = [string]$lastResponse.error_code
-            if ($Wait.command -eq 'combat_status' -and [string]$lastResponse.status -in @('failed','cancelled')) {
-                $status = 'FAIL'
-                $reason = "combat controller ended with status '$($lastResponse.status)' and reason '$($lastResponse.reason)'"
-                break
-            }
             $status = if ($errorCode -in $script:UnavailableErrors) { 'UNAVAILABLE' } else { 'FAIL' }
             $reason = if ($errorCode) { "wait command failed: $errorCode" } else { "wait command failed: $($lastResponse.reason)" }
             break
@@ -308,6 +305,11 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
         if ($matched) {
             $status = 'PASS'
             $reason = $null
+            break
+        }
+        if ($terminalCombatResult) {
+            $status = 'FAIL'
+            $reason = "combat controller ended with status '$($lastResponse.status)' and reason '$($lastResponse.reason)'"
             break
         }
         $remainingMs = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
