@@ -5,6 +5,19 @@
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
 
+## A/F — first-hit regression on exact DLL B3F2EEF0 — 2026-12-05
+
+- Isolated Gothic, owned slot 10, current x86 Release DLL SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76`. The `combat-smoke.pl.json` sequence passed 8/8 in 34,825 ms: state reads, target search, event recording, inventory check, dagger equip and draw, then a bounded `combat_engage` controller.
+- Sheep `w2-v2` started at 10 HP. `combat_engage` (`stop_condition:first_hit`) made 1 attack attempt and recorded 1 confirmed hit; target HP fell from 10 to 5 (`target_hp_loss=5`), player HP remained 40/40, `input_released:true`, reason `first_hit`. `events_read` found `combat.damage_resolved` with `capture_mode:engine_hook`, source `oCNpc::OnDamage`, `actual_hp_loss=5`, `health_before=10`, `health_after=5`, and `hp_loss_confirmed:true`. This confirms an actual hit on B3, not target defeat.
+- Harness report: `PASS`, 8/8 steps, 0 failures; final `events_stop`, `combat_state`, inventory read, and `ping` passed. Local report: `build/_local-v0.4.0/combat-smoke-sequence-B3F2EEF0-slot10-20261205-run1-slot10/`.
+
+## A/F — controller cancellation regression on exact DLL B3F2EEF0 — 2026-12-05
+
+- A separate `combat-cancel.pl.json` sequence in isolated Gothic, owned slot 10, and the same exact B3 DLL passed 6/6 in 10,019 ms. The controller was cancelled before an attack: `status=cancelled`, `reason=cancelled`, 0 attempts and 0 hits; target `w2-v2` remained at 10/10 HP and the player at 40/40 HP. `input_released:true`; the post-cancel state read and follow-up `ping` passed.
+- This regression confirms safe cancellation and channel recovery after cancellation. It is not a timeout test or a world-change-during-controller test. Local report: `build/_local-v0.4.0/combat-cancel-sequence-B3F2EEF0-slot10-20261205-run1/`.
+
+Slot 10 was loaded and confirmed in both runs. No game save was written; all 60 existing saves retained their SHA-256 values. Baseline Autorun DLL (`3A05247F…`), configuration (`A3B4D36D…`), System DLL (`C8FD0166…`), and response were restored. Helper processes and Gothic PID 1772 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) were recorded in the private log; after normal close and Alt+F4 failed, only the verified PID/path was closed. Final state: 0 testbed processes, no request/lock in the fresh channel. The old expired request in the default channel was left untouched.
+
 ## C/D/G — repeated route-helper, NPC and event runtime on B3F2EEF0 — 2026-12-05
 
 `Invoke-JournalEventsRuntime-B3F2EEF0.ps1` exited 0 on the exact B3 DLL. It used a fresh, one-run exchange directory through local testbed configuration; the previous default request was left untouched. The route helper traversed `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 segments, 3,506.387 units of movement, 10,793 ms, every segment `target_reached` and `input_released:true`, HP 40/40, with no combat interruption. This is a healthy route, not a death or stuck test.

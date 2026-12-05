@@ -5,6 +5,19 @@
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
 
+## A/F — regresja pierwszego trafienia na dokładnej DLL B3F2EEF0 — 2026-12-05
+
+- Izolowany Gothic, własny slot 10, aktualna DLL x86 Release SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76`. Sekwencja `combat-smoke.pl.json` zakończyła się `PASS` 8/8 w 34 825 ms; wykonała odczyty stanu, wyszukanie celu, rozpoczęcie rejestracji, sprawdzenie ekwipunku, wyposażenie i dobycie sztyletu, a następnie ograniczony kontroler `combat_engage`.
+- Owca `w2-v2` rozpoczęła z 10 HP. `combat_engage` (`stop_condition:first_hit`) wykonał 1 próbę i uzyskał 1 potwierdzone trafienie; HP celu spadło 10→5 (`target_hp_loss=5`), HP gracza pozostało 40/40, `input_released:true`, powód `first_hit`. `events_read` znalazł `combat.damage_resolved` z `capture_mode:engine_hook`, źródłem `oCNpc::OnDamage`, `actual_hp_loss=5`, `health_before=10`, `health_after=5` i `hp_loss_confirmed:true`. To potwierdza rzeczywiste trafienie na B3, nie pokonanie celu.
+- Raport harnessu: `PASS`, 8/8 kroków, 0 błędów; końcowe `events_stop`, `combat_state`, odczyt ekwipunku i `ping` przeszły. Lokalny raport: `build/_local-v0.4.0/combat-smoke-sequence-B3F2EEF0-slot10-20261205-run1-slot10/`.
+
+## A/F — regresja anulowania kontrolera na dokładnej DLL B3F2EEF0 — 2026-12-05
+
+- Osobna sekwencja `combat-cancel.pl.json` w izolowanym Gothicu, na własnym slocie 10 i tej samej dokładnej DLL B3, zakończyła się `PASS` 6/6 w 10 019 ms. Kontroler został anulowany przed wykonaniem ataku: `status=cancelled`, `reason=cancelled`, 0 prób i 0 trafień; cel `w2-v2` pozostał przy 10/10 HP, gracz przy 40/40 HP. `input_released:true`; odczyt stanu po anulowaniu i następujący `ping` przeszły.
+- Ta regresja potwierdza bezpieczne anulowanie i odzyskanie kanału po anulowaniu. Nie jest testem timeoutu ani zmiany świata podczas aktywnego kontrolera. Lokalny raport: `build/_local-v0.4.0/combat-cancel-sequence-B3F2EEF0-slot10-20261205-run1/`.
+
+W obu przebiegach slot 10 wczytano i potwierdzono. Nie zapisano gry; wszystkie 60 istniejących zapisów zachowało SHA-256. Baseline Autorun DLL (`3A05247F…`), konfiguracja (`A3B4D36D…`), System DLL (`C8FD0166…`) i response przywrócono. Własne procesy helperów oraz Gothic PID 1772 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zapisano w prywatnym logu; po nieskutecznym normalnym zamknięciu i Alt+F4 zamknięto tylko zweryfikowany PID/ścieżkę. Końcowo: 0 procesów testbedu, brak request/lock w świeżym kanale. Domyślny wygasły request pozostał nietknięty.
+
 ## C/D/G — ponowny runtime route helpera, NPC i eventów na B3F2EEF0 — 2026-12-05
 
 Przebieg `Invoke-JournalEventsRuntime-B3F2EEF0.ps1` zakończył się kodem 0 na dokładnej DLL B3. Użył świeżego, jednorazowego katalogu wymiany przez lokalną konfigurację testbedu; poprzedni domyślny request pozostał nietknięty. Route helper przeszedł `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 odcinki, 3 506,387 jednostki ruchu, 10 793 ms, każdy `target_reached` i `input_released:true`, HP 40/40, bez przerwania walką. To zdrowa trasa, nie test śmierci ani utknięcia.
