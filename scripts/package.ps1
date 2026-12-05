@@ -2,7 +2,7 @@
 param(
     [string]$DllPath = (Join-Path $PSScriptRoot '..\build\g2a-release\ZenGinDevBridge.dll'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\release'),
-    [string]$ExpectedDllSha256 = '019F6C38602576D2A78E49FB0FDB154C7B819C5A89EEF664E2639A1B1AEDEFB9',
+    [string]$ExpectedDllSha256 = '897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770',
     [switch]$Force
 )
 
@@ -43,6 +43,9 @@ foreach($relative in @(
     'tests/Invoke-ClientLockTests.ps1','tests/Invoke-PlayerControlTests.ps1',
     'tests/Invoke-RuntimeSmokeTests.ps1','tests/Invoke-SnapshotComparisonTests.ps1',
     'tests/sequences/combat-smoke-template.json','tests/sequences/diagnostic-smoke.json',
+    'tests/sequences/combat-cancel.pl.json','tests/sequences/combat-cancel.en.json',
+    'tests/sequences/combat-smoke.pl.json','tests/sequences/combat-smoke.en.json',
+    'tests/sequences/equipment-change.pl.json','tests/sequences/equipment-change.en.json',
     'tests/sequences/dialogue-inspection.json','tests/sequences/world-interaction-and-save.json'
 )) { $manifest.Add([pscustomobject]@{source=(Join-Path $repoRoot $relative);entry=$relative}) }
 foreach($license in @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'LICENSES') -File | Sort-Object Name)) {
