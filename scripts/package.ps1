@@ -35,7 +35,7 @@ $manifest=[Collections.Generic.List[object]]::new()
 $manifest.Add([pscustomobject]@{source=$DllPath;entry='ZenGinDevBridge.dll'})
 foreach($relative in @(
     'README.md','README.en.md','CHANGELOG.md','CHANGELOG.en.md','RELEASE-NOTES.md','RELEASE-NOTES.en.md',
-    'docs/API.md','docs/API.en.md','docs/TESTBED-STATUS.md','docs/TESTBED-STATUS.en.md',
+    'docs/API.md','docs/API.en.md','docs/TESTBED-STATUS.md','docs/TESTBED-STATUS.en.md','docs/ROADMAP.md','docs/ROADMAP.en.md',
     'LICENSE','THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.en.md',
     'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeTestSequence.ps1',
     'client/powershell/Invoke-DevBridgeRoute.ps1','client/powershell/Watch-DevBridgeSession.ps1',

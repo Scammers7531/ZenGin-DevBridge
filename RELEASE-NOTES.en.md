@@ -1,9 +1,9 @@
 [🇵🇱 Polski](RELEASE-NOTES.md#polski-v040) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v040)
 
 <a id="english-v040"></a>
-# ZenGin DevBridge v0.4.0 — local candidate
+# ZenGin DevBridge v0.4.0
 
-**Unpublished candidate · Windows x86 · protocol 1 · 79 API commands**
+**Public release · Windows x86 · protocol 1 · 79 API commands**
 
 ## Scope
 
@@ -13,7 +13,7 @@
 - The event buffer now reports the `oCNpc::OnDamage` hook, combat input attempts/results, and sampled inventory and equipment changes. Capacity is 32–2048 entries, default 256.
 - New state-changing operations are gated by the disabled-by-default `allow_combat_control` or existing `allow_world_interactions` setting.
 
-## Current candidate verification — 897E0102
+## Release verification — 897E0102
 
 - Current x86 Release DLL `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`; build exited 0. The API remains at 79 commands, protocol 1. Protocol mocks route all 79 names but do not prove semantic execution of every command.
 - In isolated Gothic, the combat controller defeated `YGOBBO_GREEN`: target HP 20→0, four confirmed damage events, five attempts, player HP 40/40 and `input_released:true`. Controller cancellation passed 6/6 before attacking; a separate 5-second timeout ended as `timed_out` and released control. Parrying and dodging remain experimental.
@@ -26,9 +26,11 @@
 - Read/event phase on the same DLL: 45 read-only calls and 45 with event recording, 90/90 successful; median client call 1,188/1,174 ms, p95 3,879–5,946 ms, throughput 0.51–0.63/s. Timings include launching the PowerShell client and file protocol, not only the plugin. Game CPU was 2.08%/1.84%; capacity-256 buffer had one event and no drops.
 - Active-controller phase on the exact DLL: actual `combat_engage` defeated `YGOBBO_GREEN` (20→0 HP, four confirmed hits, seven attempts, hero HP 40/40, control released), with 23 `combat_status` reads. The 33.096-second window used 8.71% of logical processors; working set was 463.4–471.1 MiB; private memory 465.5–475.2 MiB; 39 threads and up to 44,942 handles. This is one measurement in a loaded game world, with no no-plugin fight control.
 - Benchmark cleanup restored the current-save copies from owned slot 10 after their matching pre-test SHA-256 values were confirmed; all 66 files retained the expected hashes. Baseline DLL/config/System DLL were restored and the owned process closed.
-- Runtime and performance results apply only to this DLL. The final local candidate package has 41 entries, its manifest validates every file hash, and this exact archive was installed in isolated Gothic: the packaged DLL hash matched, all 10 packaged PowerShell scripts and 10 sequence JSON files parsed, the diagnostic sequence passed `-ValidateOnly`, and the game returned `ping`, `MENU_MAIN`, and a follow-up `ping` with mutating permissions disabled. The package remains local; no publication or deployment occurred.
+- Runtime and performance results apply only to this DLL. The final release package has 43 entries, its manifest validates every file hash, and this exact archive was installed in isolated Gothic: the packaged DLL hash matched, all 10 packaged PowerShell scripts and 10 sequence JSON files parsed, the diagnostic sequence passed `-ValidateOnly`, and the game returned `ping`, `MENU_MAIN`, and a follow-up `ping` with mutating permissions disabled. The package was published as v0.4.0; it was not deployed to GO3 or GO3 DEV.
 
 ## Historical verification details from earlier builds
+
+The following entries preserve pre-publication checkpoint status. References to local or unpublished candidates apply only to those historical builds.
 
 - Previous local x86 Release candidate: build `57170021`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. The following results remain assigned to their stated builds, not to the current `897E0102` DLL.
 - On the same exact DLL, equipment-change.pl.json passed 7/7 in 15,371 ms, confirming equip/draw/sheath/unequip and the final state. The local drop/pickup sequence passed 5/5 in 12,997 ms: one dagger was dropped (inventory 1→0), found as VOb w2-v2 at distance 107.300, then picked up (0→1), as confirmed by inventory reads. Search returned the expected item but was truncated after 22,144 of 23,695 nodes; it does not prove a complete world scan. All 60 save hashes were retained and no save was issued. The DLL and API command count did not change.
@@ -66,11 +68,12 @@ A separate guard test on earlier DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D2821
 - The route helper inherits `player_walk_to` limitations: it does not avoid obstacles or threats, and a graph route does not prove physical traversability. A historical attempt on build `019F6C38` ended with the player dying; the healthy 4/4 route on `57170021` did not test death, stuck movement, or obstacles.
 - The final DLL was measured in two no-plugin/plugged idle repetitions, read/event phases, and one active-controller run. FPS/frame time were unavailable, and the active fight has no no-plugin control. Short CPU values are noisy; client latency includes the file protocol.
 
-## Candidate files
+## Release files
 
-- The final 41-entry candidate ZIP is stored locally outside the public `release/` folder. Its accompanying `SHA256SUMS-v0.4.0.txt` validates the archive and DLL; exact-package installation was smoke-tested in isolated Gothic.
-- The pre-existing `release/` archive was left untouched. It is not the final local candidate.
-- The current candidate has not been published, has no `v0.4.0` tag or public package, and has not been deployed to GO3 or GO3 DEV.
+- [Download the Windows x86 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
+- [Download the SHA-256 checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt) or [open the release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0).
+- [Follow-up backlog](docs/ROADMAP.en.md).
+- This release has not been deployed to GO3 or GO3 DEV.
 
 ---
 

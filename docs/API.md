@@ -4,6 +4,8 @@
 
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 
+Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
+
 ## Pliki wymiany
 
 Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfiguracja może wskazać inną pojedynczą nazwę katalogu względem katalogu głównego gry.
@@ -117,7 +119,7 @@ Przykładowa odpowiedź przy domyślnej konfiguracji:
 
     {
       "plugin": "ZenGinDevBridge",
-      "plugin_version": "0.3.0",
+      "plugin_version": "0.4.0",
       "protocol_version": 1,
       "world_ready": true,
       "capabilities": {
@@ -347,11 +349,11 @@ player_turn zmienia poziomy kierunek bohatera. look_at musi różnić się pozio
 
 player_move przyjmuje direction: forward, backward, strafe_left albo strafe_right oraz duration_ms 100–30000 (domyślnie 1000). Wstrzykuje wejście gracza tuż przed przetworzeniem jego AI i po zakończeniu przywraca poprzedni stan klawisza. Odpowiedź podaje pozycję początkową i końcową, distance_moved, elapsed_ms, input_released, world_matched oraz control_ai_frames — liczbę klatek AI, w których plugin podał wejście. W scenie sterowanej skryptem lub przy blokadzie ruchu żądanie może zakończyć się bez przemieszczenia; sprawdzaj distance_moved zamiast zakładać ruch na podstawie reason.
 
-W kandydacie A6107754 odpowiedzi sterowania zawierają także `direction`, `movement_method`, `orientation_restored` i `input_state_frames`. To ostatnie pole zlicza klatki AI, w których odczyt stanu ustawionego wejścia był dodatni; nadal nie dowodzi samo w sobie ruchu. `movement_method` przyjmuje `engine_direction_input` dla ruchu do przodu/tyłu, `lateral_heading_forward` dla strafe i `forward_to_target` dla `player_walk_to`. `orientation_restored` potwierdza przywrócenie tymczasowo zmienionego kierunku; jest też prawdziwe, gdy polecenie nie zmieniało kierunku.
+We wcześniejszym buildzie A6107754 odpowiedzi sterowania zawierają także `direction`, `movement_method`, `orientation_restored` i `input_state_frames`. To ostatnie pole zlicza klatki AI, w których odczyt stanu ustawionego wejścia był dodatni; nadal nie dowodzi samo w sobie ruchu. `movement_method` przyjmuje `engine_direction_input` dla ruchu do przodu/tyłu, `lateral_heading_forward` dla strafe i `forward_to_target` dla `player_walk_to`. `orientation_restored` potwierdza przywrócenie tymczasowo zmienionego kierunku; jest też prawdziwe, gdy polecenie nie zmieniało kierunku.
 
 W izolowanym testbedzie v0.2.0 (Gothic II 2.6 (fix), Union 1.0M, `useGothic1Controls=1`) test `strafe_left` przez 1 014 ms / 87 klatek AI dał 0,092 jednostki, a `strafe_right` przez 1 014 ms / 83 klatki dał 0,108 jednostki; w obu przypadkach współrzędne X/Z pozostały bez zmian, a wejście zostało zwolnione. Próby wykonano na otwartym, podpartym fragmencie `NW_NATURE_PATH_05`. W tym historycznym buildzie kod mapował żądania na `GAME_STRAFELEFT` (18) i `GAME_STRAFERIGHT` (19), a testbed zawierał wpisy `keyStrafeLeft=d3001e00` i `keyStrafeRight=d1002000`.
 
-Na lokalnym kandydacie v0.4.0 A6107754 (SHA-256 `A6107754FFF3DDBDCC3066311D4735406874CF3805308E40E6DCDF6262BC9D1F`) `player_move` realizuje strafe przez tymczasowe ustawienie kierunku prostopadłego do początkowego i wejście `GAME_UP`; po zakończeniu przywraca poprzedni kierunek. W odrębnych, świeżo wczytanych przebiegach slotu testowego 10, z dobytą bronią, `strafe_left` przesunęło bohatera z `[30702.890625,4540.33984375,-19601.953125]` do `[30646.787109375,4546.50830078125,-19840.306640625]`: 244,945 jednostki całkowitego ruchu i −244,855 jednostki signed lateral displacement. `strafe_right` przesunęło go z `[30702.640625,4539.25048828125,-19603.56640625]` do `[30655.12890625,4546.99755859375,-19839.59375]`: 240,886 jednostki całkowitego ruchu i +240,755 jednostki signed lateral displacement. Oba wyniki miały prawidłowy znak kierunku, `input_state_frames` 59/76, `control_ai_frames` 59/76, `orientation_restored:true`, `input_released:true`, `world_matched:true` i HP 40→40. To potwierdza fizyczne przemieszczenie boczne przez metodę kierunku i chodu do przodu; nie potwierdza działania silnikowego wejścia `GAME_STRAFELEFT/RIGHT`. Raportuj pozycje i `distance_moved`, ponieważ liczba klatek ani `reason=duration_elapsed` nie dowodzą ruchu.
+Na wcześniejszym buildzie A6107754 (SHA-256 `A6107754FFF3DDBDCC3066311D4735406874CF3805308E40E6DCDF6262BC9D1F`) `player_move` realizuje strafe przez tymczasowe ustawienie kierunku prostopadłego do początkowego i wejście `GAME_UP`; po zakończeniu przywraca poprzedni kierunek. W odrębnych, świeżo wczytanych przebiegach slotu testowego 10, z dobytą bronią, `strafe_left` przesunęło bohatera z `[30702.890625,4540.33984375,-19601.953125]` do `[30646.787109375,4546.50830078125,-19840.306640625]`: 244,945 jednostki całkowitego ruchu i −244,855 jednostki signed lateral displacement. `strafe_right` przesunęło go z `[30702.640625,4539.25048828125,-19603.56640625]` do `[30655.12890625,4546.99755859375,-19839.59375]`: 240,886 jednostki całkowitego ruchu i +240,755 jednostki signed lateral displacement. Oba wyniki miały prawidłowy znak kierunku, `input_state_frames` 59/76, `control_ai_frames` 59/76, `orientation_restored:true`, `input_released:true`, `world_matched:true` i HP 40→40. Na wydaniu 897E0102 fallback ponownie potwierdzono: 129,107 jednostki w lewo i 127,883 w prawo, z prawidłowym znakiem rzutu bocznego, zwolnionym wejściem i przywróconą orientacją. Natywne wejście `GAME_STRAFELEFT/RIGHT` pozostaje niepotwierdzone. Raportuj pozycje i `distance_moved`, ponieważ liczba klatek ani `reason=duration_elapsed` nie dowodzą ruchu.
 
 Dla porównania, w tym samym profilu i punkcie użytkownik ręcznie przytrzymał zwykłe klawisze Strafe Left i Strafe Right. Po krótkim przytrzymaniu pozycja zmieniła się odpowiednio z `[31345.0,4566.6099,-19282.0]` na `[31695.9531,4579.3496,-19281.4141]` (X +350,9531) oraz z `[31345.0,4566.5381,-19282.0]` na `[30685.5508,4563.0791,-19280.9531]` (X −659,4492). Zatem świat i zwykłe wejście Gothica dopuszczały ruch boczny. Historyczne niepowodzenie wynikało ze ścieżki wejściowej pluginu; kandydat A6107754 stosuje opisaną wyżej metodę zastępczą. Traktuj strafe jako potwierdzone dla tej metody na A6107754, a nie jako test silnikowego wejścia bocznego. `player_walk_to` także obraca postać i idzie do przodu, lecz nie mierzy ruchu bocznego.
 
@@ -494,9 +496,9 @@ Przykładowy plik reguł pozwala pominąć czas wykonania, ustawić tolerancje p
       "expected_values": {"world.name": "NEWWORLD.ZEN", "player.health.current": 100}
     }
 
-## Komendy kandydata v0.4.0 — lokalne, nieopublikowane
+## Komendy dodane w v0.4.0
 
-Aktualny lokalny kandydat x86 Release `897E0102` ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`: zachowuje 57 komend v0.3.0 i 22 nowe poniżej, łącznie 79 nazw; protokół pozostaje w wersji 1. Kandydat nie ma publicznego taga ani publicznego wydania. Rzeczywiste potwierdzenia i ograniczenia są przypisane do konkretnych kompilacji w [raporcie testbedu](TESTBED-STATUS.md).
+Wydana DLL x86 Release `897E0102` ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`. Zachowuje 57 komend v0.3.0 i dodaje 22 poniższe, łącznie 79 nazw; protokół pozostaje w wersji 1. Macierz testbedu odnotowuje runtime dla 51 komend. Routing mock 79/79 jest oddzielnym dowodem automatycznym i nie oznacza pełnego runtime wszystkich poleceń. Szczegóły oraz ograniczenia przypisane do buildów znajdują się w [raporcie testbedu](TESTBED-STATUS.md).
 
 ### Walka i obrażenia
 Historyczny lokalny kandydat x86 Release `94670B13` (SHA-256 `94670B13884712DE48718CE633231F6394C34FE316996F32F3FAF17692645C49`) skompilował się; mock protokołu zaliczył 8/8 grup i routing 79 komend, a walidacja runnera sekwencji 13/13. W dodatkowym, skróconym czasowo runtime w slocie 10 bohater miał 40/40 HP, gdy akcja się rozpoczęła. Goblin w ruchu 12 został wykryty w odległości 70,258; wejście przetworzono przez 3 klatki AI, postać przemieściła się o 10,501 jednostki, po czym 32 ms od `input_processed_at` Goblin zadał 5 HP (40→35, ruch 13). Wejście zwolniono, ale unik nie został potwierdzony. Wcześniejsza próba tego SHA wykonała 32 klatki i przemieściła postać o 126,301 jednostki, lecz przed wysłaniem żądania bohater miał już 35/40 HP. Oba wyniki potwierdzają przetworzenie sterowania/ruch; nie dowodzą uniknięcia konkretnego ciosu. Kandydat pozostaje lokalny i nieopublikowany.

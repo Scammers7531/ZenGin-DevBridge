@@ -1,0 +1,54 @@
+[🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
+
+# Backlog and follow-up research
+
+## v0.4.0 reference point
+
+Release v0.4.0 retains 79 API commands and protocol 1. Separate runtime artifacts on exact DLL `897E0102` cover 51 commands; mock routing checked 79/79 names but does not confirm that every command works in the engine. Confirmed scenarios and limits are in the [testbed report](TESTBED-STATUS.en.md); detailed changes and historical experiments are in the [changelog](../CHANGELOG.en.md) and [release notes](../RELEASE-NOTES.en.md).
+
+This backlog describes possible improvements for later versions. It does not change the v0.4.0 scope or release claims.
+
+## Backlog
+
+### Defensive combat
+
+- Confirm a parry against a specific strike, a dodge, and a safe counterattack in a controlled test scene.
+- Keep distinct the submission of `GAME_PARADE`/`EV_PARADE`, a momentary `CanParade` or `isDefending` observation, and actual damage avoidance.
+- In prior attempts, hits often resolved after the guard window closed; `CanParade` and defending state were sometimes already false at damage time, and `combat.parry_effect` did not confirm mitigation. Extending the guard, changing delays, and limiting block attempts did not produce unambiguous evidence of a successful parry. Build SHAs and details remain in the changelog and testbed reports.
+- Do not treat better remaining HP or combat completion alone as proof that defense worked.
+
+### Lateral movement
+
+- Investigate native `GAME_STRAFELEFT` and `GAME_STRAFERIGHT` input across AI states and configurations.
+- The current `lateral_heading_forward` fallback temporarily sets a perpendicular heading, applies forward movement, and restores orientation; it physically moved the character in both directions. Native lateral input remains unconfirmed. In earlier tests, strafe input alone did not change X/Z position.
+
+### NPC and AI diagnostics
+
+- Expand safe sampled observations to cover target, task queue, behavior, perception, movement, dialogue, and combat changes.
+- Current `world.npc_state_transition` events are detected during explicit `npc_inspect` reads; they may miss short-lived states and are not a continuous history. On v0.4.0, runtime confirmed a Xardas reading-substate change while action and routine stayed the same.
+- Add representative journal and other AI-transition observations without unbounded per-frame polling.
+
+### Events, triggers, and objects
+
+- Expand event provenance and journal-transition coverage while preserving explicit filtering, bounded capacity, and dropped-entry counts.
+- Test `zCCodeMaster` chains, CodeMaster callbacks, and other trigger classes in an isolated scenario, confirming the in-world effect. Touchplate `w2-v19` activating mover `EVT_XARDAS_SECRET_01` is confirmed; CodeMaster and other families are not.
+- Add safe interactions with closed objects, including a positive key-use case. `lock_state` remains diagnostic; the API does not perform lockpicking.
+
+### Navigation and failure handling
+
+- Extend physical route tests to controlled obstacles, combat interruption, stalls, death and unconsciousness, and recovery after failure.
+- A WayNet route describes a graph and does not guarantee traversability. The helper does not avoid obstacles. Death, unconsciousness and stalls are covered by fixtures but were not induced in live Gothic. A `player_dead` response, zero health, or observed unconsciousness must not count as route completion.
+
+### Sequences, watcher, and performance
+
+- Improve ambiguous outcomes when a mutating operation receives a cancellation signal but the API does not respond; no response does not establish whether the engine applied the change.
+- Add an external log source to watcher sessions and characterize API behavior over longer loading transitions. On v0.4.0, the watcher classified loading correctly; one `ping` probe timed out before the API recovered.
+- Extend measurements with FPS/frame time and a comparable no-plugin control during an active controller. Current benchmarks include short CPU/memory samples and local client latency with the file protocol.
+- Add runtime evidence for remaining commands and engine variants without treating mock routing as Gothic confirmation.
+
+## Follow-up principles
+
+- Preserve protocol 1 backward compatibility, all existing commands, and disabled-by-default state-changing permissions.
+- Keep evidence tied to the exact DLL SHA; do not carry results from an older build over to a newer one.
+- Test in an isolated testbed, preserve user saves, and close only test processes started for the run.
+- Use local symbol mappings and configuration for private scenarios; do not include private content in the public repository or packages.

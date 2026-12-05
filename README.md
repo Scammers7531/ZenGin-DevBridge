@@ -4,11 +4,11 @@
 
 Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)**. Udostępnia dane działającego silnika ZenGin przez Union API, pozwalając modderom, skryptom i agentom AI obserwować świat gry oraz wykonywać kontrolowane testy rozgrywki. Komunikacja odbywa się przez lokalne pliki JSON; plugin nie otwiera portu sieciowego ani nie wysyła telemetrii.
 
-**Najnowsze publiczne wydanie: v0.3.0 (Pre-release). Lokalny kandydat v0.4.0: 79 komend API · protokół 1 · licencja MIT.** Kandydat nie został opublikowany.
+**Najnowsze wydanie: v0.4.0 (Latest) · Windows x86 · protokół 1 · 79 komend API · licencja MIT.**
 
-Wydanie v0.3.0 zachowuje 31 komend dostępnych w v0.2.0 i dodaje 26 nowych. Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych.
+Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22 nowe. Operacje zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych.
 
-[Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt)
+[Pobierz ZIP v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt)
 
 ## Możliwości
 
@@ -23,7 +23,7 @@ Wydanie v0.3.0 zachowuje 31 komend dostępnych w v0.2.0 i dodaje 26 nowych. Zmia
 | Kamera i obraz | Odczyt, opcjonalne ustawianie i przywracanie kamery oraz zapis klatki TGA. |
 | Sterowanie bohaterem | Opcjonalny teleport, obrót, rzeczywista próba ruchu i dojścia do celu. |
 | Monitoring | Ograniczone czasowo próbkowanie stanu bohatera, NPC lub movera. |
-| Testy mechanik (kandydat v0.4.0) | Diagnostyka walki i obrażeń, podstawowe działania bojowe, stan interaktywnych obiektów, pasywny odczyt triggerów oraz skrypty do sekwencji testowych i monitorowania procesu. |
+| Walka i automatyzacja (v0.4.0) | Diagnostyka walki i obrażeń, podstawowe działania bojowe, stan interaktywnych obiektów, pasywny odczyt triggerów oraz skrypty do sekwencji testowych i monitorowania procesu. |
 
 Przykładowe zastosowania: diagnozowanie kolizji schodów i platform, sprawdzanie stanu NPC i zmiennych fabularnych, kontrolowanie działania WayNetu, porównywanie pozycji obiektów, rejestrowanie potwierdzonych obrażeń i uruchamianie powtarzalnych sekwencji diagnostycznych w instalacji testowej.
 
@@ -36,7 +36,7 @@ Przykładowe zastosowania: diagnozowanie kolizji schodów i platform, sprawdzani
 
 ## Szybki start
 
-1. Pobierz i rozpakuj [wydanie v0.3.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/ZenGinDevBridge-0.3.0-win32.zip).
+1. Pobierz i rozpakuj [wydanie v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
 2. Zamknij grę i wykonaj kopię zapasową konfiguracji Union oraz dotychczasowej DLL, jeśli istnieje.
 3. Skopiuj `ZenGinDevBridge.dll` do `<game-root>\System\Autorun\`.
 4. Uruchom grę i wczytaj świat. Zaczekaj na utworzenie katalogu wymiany `<game-root>\ZenGinDevBridge\`.
@@ -117,9 +117,9 @@ Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oz
 - Rejestrowanie zdarzeń jest częściowe. Na dokładnej DLL `897E0102` filtr zwrócił wyłącznie żądany typ, bufor 32 wpisów zgłosił `overflow:true` i 54 utracone rekordy, a interakcja touchplate’u zarejestrowała callback moba i movera. Potwierdzono wybrane rodziny, nie pełne pokrycie. Brak wpisu nie dowodzi, że zdarzenie nie zaszło.
 - Watcher na dokładnej DLL `897E0102` poprawnie wykrył proces, sondy API i jego zakończenie. W osobnym runtime ładowanie własnego slotu 10 zajęło 20 024 ms; watcher sklasyfikował 8 próbek jako `loading_or_transition_observed`, odnotował jeden timeout `ping` po 6 264 ms i późniejszy powrót odpowiedzi. Timeout zbiegł się z ładowaniem i nie potwierdza zawieszenia gry. Benchmark tej DLL objął dwie bezczynne sesje bez pluginu i dwie z pluginem, 45 odczytów i 45 podczas rejestrowania zdarzeń oraz jedną aktywną walkę; krótkie próbki CPU są szumne, FPS i czas klatki nie były dostępne.
 
-## Lokalny kandydat v0.4.0
+## Wydanie v0.4.0
 
-Kandydat zachowuje 57 dotychczasowych komend i protokół 1, dodając 22 nazwy: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Test mock protokołu sprawdził routing wszystkich 79 nazw, lecz nie dowodzi semantycznego działania wszystkich funkcji w silniku. Na bieżącej DLL x86 Release `897E0102` (SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`) w Gothicu potwierdzono pokonanie Goblina, cykl ekwipunku 7/7, drop/pickup 5/5, kupno i sprzedaż w sekwencji 23/23, a w oddzielnym przebiegu rollback anulowanego zakupu i zwrot złota. Po `trade_cancel` widok handlu się zamknął; test transferu bez ponownego otwarcia widoku odrzucono i nie zalicza się go jako dowodu dalszego handlu. Fizyczna trasa 23/23 do touchplate’u aktywowała mover, a zdarzenia, filtrowanie i przepełnienie bufora zostały zaobserwowane na tej samej DLL. Rzeczywista praca z kluczem, CodeMasterem, szerszymi zmianami AI i natywne boczne wejście silnika nie są potwierdzone. Automatyczny routing 79/79 nie dowodzi semantycznego działania wszystkich komend. Kandydat pozostaje lokalny i nieopublikowany.
+Wydanie zachowuje 57 dotychczasowych komend i protokół 1, dodając 22 nazwy: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Test mock protokołu sprawdził routing wszystkich 79 nazw, lecz nie dowodzi semantycznego działania wszystkich funkcji w silniku. Na bieżącej DLL x86 Release `897E0102` (SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`) w Gothicu potwierdzono pokonanie Goblina, cykl ekwipunku 7/7, drop/pickup 5/5, kupno i sprzedaż w sekwencji 23/23, a w oddzielnym przebiegu rollback anulowanego zakupu i zwrot złota. Po `trade_cancel` widok handlu się zamknął; test transferu bez ponownego otwarcia widoku odrzucono i nie zalicza się go jako dowodu dalszego handlu. Fizyczna trasa 23/23 do touchplate’u aktywowała mover, a zdarzenia, filtrowanie i przepełnienie bufora zostały zaobserwowane na tej samej DLL. Rzeczywista praca z kluczem, CodeMasterem, szerszymi zmianami AI i natywne boczne wejście silnika nie są potwierdzone. Automatyczny routing 79/79 nie dowodzi semantycznego działania wszystkich komend. Wydanie zostało opublikowane jako v0.4.0.
 
 Nowe narzędzia to `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` i `Watch-DevBridgeSession.ps1`. Sekwencje przyjmują ograniczone pliki JSON z asercjami; komendy zmieniające stan wymagają `-AllowMutations`. Route helper domyślnie planuje bez ruchu; wykonanie wymaga `-Execute -AllowControl` oraz lokalnego `allow_player_control:true`.
 
@@ -130,7 +130,7 @@ pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $
 pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30 -ProbeApi
 ```
 
-Pełne szczegóły kandydata, zakres testów, benchmark oraz SHA-256 DLL i ZIP zawiera [lokalny opis kandydata](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Bieżąca skompilowana DLL x86 z 2026-12-05 ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770` i 79 komend API. Na tej DLL w Gothicu potwierdzono walkę i pokonanie Goblina, handel kupno/sprzedaż oraz rollback anulowanej transakcji, wyposażenie, wyrzucenie/podniesienie przedmiotu, fizyczne trasy, interakcję touchplate’u i skutek movera, obserwację NPC, filtrowanie/przepełnienie zdarzeń oraz watcher procesu. Zakres tych testów nie oznacza potwierdzenia wszystkich wariantów zachowania silnika: brak pozytywnego testu zamka z kluczem, aktywacji CodeMastera, pełnej historii AI lub dziennika, tras po śmierci/utknięciu ani zewnętrznego strumienia live logów. Dodatkowe ustalenia i jawne ograniczenia są w raportach PL/EN. Kandydat i paczka są lokalne; nie ma taga ani publicznego wydania.
+Pełne szczegóły wydania, zakres testów, benchmark oraz SHA-256 DLL i ZIP zawierają [informacje o wydaniu](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Bieżąca skompilowana DLL x86 z 2026-12-05 ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770` i 79 komend API. Na tej DLL w Gothicu potwierdzono walkę i pokonanie Goblina, handel kupno/sprzedaż oraz rollback anulowanej transakcji, wyposażenie, wyrzucenie/podniesienie przedmiotu, fizyczne trasy, interakcję touchplate’u i skutek movera, obserwację NPC, filtrowanie/przepełnienie zdarzeń oraz watcher procesu. Zakres tych testów nie oznacza potwierdzenia wszystkich wariantów zachowania silnika: brak pozytywnego testu zamka z kluczem, aktywacji CodeMastera, pełnej historii AI lub dziennika, tras po śmierci/utknięciu ani zewnętrznego strumienia live logów. Dodatkowe ustalenia i jawne ograniczenia są w raportach PL/EN. Wydanie v0.4.0 i paczka są dostępne z linków powyżej.
 
 ## Publiczne wydanie v0.3.0
 
@@ -145,7 +145,7 @@ Wymaga Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninj
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.3.0
+git checkout v0.4.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
@@ -168,9 +168,10 @@ Testy runtime i sterowania wykonuj tylko w odizolowanej instalacji gry, po zako�
 ## Dokumentacja i licencja
 
 - [Pełne API i konfiguracja](docs/API.md)
-- [Lokalne informacje o kandydacie v0.4.0](RELEASE-NOTES.md) · [wersja angielska](RELEASE-NOTES.en.md)
+- [Informacje o wydaniu v0.4.0](RELEASE-NOTES.md) · [wersja angielska](RELEASE-NOTES.en.md)
 - [Dziennik zmian](CHANGELOG.md)
 - [Środowisko testowe i wyniki](docs/TESTBED-STATUS.md)
+- [Backlog dalszego rozwoju](docs/ROADMAP.md)
 - [Licencja MIT](LICENSE) i [informacje o zależnościach](THIRD_PARTY_NOTICES.md)
 
-Tagi i zasoby publicznego v0.3.0 pozostają niezmienione. Pobierz publiczną paczkę ze [strony v0.3.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.3.0), a jej sumę sprawdź w [SHA256SUMS-v0.3.0.txt](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.3.0/SHA256SUMS-v0.3.0.txt). Kandydat v0.4.0 pozostaje lokalny i nie ma publicznego taga ani paczki.
+Poprzednie wydania, w tym v0.3.0, pozostały nienaruszone. Paczki i informacje o v0.4.0 są dostępne przez linki wydania powyżej.

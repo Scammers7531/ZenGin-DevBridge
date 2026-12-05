@@ -1,9 +1,9 @@
 [🇵🇱 Polski](#polski-v040) | [🇬🇧 English](#english-v040)
 
 <a id="polski-v040"></a>
-# ZenGin DevBridge v0.4.0 — kandydat lokalny
+# ZenGin DevBridge v0.4.0
 
-**Nieopublikowany kandydat · Windows x86 · protokół 1 · 79 komend API**
+**Wydanie publiczne · Windows x86 · protokół 1 · 79 komend API**
 
 ## Zakres zmian
 
@@ -13,7 +13,7 @@
 - Bufor zdarzeń raportuje teraz hook `oCNpc::OnDamage`, próby i wyniki wejść bojowych oraz próbkowane zmiany ekwipunku i wyposażenia. Pojemność wynosi 32–2048 wpisów, domyślnie 256.
 - Nowe operacje zmieniające stan są chronione przez domyślnie wyłączone `allow_combat_control` lub istniejące `allow_world_interactions`.
 
-## Weryfikacja kandydata 897E0102
+## Weryfikacja wydania 897E0102
 
 - Bieżąca DLL x86 Release `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`, build zakończony kodem 0; API pozostaje na poziomie 79 komend, protokół 1. Mock protokołu potwierdza routing 79/79 nazw, nie wykonanie semantyczne wszystkich komend.
 - W izolowanym Gothicu kontroler walki pokonał `YGOBBO_GREEN`: HP celu 20→0, cztery potwierdzone zdarzenia obrażeń, pięć prób, HP gracza 40/40 i `input_released:true`. Anulowanie kontrolera PASS 6/6 przerwało walkę przed atakiem; oddzielny timeout 5 s zakończył się `timed_out` i zwolnieniem sterowania. Parowanie i uniki pozostają eksperymentalne.
@@ -26,9 +26,11 @@
 - Faza odczytów i eventów na tej samej DLL: 45 wywołań read-only i 45 podczas rejestrowania zdarzeń, 90/90 poprawnych; mediana wywołania klienta 1 188/1 174 ms, p95 3 879–5 946 ms, przepustowość 0,51–0,63/s. Czasy obejmują uruchamianie klienta PowerShell i protokół plikowy, nie tylko plugin. CPU gry 2,08%/1,84%, bufor capacity 256: jedno zdarzenie, bez strat.
 - Faza aktywnego kontrolera na dokładnej DLL: rzeczywisty `combat_engage` pokonał `YGOBBO_GREEN` (20→0 HP, 4 potwierdzone trafienia, 7 prób, bohater 40/40 HP, sterowanie zwolnione), wraz z 23 odczytami `combat_status`. Okno 33,096 s; CPU procesu gry 8,71% logicznych procesorów; working set 463,4–471,1 MiB; pamięć prywatna 465,5–475,2 MiB; 39 wątków, do 44 942 uchwytów. To jeden pomiar załadowanego świata, bez porównania walki bez pluginu.
 - Przy sprzątaniu benchmarku odtworzono kopie bieżącego zapisu z nietkniętego własnego slotu 10 po potwierdzeniu zgodności ich wcześniejszych sum SHA; wszystkie 66 plików zachowały oczekiwane hashe. Przywrócono bazową DLL/config/System DLL i zamknięto własny proces.
-- Pomiary i runtime dotyczą wyłącznie powyższej DLL. Końcowa lokalna paczka kandydata ma 41 pozycji; jej manifest weryfikuje sumy każdego pliku, a dokładne archiwum zainstalowano w izolowanym Gothicu. Hash spakowanej DLL zgadzał się, wszystkie 10 skryptów PowerShell i 10 sekwencji JSON z paczki przeszło parsowanie, sekwencja diagnostyczna przeszła `-ValidateOnly`, a gra zwróciła `ping`, `MENU_MAIN` i końcowy `ping` przy wyłączonych uprawnieniach mutujących. Paczka pozostaje lokalna; nie wykonano publikacji ani wdrożenia.
+- Pomiary i runtime dotyczą wyłącznie powyższej DLL. Końcowa paczka wydania ma 43 pozycje; jej manifest weryfikuje sumy każdego pliku, a dokładne archiwum zainstalowano w izolowanym Gothicu. Hash spakowanej DLL zgadzał się, wszystkie 10 skryptów PowerShell i 10 sekwencji JSON z paczki przeszło parsowanie, sekwencja diagnostyczna przeszła `-ValidateOnly`, a gra zwróciła `ping`, `MENU_MAIN` i końcowy `ping` przy wyłączonych uprawnieniach mutujących. Paczka została opublikowana jako wydanie v0.4.0; nie wdrożono jej do GO3 ani GO3 DEV.
 
 ## Szczegóły weryfikacji wcześniejszych kompilacji
+
+Poniższe zapisy zachowują statusy z checkpointów sprzed publikacji. Wzmianki o lokalnych lub nieopublikowanych kandydatach odnoszą się wyłącznie do tych historycznych kompilacji.
 
 - Poprzedni lokalny kandydat x86 Release: build `57170021`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. Poniższe wyniki pozostają przypisane do jawnie podanych kompilacji, nie do bieżącej DLL `897E0102`.
 - Na tej samej dokładnej DLL test equipment-change.pl.json przeszedł 7/7 w 15 371 ms, potwierdzając equip/draw/sheath/unequip i stan końcowy. Lokalna sekwencja drop/pickup przeszła 5/5 w 12 997 ms: jeden sztylet został zrzucony (ekwipunek 1→0), odnaleziony jako VOb w2-v2 w odległości 107,300 i podniesiony (0→1), co potwierdził odczyt ekwipunku. Wyszukiwanie zwróciło właściwy przedmiot, ale skan ucięto po 22 144 z 23 695 węzłów; nie potwierdza pełnego skanu świata. Wszystkie 60 zapisów zachowały SHA-256, nie wykonano zapisu. Nie zmieniono DLL ani komend API.
@@ -66,18 +68,19 @@ Osobny test guarda na wcześniejszej DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D
 - Route helper dziedziczy ograniczenia `player_walk_to`: nie omija przeszkód ani zagrożeń, a grafowa trasa nie dowodzi fizycznej przechodniości. Historyczna próba na buildzie `019F6C38` zakończyła się śmiercią gracza; zdrowa trasa 4/4 na `57170021` nie testowała śmierci, utknięcia ani przeszkód.
 - Dla finalnej DLL wykonano dwie powtórki kontroli bez pluginu, fazy odczytów/eventów i pomiar zasobów podczas aktywnego kontrolera; brak pomiaru FPS/czasu klatki, a pomiar walki nie ma równoległej kontroli bez pluginu. Krótkie wartości CPU są zaszumione, a czasy klienta obejmują protokół plikowy.
 
-## Pliki kandydata
+## Pliki wydania
 
-- Końcowy 41-elementowy ZIP kandydata znajduje się lokalnie poza publicznym folderem `release/`; dołączony `SHA256SUMS-v0.4.0.txt` weryfikuje archiwum i DLL, a dokładny ZIP przeszedł smoke-install w izolowanym Gothicu.
-- Istniejącego archiwum w `release/` nie nadpisano; nie jest ono końcowym lokalnym kandydatem.
-- Kandydat nie został opublikowany, nie ma taga `v0.4.0` i nie został wdrożony do GO3 ani GO3 DEV.
+- [Pobierz paczkę Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
+- [Pobierz sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt) lub [otwórz stronę wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0).
+- [Backlog dalszego rozwoju](docs/ROADMAP.md).
+- To wydanie nie zostało wdrożone do GO3 ani GO3 DEV.
 
 ---
 
 <a id="english-v040"></a>
-# ZenGin DevBridge v0.4.0 — local candidate
+# ZenGin DevBridge v0.4.0
 
-**Unpublished candidate · Windows x86 · protocol 1 · 79 API commands**
+**Public release · Windows x86 · protocol 1 · 79 API commands**
 
 ## Scope
 
@@ -87,7 +90,7 @@ Osobny test guarda na wcześniejszej DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D
 - The event buffer now reports the `oCNpc::OnDamage` hook, combat input attempts/results, and sampled inventory and equipment changes. Capacity is 32–2048 entries, default 256.
 - New state-changing operations are gated by the disabled-by-default `allow_combat_control` or existing `allow_world_interactions` setting.
 
-## Current candidate verification — 897E0102
+## Release verification — 897E0102
 
 - Current x86 Release DLL `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`; build exited 0. The API remains at 79 commands, protocol 1. Protocol mocks route all 79 names but do not prove semantic execution of every command.
 - In isolated Gothic, the combat controller defeated `YGOBBO_GREEN`: target HP 20→0, four confirmed damage events, five attempts, player HP 40/40 and `input_released:true`. Controller cancellation passed 6/6 before attacking; a separate 5-second timeout ended as `timed_out` and released control. Parrying and dodging remain experimental.
@@ -100,9 +103,11 @@ Osobny test guarda na wcześniejszej DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D
 - Read/event phase on the same DLL: 45 read-only calls and 45 with event recording, 90/90 successful; median client call 1,188/1,174 ms, p95 3,879–5,946 ms, throughput 0.51–0.63/s. Timings include launching the PowerShell client and file protocol, not only the plugin. Game CPU was 2.08%/1.84%; capacity-256 buffer had one event and no drops.
 - Active-controller phase on the exact DLL: actual `combat_engage` defeated `YGOBBO_GREEN` (20→0 HP, four confirmed hits, seven attempts, hero HP 40/40, control released), with 23 `combat_status` reads. The 33.096-second window used 8.71% of logical processors; working set was 463.4–471.1 MiB; private memory 465.5–475.2 MiB; 39 threads and up to 44,942 handles. This is one measurement in a loaded game world, with no no-plugin fight control.
 - Benchmark cleanup restored the current-save copies from owned slot 10 after their matching pre-test SHA-256 values were confirmed; all 66 files retained the expected hashes. Baseline DLL/config/System DLL were restored and the owned process closed.
-- Runtime and performance results apply only to this DLL. The final local candidate package has 41 entries, its manifest validates every file hash, and this exact archive was installed in isolated Gothic: the packaged DLL hash matched, all 10 packaged PowerShell scripts and 10 sequence JSON files parsed, the diagnostic sequence passed `-ValidateOnly`, and the game returned `ping`, `MENU_MAIN`, and a follow-up `ping` with mutating permissions disabled. The package remains local; no publication or deployment occurred.
+- Runtime and performance results apply only to this DLL. The final release package has 43 entries, its manifest validates every file hash, and this exact archive was installed in isolated Gothic: the packaged DLL hash matched, all 10 packaged PowerShell scripts and 10 sequence JSON files parsed, the diagnostic sequence passed `-ValidateOnly`, and the game returned `ping`, `MENU_MAIN`, and a follow-up `ping` with mutating permissions disabled. The package was published as v0.4.0; it was not deployed to GO3 or GO3 DEV.
 
 ## Historical verification details from earlier builds
+
+The following entries preserve pre-publication checkpoint status. References to local or unpublished candidates apply only to those historical builds.
 
 - Previous local x86 Release candidate: build `57170021`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. The following results remain assigned to their stated builds, not to the current `897E0102` DLL.
 - On the same exact DLL, equipment-change.pl.json passed 7/7 in 15,371 ms, confirming equip/draw/sheath/unequip and the final state. The local drop/pickup sequence passed 5/5 in 12,997 ms: one dagger was dropped (inventory 1→0), found as VOb w2-v2 at distance 107.300, then picked up (0→1), as confirmed by inventory reads. Search returned the expected item but was truncated after 22,144 of 23,695 nodes; it does not prove a complete world scan. All 60 save hashes were retained and no save was issued. The DLL and API command count did not change.
@@ -140,11 +145,12 @@ A separate guard test on earlier DLL 75065B363D216C4F2DBF628E4E42A69C35FD91D2821
 - The route helper inherits `player_walk_to` limitations: it does not avoid obstacles or threats, and a graph route does not prove physical traversability. A historical attempt on build `019F6C38` ended with the player dying; the healthy 4/4 route on `57170021` did not test death, stuck movement, or obstacles.
 - The final DLL was measured in two no-plugin/plugged idle repetitions, read/event phases, and one active-controller run. FPS/frame time were unavailable, and the active fight has no no-plugin control. Short CPU values are noisy; client latency includes the file protocol.
 
-## Candidate files
+## Release files
 
-- The final 41-entry candidate ZIP is stored locally outside the public `release/` folder. Its accompanying `SHA256SUMS-v0.4.0.txt` validates the archive and DLL; exact-package installation was smoke-tested in isolated Gothic.
-- The pre-existing `release/` archive was left untouched. It is not the final local candidate.
-- The current candidate has not been published, has no `v0.4.0` tag or public package, and has not been deployed to GO3 or GO3 DEV.
+- [Download the Windows x86 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
+- [Download the SHA-256 checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt) or [open the release page](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0).
+- [Follow-up backlog](docs/ROADMAP.en.md).
+- This release has not been deployed to GO3 or GO3 DEV.
 
 ---
 
