@@ -58,6 +58,112 @@ function Assert-True([bool]$Value, [string]$Message) {
     if (-not $Value) { throw $Message }
 }
 
+function Invoke-CancelledMovement([string]$Direction, [int]$DurationMs = 100) {
+    $exchangeName = if ($config.exchange_directory -is [string] -and -not [string]::IsNullOrWhiteSpace($config.exchange_directory)) {
+        [string]$config.exchange_directory
+    } else { 'ZenGinDevBridge' }
+    if ($exchangeName -match '[/\\:]' -or $exchangeName -in @('.', '..')) {
+        throw 'The testbed exchange directory must be a single local directory name.'
+    }
+    $exchange = Join-Path $GameRoot $exchangeName
+    $requestPath = Join-Path $exchange 'request.json'
+    $lockPath = Join-Path $exchange 'client.lock'
+    if ((Test-Path -LiteralPath $requestPath) -or (Test-Path -LiteralPath $lockPath)) {
+        throw 'The isolated exchange already contains a request or client lock; preserving it.'
+    }
+    $responsePath = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-player-control-cancel-{0}.json" -f [Guid]::NewGuid().ToString('N'))
+    $start = [Diagnostics.ProcessStartInfo]::new($powerShell)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $payload = ConvertTo-Json -InputObject ([ordered]@{direction=$Direction;duration_ms=$DurationMs}) -Compress -Depth 8
+    foreach ($argument in @('-NoProfile','-File',$client,'-GameRoot',$GameRoot,'-Command','player_move',
+        '-TimeoutSeconds',"$TimeoutSeconds",'-SaveJsonPath',$responsePath,'-PayloadJson',$payload)) {
+        [void]$start.ArgumentList.Add($argument)
+    }
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo = $start
+    [void]$process.Start()
+    $clientCim = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)" -ErrorAction SilentlyContinue
+    if (-not $clientCim -or -not $clientCim.ExecutablePath -or
+        -not $clientCim.ExecutablePath.Equals($powerShell,[StringComparison]::OrdinalIgnoreCase) -or
+        -not $clientCim.CommandLine.Contains($client,[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The cancellation helper process identity did not match the local PowerShell client.'
+    }
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+    $requestId = $null
+    $cancelPath = $null
+    try {
+        $publishDeadline = [DateTime]::UtcNow.AddSeconds(10)
+        $request = $null
+        while ([DateTime]::UtcNow -lt $publishDeadline) {
+            if ($process.HasExited) { throw "Movement client exited before publishing the request: $($stderrTask.GetAwaiter().GetResult())" }
+            if (Test-Path -LiteralPath $requestPath -PathType Leaf) {
+                try { $request = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $request = $null }
+                if ($request -and $request.command -eq 'player_move' -and -not [string]::IsNullOrWhiteSpace([string]$request.id)) { break }
+                if ($request) { throw 'An unexpected request occupied the exchange; preserving it.' }
+            }
+            Start-Sleep -Milliseconds 25
+        }
+        if (-not $request -or $request.command -ne 'player_move') { throw 'The movement client did not publish its request in time.' }
+        $requestId = [string]$request.id
+        $cancelPath = Join-Path $exchange ("cancel." + $requestId)
+        if ([long]$request.expires_at_unix_ms -le ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 5000)) {
+            throw 'The request does not have enough remaining time for controlled cancellation.'
+        }
+        Start-Sleep -Milliseconds 275
+        $liveRequest = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$liveRequest.id -ne $requestId -or $liveRequest.command -ne 'player_move') {
+            throw 'The request changed before cancellation; no other request was touched.'
+        }
+        [IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))
+        if (-not $process.WaitForExit(12000)) { throw 'The movement client did not return after controlled cancellation.' }
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+        if (-not (Test-Path -LiteralPath $responsePath -PathType Leaf)) {
+            throw "The movement client wrote no cancellation response: $stderr $stdout"
+        }
+        $response = Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        Assert-True ($process.ExitCode -eq 2 -and $response.ok -eq $false -and $response.error_code -eq 'cancelled') `
+            "Expected a cancelled response; exit=$($process.ExitCode), code=$($response.error_code)."
+        Assert-True ($response.input_released -eq $true) 'Cancelled movement did not release input.'
+        Assert-True ($response.position_settled -is [bool]) 'Cancelled movement omitted settlement status.'
+        Assert-True ($response.settlement_ms -ge 0 -and $response.settlement_ms -le 1200) 'Cancelled movement reported an invalid settlement duration.'
+        if ((Test-Path -LiteralPath $requestPath) -or (Test-Path -LiteralPath $lockPath)) {
+            throw 'The client left its request or exchange lock after cancellation.'
+        }
+        return [pscustomobject]@{
+            error_code = $response.error_code
+            duration_ms = $DurationMs
+            settlement_ms = $response.settlement_ms
+            position_settled = $response.position_settled
+            distance_moved = $response.distance_moved
+            input_released = $response.input_released
+        }
+    } finally {
+        if ($requestId -and (Test-Path -LiteralPath $requestPath -PathType Leaf) -and $cancelPath -and -not (Test-Path -LiteralPath $cancelPath)) {
+            try {
+                $remaining = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ([string]$remaining.id -eq $requestId) {
+                    [IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))
+                    [void]$process.WaitForExit(3000)
+                }
+            } catch {}
+        }
+        if (-not $process.HasExited) {
+            $liveHelper = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)" -ErrorAction SilentlyContinue
+            if ($liveHelper -and $liveHelper.ExecutablePath -and
+                $liveHelper.ExecutablePath.Equals($powerShell,[StringComparison]::OrdinalIgnoreCase) -and
+                $liveHelper.CommandLine.Contains($client,[StringComparison]::OrdinalIgnoreCase)) {
+                $process.Kill($true)
+            }
+        }
+        $process.Dispose()
+        Remove-Item -LiteralPath $responsePath -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $ping = Invoke-Bridge 'ping'
 Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
 Assert-True ($ping.capabilities.mutating.player_control -eq $true) 'The running plugin does not report player control as enabled.'
@@ -107,6 +213,8 @@ $move = Invoke-Bridge 'player_move' ([ordered]@{
 Assert-True ($move.control_ai_frames -gt 0) 'The player AI hook did not observe any movement frames.'
 Assert-True ($move.distance_moved -gt 1.0) "The player did not move in a clear direction ($direction)."
 Assert-True ($move.input_released -eq $true) 'player_move did not restore the previous input state.'
+Assert-True ($null -ne $move.position_settled -and $null -ne $move.settlement_ms) `
+    'player_move omitted post-release position settlement telemetry.'
 Assert-True ($move.world_matched -eq $true) 'The active world changed during player_move.'
 
 $walk = Invoke-Bridge 'player_walk_to' ([ordered]@{
@@ -117,6 +225,10 @@ $walk = Invoke-Bridge 'player_walk_to' ([ordered]@{
 })
 Assert-True ($walk.reason -eq 'target_reached' -and $walk.target_reached -eq $true) `
     "player_walk_to did not reach the target tolerance: $($walk.reason)."
+Assert-True ($walk.position_settled -eq $true) 'player_walk_to reported target_reached without a settled position.'
+Assert-True ($walk.movement_modifier -eq 'GAME_SLOW') 'player_walk_to did not report its slow movement modifier.'
+Assert-True ($walk.settlement_ms -ge 200 -and $walk.settlement_ms -le 1200) `
+    'player_walk_to returned outside its bounded position-settlement window.'
 Assert-True ($walk.control_ai_frames -gt 0) 'player_walk_to did not run through player AI frames.'
 Assert-True ($walk.distance_moved -gt 1.0) 'player_walk_to reported success without measurable movement.'
 Assert-True ($walk.input_released -eq $true) 'player_walk_to did not restore the previous input state.'
@@ -126,6 +238,19 @@ Assert-True ($walk.combat_interrupted -eq $false) 'player_walk_to reported a com
 
 $after = Invoke-Bridge 'player_state'
 Assert-True ($after.collision_support.supported -eq $true) 'The player is not supported by the world after movement.'
+$walkFollowupDelta = [Math]::Sqrt(
+    [Math]::Pow(([double]$after.position[0] - [double]$walk.end_position[0]), 2) +
+    [Math]::Pow(([double]$after.position[1] - [double]$walk.end_position[1]), 2) +
+    [Math]::Pow(([double]$after.position[2] - [double]$walk.end_position[2]), 2))
+Assert-True ($walkFollowupDelta -le 5.0) `
+    "The post-settlement player_state moved $walkFollowupDelta units from the movement response endpoint."
+
+$cancelledMove = Invoke-CancelledMovement $moveDirection 100
+$postCancelPing = Invoke-Bridge 'ping'
+Assert-True ($postCancelPing.ok -eq $true) 'A follow-up ping failed after movement cancellation.'
+$postCancelState = Invoke-Bridge 'player_state'
+Assert-True ($postCancelState.life.dead -eq $false -and $postCancelState.life.unconscious -eq $false) `
+    'The player is not alive and responsive after movement cancellation.'
 
 [pscustomobject]@{
     plugin_version = $ping.plugin_version
@@ -139,11 +264,20 @@ Assert-True ($after.collision_support.supported -eq $true) 'The player is not su
     walk_end_position = $walk.end_position
     walk_distance = $walk.distance_moved
     walk_reason = $walk.reason
+    walk_movement_modifier = $walk.movement_modifier
+    walk_position_settled = $walk.position_settled
+    walk_settlement_ms = $walk.settlement_ms
+    walk_followup_position_delta = $walkFollowupDelta
     player_health_start = $walk.player_health_start
     player_health_end = $walk.player_health_end
     combat_interrupted = $walk.combat_interrupted
     walk_ai_frames = $walk.control_ai_frames
     target_distance = $walk.target_distance
     target_reached = $walk.target_reached
+    cancellation_error = $cancelledMove.error_code
+    cancellation_settlement_ms = $cancelledMove.settlement_ms
+    cancellation_distance = $cancelledMove.distance_moved
+    cancellation_input_released = $cancelledMove.input_released
+    post_cancel_ping = $postCancelPing.ok
     input_released = ($move.input_released -and $walk.input_released)
 } | ConvertTo-Json -Depth 4

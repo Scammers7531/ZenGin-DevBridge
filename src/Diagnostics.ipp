@@ -1,11 +1,16 @@
 struct PendingPlayerControl {
     bool active = false;
     bool walkTo = false;
+    bool settling = false;
     bool inputStateSaved = false;
     bool headingBasedStrafe = false;
+    bool orientationRestored = false;
+    bool settlementSuccess = false;
+    bool settlePositionValid = false;
     std::string direction;
     std::string id;
     std::string command;
+    std::string settlementReason;
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
     unsigned short inputKey = 0;
@@ -18,10 +23,14 @@ struct PendingPlayerControl {
     std::uint64_t lastProgressMs = 0;
     std::uint64_t requestDeadlineMs = 0;
     std::uint64_t stallLimitMs = 0;
+    std::uint64_t settleStartedMs = 0;
+    std::uint64_t settleStableSinceMs = 0;
+    std::uint64_t settleLastSampleMs = 0;
     float lastDistance = 0.0f;
     float tolerance = 0.0f;
     zVEC3 startPosition;
     zVEC3 targetPosition;
+    zVEC3 settleStablePosition;
     zVEC3 originalHeading = zVEC3(0.0f, 0.0f, 1.0f);
     zVEC3 movementHeading = zVEC3(0.0f, 0.0f, 1.0f);
 };
@@ -296,7 +305,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
-    const bool injectMovement = pendingPlayerControl.active && !pendingDialogueAdvance.active && self && vob && player &&
+    const bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
+        !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingPlayerControl.world && zinput;
@@ -395,8 +405,9 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
         injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
-    const unsigned short secondaryInputKey = injectCombatAction ? pendingCombatAction.secondaryInputKey :
-        (injectCombatController ? pendingCombatController.secondaryInputKey : 0);
+    const unsigned short secondaryInputKey = injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
+        (injectCombatAction ? pendingCombatAction.secondaryInputKey :
+        (injectCombatController ? pendingCombatController.secondaryInputKey : 0));
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
@@ -1665,51 +1676,168 @@ void restorePlayerInput() {
     pendingPlayerControl.inputStateSaved = false;
 }
 
-void finishPlayerControl(bool success, const std::string& reason) {
+void completePlayerControl(bool success, const std::string& reason, bool positionSettled,
+                           std::uint64_t settlementMs) {
     const PendingPlayerControl finished = pendingPlayerControl;
     restorePlayerInput();
     zCWorld* world = currentWorld();
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    bool orientationRestored = !finished.headingBasedStrafe;
+    bool orientationRestored = !finished.headingBasedStrafe || finished.orientationRestored;
     if (finished.headingBasedStrafe && world == finished.world && player && player == finished.player &&
-        !player->IsDead() && !player->IsUnconscious()) {
+        !player->IsDead() && !player->IsUnconscious() && !orientationRestored) {
         player->SetHeadingAtWorld(finished.originalHeading);
         orientationRestored = true;
     }
     pendingPlayerControl = PendingPlayerControl{};
     const zVEC3 finalPosition = player ? vobPosition(player) : finished.startPosition;
     const float moved = distanceBetween(finalPosition, finished.startPosition);
-    json response = {{"ok", success}, {"reason", reason}, {"start_position", vec(finished.startPosition)},
+    std::string finalReason = reason;
+    float targetDistance = 0.0f;
+    bool targetReached = false;
+    if (finished.walkTo && player) {
+        targetDistance = distanceBetween(finalPosition, finished.targetPosition);
+        targetReached = positionSettled && targetDistance <= finished.tolerance;
+        if (reason == "target_reached" && !targetReached) {
+            success = false;
+            finalReason = positionSettled ? "target_overshot" : "movement_unsettled";
+        }
+    }
+    json response = {{"ok", success}, {"reason", finalReason}, {"start_position", vec(finished.startPosition)},
         {"end_position", vec(finalPosition)}, {"distance_moved", moved},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
+        {"position_settled", positionSettled}, {"settlement_ms", settlementMs},
         {"control_ai_frames", finished.controlAiFrames}, {"input_state_frames", finished.inputStateFrames},
         {"direction", finished.direction},
         {"movement_method", finished.walkTo ? "forward_to_target" :
             finished.headingBasedStrafe ? "lateral_heading_forward" : "engine_direction_input"},
+        {"movement_modifier", finished.walkTo ? json("GAME_SLOW") : json(nullptr)},
         {"orientation_restored", orientationRestored},
         {"world_matched", world == finished.world}, {"player_available", player != nullptr}};
     if (finished.walkTo) {
         response["target_position"] = vec(finished.targetPosition);
-        response["target_distance"] = player ? json(distanceBetween(finalPosition, finished.targetPosition)) : json(nullptr);
-        response["target_reached"] = player && distanceBetween(finalPosition, finished.targetPosition) <= finished.tolerance;
+        response["target_distance"] = player ? json(targetDistance) : json(nullptr);
+        response["target_reached"] = targetReached;
         response["player_health_start"] = finished.initialPlayerHealth;
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
-        response["combat_interrupted"] = reason == "combat_started" || reason == "player_damaged";
+        response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
     }
     if (success) queueResponse(std::move(response), finished.id, finished.command);
     else {
-        response["error_code"] = reason;
-        response["error"] = reason == "movement_stalled" ? "player position stopped making progress" :
-            reason == "cancelled" ? "movement cancelled by client" :
-            reason == "combat_started" ? "a combat target became active during player movement" :
-            reason == "player_damaged" ? "player health decreased during player movement" :
-            reason == "world_changed" ? "loaded world changed during player control" :
-            reason == "player_unavailable" ? "player became unavailable or dead" :
-            reason == "movement_timeout" ? "movement duration expired before reaching its target" :
+        response["error_code"] = finalReason;
+        response["error"] = finalReason == "movement_stalled" ? "player position stopped making progress" :
+            finalReason == "target_overshot" ? "player stopped outside the target tolerance after overshooting" :
+            finalReason == "movement_unsettled" ? "player position did not settle inside the target tolerance" :
+            finalReason == "cancelled" ? "movement cancelled by client" :
+            finalReason == "combat_started" ? "a combat target became active during player movement" :
+            finalReason == "player_damaged" ? "player health decreased during player movement" :
+            finalReason == "world_changed" ? "loaded world changed during player control" :
+            finalReason == "player_unavailable" ? "player became unavailable or dead" :
+            finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
-        writeDiagnostic(reason, finished.id, finished.command);
+        writeDiagnostic(finalReason, finished.id, finished.command);
     }
+}
+
+void finishPlayerControl(bool success, const std::string& reason) {
+    if (!pendingPlayerControl.active || pendingPlayerControl.settling) return;
+    zCWorld* world = currentWorld();
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    if (!world || world != pendingPlayerControl.world) {
+        completePlayerControl(false, "world_changed", false, 0);
+        return;
+    }
+    if (!player || player != pendingPlayerControl.player || player->IsDead() || player->IsUnconscious()) {
+        completePlayerControl(false, "player_unavailable", false, 0);
+        return;
+    }
+
+    restorePlayerInput();
+    const std::uint64_t now = unixTimeMs();
+    pendingPlayerControl.settling = true;
+    pendingPlayerControl.settlementSuccess = success;
+    pendingPlayerControl.settlementReason = reason;
+    pendingPlayerControl.settleStartedMs = now;
+    pendingPlayerControl.settleStableSinceMs = now;
+    pendingPlayerControl.settleLastSampleMs = now;
+    pendingPlayerControl.settleStablePosition = vobPosition(player);
+    pendingPlayerControl.settlePositionValid = true;
+}
+
+void processPlayerControlSettlement() {
+    if (!pendingPlayerControl.active || !pendingPlayerControl.settling) return;
+    zCWorld* world = currentWorld();
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+    if (!world || world != pendingPlayerControl.world) {
+        completePlayerControl(false, "world_changed", false, unixTimeMs() - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+    if (!player || player != pendingPlayerControl.player || player->IsDead() || player->IsUnconscious()) {
+        completePlayerControl(false, "player_unavailable", false, unixTimeMs() - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+
+    constexpr std::uint64_t sampleIntervalMs = 50;
+    constexpr std::uint64_t stableDurationMs = 200;
+    constexpr std::uint64_t maximumSettleMs = 1200;
+    constexpr float stableRadius = 3.0f;
+    const std::uint64_t now = unixTimeMs();
+    if (!pendingPlayerControl.settlePositionValid) {
+        pendingPlayerControl.settleStablePosition = vobPosition(player);
+        pendingPlayerControl.settlePositionValid = true;
+        pendingPlayerControl.settleStableSinceMs = now;
+        pendingPlayerControl.settleLastSampleMs = now;
+    } else if (now - pendingPlayerControl.settleLastSampleMs >= sampleIntervalMs) {
+        const zVEC3 position = vobPosition(player);
+        if (distanceBetween(position, pendingPlayerControl.settleStablePosition) > stableRadius) {
+            pendingPlayerControl.settleStablePosition = position;
+            pendingPlayerControl.settleStableSinceMs = now;
+        }
+        pendingPlayerControl.settleLastSampleMs = now;
+    }
+
+    const bool positionSettled = now - pendingPlayerControl.settleStableSinceMs >= stableDurationMs;
+    const bool settleTimedOut = now - pendingPlayerControl.settleStartedMs >= maximumSettleMs;
+
+    if (pendingPlayerControl.walkTo &&
+        player->GetAttribute(NPC_ATR_HITPOINTS) < pendingPlayerControl.initialPlayerHealth) {
+        completePlayerControl(false, "player_damaged", positionSettled,
+            now - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+    if (pendingPlayerControl.walkTo && npcHasHostileCombatTarget(player)) {
+        completePlayerControl(false, "combat_started", positionSettled,
+            now - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+    try {
+        checkRequestControl(pendingPlayerControl.id, pendingPlayerControl.requestDeadlineMs);
+    } catch (const BridgeError& error) {
+        const std::string reason = error.code == "timeout" ? "movement_timeout" : error.code;
+        completePlayerControl(false, reason, positionSettled,
+            now - pendingPlayerControl.settleStartedMs);
+        return;
+    } catch (...) {
+        completePlayerControl(false, "movement_failed", positionSettled,
+            now - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+    if (!positionSettled && !settleTimedOut) return;
+
+    bool success = pendingPlayerControl.settlementSuccess;
+    const std::string reason = pendingPlayerControl.settlementReason;
+    std::string finalReason = reason;
+    if (pendingPlayerControl.walkTo && reason == "target_reached") {
+        const float targetDistance = distanceBetween(vobPosition(player), pendingPlayerControl.targetPosition);
+        if (!positionSettled) {
+            success = false;
+            finalReason = "movement_unsettled";
+        } else if (targetDistance > pendingPlayerControl.tolerance) {
+            success = false;
+            finalReason = "target_overshot";
+        }
+    }
+    completePlayerControl(success, finalReason, positionSettled, now - pendingPlayerControl.settleStartedMs);
 }
 
 void beginPlayerControl(const json& request, const std::string& id, const char* command,
@@ -1800,6 +1928,10 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
 
 void processPendingPlayerControl() {
     if (!pendingPlayerControl.active) return;
+    if (pendingPlayerControl.settling) {
+        processPlayerControlSettlement();
+        return;
+    }
     const std::string id = pendingPlayerControl.id;
     try {
         checkRequestControl(id, pendingPlayerControl.requestDeadlineMs);
