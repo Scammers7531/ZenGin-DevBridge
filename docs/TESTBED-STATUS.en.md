@@ -5,6 +5,14 @@
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
 
+## C/D — sampled AI state transition and event runtime on exact DLL 57170021 — 2026-12-05
+
+- Isolated Gothic II, owned slot 10, exact x86 Release DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. The plugin was not rebuilt. The test skipped the route; capabilities confirmed player control remained disabled. It used the menu and `save_load`, without player movement or world interaction.
+- `npc_search` found living NPC `NONE_100_XARDAS`. `npc_inspect` returned AI/routine/action and perception diagnostics; 15 registered perception callbacks were read. The NPC had 760/760 HP and remained alive.
+- The `world.npc_observed` observation event passed validation, and filtered repeated `npc_inspect` reads detected and emitted `world.npc_state_transition` with `capture_mode=result_observation`, method `npc_inspect_sampling`, and handle `w2-v2`. State changed from `ZS_READ_BOOKSTAND_LOOP/R/(3) Ref:5` to `ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`; `state_id` remained 9692, and action `ZS_READ_BOOKSTAND` and routine `RTN_START_100` did not change. This confirms a sampled substate transition, not an action, AI target, or queue change.
+- In the same session, `trigger_search` found 130 triggers and three inspections were performed; `vob_search` found two movers and one inspection was performed. Event filtering returned only the requested type; the capacity-32 ring reported overflow and 11 dropped records. `events_stop` and final `ping` passed. No trigger or mover was activated.
+- Owned slot 10 and all 60 pre-existing saves retained their SHA-256 values; the baseline DLL/config/System DLL were restored. The fresh exchange channel was archived without a request or lock; final testbed process count: 0. No benchmark or package test was run.
+
 ## E/G/D — physical touchplate approach and mover on exact DLL 57170021 — 2026-12-05
 
 - Isolated Gothic II, owned slot 10, exact x86 Release DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. The plugin was not rebuilt. `-SkipRoute -SkipChestInteraction` skipped the separate route-helper probe and unrelated chest test; the physical 23-segment route to the switch still ran.

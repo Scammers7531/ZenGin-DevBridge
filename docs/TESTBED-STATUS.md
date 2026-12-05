@@ -5,6 +5,14 @@
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
 
+## C/D — obserwacja przejścia stanu AI i zdarzeń na dokładnej DLL 57170021 — 2026-12-05
+
+- Izolowany Gothic II, własny slot 10, dokładna DLL x86 Release SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. Pluginu nie przebudowano. Test pominął trasę; capability potwierdziły, że sterowanie postacią pozostało wyłączone. Użyto menu i `save_load`, bez ruchu gracza ani interakcji ze światem.
+- `npc_search` znalazł żywego NPC `NONE_100_XARDAS`. `npc_inspect` zwrócił AI/rutynę/akcję i percepcję; odczytano 15 zarejestrowanych callbacków percepcji. NPC miał 760/760 HP i pozostał żywy.
+- Zdarzenie obserwacji `world.npc_observed` przeszło walidację, a filtrowane, powtarzane odczyty `npc_inspect` wykryły i wyemitowały `world.npc_state_transition` z `capture_mode=result_observation`, metodą `npc_inspect_sampling` i uchwytem `w2-v2`. Stan zmienił się z `ZS_READ_BOOKSTAND_LOOP/R/(3) Ref:5` na `ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`; `state_id` pozostał 9692, a akcja `ZS_READ_BOOKSTAND` i rutyna `RTN_START_100` nie zmieniły się. To potwierdza próbkowane przejście podstanu, nie zmianę akcji, celu AI ani kolejki.
+- W tej samej sesji `trigger_search` znalazł 130 triggerów i wykonano 3 inspekcje; `vob_search` znalazł 2 movery i wykonano 1 inspekcję. Filtr zdarzeń zwrócił wyłącznie żądany typ; ring o pojemności 32 zgłosił przepełnienie i 11 odrzuconych rekordów. `events_stop` i końcowy `ping` przeszły. Nie aktywowano triggera ani movera.
+- Slot 10 i wszystkie 60 wcześniejszych zapisów zachowały SHA-256; przywrócono baseline DLL/config/System DLL. Świeży kanał wymiany zarchiwizowano bez request/lock; procesów testbedu po sprzątaniu: 0. Nie wykonano benchmarku ani testu paczki.
+
 ## E/G/D — fizyczne dojście do touchplate i mover na dokładnej DLL 57170021 — 2026-12-05
 
 - Izolowany Gothic II, własny slot 10, dokładna DLL x86 Release SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. Pluginu nie przebudowano. Polecenia `-SkipRoute -SkipChestInteraction` pominęły osobny route-helper probe i niezwiązany test skrzyni; fizyczna 23-odcinkowa trasa do switcha była wykonywana.
