@@ -15,7 +15,7 @@ Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` exited 0. PID 1058
 
 Two separate runs in isolated Gothic used the exact `B3F2EEF0` DLL, loaded test slot 10, and did not save the game. The `equipment-change.pl.json` sequence passed 7/7 steps in 22,004 ms: state reads, dagger equip, draw, sheath, unequip, and a final inventory read. Engine reads confirmed each change; draw and sheath reported `input_released:true`, and `inventory_unequip` confirmed its result. The dagger remained in inventory, the weapon was sheathed, and the final `ping` reported a ready world.
 
-Orlan's trade sequence passed 23/23 steps in 62,775 ms. Through normal dialogue and the trade interface, it committed a one-dagger sale (inventory 1→0, gold 0→1), then purchased one arrow (NPC stock 21→20, player inventory 0→1, gold 1→0). The `trade.transaction_confirmed` event confirmed the purchase; final inventory held one arrow and no dagger. The final `ping` passed.
+Orlan's trade sequence passed 23/23 steps in 62,775 ms. Test setup used player_teleport in the isolated testbed; dialogue and the transactions themselves used normal game operations. Through normal dialogue and the trade interface, it committed a one-dagger sale (inventory 1→0, gold 0→1), then purchased one arrow (NPC stock 21→20, player inventory 0→1, gold 1→0). The `trade.transaction_confirmed` event confirmed the purchase; final inventory held one arrow and no dagger. The final `ping` passed.
 
 After both runs, the baseline DLL, configuration, and System DLL were restored; all 60 existing save files retained their SHA-256 values, no request or lock remained, and the final check found 0 testbed processes. These are direct runtime results for DLL B3, not build 8D.
 
