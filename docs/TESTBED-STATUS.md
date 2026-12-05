@@ -5,6 +5,14 @@
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
 
+## C/D/G — ponowny runtime route helpera, NPC i eventów na B3F2EEF0 — 2026-12-05
+
+Przebieg `Invoke-JournalEventsRuntime-B3F2EEF0.ps1` zakończył się kodem 0 na dokładnej DLL B3. Użył świeżego, jednorazowego katalogu wymiany przez lokalną konfigurację testbedu; poprzedni domyślny request pozostał nietknięty. Route helper przeszedł `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 odcinki, 3 506,387 jednostki ruchu, 10 793 ms, każdy `target_reached` i `input_released:true`, HP 40/40, bez przerwania walką. To zdrowa trasa, nie test śmierci ani utknięcia.
+
+Raport helpera wykazał próbkowaną zmianę podstanu Xardasa `(43) Ref:3`→`(48) Ref:3`; akcja `ZS_READ_BOOKSTAND`, rutyna `RTN_START_100` i 15 aktywnych callbacków percepcji pozostały stałe. Dwa jawne odczyty dziennika zwróciły dwa `world.journal_observed`; strona się nie zmieniła, więc `world.journal_state_transition` nie zaobserwowano. Filtrowanie eventów i ring capacity 32 przeszły walidację, `dropped_total:12`. Wykonano 3 inspekcje triggerów i 1 movera; nie aktywowano ich w tym przebiegu.
+
+Poprawiony harness zapisał route helper PID 10632, zweryfikowaną pełną ścieżkę PowerShell oraz exit 0 w prywatnym sidecarze i dzienniku procesu. Gothic PID 8860, `D:\DevBridge\build\testbed\System\Gothic2.exe`, zamknął się po nieskutecznym normalnym zamknięciu i Alt+F4; końcowa kontrola wykazała 0 procesów. Konfigurację i bazową Autorun DLL przywrócono do SHA `A3B4D36D…` i `3A05247F…`; wszystkie 60 istniejących zapisów zachowało SHA-256. Świeży katalog wymiany nie zawiera request ani lock. Wcześniejszy wygasły request w domyślnym katalogu nadal istnieje bez zmian. Artefakt: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-051321/`.
+
 ## H — częściowy runtime watchera na DLL B3F2EEF0 — 2026-12-05
 
 Watcher zebrał 14 próbek: 3 `running`, 10 `loading_or_transition_observed` równolegle z brakiem odpowiedzi okna oraz 1 `exit_observed`. Zakończył się kodem 0; odnotowano 2 poprawne probe i 1 `timeout_observed`. Główne ładowanie slotu 10 zostało przyjęte (`status=loading`), ale harness nie uzyskał końcowego `save_status`: jego zapytanie klienta napotkało niezakończony request i zostało zachowane. Cały harness zakończył się błędem, dlatego nie jest to pełny PASS cyklu ładowania.
@@ -31,7 +39,7 @@ Po zmianie `Invoke-DevBridgeRoute.ps1` testy helpera przeszły 7/7. Fixture’y 
 
 Na dokładnej DLL `B3F2EEF0` zdrowa trasa w odizolowanym Gothicu przeszła po jednym zleceniu `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 odcinki, 3 514,286 jednostki ruchu, 22 812 ms, każdy `target_reached`/`input_released:true`, HP 40/40, `player_died:false`, `all_waypoints_reached:true`. Start znajdował się 377,485 jednostki od waypointu startowego. Test nie wywoływał śmierci; runtime wykrywania śmierci po waypointcie nadal jest otwarty.
 
-PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i Alt+F4 nie zadziałały, po ponownej weryfikacji zamknięto tylko ten proces. Wszystkie istniejące save SHA pozostały niezmienione; baseline DLL/config/System DLL/response przywrócono, request/lock brak, końcowo 0 procesów. Artefakt `journal-events-runtime-B3F2EEF0-20261205-032219/`. Uwaga operacyjna: harness nie zarejestrował PID krótkotrwałego procesu PowerShell uruchamiającego helper trasy; poprawię logowanie procesu przed kolejnym testem trasy.
+PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i Alt+F4 nie zadziałały, po ponownej weryfikacji zamknięto tylko ten proces. Wszystkie istniejące save SHA pozostały niezmienione; baseline DLL/config/System DLL/response przywrócono, request/lock brak, końcowo 0 procesów. Artefakt `journal-events-runtime-B3F2EEF0-20261205-032219/`. Ten wcześniejszy przebieg nie rejestrował PID route helpera; poprawiony harness i potwierdzony wpis PID/path/exit znajdują się w późniejszym przebiegu opisanym wyżej.
 
 ## Poprzednia kompilacja v0.4.0 — build 8D79A7F7 (lokalna, nieopublikowana)
 

@@ -5,6 +5,14 @@
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
 
+## C/D/G — repeated route-helper, NPC and event runtime on B3F2EEF0 — 2026-12-05
+
+`Invoke-JournalEventsRuntime-B3F2EEF0.ps1` exited 0 on the exact B3 DLL. It used a fresh, one-run exchange directory through local testbed configuration; the previous default request was left untouched. The route helper traversed `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 segments, 3,506.387 units of movement, 10,793 ms, every segment `target_reached` and `input_released:true`, HP 40/40, with no combat interruption. This is a healthy route, not a death or stuck test.
+
+The helper report showed a sampled Xardas substate change from `(43) Ref:3`→`(48) Ref:3`; action `ZS_READ_BOOKSTAND`, routine `RTN_START_100`, and 15 active perception callbacks remained constant. Two explicit journal reads produced two `world.journal_observed` events; the page did not change, so `world.journal_state_transition` was not observed. Event filtering and a capacity-32 ring passed validation, with `dropped_total:12`. Three triggers and one mover were inspected; none was activated in this run.
+
+The corrected harness recorded route helper PID 10632, its verified full PowerShell path, and exit code 0 in a private sidecar and process log. Gothic PID 8860 at `D:\DevBridge\build\testbed\System\Gothic2.exe` was closed after normal close and Alt+F4 failed; the final check found 0 processes. The config and baseline Autorun DLL were restored to SHA `A3B4D36D…` and `3A05247F…`; all 60 existing saves retained their SHA-256 values. The fresh exchange directory has no request or lock. The earlier expired request in the default directory remains unchanged. Evidence: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-051321/`.
+
 ## H — partial watcher runtime on DLL B3F2EEF0 — 2026-12-05
 
 The watcher collected 14 samples: 3 `running`, 10 `loading_or_transition_observed` alongside an unresponsive window, and 1 `exit_observed`. It exited with code 0; 2 probes succeeded and 1 returned `timeout_observed`. The main slot 10 load was accepted (`status=loading`), but the harness did not obtain a final `save_status`: its client query encountered an unprocessed request, which was preserved. The harness as a whole failed, so this is not a full load-cycle PASS.
@@ -31,7 +39,7 @@ After updating `Invoke-DevBridgeRoute.ps1`, helper tests passed 7/7. Fixtures si
 
 On the exact `B3F2EEF0` DLL, a healthy route in isolated Gothic passed after one request from `NW_XARDAS_TOWER_04` to `NW_XARDAS_TOWER_PATH_01`: 4/4 segments, 3,514.286 units moved, 22,812 ms, every segment `target_reached`/`input_released:true`, health 40/40, `player_died:false`, and `all_waypoints_reached:true`. The starting position was 377.485 units from the start waypoint. No death was induced; runtime detection of death after a waypoint remains open.
 
-PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and Alt+F4 failed, so only that process was closed after rechecking its identity. All existing save hashes were unchanged; baseline DLL/config/System DLL/response were restored, request/lock were absent, and the final testbed process count was 0. Evidence: `journal-events-runtime-B3F2EEF0-20261205-032219/`. Operational note: the harness did not record the PID of the short-lived PowerShell process that launched the route helper; I will fix process logging before the next route test.
+PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and Alt+F4 failed, so only that process was closed after rechecking its identity. All existing save hashes were unchanged; baseline DLL/config/System DLL/response were restored, request/lock were absent, and the final testbed process count was 0. Evidence: `journal-events-runtime-B3F2EEF0-20261205-032219/`. This earlier run did not record the route-helper PID; the corrected harness and confirmed PID/path/exit record appear in the later run above.
 
 ## Previous v0.4.0 build — 8D79A7F7 (local, unpublished)
 
