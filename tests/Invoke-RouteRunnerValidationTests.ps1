@@ -42,6 +42,8 @@ $response = switch ($Command) {
         @{ok=$true;found=$true;algorithm='Dijkstra over WayNet edges';cost=10;physical_walkability_verified=$false;steps=@(@{name='WP_START'},@{name='WP_TARGET'})}
     }
     'player_walk_to' {
+        $movePayload = $PayloadJson | ConvertFrom-Json
+        [IO.File]::WriteAllText($env:DEVBRIDGE_ROUTE_VALIDATION_DURATION, [string][int]$movePayload.duration_ms)
         if ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -in @('death-during-segment','explicit-player-dead')) {
             $deathCode=if($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'explicit-player-dead'){'player_dead'}else{'player_unavailable'}
             @{ok=$false;error_code=$deathCode;reason=$deathCode;start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$false;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
@@ -63,6 +65,7 @@ ConvertTo-Json -InputObject $response -Compress -Depth 12
 
 $oldStatePath = $env:DEVBRIDGE_ROUTE_VALIDATION_STATE
 $oldMode = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE
+$oldDurationPath = $env:DEVBRIDGE_ROUTE_VALIDATION_DURATION
 try {
     $results = [Collections.Generic.List[object]]::new()
     foreach ($case in @(
@@ -75,9 +78,12 @@ try {
         @{name='healthy route remains complete with zero observation window';mode='alive';expectedExit=0;expectedStatus='COMPLETED';expectedDead=$false;expectedComplete=$true;expectedReason=$null}
     )) {
         $statePath = Join-Path $fixtureRoot ($case.mode + '-player-state-count.txt')
+        $durationPath = Join-Path $fixtureRoot ($case.mode + '-move-duration.txt')
         Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $durationPath -Force -ErrorAction SilentlyContinue
         $env:DEVBRIDGE_ROUTE_VALIDATION_STATE = $statePath
         $env:DEVBRIDGE_ROUTE_VALIDATION_MODE = $case.mode
+        $env:DEVBRIDGE_ROUTE_VALIDATION_DURATION = $durationPath
         $reportPath = Join-Path $fixtureRoot ($case.mode + '-route-report.json')
         $startInfo = [Diagnostics.ProcessStartInfo]::new($pwsh)
         $startInfo.UseShellExecute = $false
@@ -118,11 +124,14 @@ try {
         }
         $expectedStateReads = if ($case.mode -in @('death-during-segment','explicit-player-dead','stalled')) { 1 } else { 2 }
         if ([int](Get-Content -LiteralPath $statePath -Raw) -ne $expectedStateReads) { throw "Unexpected player_state read count for '$($case.name)'" }
-        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released})
+        $requestedDuration = [int](Get-Content -LiteralPath $durationPath -Raw)
+        if ($requestedDuration -ne 15000) { throw "Route runner did not pass the default 15000 ms segment limit for '$($case.name)': $requestedDuration" }
+        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released;duration_ms=$requestedDuration})
     }
     [pscustomobject]@{status='PASS';tests=$results.ToArray();passed=$results.Count;failed=0} | ConvertTo-Json -Depth 6
 } finally {
     $env:DEVBRIDGE_ROUTE_VALIDATION_STATE = $oldStatePath
     $env:DEVBRIDGE_ROUTE_VALIDATION_MODE = $oldMode
+    $env:DEVBRIDGE_ROUTE_VALIDATION_DURATION = $oldDurationPath
     if (Test-Path -LiteralPath $fixtureRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
 }

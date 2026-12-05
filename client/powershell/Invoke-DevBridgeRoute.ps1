@@ -7,7 +7,7 @@ param(
     [switch]$Execute,
     [switch]$AllowControl,
     [ValidateRange(1,32)][int]$MaximumWaypoints=12,
-    [ValidateRange(100,30000)][int]$DurationMs=8000,
+    [ValidateRange(100,30000)][int]$DurationMs=15000,
     [ValidateRange(20,1000)][int]$Tolerance=100,
     [ValidateRange(500,10000)][int]$StagnationMs=2500,
     [ValidateRange(0,30000)][int]$ObservationWindowMs=5000,

@@ -1,9 +1,18 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 build — B3F2EEF0 (local, unpublished)
+## Current v0.4.0 build — 57170021 (local, unpublished)
 
-x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
+
+## G/D/C/E — route and diagnostics runtime on exact DLL 57170021 — 2026-12-05
+
+- Isolated Gothic II, owned slot 10, exact x86 Release DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. `Invoke-RouteEventsRuntime-57170021.ps1` passed with a 15,000 ms segment limit. One order planned the WayNet route `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01` (graph cost 4,285; the graph does not prove traversability). The player started 377.485 units from the start point and reached the start point plus three following waypoints: 4/4 `target_reached`, all `input_released:true`, movements 246.291, 857.906, 955.706, and 1,525.254 units, 3,585.158 total. The final segment took 11,022 ms. The full run including observations took 37,592 ms; HP stayed 40/40, with no death or combat interruption.
+- With the earlier 8,000 ms limit, on the same DLL and route, the first three segments reached their targets, but the fourth returned `movement_timeout` after 8,521 ms, with 514.589 units remaining and `input_released:true`; the player remained at 40/40 HP. Increasing the default segment budget to 15 seconds changes the PowerShell client, not the DLL or protocol. Helper validation checked the value sent in the request.
+- After the client change, the same route was repeated without `-DurationMs`, using the new default 15,000 ms. All 4/4 were reached: 246.117, 857.823, 954.342, and 1,525.186 units, 3,583.468 total, 38,059 ms including observations. Segment times were 2,350, 6,720, 7,150, and 10,940 ms. Each returned `target_reached` and `input_released:true`; HP stayed 40/40, status was `COMPLETED`, and `all_waypoints_reached:true`. This directly confirms the new default in running Gothic.
+- NPC diagnostics found Xardas; `npc_inspect` returned his current routine/action and AI fields. This is a snapshot, with no AI transition confirmed in this session. `trigger_search` found 130 triggers and 2 movers; three trigger inspections and one mover inspection returned metadata. No trigger or mover was activated. The exact-type filter returned `world.trigger_observed` events. After ring overflow, capacity 32 reported `dropped_total:7`, `oldest_event_id:8`, `latest_event_id:39`, and 32 retained records. `events_stop` and a follow-up `ping` passed.
+- Cleanup: slot 10 and all existing saves retained their SHA-256 values. The baseline Autorun DLL, configuration, response, and System DLL were restored; the fresh exchange channel was archived with no request/lock. The game and helper processes were recorded in the private ledger; after normal shutdown and Alt+F4 failed, the testbed process identity was verified and only that process was closed. No testbed process remained afterward. Detailed artifacts remain only in the local ignored evidence directory.
+- The 15-second result is positive for this specific route; it does not confirm death, stuck, obstacle, or live route-cancellation handling. The 8-second result remains documented as an earlier failure in this work. No benchmark or package was produced.
 
 ## A/F — first-hit regression on exact DLL B3F2EEF0 — 2026-12-05
 

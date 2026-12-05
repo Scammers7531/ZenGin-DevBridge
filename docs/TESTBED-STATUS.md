@@ -1,9 +1,18 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Bieżąca kompilacja v0.4.0 — build B3F2EEF0 (lokalna, nieopublikowana)
+## Bieżąca kompilacja v0.4.0 — build 57170021 (lokalna, nieopublikowana)
 
-DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
+
+## G/D/C/E — trasa i diagnostyka runtime na dokładnej DLL 57170021 — 2026-12-05
+
+- Izolowany Gothic II, własny slot 10, dokładna DLL x86 Release SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. Przebieg `Invoke-RouteEventsRuntime-57170021.ps1` przeszedł po zwiększeniu limitu odcinka do 15 000 ms. Jedno zlecenie zaplanowało WayNet `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01` (koszt grafu 4 285; graf nie dowodzi przechodniości). Gracz zaczął 377,485 jednostki od punktu startowego; osiągnął punkt startowy i trzy kolejne waypointy: 4/4 `target_reached`, wszystkie `input_released:true`, ruch odpowiednio 246,291; 857,906; 955,706; 1 525,254, łącznie 3 585,158 jednostki. Ostatni odcinek trwał 11 022 ms. Cały przebieg z obserwacjami zajął 37 592 ms; HP 40/40, bez śmierci i przerwania walką.
+- Przy wcześniejszym limicie 8 000 ms, na tej samej DLL i trasie, pierwsze trzy odcinki osiągnęły cele, lecz czwarty zwrócił `movement_timeout` po 8 521 ms, z pozostałym dystansem 514,589 i `input_released:true`; gracz nadal miał 40/40 HP. Wydłużenie domyślnego budżetu do 15 sekund jest zmianą klienta PowerShell; nie zmienia DLL ani protokołu. Test walidacyjny helpera sprawdził wartość wysyłaną w żądaniu.
+- Po zmianie klienta powtórzono tę samą trasę bez parametru `-DurationMs`, a więc z nowym domyślnym limitem 15 000 ms. Osiągnięto 4/4: 246,117; 857,823; 954,342; 1 525,186 jednostki, łącznie 3 583,468, 38 059 ms wraz z obserwacjami. Czasy segmentów: 2 350, 6 720, 7 150 i 10 940 ms. Wszystkie zwróciły `target_reached` i `input_released:true`; HP40/40, wynik `COMPLETED`, `all_waypoints_reached:true`. To bezpośrednio potwierdza użycie nowej wartości domyślnej w uruchomionym Gothicu.
+- Diagnostyka NPC znalazła Xardasa; `npc_inspect` zwrócił jego bieżącą rutynę/akcję i pola AI. To snapshot, bez potwierdzenia przejścia AI w tej sesji. `trigger_search` znalazł 130 triggerów i 2 movery; trzy inspekcje triggerów oraz inspekcja movera zwróciły metadane. Nie aktywowano triggera ani movera. Filtr exact-type zwrócił zdarzenia `world.trigger_observed`. Po overflow buforu capacity 32 raportował `dropped_total:7`, `oldest_event_id:8`, `latest_event_id:39` i 32 zachowane rekordy. `events_stop` i kolejny `ping` przeszły.
+- Cleanup: slot 10 i wszystkie wcześniejsze save’y zachowały SHA-256. Baseline Autorun DLL, konfigurację, odpowiedź i System DLL przywrócono; świeży kanał wymiany zarchiwizowano bez request/lock. Proces gry i procesy pomocnicze zapisano w prywatnym dzienniku; po nieskutecznej próbie normalnego zamknięcia i Alt+F4 zweryfikowano tożsamość procesu testbedu i zamknięto wyłącznie jego. Końcowo nie pozostał żaden proces testbedu. Szczegółowe artefakty pozostają wyłącznie w lokalnym, ignorowanym katalogu dowodów.
+- Wynik trasy 15 s jest pozytywny dla tej konkretnej ścieżki; nie potwierdza śmierci, utknięcia, przeszkód ani anulowania trasy w żywej grze. Wynik 8 s pozostaje udokumentowaną wcześniejszą porażką w tym samym przebiegu prac. Nie wykonano benchmarku ani paczki.
 
 ## A/F — regresja pierwszego trafienia na dokładnej DLL B3F2EEF0 — 2026-12-05
 
