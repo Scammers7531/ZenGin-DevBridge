@@ -2,6 +2,8 @@
 
 # Changelog
 
+- After the monitored process exit is confirmed, the watcher can clean up its own expired `ping` even when its cancellation marker is missing. It still requires the request ID to match a timeout owned by this watcher, protocol version 1, an expired deadline, no live process at the monitored path, and its own exchange lock. An automated test checks recovery without the marker and preservation of unrelated requests. This is not a Gothic runtime test result.
+
 - The route runner now treats a `target_reached` response with `error_code=player_dead` or `player_health_end<=0` as player death, even when the next `player_state` sample is stale. Helper validation passes 7/7, and a healthy Gothic route passed 4/4 on DLL `B3F2EEF0`; actual death during a route was not tested.
 
 - While recording, successful explicit `journal_read` calls emit `world.journal_observed`; a changed result for the same page across reads emits `world.journal_state_transition` with before/after values. The snapshot contains topic metadata and entry-content fingerprints, not entry text. Comparison is sampled only on request, uses a bounded cache of 64 pages per session, and does not scan the journal every frame. Runtime in Gothic on the current `B3F2EEF0` DLL confirmed two filterable observation events from two reads of the same page. The page did not change, so transition-event emission remains unconfirmed. No API command was added.

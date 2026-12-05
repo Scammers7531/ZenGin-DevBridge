@@ -5,6 +5,12 @@
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
 
+## H — częściowy runtime watchera na DLL B3F2EEF0 — 2026-12-05
+
+Watcher zebrał 14 próbek: 3 `running`, 10 `loading_or_transition_observed` równolegle z brakiem odpowiedzi okna oraz 1 `exit_observed`. Zakończył się kodem 0; odnotowano 2 poprawne probe i 1 `timeout_observed`. Główne ładowanie slotu 10 zostało przyjęte (`status=loading`), ale harness nie uzyskał końcowego `save_status`: jego zapytanie klienta napotkało niezakończony request i zostało zachowane. Cały harness zakończył się błędem, dlatego nie jest to pełny PASS cyklu ładowania.
+
+Po wyjściu procesu pozostał wygasły request `ping` watchera bez pasującego znacznika anulowania; poprzednia reguła cleanupu wymagała obu. PID gry 1520 i jego pełna ścieżka w testbedzie, PID watchera 1028 oraz PID harnessu 1056 zostały zarejestrowane; wszystkie zakończyły działanie. 60 zapisów nie zmieniło SHA-256, bazowe pliki DLL/konfiguracji/odpowiedzi przywrócono, ale request pozostał. Nie pozostał proces ani lock. Późniejsza poprawka klienta usuwa tę zależność od znacznika tylko dla własnego, wygasłego probe po potwierdzonym wyjściu procesu; sprawdza ją fixture automatyczny, nie nowy runtime Gothica. Artefakt: `build/_local-v0.4.0/watcher-api-probe-runtime-B3F2EEF0-20261205-044138/`.
+
 W odizolowanym Gothicu, na dokładnej DLL `B3F2EEF0`, wczytano własny slot 10. Podczas rejestrowania dwa jawne odczyty `journal_read` (`section=missions`, `offset=0`, `limit=5`) zwróciły tę samą jedną misję `Das Auge Innos` ze statusem `running` i jednym wpisem. Powstały dwa filtrowalne `world.journal_observed` w trybie `result_observation`; metadane zdarzeń zawierały fingerprint wpisu bez tekstu. `events_start` zwróciło kategorię `journal_observation`. Nie zmieniła się strona dziennika, dlatego w tym przebiegu nie zaobserwowano `world.journal_state_transition`; jego wykonanie runtime pozostaje niepotwierdzone.
 
 Ten sam przebieg potwierdził na tej DLL próbkowane przejście podstanu Xardasa (`ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`→`.../(12) Ref:3`), 3 pasywne inspekcje triggerów, 1 inspekcję movera, dokładny filtr zdarzeń oraz overflow pierścienia capacity 32 (13 utraconych wpisów). Nie aktywowano triggera ani movera; trasa była pominięta. Test jest dowodem dla wymienionych ścieżek, nie pełną regresją wszystkich komend.

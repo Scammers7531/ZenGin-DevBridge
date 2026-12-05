@@ -277,13 +277,12 @@ function Clear-OwnedProbeAfterProcessExit([string]$ExchangePath,[string]$Expecte
             try { $deadlineUnixMs = [long]$currentRequest.expires_at_unix_ms } catch {}
             $cancelPath = Join-Path $ExchangePath ("cancel." + $requestId)
             if ([string]$currentRequest.command -ne 'ping' -or [int]$currentRequest.protocol_version -ne 1 -or
-                $deadlineUnixMs -le 0 -or $deadlineUnixMs -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -or
-                -not (Test-Path -LiteralPath $cancelPath -PathType Leaf)) {
-                return [pscustomobject]@{state='preserved_not_expired_probe';request_id=$requestId;note='The request is not an expired, cancelled protocol-v1 ping owned by this watcher; it was preserved.'}
+                $deadlineUnixMs -le 0 -or $deadlineUnixMs -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
+                return [pscustomobject]@{state='preserved_not_expired_probe';request_id=$requestId;note='The request is not an expired protocol-v1 ping owned by this watcher; it was preserved.'}
             }
             Remove-Item -LiteralPath $requestPath -Force
             if (Test-Path -LiteralPath $cancelPath -PathType Leaf) { Remove-Item -LiteralPath $cancelPath -Force }
-            return [pscustomobject]@{state='removed_owned_expired_probe';request_id=$requestId;note='The selected process exited; the watcher removed only its matching expired ping request and cancellation marker.'}
+            return [pscustomobject]@{state='removed_owned_expired_probe';request_id=$requestId;note='The selected process exited; the watcher removed only its matching expired ping request and any matching cancellation marker.'}
         }
 
         $cancelPath = Join-Path $ExchangePath ("cancel." + $requestId)

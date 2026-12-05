@@ -2,6 +2,8 @@
 
 # Dziennik zmian
 
+- Po potwierdzonym zakończeniu monitorowanego procesu watcher może posprzątać własny wygasły `ping` również wtedy, gdy brakuje znacznika anulowania. Nadal wymaga zgodności identyfikatora żądania z timeoutem tego watchera, wersji protokołu 1, terminu po wygaśnięciu, braku działającego procesu o monitorowanej ścieżce i własnej blokady wymiany. Test automatyczny sprawdza odzyskiwanie bez znacznika oraz ochronę obcych żądań. Nie jest to wynik testu runtime w Gothicu.
+
 - Runner trasy odrzuca teraz także odpowiedź `target_reached` z `error_code=player_dead` albo `player_health_end<=0` jako śmierć gracza, nawet gdy kolejna próbka `player_state` jest nieaktualna. Testy helpera przechodzą 7/7, a zdrowa trasa w Gothicu przeszła 4/4 na DLL `B3F2EEF0`; rzeczywistej śmierci podczas trasy nie testowano.
 
 - Podczas rejestrowania udane, jawne `journal_read` emituje `world.journal_observed`; zmiana wyniku tej samej strony między odczytami emituje `world.journal_state_transition` z wartościami przed/po. Snapshot zawiera metadane tematów i fingerprinty treści wpisów, nie tekst wpisów. Porównanie jest próbkowane wyłącznie na żądanie, ma ograniczony cache 64 stron na sesję i nie skanuje dziennika co klatkę. Runtime Gothica na bieżącej DLL `B3F2EEF0` potwierdził dwa filtrowalne zdarzenia obserwacji po dwóch odczytach tej samej strony; strona nie zmieniła się, więc emisja zdarzenia przejścia stanu pozostaje niepotwierdzona. Nie dodano komendy API.

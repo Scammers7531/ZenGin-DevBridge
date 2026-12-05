@@ -289,6 +289,10 @@ try {
             Start-Sleep -Milliseconds 50
         } while ([DateTime]::UtcNow -lt $exitProbeDeadline)
         if (-not $exitRequest -or [string]::IsNullOrWhiteSpace([string]$exitRequest.id)) { throw 'Watcher did not produce its own timed-out ping before process-exit cleanup.' }
+        # Exercise recovery when a timeout probe's cancellation marker is missing.
+        # Ownership is established by the in-memory request ID, and cleanup also verifies
+        # the selected process exit, request type/version, expiry, process path, and lock.
+        Remove-Item -LiteralPath $exitCancelPath -Force
         Stop-OwnedFakeGameProcess $fakeGameProcess $fakeGamePath
         $fakeGameProcess.Dispose(); $fakeGameProcess = $null
         if (-not $exitProbeProcess.WaitForExit(15000)) { throw 'Watcher did not observe the selected process exit in time.' }
@@ -320,7 +324,7 @@ try {
     'PASS: opt-in ping probe correlates its response by ID and reports plugin version and world readiness'
     'PASS: opt-in ping probe preserves an existing request, client lock, and response'
     'PASS: opt-in ping probe preserves its timed-out request and cancellation marker while releasing the lock'
-    'PASS: watcher removes only its expired ping after the selected game process exits'
+    'PASS: watcher removes only its expired ping after the selected game process exits, even when its cancellation marker is absent'
 } finally {
     if ($fakeGameProcess) {
         try {

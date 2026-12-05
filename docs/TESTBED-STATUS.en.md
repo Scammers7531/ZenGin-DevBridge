@@ -5,6 +5,12 @@
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
 
+## H — partial watcher runtime on DLL B3F2EEF0 — 2026-12-05
+
+The watcher collected 14 samples: 3 `running`, 10 `loading_or_transition_observed` alongside an unresponsive window, and 1 `exit_observed`. It exited with code 0; 2 probes succeeded and 1 returned `timeout_observed`. The main slot 10 load was accepted (`status=loading`), but the harness did not obtain a final `save_status`: its client query encountered an unprocessed request, which was preserved. The harness as a whole failed, so this is not a full load-cycle PASS.
+
+After the process exited, an expired watcher `ping` request remained without its matching cancellation marker; the previous cleanup rule required both. The game PID 1520 and its full testbed path, watcher PID 1028, and harness PID 1056 were recorded; all have exited. The SHA-256 values of all 60 saves were unchanged, and the baseline DLL/config/response files were restored, but the request remained. No process or lock remained. A later client fix removes this marker dependency only for the watcher's own expired probe after a confirmed process exit; an automated fixture checks it, not a new Gothic runtime test. Evidence: `build/_local-v0.4.0/watcher-api-probe-runtime-B3F2EEF0-20261205-044138/`.
+
 In isolated Gothic runtime on the exact `B3F2EEF0` DLL, owned slot 10 was loaded. While recording, two explicit `journal_read` calls (`section=missions`, `offset=0`, `limit=5`) returned the same single mission, `Das Auge Innos`, with status `running` and one entry. They produced two filterable `world.journal_observed` events with `result_observation` capture mode; event metadata included an entry fingerprint but no entry text. `events_start` returned the `journal_observation` category. The journal page did not change, so this run did not observe `world.journal_state_transition`; runtime emission of that event remains unconfirmed.
 
 The same run confirmed a sampled Xardas substate transition on this DLL (`ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`→`.../(12) Ref:3`), three passive trigger inspections, one mover inspection, exact event filtering, and capacity-32 ring overflow (13 dropped records). No trigger or mover was activated; the route was skipped. This is evidence for the listed paths, not a full regression of all commands.
