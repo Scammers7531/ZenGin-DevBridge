@@ -23,11 +23,12 @@ function Invoke-Validation([string]$Path) {
     } finally { $process.Dispose() }
 }
 
-function Invoke-Runner([string]$SequencePath, [string]$ClientPath, [string]$ReportPath, [switch]$Allow) {
+function Invoke-Runner([string]$SequencePath, [string]$ClientPath, [string]$ReportPath, [switch]$Allow, [string]$CancelFile = '') {
     $start = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
     $start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
     foreach ($argument in @('-NoProfile','-File',$Runner,'-SequencePath',$SequencePath,'-ClientScript',$ClientPath,'-ResultPath',$ReportPath)) { [void]$start.ArgumentList.Add($argument) }
     if ($Allow) { [void]$start.ArgumentList.Add('-AllowMutations') }
+    if ($CancelFile) { [void]$start.ArgumentList.Add('-CancelFile'); [void]$start.ArgumentList.Add($CancelFile) }
     $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
     try {
         [void]$process.Start(); $stdout = $process.StandardOutput.ReadToEndAsync(); $stderr = $process.StandardError.ReadToEndAsync()
@@ -114,8 +115,24 @@ try {
 
     $mockClient = Join-Path $tempRoot 'mock-client.ps1'
     $mockSource = @'
-param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$ExchangeDirectory,[string]$GameRoot)
+param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$ExchangeDirectory,[string]$GameRoot,[string]$CancelFile)
 $response = @{ ok=$true; command=$Command }
+if ($CancelFile) {
+  [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'cancel-client-started.flag'),'started',[Text.UTF8Encoding]::new($false))
+  $cancelDeadline=[DateTime]::UtcNow.AddSeconds(15)
+  while (-not (Test-Path -LiteralPath $CancelFile -PathType Leaf) -and [DateTime]::UtcNow -lt $cancelDeadline) { Start-Sleep -Milliseconds 25 }
+  if (Test-Path -LiteralPath $CancelFile -PathType Leaf) {
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'cancel-without-response.flag') -PathType Leaf) {
+      [Console]::Error.WriteLine('mock request cancelled without an API response')
+      exit 9
+    }
+    $response.ok=$false; $response.error_code='cancelled'; $response.error='request cancelled by sequence signal'
+    $json=ConvertTo-Json -InputObject $response -Compress -Depth 10
+    [IO.File]::WriteAllText($SaveJsonPath,$json,[Text.UTF8Encoding]::new($false))
+    Write-Output $json
+    exit 2
+  }
+}
 if ($PayloadJson) { [IO.File]::WriteAllText((Join-Path $PSScriptRoot ("payload-"+$Command+".json")),$PayloadJson,[Text.UTF8Encoding]::new($false)) }
 $statePath=Join-Path $PSScriptRoot 'equipment-state.json'
 $state=[ordered]@{desired_equipped=$false;observed_equipped=$false;desired_drawn=$false;observed_drawn=$false;poll_count=0}
@@ -208,6 +225,60 @@ Write-Output $json
         throw 'Runner did not poll, capture, or report a later engine-state observation.'
     }
 
+    $cancelSequencePath = Join-Path $tempRoot 'cancel-sequence.json'
+    $cancelSequenceSource = @'
+{"sequence_version":1,"name":"cancel between bounded steps","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"active_ping","command":"ping","timeout_seconds":10,"assertions":[{"path":"ok","equals":true}]},{"id":"must_not_run","command":"game_state","timeout_seconds":5}]}
+'@
+    [IO.File]::WriteAllText($cancelSequencePath,$cancelSequenceSource,[Text.UTF8Encoding]::new($false))
+    $cancelFile = Join-Path $tempRoot 'cancel-sequence.flag'
+    $cancelReport = Join-Path $tempRoot 'cancel-sequence-result.json'
+    $cancelStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
+    $cancelStart.UseShellExecute=$false; $cancelStart.RedirectStandardOutput=$true; $cancelStart.RedirectStandardError=$true
+    foreach ($argument in @('-NoProfile','-File',$Runner,'-SequencePath',$cancelSequencePath,'-ClientScript',$mockClient,'-ResultPath',$cancelReport,'-CancelFile',$cancelFile)) { [void]$cancelStart.ArgumentList.Add($argument) }
+    $cancelProcess=[Diagnostics.Process]::new(); $cancelProcess.StartInfo=$cancelStart
+    try {
+        [void]$cancelProcess.Start()
+        $cancelStdout=$cancelProcess.StandardOutput.ReadToEndAsync(); $cancelStderr=$cancelProcess.StandardError.ReadToEndAsync()
+        $cancelStartDeadline=[DateTime]::UtcNow.AddSeconds(10)
+        $mockStarted=Join-Path $tempRoot 'cancel-client-started.flag'
+        while (-not (Test-Path -LiteralPath $mockStarted -PathType Leaf) -and [DateTime]::UtcNow -lt $cancelStartDeadline -and -not $cancelProcess.HasExited) { Start-Sleep -Milliseconds 25 }
+        if (-not (Test-Path -LiteralPath $mockStarted -PathType Leaf)) { throw 'Sequence runner did not start its bounded client request for the cancellation test.' }
+        [IO.File]::WriteAllText($cancelFile,'cancel',[Text.UTF8Encoding]::new($false))
+        if (-not $cancelProcess.WaitForExit(15000)) { $cancelProcess.Kill($true); throw 'Sequence cancellation test exceeded 15 seconds.' }
+        $cancelOutText=$cancelStdout.GetAwaiter().GetResult(); $cancelErrorText=$cancelStderr.GetAwaiter().GetResult()
+        if ($cancelProcess.ExitCode -eq 0) { throw 'A cancelled sequence incorrectly exited successfully.' }
+        if (-not (Test-Path -LiteralPath $cancelReport -PathType Leaf)) { throw "Cancelled sequence did not write its final report: $cancelErrorText $cancelOutText" }
+        $cancelResult=Get-Content -LiteralPath $cancelReport -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cancelResult.status -ne 'CANCELLED' -or $cancelResult.steps[0].status -ne 'CANCELLED' -or $cancelResult.steps[1].status -ne 'SKIPPED') {
+            throw 'Sequence cancellation did not preserve the active-step outcome and skip remaining steps.'
+        }
+    } finally { $cancelProcess.Dispose() }
+
+    $noResponseMode = Join-Path $tempRoot 'cancel-without-response.flag'
+    [IO.File]::WriteAllText($noResponseMode,'enabled',[Text.UTF8Encoding]::new($false))
+    Remove-Item -LiteralPath (Join-Path $tempRoot 'cancel-client-started.flag') -Force
+    $cancelNoResponseFile = Join-Path $tempRoot 'cancel-sequence-no-response.flag'
+    $cancelNoResponseReport = Join-Path $tempRoot 'cancel-sequence-no-response-result.json'
+    $cancelNoResponseStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
+    $cancelNoResponseStart.UseShellExecute=$false; $cancelNoResponseStart.RedirectStandardOutput=$true; $cancelNoResponseStart.RedirectStandardError=$true
+    foreach ($argument in @('-NoProfile','-File',$Runner,'-SequencePath',$cancelSequencePath,'-ClientScript',$mockClient,'-ResultPath',$cancelNoResponseReport,'-CancelFile',$cancelNoResponseFile)) { [void]$cancelNoResponseStart.ArgumentList.Add($argument) }
+    $cancelNoResponseProcess=[Diagnostics.Process]::new(); $cancelNoResponseProcess.StartInfo=$cancelNoResponseStart
+    try {
+        [void]$cancelNoResponseProcess.Start()
+        $noResponseStdout=$cancelNoResponseProcess.StandardOutput.ReadToEndAsync(); $noResponseStderr=$cancelNoResponseProcess.StandardError.ReadToEndAsync()
+        $noResponseStartDeadline=[DateTime]::UtcNow.AddSeconds(10)
+        while (-not (Test-Path -LiteralPath (Join-Path $tempRoot 'cancel-client-started.flag') -PathType Leaf) -and [DateTime]::UtcNow -lt $noResponseStartDeadline -and -not $cancelNoResponseProcess.HasExited) { Start-Sleep -Milliseconds 25 }
+        if (-not (Test-Path -LiteralPath (Join-Path $tempRoot 'cancel-client-started.flag') -PathType Leaf)) { throw 'Sequence runner did not start its no-response cancellation request.' }
+        [IO.File]::WriteAllText($cancelNoResponseFile,'cancel',[Text.UTF8Encoding]::new($false))
+        if (-not $cancelNoResponseProcess.WaitForExit(15000)) { $cancelNoResponseProcess.Kill($true); throw 'No-response sequence cancellation test exceeded 15 seconds.' }
+        $noResponseOutText=$noResponseStdout.GetAwaiter().GetResult(); $noResponseErrorText=$noResponseStderr.GetAwaiter().GetResult()
+        if ($cancelNoResponseProcess.ExitCode -eq 0 -or -not (Test-Path -LiteralPath $cancelNoResponseReport -PathType Leaf)) { throw "No-response cancellation did not write a terminal report: $noResponseErrorText $noResponseOutText" }
+        $noResponseResult=Get-Content -LiteralPath $cancelNoResponseReport -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($noResponseResult.status -ne 'CANCELLED' -or $noResponseResult.steps[0].status -ne 'CANCELLED' -or $noResponseResult.steps[1].status -ne 'SKIPPED') {
+            throw 'Sequence runner did not report CANCELLED and skip remaining steps when the API gave no response.'
+        }
+    } finally { $cancelNoResponseProcess.Dispose(); Remove-Item -LiteralPath $noResponseMode -Force -ErrorAction SilentlyContinue }
+
     $waitTimeoutReport = Join-Path $tempRoot 'wait-timeout-result.json'
     $waitTimeoutRun = Invoke-Runner $waitTimeoutPath $mockClient $waitTimeoutReport
     if ($waitTimeoutRun.ExitCode -eq 0) { throw 'A wait condition that never became true incorrectly passed.' }
@@ -267,6 +338,8 @@ Write-Output $json
     'PASS: wait_for reports TIMEOUT when its observation condition is not met'
     'PASS: wait_for asserts and captures expected non-ok terminal combat results'
     'PASS: wait_for fails immediately on an unexpected terminal combat result'
+    'PASS: sequence cancellation is forwarded to the active bounded request and remaining steps are skipped'
+    'PASS: sequence cancellation without an API response reports CANCELLED and skips remaining steps'
     'PASS: transport retries are bounded and the final attempt is reported'
     'PASS: mutating commands cannot be retried automatically'
     'PASS: retry counts above two are rejected'

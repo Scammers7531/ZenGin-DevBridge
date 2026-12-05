@@ -10,7 +10,8 @@ param(
     [string]$ExportCsvPath,
     [ValidateRange(1,120)][int]$TimeoutSeconds=15,
     [string]$ExchangeDirectory,
-    [string]$GameRoot
+    [string]$GameRoot,
+    [string]$CancelFile
 )
 $ErrorActionPreference='Stop'
 if(-not $ExchangeDirectory){
@@ -34,6 +35,8 @@ if(-not $ExchangeDirectory){
 [void][IO.Directory]::CreateDirectory($ExchangeDirectory)
 if($Command -eq 'vob' -and [string]::IsNullOrWhiteSpace($Name)){throw '-Name is required for vob'}
 if($Command -eq 'raycast' -and ($Start.Count -ne 3 -or $Direction.Count -ne 3)){throw 'Raycast requires three values in -Start and -Direction'}
+if($CancelFile){$CancelFile=[IO.Path]::GetFullPath($CancelFile)}
+if($CancelFile -and (Test-Path -LiteralPath $CancelFile -PathType Leaf)){throw 'Cancelled before sending the request.'}
 
 $id=[Guid]::NewGuid().ToString('N')
 $lockPath=Join-Path $ExchangeDirectory 'client.lock'
@@ -84,6 +87,7 @@ try{
     $cancelPath=Join-Path $ExchangeDirectory "cancel.$id"
     $cancelSent=$false
     $cancelDeadline=$null
+    $cancelReason=$null
     while($true){
         if(Test-Path -LiteralPath $responsePath){
             try{
@@ -120,7 +124,8 @@ try{
             }catch{}
         }
         $now=[DateTime]::UtcNow
-        if(-not $cancelSent -and $now -ge $deadline){
+        $externalCancel=$CancelFile -and (Test-Path -LiteralPath $CancelFile -PathType Leaf)
+        if(-not $cancelSent -and ($externalCancel -or $now -ge $deadline)){
             if(Test-Path -LiteralPath $requestPath){
                 try{
                     $pending=Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8|ConvertFrom-Json
@@ -128,10 +133,14 @@ try{
                 }catch{}
             }
             $cancelSent=$true
+            $cancelReason=if($externalCancel){'external'}else{'timeout'}
             $cancelDeadline=$now.AddSeconds(3)
         }elseif($cancelSent -and $now -ge $cancelDeadline){
             if(-not (Test-Path -LiteralPath $requestPath) -and (Test-Path -LiteralPath $cancelPath)){
                 Remove-Item -LiteralPath $cancelPath -Force -ErrorAction SilentlyContinue
+            }
+            if($cancelReason -eq 'external'){
+                throw "Cancelled after a cancellation marker was sent; no response arrived within 3 seconds. Check the request files in $ExchangeDirectory."
             }
             throw "Timeout after $TimeoutSeconds seconds; cancellation was sent. Check the response and request files in $ExchangeDirectory."
         }

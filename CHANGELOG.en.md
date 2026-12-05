@@ -2,6 +2,8 @@
 
 # Changelog
 
+- The sequence runner now accepts an external cancellation signal through `-CancelFile`. Cancellation sends the marker to the active request, keeps any received response in the report, and skips remaining steps. It reports `CANCELLED` for an acknowledged in-flight cancellation or an API request that does not respond; automated validation covers both the protocol client and the runner with a mock.
+
 - Expanded the sampled `world.npc_state_transition` signature with NPC life state, available AI targets, other NPC/item identity, waypoint, and enemy/focus references. Reference identity compares name and class, not the position of a moving object. Build `897E0102` compiled and real Gothic runtime confirmed the new `before`/`after` fields during a sampled Xardas substate transition; the API remains at 79 commands.
 
 - After an apparently reached waypoint, the route helper now treats an observed unconscious player as an interruption: the segment and route end as `FAILED`, the report includes `player_unconscious:true`, and no further movement request is sent. Automated validation covers this alongside death, stalled movement, and healthy completion. This is not Gothic runtime confirmation; it does not change the DLL or API command count.

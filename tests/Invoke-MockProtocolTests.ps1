@@ -46,6 +46,7 @@ function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
                         }
                         [IO.File]::WriteAllText($responsePath, ($response | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
                         Remove-Item -LiteralPath $requestPath -Force
+                        Remove-Item -LiteralPath $cancelPath -Force -ErrorAction SilentlyContinue
                         return
                     }
                 } catch {
@@ -63,7 +64,7 @@ function ConvertTo-PsLiteral([string]$Value) {
 }
 
 function Invoke-Client([string]$ExchangePath, [int]$TimeoutSeconds, [string]$Command = 'ping', [string]$PayloadJson = '',
-    [string]$Name = '', [double[]]$Start = $null, [double[]]$Direction = $null, [int]$Flags = 0) {
+    [string]$Name = '', [double[]]$Start = $null, [double[]]$Direction = $null, [int]$Flags = 0, [string]$CancelFile = '') {
     $psi = [Diagnostics.ProcessStartInfo]::new($powerShell)
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
@@ -78,6 +79,7 @@ function Invoke-Client([string]$ExchangePath, [int]$TimeoutSeconds, [string]$Com
         $arguments = @('-NoProfile', '-File', $ClientScript, '-ExchangeDirectory', $ExchangePath, '-Command', $Command, '-TimeoutSeconds', "$TimeoutSeconds")
         if ($PayloadJson) { $arguments += @('-PayloadJson', $PayloadJson) }
         if ($Name) { $arguments += @('-Name', $Name) }
+        if ($CancelFile) { $arguments += @('-CancelFile', $CancelFile) }
     }
     foreach ($argument in $arguments) {
         [void]$psi.ArgumentList.Add($argument)
@@ -315,6 +317,50 @@ try {
     }
     Remove-Job $cancelJob -Force
 
+    $externalCancelPath = Join-Path $testRoot 'external-cancel'
+    [void][IO.Directory]::CreateDirectory($externalCancelPath)
+    $cancelSignalPath = Join-Path $testRoot 'cancel-sequence.flag'
+    $externalCancelJob = Start-MockBridge $externalCancelPath 'cancel'
+    $signalJob = Start-Job -ArgumentList (Join-Path $externalCancelPath 'request.json'),$cancelSignalPath -ScriptBlock {
+        param($requestPath,$signalPath)
+        $deadline=[DateTime]::UtcNow.AddSeconds(10)
+        while(-not (Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 25}
+        if(-not (Test-Path -LiteralPath $requestPath)){throw 'Client did not publish its request before cancellation.'}
+        [IO.File]::WriteAllText($signalPath,'cancel',[Text.UTF8Encoding]::new($false))
+    }
+    $externalCancel = Invoke-Client $externalCancelPath 15 'ping' '' '' $null $null 0 $cancelSignalPath
+    Wait-Job $externalCancelJob,$signalJob -Timeout 10 | Out-Null
+    if ($externalCancelJob.State -ne 'Completed' -or $signalJob.State -ne 'Completed') { throw 'External cancellation harness did not complete.' }
+    $externalCancelResponse = $externalCancel.Stdout | ConvertFrom-Json
+    if ($externalCancel.ExitCode -ne 2 -or $externalCancelResponse.error_code -ne 'cancelled' -or
+        (Test-Path -LiteralPath (Join-Path $externalCancelPath 'request.json')) -or
+        (Test-Path -LiteralPath (Join-Path $externalCancelPath 'client.lock'))) {
+        throw "External cancellation file did not cancel and clean the exact pending request: $($externalCancel.Stderr)"
+    }
+    Remove-Job $externalCancelJob,$signalJob -Force
+
+    $noResponseCancelPath = Join-Path $testRoot 'external-cancel-no-response'
+    [void][IO.Directory]::CreateDirectory($noResponseCancelPath)
+    $noResponseSignalPath = Join-Path $testRoot 'cancel-no-response.flag'
+    $noResponseSignalJob = Start-Job -ArgumentList (Join-Path $noResponseCancelPath 'request.json'),$noResponseSignalPath -ScriptBlock {
+        param($requestPath,$signalPath)
+        $deadline=[DateTime]::UtcNow.AddSeconds(10)
+        while(-not (Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 25}
+        if(-not (Test-Path -LiteralPath $requestPath)){throw 'Client did not publish its request before no-response cancellation.'}
+        [IO.File]::WriteAllText($signalPath,'cancel',[Text.UTF8Encoding]::new($false))
+    }
+    $noResponseCancel = Invoke-Client $noResponseCancelPath 15 'ping' '' '' $null $null 0 $noResponseSignalPath
+    Wait-Job $noResponseSignalJob -Timeout 10 | Out-Null
+    if ($noResponseSignalJob.State -ne 'Completed') { throw 'No-response cancellation signal was not delivered.' }
+    $pendingNoResponseRequest = Get-Content -LiteralPath (Join-Path $noResponseCancelPath 'request.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $pendingNoResponseMarker = Join-Path $noResponseCancelPath ("cancel." + $pendingNoResponseRequest.id)
+    if ($noResponseCancel.ExitCode -eq 0 -or $noResponseCancel.Stderr -notmatch 'Cancelled after a cancellation marker' -or
+        (Test-Path -LiteralPath (Join-Path $noResponseCancelPath 'client.lock')) -or
+        -not (Test-Path -LiteralPath $pendingNoResponseMarker -PathType Leaf)) {
+        throw 'No-response cancellation did not report uncertainty while releasing the lock and preserving its pending request/marker.'
+    }
+    Remove-Job $noResponseSignalJob -Force
+
     'PASS: protocol version and expiry roundtrip'
     "PASS: all $($testedCommandNames.Count) command names are accepted by the client and routed by the plugin"
     'PASS: client passes target names for VOb, NPC, mover, mob, lock, and trigger inspection commands'
@@ -323,6 +369,8 @@ try {
     'PASS: save_load selects the exact slot and uses the engine load-menu activation path'
     'PASS: save_status reports only an actually active save/load menu'
     'PASS: client timeout sends cancellation and accepts the cancellation response'
+    'PASS: an external cancellation file cancels the exact active request and releases the client lock'
+    'PASS: an unresponsive target leaves its exact request and cancellation marker for later resolution'
 } finally {
     Get-Job | Where-Object { $_.State -in @('Running','NotStarted') } | Stop-Job -ErrorAction SilentlyContinue
     Get-Job | Where-Object { $_.Name -like 'Job*' } | Remove-Job -Force -ErrorAction SilentlyContinue

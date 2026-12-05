@@ -5,6 +5,7 @@ param(
     [string]$GameRoot,
     [string]$ExchangeDirectory,
     [string]$ResultPath,
+    [string]$CancelFile,
     [switch]$AllowMutations,
     [switch]$ValidateOnly
 )
@@ -224,7 +225,7 @@ function Test-RunCondition($Condition, [hashtable]$Previous) {
     return ((ConvertTo-Json -InputObject $actual -Compress -Depth 20) -ceq (ConvertTo-Json -InputObject $Condition.equals -Compress -Depth 20))
 }
 
-function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [string]$PowerShellPath) {
+function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [string]$PowerShellPath, [string]$CancelSignal) {
     $payload = if ($Step.Contains('payload')) { Resolve-PayloadValue $Step.payload $Previous } else { [ordered]@{} }
     $payloadJson = ConvertTo-Json -InputObject $payload -Compress -Depth 20
     $retries = 0
@@ -239,6 +240,7 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
         if ($payload.Count -gt 0) { [void]$start.ArgumentList.Add('-PayloadJson'); [void]$start.ArgumentList.Add($payloadJson) }
         if ($script:ExchangeDirectory) { [void]$start.ArgumentList.Add('-ExchangeDirectory'); [void]$start.ArgumentList.Add($script:ExchangeDirectory) }
         elseif ($script:GameRoot) { [void]$start.ArgumentList.Add('-GameRoot'); [void]$start.ArgumentList.Add($script:GameRoot) }
+        if ($CancelSignal) { [void]$start.ArgumentList.Add('-CancelFile'); [void]$start.ArgumentList.Add($CancelSignal) }
         $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
         try {
             [void]$process.Start()
@@ -254,6 +256,9 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
                 catch { $response = $null }
             } else { $response = $null }
             if ($null -eq $response) {
+                if ($CancelSignal -and (Test-Path -LiteralPath $CancelSignal -PathType Leaf)) {
+                    return [pscustomobject]@{ status='CANCELLED'; response=$null; error='sequence cancellation requested'; attempt=$attempt }
+                }
                 if ($attempt -lt $attemptLimit) { Start-Sleep -Milliseconds 150; continue }
                 return [pscustomobject]@{ status='ERROR'; response=$null; error=(if ($errText) {$errText.Trim()} else {$outText.Trim()}); attempt=$attempt }
             }
@@ -263,7 +268,7 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
 }
 
 function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [string]$TempRoot,
-    [string]$PowerShellPath, [DateTime]$GlobalDeadline) {
+    [string]$PowerShellPath, [DateTime]$GlobalDeadline, [string]$CancelSignal) {
     $started = [DateTime]::UtcNow
     $deadline = $started.AddSeconds([int]$Wait.timeout_seconds)
     if ($deadline -gt $GlobalDeadline) { $deadline = $GlobalDeadline }
@@ -282,14 +287,24 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
     while ([DateTime]::UtcNow -lt $deadline -and $polls -lt 256) {
         $remainingSeconds = [Math]::Max(1, [Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalSeconds))
         $pollStep.timeout_seconds = [int][Math]::Min([int]$Wait.timeout_seconds, $remainingSeconds)
-        $invoked = Invoke-SequenceStep $pollStep $Previous $TempRoot $PowerShellPath
+        $invoked = Invoke-SequenceStep $pollStep $Previous $TempRoot $PowerShellPath $CancelSignal
         $polls++
+        if ($invoked.status -eq 'CANCELLED') {
+            $status = 'CANCELLED'
+            $reason = $invoked.error
+            break
+        }
         if ($invoked.status -ne 'RESPONSE') {
             $status = if ($invoked.status -eq 'TIMEOUT') { 'TIMEOUT' } else { 'ERROR' }
             $reason = $invoked.error
             break
         }
         $lastResponse = $invoked.response
+        if ([string]$lastResponse.error_code -eq 'cancelled') {
+            $status = 'CANCELLED'
+            $reason = 'sequence cancellation requested'
+            break
+        }
         $terminalCombatResult = $Wait.command -eq 'combat_status' -and
             [string]$lastResponse.status -in @('completed','cancelled','timed_out','failed')
         if ($lastResponse.ok -ne $true -and -not $terminalCombatResult) {
@@ -333,6 +348,7 @@ try {
     if ($GameRoot -and $ExchangeDirectory) { throw 'Specify either -GameRoot or -ExchangeDirectory, not both.' }
     if ($GameRoot) { $script:GameRoot = [IO.Path]::GetFullPath($GameRoot) }
     if ($ExchangeDirectory) { $script:ExchangeDirectory = [IO.Path]::GetFullPath($ExchangeDirectory) }
+    if ($CancelFile) { $script:CancelFile = [IO.Path]::GetFullPath($CancelFile) }
     if ($validated.ContainsMutations -and -not $ValidateOnly -and -not $AllowMutations) {
         throw 'This sequence mutates game state. Review its steps and rerun with -AllowMutations only in a dedicated test world.'
     }
@@ -355,6 +371,10 @@ try {
                 $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; reason='a prior step failed'; duration_ms=0 })
                 continue
             }
+            if ($script:CancelFile -and (Test-Path -LiteralPath $script:CancelFile -PathType Leaf)) {
+                $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='CANCELLED'; reason='sequence cancellation requested before this step'; duration_ms=0 })
+                $overall='CANCELLED'; $skipRemaining=$true; continue
+            }
             if ([DateTime]::UtcNow -ge $globalDeadline) {
                 $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='TIMEOUT'; reason='sequence deadline expired'; duration_ms=0 })
                 $overall='TIMEOUT'; $skipRemaining=$true; continue
@@ -365,12 +385,16 @@ try {
                 continue
             }
             $stepStarted=[DateTime]::UtcNow
-            $invoked=Invoke-SequenceStep $step $previous $tempRoot $powerShell
+            $invoked=Invoke-SequenceStep $step $previous $tempRoot $powerShell $script:CancelFile
             $status=$invoked.status; $reason=$invoked.error; $response=$invoked.response
             $waitReport = $null
-            if ($status -eq 'RESPONSE') {
+            if ($status -eq 'CANCELLED') {
+                $reason = 'sequence cancellation requested'
+            } elseif ($status -eq 'RESPONSE') {
                 $errorCode=[string]$response.error_code
-                if ($response.ok -eq $true) {
+                if ($errorCode -eq 'cancelled') {
+                    $status='CANCELLED'; $reason='sequence cancellation requested'
+                } elseif ($response.ok -eq $true) {
                     if ($step.Contains('expect_error_code')) { $status='FAIL'; $reason="expected error '$($step.expect_error_code)', received success" }
                     else { $status='PASS' }
                 } elseif ($step.Contains('expect_error_code') -and $errorCode -ceq [string]$step.expect_error_code) {
@@ -389,7 +413,7 @@ try {
                     }
                 }
                 if ($status -eq 'PASS' -and $step.Contains('wait_for')) {
-                    $waitReport = Invoke-WaitForCondition $step.wait_for $previous ([string]$step.id) $tempRoot $powerShell $globalDeadline
+                    $waitReport = Invoke-WaitForCondition $step.wait_for $previous ([string]$step.id) $tempRoot $powerShell $globalDeadline $script:CancelFile
                     if ($waitReport.status -ne 'PASS') {
                         $status = $waitReport.status
                         $reason = $waitReport.reason
@@ -402,6 +426,7 @@ try {
                 }
             }
             $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$status; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; wait_for=$waitReport })
+            if ($status -eq 'CANCELLED') { $overall='CANCELLED'; $skipRemaining=$true; continue }
             if ($status -notin @('PASS') ) {
                 $overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'UNAVAILABLE' -and $overall -eq 'PASS') { 'UNAVAILABLE' } else { 'FAIL' }
                 $continueOnFailure = $false
@@ -423,7 +448,7 @@ try {
         if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
         [IO.File]::WriteAllText($resultFull,$reportJson,[Text.UTF8Encoding]::new($false))
     }
-    $report | Select-Object sequence,status,duration_ms,@{n='passed';e={@($_.steps|Where-Object status -eq 'PASS').Count}},@{n='failed';e={@($_.steps|Where-Object status -in @('FAIL','ERROR','TIMEOUT')).Count}},@{n='unavailable';e={@($_.steps|Where-Object status -eq 'UNAVAILABLE').Count}} | ConvertTo-Json -Compress
+    $report | Select-Object sequence,status,duration_ms,@{n='passed';e={@($_.steps|Where-Object status -eq 'PASS').Count}},@{n='failed';e={@($_.steps|Where-Object status -in @('FAIL','ERROR','TIMEOUT')).Count}},@{n='cancelled';e={@($_.steps|Where-Object status -eq 'CANCELLED').Count}},@{n='unavailable';e={@($_.steps|Where-Object status -eq 'UNAVAILABLE').Count}} | ConvertTo-Json -Compress
     if ($overall -notin @('PASS','UNAVAILABLE')) { exit 1 }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)

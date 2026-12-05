@@ -2,6 +2,8 @@
 
 # Dziennik zmian
 
+- Runner sekwencji obsługuje teraz zewnętrzny sygnał anulowania przez `-CancelFile`. Anulowanie przekazuje znacznik do aktywnego żądania, zachowuje odebraną odpowiedź w raporcie i pomija dalsze kroki. Dla anulowania w locie oraz braku odpowiedzi API raportowany jest stan `CANCELLED`; automatyczna weryfikacja obejmuje klienta protokołu i runner z atrapą.
+
 - Rozszerzono próbkowany podpis `world.npc_state_transition` o stan życia NPC oraz dostępne cele AI, tożsamość innych NPC/przedmiotów, waypoint i referencje wroga/fokusu. Tożsamość referencji porównuje nazwę i klasę, nie pozycję poruszanego obiektu. Build `897E0102` przeszedł kompilację i w rzeczywistym Gothicu potwierdził obecność nowych pól `before`/`after` podczas próbkowanego przejścia podstanu Xardasa; 79 komend API bez zmian.
 
 - Helper trasy po pozornym osiągnięciu waypointu traktuje także wykrytą nieprzytomność gracza jako przerwanie: segment i trasa kończą się `FAILED`, wynik zawiera `player_unconscious:true`, a dalszy ruch nie jest wysyłany. Walidacja automatyczna obejmuje ten przypadek wraz ze śmiercią, utknięciem i zdrową trasą. Nie jest to potwierdzenie runtime w Gothicu; nie zmienia DLL ani liczby komend API.
