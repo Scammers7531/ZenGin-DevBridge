@@ -257,8 +257,62 @@ try {
         Remove-Item -LiteralPath $timeoutCancelPath -Force
     } finally { $timeoutProcess.Dispose() }
 
-    Stop-OwnedFakeGameProcess $fakeGameProcess $fakeGamePath
-    $fakeGameProcess.Dispose(); $fakeGameProcess = $null
+    $unrelatedCancelPath = Join-Path $exchangePath 'cancel.unrelated-preserved-fixture'
+    [IO.File]::WriteAllText($unrelatedCancelPath,'preserve-this',[Text.UTF8Encoding]::new($false))
+    $exitProbeOutputPath = Join-Path $tempRoot 'probe-exit-watch.json'
+    $monitoredGameId = $fakeGameProcess.Id
+    $exitProbeArgs = @('-NoProfile','-File',$Watcher,'-GameRoot',$tempRoot,'-ProcessId',[string]$monitoredGameId,
+        '-DurationSeconds','30','-IntervalSeconds','1','-ProbeApi','-ProbeIntervalSeconds','1','-ProbeTimeoutSeconds','1','-OutputPath',$exitProbeOutputPath)
+    $exitProbeStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
+    $exitProbeStart.UseShellExecute = $false; $exitProbeStart.RedirectStandardOutput = $true; $exitProbeStart.RedirectStandardError = $true
+    foreach ($argument in $exitProbeArgs) { [void]$exitProbeStart.ArgumentList.Add($argument) }
+    $exitProbeProcess = [Diagnostics.Process]::new(); $exitProbeProcess.StartInfo = $exitProbeStart
+    try {
+        [void]$exitProbeProcess.Start()
+        $exitProbeStdout = $exitProbeProcess.StandardOutput.ReadToEndAsync(); $exitProbeStderr = $exitProbeProcess.StandardError.ReadToEndAsync()
+        $exitRequestPath = Join-Path $exchangePath 'request.json'
+        $exitRequest = $null
+        $exitCancelPath = $null
+        $exitProbeDeadline = [DateTime]::UtcNow.AddSeconds(12)
+        do {
+            if (Test-Path -LiteralPath $exitRequestPath -PathType Leaf) {
+                try {
+                    $candidateRequest = Get-Content -LiteralPath $exitRequestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($candidateRequest.command -eq 'ping') {
+                        $candidateCancelPath = Join-Path $exchangePath ("cancel." + [string]$candidateRequest.id)
+                        if (Test-Path -LiteralPath $candidateCancelPath -PathType Leaf) {
+                            $exitRequest = $candidateRequest; $exitCancelPath = $candidateCancelPath; break
+                        }
+                    }
+                } catch {}
+            }
+            Start-Sleep -Milliseconds 50
+        } while ([DateTime]::UtcNow -lt $exitProbeDeadline)
+        if (-not $exitRequest -or [string]::IsNullOrWhiteSpace([string]$exitRequest.id)) { throw 'Watcher did not produce its own timed-out ping before process-exit cleanup.' }
+        Stop-OwnedFakeGameProcess $fakeGameProcess $fakeGamePath
+        $fakeGameProcess.Dispose(); $fakeGameProcess = $null
+        if (-not $exitProbeProcess.WaitForExit(15000)) { throw 'Watcher did not observe the selected process exit in time.' }
+        if ($exitProbeProcess.ExitCode -ne 0) { throw "Watcher process-exit cleanup fixture failed: $($exitProbeStderr.GetAwaiter().GetResult())" }
+        $exitProbeRows = @(Get-Content -LiteralPath $exitProbeOutputPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+        $exitRow = @($exitProbeRows | Where-Object { $_.state -eq 'exit_observed' -and $_.process_id -eq $monitoredGameId } | Select-Object -Last 1)
+        if ($exitRow.Count -ne 1 -or $exitRow[0].api_probe_cleanup_state -ne 'removed_owned_expired_probe' -or
+            $exitRow[0].api_probe_cleanup_request_id -ne [string]$exitRequest.id -or
+            (Test-Path -LiteralPath $exitRequestPath) -or (Test-Path -LiteralPath $exitCancelPath) -or
+            (Test-Path -LiteralPath (Join-Path $exchangePath 'client.lock')) -or
+            -not (Test-Path -LiteralPath $unrelatedCancelPath -PathType Leaf)) {
+            throw 'Watcher did not remove only its expired probe after process exit while preserving unrelated exchange markers.'
+        }
+    } finally {
+        if (-not $exitProbeProcess.HasExited) {
+            $ownedWatcher = Get-CimInstance Win32_Process -Filter "ProcessId=$($exitProbeProcess.Id)" -ErrorAction SilentlyContinue
+            if ($ownedWatcher -and $ownedWatcher.ExecutablePath -and
+                [IO.Path]::GetFullPath($ownedWatcher.ExecutablePath).Equals([IO.Path]::GetFullPath($PowerShellPath),[StringComparison]::OrdinalIgnoreCase) -and
+                $ownedWatcher.CommandLine.Contains($Watcher,[StringComparison]::OrdinalIgnoreCase)) {
+                $exitProbeProcess.Kill($true)
+            } else { throw 'Watcher fixture identity changed; refusing to stop it.' }
+        }
+        $exitProbeProcess.Dispose()
+    }
     'PASS: watcher detects an expired API request without calling it a confirmed game hang'
     'PASS: watcher reports external loading and error log lines without modifying the exchange request'
     'PASS: watcher detects a newly appended external log error once across repeated polls'
@@ -266,6 +320,7 @@ try {
     'PASS: opt-in ping probe correlates its response by ID and reports plugin version and world readiness'
     'PASS: opt-in ping probe preserves an existing request, client lock, and response'
     'PASS: opt-in ping probe preserves its timed-out request and cancellation marker while releasing the lock'
+    'PASS: watcher removes only its expired ping after the selected game process exits'
 } finally {
     if ($fakeGameProcess) {
         try {

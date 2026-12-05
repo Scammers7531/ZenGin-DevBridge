@@ -212,6 +212,95 @@ function Invoke-ApiProbe([string]$ExchangePath,[int]$TimeoutSeconds) {
         api_probe_note=$note
     }
 }
+function Clear-OwnedProbeAfterProcessExit([string]$ExchangePath,[string]$ExpectedPath,[string]$Executable,[int]$ProcessId,$Rows,[Collections.Generic.HashSet[string]]$OwnedProbeIds) {
+    $result = [pscustomobject]@{state='not_needed';request_id=$null;note='No outstanding timed-out probe owned by this watcher was found.'}
+    if (-not $Rows -or $Rows[$Rows.Count - 1].state -ne 'exit_observed' -or
+        [int]$Rows[$Rows.Count - 1].process_id -ne $ProcessId -or
+        -not ([string]$Rows[$Rows.Count - 1].executable_path).Equals($ExpectedPath,[StringComparison]::OrdinalIgnoreCase)) {
+        return [pscustomobject]@{state='not_applicable';request_id=$null;note='The selected process exit was not confirmed for the monitored PID and executable path.'}
+    }
+    if ($OwnedProbeIds.Count -eq 0) { return $result }
+
+    $liveMatches = @(Get-CimInstance Win32_Process -Filter "Name='$Executable'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ExecutablePath -and [IO.Path]::GetFullPath($_.ExecutablePath).Equals($ExpectedPath,[StringComparison]::OrdinalIgnoreCase) })
+    if ($liveMatches.Count -gt 0) {
+        return [pscustomobject]@{state='preserved_process_still_running';request_id=$null;note='Another process with the monitored executable path is still running; exchange files were preserved.'}
+    }
+
+    $requestPath = Join-Path $ExchangePath 'request.json'
+    $lockPath = Join-Path $ExchangePath 'client.lock'
+    $requestId = $null
+    if (Test-Path -LiteralPath $requestPath -PathType Leaf) {
+        try {
+            $currentRequest = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $requestId = [string]$currentRequest.id
+        } catch {
+            return [pscustomobject]@{state='preserved_unreadable_request';request_id=$null;note='The request could not be parsed after process exit; it was preserved.'}
+        }
+        if ([string]::IsNullOrWhiteSpace($requestId) -or -not $OwnedProbeIds.Contains($requestId)) {
+            return [pscustomobject]@{state='preserved_unowned_request';request_id=$requestId;note='The pending request does not match a timed-out probe ID created by this watcher; it was preserved.'}
+        }
+    } else {
+        foreach ($ownedId in $OwnedProbeIds) {
+            if (Test-Path -LiteralPath (Join-Path $ExchangePath ("cancel." + $ownedId)) -PathType Leaf) { $requestId = $ownedId; break }
+        }
+        if (-not $requestId) { return $result }
+    }
+
+    $lockToken = [Guid]::NewGuid().ToString('N')
+    $lockStream = $null
+    $ownsLock = $false
+    try {
+        try {
+            $lockStream = [IO.File]::Open($lockPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+            $ownsLock = $true
+            $lockBytes = [Text.Encoding]::ASCII.GetBytes($lockToken)
+            $lockStream.Write($lockBytes,0,$lockBytes.Length)
+            $lockStream.Dispose(); $lockStream = $null
+        } catch {
+            return [pscustomobject]@{state='preserved_busy_exchange';request_id=$requestId;note='A client lock prevented safe cleanup; exchange files were preserved.'}
+        }
+
+        $liveMatches = @(Get-CimInstance Win32_Process -Filter "Name='$Executable'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.ExecutablePath -and [IO.Path]::GetFullPath($_.ExecutablePath).Equals($ExpectedPath,[StringComparison]::OrdinalIgnoreCase) })
+        if ($liveMatches.Count -gt 0) {
+            return [pscustomobject]@{state='preserved_process_still_running';request_id=$requestId;note='A process with the monitored executable path started before cleanup; exchange files were preserved.'}
+        }
+
+        if (Test-Path -LiteralPath $requestPath -PathType Leaf) {
+            try { $currentRequest = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+            catch { return [pscustomobject]@{state='preserved_unreadable_request';request_id=$requestId;note='The request changed or became unreadable during cleanup; it was preserved.'} }
+            if ([string]$currentRequest.id -ne $requestId -or -not $OwnedProbeIds.Contains([string]$currentRequest.id)) {
+                return [pscustomobject]@{state='preserved_unowned_request';request_id=[string]$currentRequest.id;note='The request changed before cleanup and no longer matches an owned probe; it was preserved.'}
+            }
+            $deadlineUnixMs = 0L
+            try { $deadlineUnixMs = [long]$currentRequest.expires_at_unix_ms } catch {}
+            $cancelPath = Join-Path $ExchangePath ("cancel." + $requestId)
+            if ([string]$currentRequest.command -ne 'ping' -or [int]$currentRequest.protocol_version -ne 1 -or
+                $deadlineUnixMs -le 0 -or $deadlineUnixMs -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -or
+                -not (Test-Path -LiteralPath $cancelPath -PathType Leaf)) {
+                return [pscustomobject]@{state='preserved_not_expired_probe';request_id=$requestId;note='The request is not an expired, cancelled protocol-v1 ping owned by this watcher; it was preserved.'}
+            }
+            Remove-Item -LiteralPath $requestPath -Force
+            if (Test-Path -LiteralPath $cancelPath -PathType Leaf) { Remove-Item -LiteralPath $cancelPath -Force }
+            return [pscustomobject]@{state='removed_owned_expired_probe';request_id=$requestId;note='The selected process exited; the watcher removed only its matching expired ping request and cancellation marker.'}
+        }
+
+        $cancelPath = Join-Path $ExchangePath ("cancel." + $requestId)
+        if (Test-Path -LiteralPath $cancelPath -PathType Leaf) {
+            Remove-Item -LiteralPath $cancelPath -Force
+            return [pscustomobject]@{state='removed_owned_cancel_marker';request_id=$requestId;note='The selected process exited and the owned request was already absent; its matching cancellation marker was removed.'}
+        }
+        return $result
+    } catch {
+        return [pscustomobject]@{state='cleanup_error';request_id=$requestId;note=$_.Exception.Message}
+    } finally {
+        if ($lockStream) { $lockStream.Dispose() }
+        if ($ownsLock -and (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
+            try { if ((Get-Content -LiteralPath $lockPath -Raw -Encoding ASCII) -eq $lockToken) { Remove-Item -LiteralPath $lockPath -Force } } catch {}
+        }
+    }
+}
 function Add-ApiProbeFields([pscustomobject]$Row,$Probe) {
     foreach ($name in @('api_probe_state','api_probe_request_id','api_probe_response_relation','api_probe_ok','api_probe_plugin_version','api_probe_world_ready','api_probe_elapsed_ms','api_probe_note')) {
         $value = if ($null -ne $Probe -and $Probe.PSObject.Properties.Name -contains $name) { $Probe.$name } else { $null }
@@ -283,6 +372,7 @@ try {
     $startedAt = [DateTime]::UtcNow
     $rows = [Collections.Generic.List[object]]::new()
     $logOffsets = @{}
+    $ownedProbeIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $nextProbeAt = [DateTime]::MinValue
 
     do {
@@ -337,6 +427,9 @@ try {
             $probe = $null
             if ($ProbeApi -and $timestamp -ge $nextProbeAt) {
                 $probe = Invoke-ApiProbe $exchangePath $ProbeTimeoutSeconds
+                if ($probe.api_probe_state -eq 'timeout_observed' -and -not [string]::IsNullOrWhiteSpace([string]$probe.api_probe_request_id)) {
+                    [void]$ownedProbeIds.Add([string]$probe.api_probe_request_id)
+                }
                 $nextProbeAt = [DateTime]::UtcNow.AddSeconds($ProbeIntervalSeconds)
             }
             $row = [pscustomobject]@{ timestamp_utc=$timestamp.ToString('o'); state=$state; process_id=[int]$identity.ProcessId; executable_path=$expectedPath; started_utc=if($identityStart){$identityStart.ToString('o')}else{$null}; cpu_seconds=$cpu; working_set_bytes=$working; private_bytes=$private; thread_count=$threads; handle_count=$handles; responding=$responding; plugin_marker_age_seconds=$markerAge; plugin_marker_pid=$markerPid; plugin_marker_relation=$markerRelation; plugin_version=$markerVersion; plugin_world_ready=$markerWorldReady; plugin_config_valid=$markerConfigValid; api_request_state=$api.api_request_state; api_command=$api.api_command; api_request_id=$api.api_request_id; api_request_age_seconds=$api.api_request_age_seconds; api_deadline_passed=$api.api_deadline_passed; api_response_relation=$api.api_response_relation; game_activity_state=$api.game_activity_state; api_note=$api.api_note; external_log_findings=$logs; note=if($responding -eq $false){'A Windows window responsiveness check failed; this alone does not establish that the full game process is hung.'}else{'Observation only. The plugin file is a startup marker, not a periodic heartbeat. No process termination or restart is performed.'} }
@@ -347,13 +440,21 @@ try {
         } while ($true)
     }
 
+    if ($rows.Count -gt 0 -and $rows[$rows.Count - 1].state -eq 'exit_observed') {
+        $cleanup = Clear-OwnedProbeAfterProcessExit $exchangePath $expectedPath $Executable ([int]$identity.ProcessId) $rows.ToArray() $ownedProbeIds
+        $exitRow = $rows[$rows.Count - 1]
+        $exitRow | Add-Member -NotePropertyName api_probe_cleanup_state -NotePropertyValue $cleanup.state
+        $exitRow | Add-Member -NotePropertyName api_probe_cleanup_request_id -NotePropertyValue $cleanup.request_id
+        $exitRow | Add-Member -NotePropertyName api_probe_cleanup_note -NotePropertyValue $cleanup.note
+    }
+
     if ($OutputPath) {
         $outputFull = [IO.Path]::GetFullPath($OutputPath); $parent = Split-Path -Parent $outputFull
         if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
         $json = ConvertTo-Json -InputObject $rows.ToArray() -Depth 10
         [IO.File]::WriteAllText($outputFull,$json,[Text.UTF8Encoding]::new($false))
     }
-    $rows | Select-Object timestamp_utc,state,process_id,executable_path,started_utc,cpu_seconds,working_set_bytes,private_bytes,thread_count,handle_count,responding,plugin_marker_age_seconds,plugin_marker_pid,plugin_marker_relation,plugin_version,plugin_world_ready,plugin_config_valid,api_request_state,api_command,api_request_id,api_request_age_seconds,api_deadline_passed,api_response_relation,game_activity_state,api_note,api_probe_state,api_probe_request_id,api_probe_response_relation,api_probe_ok,api_probe_plugin_version,api_probe_world_ready,api_probe_elapsed_ms,api_probe_note,external_log_findings,note | ConvertTo-Json -Compress -Depth 8
+    $rows | Select-Object timestamp_utc,state,process_id,executable_path,started_utc,cpu_seconds,working_set_bytes,private_bytes,thread_count,handle_count,responding,plugin_marker_age_seconds,plugin_marker_pid,plugin_marker_relation,plugin_version,plugin_world_ready,plugin_config_valid,api_request_state,api_command,api_request_id,api_request_age_seconds,api_deadline_passed,api_response_relation,game_activity_state,api_note,api_probe_state,api_probe_request_id,api_probe_response_relation,api_probe_ok,api_probe_plugin_version,api_probe_world_ready,api_probe_elapsed_ms,api_probe_note,api_probe_cleanup_state,api_probe_cleanup_request_id,api_probe_cleanup_note,external_log_findings,note | ConvertTo-Json -Compress -Depth 8
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
