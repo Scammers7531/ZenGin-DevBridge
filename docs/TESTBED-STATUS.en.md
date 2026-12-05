@@ -11,6 +11,14 @@ The same run confirmed a sampled Xardas substate transition on this DLL (`ZS_REA
 
 Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` exited 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and directed Alt+F4 failed, so only that process was closed after rechecking its PID and path. All existing save files retained their SHA-256 values. The baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, config `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA`, and response were restored; no request/lock remained and the final testbed process count was 0. Local evidence: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
 
+## Route helper regression — DLL B3F2EEF0 — 2026-12-05
+
+After updating `Invoke-DevBridgeRoute.ps1`, helper tests passed 7/7. Fixtures simulated contradictory `ok:true`, `target_reached:true` responses with `player_health_end:0` and with `error_code=player_dead`, followed by stale `player_state` samples showing a living player; both returned `FAILED`, `player_died:true`, `all_waypoints_reached:false`, `reason=player_dead`, and `input_released:true`. The other death, stall, and healthy-route cases also passed. This is automated validation, not a Gothic simulation.
+
+On the exact `B3F2EEF0` DLL, a healthy route in isolated Gothic passed after one request from `NW_XARDAS_TOWER_04` to `NW_XARDAS_TOWER_PATH_01`: 4/4 segments, 3,514.286 units moved, 22,812 ms, every segment `target_reached`/`input_released:true`, health 40/40, `player_died:false`, and `all_waypoints_reached:true`. The starting position was 377.485 units from the start waypoint. No death was induced; runtime detection of death after a waypoint remains open.
+
+PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and Alt+F4 failed, so only that process was closed after rechecking its identity. All existing save hashes were unchanged; baseline DLL/config/System DLL/response were restored, request/lock were absent, and the final testbed process count was 0. Evidence: `journal-events-runtime-B3F2EEF0-20261205-032219/`. Operational note: the harness did not record the PID of the short-lived PowerShell process that launched the route helper; I will fix process logging before the next route test.
+
 ## Previous v0.4.0 build — 8D79A7F7 (local, unpublished)
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (built 2026-12-05 00:18). Build exited 0; existing warnings remain in dependencies and MSVC/Union/Gothic API headers. The API still has 79 commands.

@@ -171,6 +171,13 @@ if ($Execute) {
                 if ($status -ne 'TIMEOUT') { $status='FAILED' }
             }
         }
+        $reportedDeadAfterTarget = $response.error_code -eq 'player_dead' -or
+            ($null -ne $response.player_health_end -and [int]$response.player_health_end -le 0)
+        if (-not $observationReason -and $response.ok -eq $true -and $response.target_reached -eq $true -and $reportedDeadAfterTarget) {
+            $observationReason='player_dead'
+            $segmentStatus='FAILED'
+            if ($status -ne 'TIMEOUT') { $status='FAILED' }
+        }
         $segmentReason=if($observationReason){$observationReason}else{$response.reason}
         $segmentPlayerDied = $observationReason -eq 'player_dead' -or $response.error_code -eq 'player_dead'
         if ($null -ne $response.player_health_end -and [int]$response.player_health_end -le 0) { $segmentPlayerDied = $true }

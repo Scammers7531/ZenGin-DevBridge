@@ -47,6 +47,10 @@ $response = switch ($Command) {
             @{ok=$false;error_code=$deathCode;reason=$deathCode;start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$false;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
         } elseif ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'stalled') {
             @{ok=$false;error_code='movement_stalled';reason='movement_stalled';start_position=@(0,0,0);end_position=@(52.214,0,0);distance_moved=52.214;target_distance=203.0;target_reached=$false;input_released=$true;control_ai_frames=115;elapsed_ms=2500;player_health_start=40;player_health_end=40;combat_interrupted=$false}
+        } elseif ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'response-zero-health') {
+            @{ok=$true;reason='target_reached';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$true;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
+        } elseif ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'response-player-dead-code') {
+            @{ok=$true;error_code='player_dead';reason='target_reached';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$true;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=40;combat_interrupted=$false}
         } else {
             @{ok=$true;reason='target_reached';start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$true;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=40;combat_interrupted=$false}
         }
@@ -63,6 +67,8 @@ try {
     $results = [Collections.Generic.List[object]]::new()
     foreach ($case in @(
         @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
+        @{name='zero health in target-reached response overrides stale alive sample';mode='response-zero-health';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
+        @{name='player_dead error in target-reached response overrides stale alive sample';mode='response-player-dead-code';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
         @{name='death reported by failed movement response';mode='death-during-segment';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_unavailable'},
         @{name='explicit player_dead response is a failed terminal segment';mode='explicit-player-dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
         @{name='stalled movement fails safely and retains segment evidence';mode='stalled';expectedExit=1;expectedStatus='FAILED';expectedDead=$false;expectedComplete=$false;expectedReason='movement_stalled';expectedMoved=52.214},

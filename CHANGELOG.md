@@ -2,6 +2,8 @@
 
 # Dziennik zmian
 
+- Runner trasy odrzuca teraz także odpowiedź `target_reached` z `error_code=player_dead` albo `player_health_end<=0` jako śmierć gracza, nawet gdy kolejna próbka `player_state` jest nieaktualna. Testy helpera przechodzą 7/7, a zdrowa trasa w Gothicu przeszła 4/4 na DLL `B3F2EEF0`; rzeczywistej śmierci podczas trasy nie testowano.
+
 - Podczas rejestrowania udane, jawne `journal_read` emituje `world.journal_observed`; zmiana wyniku tej samej strony między odczytami emituje `world.journal_state_transition` z wartościami przed/po. Snapshot zawiera metadane tematów i fingerprinty treści wpisów, nie tekst wpisów. Porównanie jest próbkowane wyłącznie na żądanie, ma ograniczony cache 64 stron na sesję i nie skanuje dziennika co klatkę. Runtime Gothica na bieżącej DLL `B3F2EEF0` potwierdził dwa filtrowalne zdarzenia obserwacji po dwóch odczytach tej samej strony; strona nie zmieniła się, więc emisja zdarzenia przejścia stanu pozostaje niepotwierdzona. Nie dodano komendy API.
 
 - Watcher sesji po timeoutcie nadal pozostawia własny `ping` i znacznik anulowania, gdy gra może jeszcze go obsłużyć. Po potwierdzonym wyjściu monitorowanego PID i ścieżki oraz sprawdzeniu, że nie działa inny proces tej ścieżki, watcher usuwa wyłącznie własne wygasłe żądanie i pasujący znacznik pod blokadą wymiany; obce żądania i blokady pozostają nietknięte. Walidacja automatyczna objęła timeout podczas pracy procesu, wyjście procesu i zachowanie niezwiązanych znaczników.

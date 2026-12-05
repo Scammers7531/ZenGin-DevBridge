@@ -11,6 +11,14 @@ Ten sam przebieg potwierdził na tej DLL próbkowane przejście podstanu Xardasa
 
 Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` zakończył się kodem 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i kierowany Alt+F4 nie zadziałały, więc po ponownym sprawdzeniu PID i ścieżki zamknięto tylko ten proces. Wszystkie istniejące pliki zapisów zachowały SHA-256. Baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, konfiguracja `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA` i response przywrócono; request/lock nie pozostały, procesów testbedu 0. Artefakt lokalny: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
 
+## Regresja helpera trasy — DLL B3F2EEF0 — 2026-12-05
+
+Po zmianie `Invoke-DevBridgeRoute.ps1` testy helpera przeszły 7/7. Fixture’y symulowały sprzeczne odpowiedzi `ok:true`, `target_reached:true` z `player_health_end:0` oraz z `error_code=player_dead`, a następujący po nich `player_state` pokazywał żywego gracza; oba przypadki zwróciły `FAILED`, `player_died:true`, `all_waypoints_reached:false`, `reason=player_dead`, `input_released:true`. Pozostałe przypadki śmierci, utknięcia i zdrowej trasy także przeszły. To test automatyczny, nie symulacja w Gothicu.
+
+Na dokładnej DLL `B3F2EEF0` zdrowa trasa w odizolowanym Gothicu przeszła po jednym zleceniu `NW_XARDAS_TOWER_04`→`NW_XARDAS_TOWER_PATH_01`: 4/4 odcinki, 3 514,286 jednostki ruchu, 22 812 ms, każdy `target_reached`/`input_released:true`, HP 40/40, `player_died:false`, `all_waypoints_reached:true`. Start znajdował się 377,485 jednostki od waypointu startowego. Test nie wywoływał śmierci; runtime wykrywania śmierci po waypointcie nadal jest otwarty.
+
+PID 9176 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i Alt+F4 nie zadziałały, po ponownej weryfikacji zamknięto tylko ten proces. Wszystkie istniejące save SHA pozostały niezmienione; baseline DLL/config/System DLL/response przywrócono, request/lock brak, końcowo 0 procesów. Artefakt `journal-events-runtime-B3F2EEF0-20261205-032219/`. Uwaga operacyjna: harness nie zarejestrował PID krótkotrwałego procesu PowerShell uruchamiającego helper trasy; poprawię logowanie procesu przed kolejnym testem trasy.
+
 ## Poprzednia kompilacja v0.4.0 — build 8D79A7F7 (lokalna, nieopublikowana)
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (kompilacja 2026-12-05 00:18). Build zakończył się kodem 0; pozostały ostrzeżenia istniejące w zależnościach i nagłówkach MSVC/Union/Gothic API. Liczba komend API nadal wynosi 79.
