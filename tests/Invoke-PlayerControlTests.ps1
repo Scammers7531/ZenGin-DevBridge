@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20,
-    [ValidateRange(100,30000)][int]$MoveDurationMs = 800
+    [ValidateRange(100,30000)][int]$MoveDurationMs = 800,
+    [switch]$IncludeDeadlineProbe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -164,6 +165,141 @@ function Invoke-CancelledMovement([string]$Direction, [int]$DurationMs = 100) {
     }
 }
 
+function Invoke-DeadlineDuringSettlement([string]$Direction, [int]$DurationMs = 450, [int]$RequestLifetimeMs = 550) {
+    $exchangeName = if ($config.exchange_directory -is [string] -and -not [string]::IsNullOrWhiteSpace($config.exchange_directory)) {
+        [string]$config.exchange_directory
+    } else { 'ZenGinDevBridge' }
+    if ($exchangeName -match '[/\\:]' -or $exchangeName -in @('.', '..')) {
+        throw 'The testbed exchange directory must be a single local directory name.'
+    }
+    $exchange = Join-Path $GameRoot $exchangeName
+    $requestPath = Join-Path $exchange 'request.json'
+    $lockPath = Join-Path $exchange 'client.lock'
+    $responsePath = Join-Path $exchange 'response.json'
+    if ((Test-Path -LiteralPath $requestPath) -or (Test-Path -LiteralPath $lockPath)) {
+        throw 'The isolated exchange already contains a request or client lock; preserving it.'
+    }
+
+    $requestId = [Guid]::NewGuid().ToString('N')
+    $cancelPath = Join-Path $exchange ("cancel." + $requestId)
+    $tempPath = Join-Path $exchange ("request." + $requestId + '.tmp')
+    if ((Test-Path -LiteralPath $cancelPath) -or (Test-Path -LiteralPath $tempPath)) {
+        throw 'A generated deadline-probe artifact already exists; preserving it.'
+    }
+    $lockStream = $null
+    $lockOwned = $false
+    $requestPublished = $false
+    $cancelOwned = $false
+    $response = $null
+    try {
+        $lockStream = [IO.File]::Open($lockPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        $lockOwned = $true
+        $idBytes = [Text.Encoding]::ASCII.GetBytes($requestId)
+        $lockStream.Write($idBytes,0,$idBytes.Length)
+        $lockStream.Dispose()
+        $lockStream = $null
+
+        $request = [ordered]@{
+            command = 'player_move'
+            id = $requestId
+            protocol_version = 1
+            expires_at_unix_ms = ([DateTimeOffset]::UtcNow.AddMilliseconds($RequestLifetimeMs)).ToUnixTimeMilliseconds()
+            direction = $Direction
+            duration_ms = $DurationMs
+        }
+        [IO.File]::WriteAllText($tempPath,($request | ConvertTo-Json -Compress -Depth 8),[Text.UTF8Encoding]::new($false))
+        [IO.File]::Move($tempPath,$requestPath)
+        $requestPublished = $true
+
+        $deadline = [DateTime]::UtcNow.AddSeconds(5)
+        $response = $null
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if (Test-Path -LiteralPath $responsePath -PathType Leaf) {
+                try {
+                    $candidate = Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($candidate.id -eq $requestId) { $response = $candidate; break }
+                } catch {}
+            }
+            Start-Sleep -Milliseconds 25
+        }
+        if (-not $response) {
+            if (Test-Path -LiteralPath $requestPath -PathType Leaf) {
+                try {
+                    $pending = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($pending.id -eq $requestId) {
+                        [IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))
+                        $cancelOwned = $true
+                        $cancelDeadline = [DateTime]::UtcNow.AddSeconds(3)
+                        while ([DateTime]::UtcNow -lt $cancelDeadline) {
+                            if (Test-Path -LiteralPath $responsePath -PathType Leaf) {
+                                try {
+                                    $candidate = Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                                    if ($candidate.id -eq $requestId) { $response = $candidate; break }
+                                } catch {}
+                            }
+                            Start-Sleep -Milliseconds 25
+                        }
+                    }
+                } catch {}
+            }
+        }
+        if (-not $response) { throw 'The deadline probe produced no matching response; its owned request was cancelled and preserved for cleanup.' }
+        Assert-True ($response.ok -eq $false -and $response.error_code -eq 'movement_timeout' -and $response.reason -eq 'movement_timeout') `
+            "Expected movement_timeout from the request deadline; ok=$($response.ok), reason=$($response.reason), code=$($response.error_code)."
+        Assert-True ($response.input_released -eq $true) 'Deadline-expired movement did not release input.'
+        Assert-True ($response.settlement_ms -gt 0 -and $response.settlement_ms -lt 1200) `
+            'The request deadline did not expire inside the bounded post-input settlement window.'
+        if (Test-Path -LiteralPath $requestPath -PathType Leaf) {
+            $remaining = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($remaining.id -ne $requestId) { throw 'The exchange request changed; preserving the unowned request.' }
+            Remove-Item -LiteralPath $requestPath -Force
+            $requestPublished = $false
+        }
+        if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+            if ([IO.File]::ReadAllText($lockPath,[Text.Encoding]::ASCII) -ne $requestId) {
+                throw 'The exchange lock changed; preserving the unowned lock.'
+            }
+            Remove-Item -LiteralPath $lockPath -Force
+            $lockOwned = $false
+        }
+        if ((Test-Path -LiteralPath $requestPath) -or (Test-Path -LiteralPath $lockPath)) {
+            throw 'The deadline probe left its request or exchange lock after completion.'
+        }
+        return [pscustomobject]@{
+            error_code = $response.error_code
+            reason = $response.reason
+            duration_ms = $DurationMs
+            request_lifetime_ms = $RequestLifetimeMs
+            settlement_ms = $response.settlement_ms
+            position_settled = $response.position_settled
+            distance_moved = $response.distance_moved
+            start_position = $response.start_position
+            end_position = $response.end_position
+            input_released = $response.input_released
+        }
+    } finally {
+        if ($lockStream) { $lockStream.Dispose() }
+        if (Test-Path -LiteralPath $tempPath) { Remove-Item -LiteralPath $tempPath -Force }
+        $responseConfirmed = $response -and ($response.id -eq $requestId) -and ($response.input_released -eq $true)
+        if ($requestPublished -and $responseConfirmed -and (Test-Path -LiteralPath $requestPath -PathType Leaf)) {
+            try {
+                $remaining = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($remaining.id -eq $requestId) { Remove-Item -LiteralPath $requestPath -Force }
+            } catch {}
+        }
+        if ($lockOwned -and ($responseConfirmed -or -not $requestPublished) -and (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
+            try {
+                if ([IO.File]::ReadAllText($lockPath,[Text.Encoding]::ASCII) -eq $requestId) {
+                    Remove-Item -LiteralPath $lockPath -Force
+                }
+            } catch {}
+        }
+        if ($cancelOwned -and $responseConfirmed -and (Test-Path -LiteralPath $cancelPath -PathType Leaf)) {
+            Remove-Item -LiteralPath $cancelPath -Force
+        }
+    }
+}
+
 $ping = Invoke-Bridge 'ping'
 Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
 Assert-True ($ping.capabilities.mutating.player_control -eq $true) 'The running plugin does not report player control as enabled.'
@@ -252,6 +388,29 @@ $postCancelState = Invoke-Bridge 'player_state'
 Assert-True ($postCancelState.life.dead -eq $false -and $postCancelState.life.unconscious -eq $false) `
     'The player is not alive and responsive after movement cancellation.'
 
+$deadlineProbe = $null
+$postDeadlinePing = $null
+if ($IncludeDeadlineProbe) {
+    $deadlineCollision = Invoke-Bridge 'player_collision'
+    $deadlineClearProbe = @($deadlineCollision.obstacle_probes | Where-Object {
+        $_.ray.ok -eq $true -and $_.ray.hit -eq $false
+    } | Select-Object -First 1)
+    if ($deadlineClearProbe.Count -eq 0) { throw 'No unobstructed direction was found for the deadline probe.' }
+    $deadlineDirection = switch ([string]$deadlineClearProbe[0].direction) {
+        'forward' { 'forward' }
+        'backward' { 'backward' }
+        'right' { 'strafe_right' }
+        'left' { 'strafe_left' }
+        default { throw "Unsupported deadline-probe direction: $($deadlineClearProbe[0].direction)" }
+    }
+    $deadlineProbe = Invoke-DeadlineDuringSettlement $deadlineDirection
+    $postDeadlinePing = Invoke-Bridge 'ping'
+    Assert-True ($postDeadlinePing.ok -eq $true) 'A follow-up ping failed after the deadline probe.'
+    $postDeadlineState = Invoke-Bridge 'player_state'
+    Assert-True ($postDeadlineState.life.dead -eq $false -and $postDeadlineState.life.unconscious -eq $false) `
+        'The player is not alive and responsive after the deadline probe.'
+}
+
 [pscustomobject]@{
     plugin_version = $ping.plugin_version
     direction = $direction
@@ -279,5 +438,7 @@ Assert-True ($postCancelState.life.dead -eq $false -and $postCancelState.life.un
     cancellation_distance = $cancelledMove.distance_moved
     cancellation_input_released = $cancelledMove.input_released
     post_cancel_ping = $postCancelPing.ok
+    deadline_probe = $deadlineProbe
+    post_deadline_ping = if ($postDeadlinePing) { $postDeadlinePing.ok } else { $null }
     input_released = ($move.input_released -and $walk.input_released)
 } | ConvertTo-Json -Depth 4
