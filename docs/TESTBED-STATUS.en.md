@@ -5,6 +5,13 @@
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
 
+## I — lateral movement in both directions on exact DLL 57170021 — 2026-12-05
+
+- Isolated Gothic II, owned slot 10, exact x86 Release DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. The plugin was not rebuilt. `allow_player_control` was explicitly enabled only in the local testbed; the probe was noncombat.
+- Short `strafe_left`: position `[30673.412,4548.370,-19592.996]`→`[30642.320,4541.945,-19718.943]`, `distance_moved=129.887`, lateral projection −129.700, 17 AI frames, `reason=duration_elapsed`. `strafe_right`: `[30642.320,4541.890,-19718.943]`→`[30672.832,4548.006,-19596.152]`, `distance_moved=126.673`, projection +126.493, 13 AI frames, `reason=duration_elapsed`.
+- Both directions had the correct lateral sign, `input_released:true`, `orientation_restored:true`, and `world_matched:true`. HP stayed at 40/40, the player remained alive, and the final `ping` passed. After refreshing the collision probe from the current position, the second direction returned close to the starting point.
+- The tested implementation uses the `lateral_heading_forward` fallback: set a lateral heading, move forward, then restore orientation. Native engine input `GAME_STRAFELEFT/RIGHT` remains unconfirmed. All 60 saves retained their SHA-256 values; the baseline DLL/config/System DLL were restored; the fresh exchange channel was archived without a request or lock; testbed process count: 0. No benchmark or package test was run.
+
 ## C/D — sampled AI state transition and event runtime on exact DLL 57170021 — 2026-12-05
 
 - Isolated Gothic II, owned slot 10, exact x86 Release DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. The plugin was not rebuilt. The test skipped the route; capabilities confirmed player control remained disabled. It used the menu and `save_load`, without player movement or world interaction.

@@ -5,6 +5,13 @@
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
 
+## I — boczny ruch w obie strony na dokładnej DLL 57170021 — 2026-12-05
+
+- Izolowany Gothic II, własny slot10, dokładna DLL x86 Release SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. Pluginu nie przebudowano. `allow_player_control` włączono jawnie wyłącznie w lokalnym testbedzie; próba odbyła się bez walki.
+- Przy pierwszym krótkim ruchu `strafe_left`: pozycja `[30673.412,4548.370,-19592.996]`→`[30642.320,4541.945,-19718.943]`, `distance_moved=129.887`, boczna projekcja −129.700, 17 klatek AI, `reason=duration_elapsed`. `strafe_right`: `[30642.320,4541.890,-19718.943]`→`[30672.832,4548.006,-19596.152]`, `distance_moved=126.673`, projekcja +126.493, 13 klatek AI, `reason=duration_elapsed`.
+- Oba kierunki miały poprawny znak bocznego ruchu, `input_released:true`, `orientation_restored:true`, `world_matched:true`. HP pozostało 40/40, postać żyła, a końcowy `ping` przeszedł. Po odświeżeniu pomiaru kolizji z bieżącej pozycji druga strona wróciła blisko punktu startowego.
+- Potwierdzono implementacyjną metodę fallback `lateral_heading_forward`, która ustawia boczny kierunek i przesuwa naprzód, po czym przywraca orientację. Natywne wejście silnika `GAME_STRAFELEFT/RIGHT` nadal nie jest potwierdzone. Wszystkie 60 zapisów zachowały SHA-256, baseline DLL/config/System DLL przywrócono, świeży kanał wymiany zarchiwizowano bez request/lock, procesów testbedu: 0. Nie wykonano benchmarku ani testu paczki.
+
 ## C/D — obserwacja przejścia stanu AI i zdarzeń na dokładnej DLL 57170021 — 2026-12-05
 
 - Izolowany Gothic II, własny slot 10, dokładna DLL x86 Release SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`, API79. Pluginu nie przebudowano. Test pominął trasę; capability potwierdziły, że sterowanie postacią pozostało wyłączone. Użyto menu i `save_load`, bez ruchu gracza ani interakcji ze światem.
