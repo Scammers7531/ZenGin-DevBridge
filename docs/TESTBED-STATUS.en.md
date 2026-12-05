@@ -1,17 +1,32 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Current v0.4.0 build — 57170021 (local, unpublished)
+## Current v0.4.0 build — 897E0102 (local, unpublished)
 
-x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. A local 35-file candidate ZIP was refreshed and validated; an earlier version passed smoke install. The latest archive has not been installed in Gothic again after the most recent route-helper change. No package was published.
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770` (built 2026-12-05). The build exited 0; protocol mocks passed 8/8 groups and routed 79/79 command names, with no new API command. The exact-SHA NPC runtime is recorded below. The local 35-entry ZIP includes this DLL; its extracted DLL passed a `ping`/`menu_state` smoke install with state-changing capabilities disabled. After the smoke test, the documentation was refreshed and the archive was rebuilt and hash-validated; the documentation-only refreshed ZIP was not installed again. The package remains local and unpublished.
 
-## G — stopping the route when the player is unconscious — 2026-12-05
+## C/D — expanded NPC transition signature on exact DLL 897E0102 — 2026-12-05
+
+- Isolated Gothic II, exact x86 Release DLL SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`, plugin 0.4.0/protocol 1. Owned slot 10 loaded with `result_confirmed:true`; the initial `loading` state was resolved by `save_status=completed`. Player control, combat, dialogue and world interactions stayed disabled.
+- `npc_search` found living `NONE_100_XARDAS` (`w2-v3`, 760/760 HP). Five `npc_inspect` samples over about 22 seconds observed substate `ZS_READ_BOOKSTAND_LOOP/R/(0) Ref:3` → `(6)` → `(10)` → `(13)` → `(17)`, with the same `ZS_READ_BOOKSTAND` action, `RTN_START_100` routine, `state_id=9692`, and 15 registered perception callbacks.
+- Filtered `events_read` returned four `world.npc_state_transition` events (IDs 13, 15, 17, 19; `capture_mode=result_observation`, `observation_method=npc_inspect_sampling`). Both event endpoints include the added `dead`, `unconscious`, `target_position`, `other_npc`, `victim_npc`, `item`, `waypoint_name`, `combat_enemy`, `combat_enemy_hostile`, and `combat_focus` fields. The substate changed in this run; the new context fields remained stable/null. This confirms their comparison/serialization, not a change in target, combat relationship, or a complete AI history.
+- `events_stop` returned recording false; the final `ping` succeeded and the world was ready. All 66 files in the saves tree retained their SHA-256, including slot 10 and the `saves/current` copy. The baseline Autorun DLL (`3A05247F…CA871A`) and config (`A3B4D36D…2FA87C`) were restored; the System DLL (`C8FD0166…5C7FA`) was unchanged. Verified PID 3040 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was closed after normal close and Alt+F4 failed; the final testbed process count was 0.
+- Local/ignored evidence: `build/_local-v0.4.0/npc-signature-runtime-897E0102-run6-20261205/`; PID/path ledger: `build/_local-v0.4.0/test-processes.log`. No benchmark was performed. The current-package smoke install is recorded below.
+
+## Local candidate ZIP — smoke install of exact DLL 897E0102 — 2026-12-05
+
+- The first local ZIP had 35 entries; its extracted DLL SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770` matched the candidate. After this smoke install, the ZIP was rebuilt to include the updated report; the final archive passed another complete hash check but was not installed a second time.
+- The extracted DLL ran in the isolated testbed, PID 7636, path `D:\DevBridge\build\testbed\System\Gothic2.exe`. `ping`: `ok=true`, `plugin_version=0.4.0`, `protocol_version=1`, `world_ready=true`; `menu_state`: `MENU_MAIN`; final ping PASS. `player_control`, `menu_control`, `save_operations`, `world_interactions`, `dialogue_control`, `camera_control`, and `scenario_dispatch` stayed disabled; the checked movement, menu, save, interaction, dialogue, camera, and scenario commands were unavailable.
+- This verifies package installation and basic reads, not a full module regression. All 66 save files retained their SHA-256; baseline Autorun DLL and config were restored, System DLL was unchanged, and the six `saves/current` copies were restored from identical slot 10 files. The exchange channel was archived without a request/lock. PID 7636 was closed after normal close/Alt+F4 failed; the final testbed process count was 0.
+- Local/ignored evidence: `build/_local-v0.4.0/package-smoke-runtime-897E0102-run2-20261205/`; no benchmark or publication occurred.
+
+## G — route-helper fixture for player unconsciousness — earlier DLL 57170021 — 2026-12-05
 
 - `Invoke-DevBridgeRoute.ps1` checks `life.unconscious` in the mandatory observation after an apparently reached waypoint. If the player is unconscious, the segment and route end as `FAILED`, the reason is `player_unconscious`, the result includes `player_unconscious:true`, and no further movement request is sent. The route report distinguishes this state from `player_died`.
 - Fixture validation passed 8/8: death from observation, unconsciousness after apparent arrival, contradictory response with HP0 or `player_dead`, death in a movement response, explicit `player_dead`, stalled movement, and healthy completion. The unconscious case returned `FAILED`, `player_died:false`, `player_unconscious:true`, `all_waypoints_reached:false`, and `input_released:true`.
-- This is automated helper validation, not a Gothic runtime test of unconsciousness. The DLL remains at SHA `57170021…D5A4`, API79. The current local ZIP was refreshed after the helper change and its manifest and hashes were verified; no runtime smoke install was repeated.
+- This is automated helper validation, not a Gothic runtime test of unconsciousness. The helper validation was done with DLL 57170021 (the current candidate at that time), API79; the present build is 897E0102. At that time, the local ZIP had not been smoke-installed after the helper change.
 
-## Local candidate package — smoke install — 2026-12-05
+## Earlier 57170021 candidate ZIP — smoke install — 2026-12-05
 
 - `scripts/package.ps1` built a local ZIP with 35 manifest entries, explicitly pinned to DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. Archive validation checked the entry count, SHA-256 values for every file, and the packaged and extracted DLL hashes.
 - The extracted DLL was run only in the isolated `build/testbed`. Packaged `ping` returned `ok=true`, `plugin_version=0.4.0`, `protocol_version=1`, and `world_ready=true`; state-changing capabilities remained disabled. Packaged `menu_state` returned `MENU_MAIN`.

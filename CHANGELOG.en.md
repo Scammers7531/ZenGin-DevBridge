@@ -2,6 +2,8 @@
 
 # Changelog
 
+- Expanded the sampled `world.npc_state_transition` signature with NPC life state, available AI targets, other NPC/item identity, waypoint, and enemy/focus references. Reference identity compares name and class, not the position of a moving object. Build `897E0102` compiled and real Gothic runtime confirmed the new `before`/`after` fields during a sampled Xardas substate transition; the API remains at 79 commands.
+
 - After an apparently reached waypoint, the route helper now treats an observed unconscious player as an interruption: the segment and route end as `FAILED`, the report includes `player_unconscious:true`, and no further movement request is sent. Automated validation covers this alongside death, stalled movement, and healthy completion. This is not Gothic runtime confirmation; it does not change the DLL or API command count.
 
 - On exact DLL 57170021, the Gothic II equipment test passed 7/7 steps (15,371 ms): the dagger was equipped, drawn, sheathed and unequipped; final reads confirmed one item retained, no weapon equipped, the weapon stowed and a successful ping. The drop/pickup sequence passed 5/5 (12,997 ms): item_drop changed inventory 1→0, search found the dropped dagger VOb w2-v2 at distance 107.300, and the post-item_pickup observation confirmed 0→1. The world scan was time-limited and truncated after 22,144 of 23,695 nodes despite finding the target. All 60 saves remained unchanged; no API command or DLL change was made.

@@ -498,7 +498,16 @@ void recordNpcInspectionEvents(const json& inspection) {
     const std::string cacheKey = std::to_string(vobHandleRegistry.worldGeneration) + ":" + npcId;
     const json ai = inspection.value("ai", json::object());
     const json perception = inspection.value("perception", json::object());
+    const json life = inspection.value("life", json::object());
+    const json combat = inspection.value("combat", json::object());
+    const auto referenceIdentity = [](const json& reference) -> json {
+        if (!reference.is_object()) return nullptr;
+        return json{{"name", reference.value("name", std::string{})},
+                    {"class", reference.value("class", std::string{})}};
+    };
     const json signature = {
+        {"dead", life.value("dead", false)},
+        {"unconscious", life.value("unconscious", false)},
         {"state_id", ai.value("state_id", -1)},
         {"state", ai.value("state", std::string{})},
         {"routine", ai.value("routine", std::string{})},
@@ -506,6 +515,14 @@ void recordNpcInspectionEvents(const json& inspection) {
         {"current_action", ai.value("current_action", std::string{})},
         {"next_action", ai.value("next_action", std::string{})},
         {"action_phase", ai.value("action_phase", -1)},
+        {"target_position", ai.value("target_position", json(nullptr))},
+        {"other_npc", referenceIdentity(ai.value("other_npc", json(nullptr)))},
+        {"victim_npc", referenceIdentity(ai.value("victim_npc", json(nullptr)))},
+        {"item", referenceIdentity(ai.value("item", json(nullptr)))},
+        {"waypoint_name", inspection.value("waypoint_name", std::string{})},
+        {"combat_enemy", referenceIdentity(combat.value("enemy", json(nullptr)))},
+        {"combat_enemy_hostile", combat.value("enemy_hostile", false)},
+        {"combat_focus", referenceIdentity(combat.value("focus", json(nullptr)))},
         {"perception_active_raw", perception.value("active_raw", -1)}
     };
 

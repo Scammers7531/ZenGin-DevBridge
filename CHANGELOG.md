@@ -2,6 +2,8 @@
 
 # Dziennik zmian
 
+- Rozszerzono próbkowany podpis `world.npc_state_transition` o stan życia NPC oraz dostępne cele AI, tożsamość innych NPC/przedmiotów, waypoint i referencje wroga/fokusu. Tożsamość referencji porównuje nazwę i klasę, nie pozycję poruszanego obiektu. Build `897E0102` przeszedł kompilację i w rzeczywistym Gothicu potwierdził obecność nowych pól `before`/`after` podczas próbkowanego przejścia podstanu Xardasa; 79 komend API bez zmian.
+
 - Helper trasy po pozornym osiągnięciu waypointu traktuje także wykrytą nieprzytomność gracza jako przerwanie: segment i trasa kończą się `FAILED`, wynik zawiera `player_unconscious:true`, a dalszy ruch nie jest wysyłany. Walidacja automatyczna obejmuje ten przypadek wraz ze śmiercią, utknięciem i zdrową trasą. Nie jest to potwierdzenie runtime w Gothicu; nie zmienia DLL ani liczby komend API.
 
 - Na dokładnej DLL 57170021 test wyposażenia Gothica II przeszedł 7/7 kroków (15 371 ms): sztylet został założony, dobyty, schowany i zdjęty; końcowy odczyt potwierdził jedną sztukę w ekwipunku, brak założonej broni, schowaną broń oraz poprawny ping. Sekwencja drop/pickup przeszła 5/5 (12 997 ms): item_drop zmienił ekwipunek 1→0, wyszukanie znalazło wyrzucony sztylet VOb w2-v2 w odległości 107,300, a obserwacja po item_pickup potwierdziła powrót 0→1. Skan świata był ograniczony i ucięty po 22 144 z 23 695 węzłów, mimo znalezienia celu. Wszystkie 60 zapisów pozostały niezmienione; nie dodano komend API ani nie zmieniono DLL.
