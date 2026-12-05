@@ -3,7 +3,15 @@
 # Odizolowane środowisko testowe
 ## Bieżąca kompilacja v0.4.0 — build 57170021 (lokalna, nieopublikowana)
 
-DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Lokalny kandydat ZIP z 35 plikami został zbudowany i smoke-installowany; nie opublikowano paczki.
+
+## Lokalna paczka kandydata — smoke-install — 2026-12-05
+
+- `scripts/package.ps1` zbudował lokalny ZIP z 35 pozycjami manifestu, jawnie przypięty do SHA DLL `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. Kontrola archiwum zweryfikowała liczbę pozycji, sumy SHA-256 wszystkich plików oraz zgodność spakowanej i rozpakowanej DLL.
+- Wypakowaną DLL uruchomiono wyłącznie w izolowanym `build/testbed`. Pakietowy `ping` zwrócił `ok=true`, `plugin_version=0.4.0`, `protocol_version=1` i `world_ready=true`; zdolności zmieniające stan pozostały wyłączone. Pakietowy `menu_state` zwrócił `MENU_MAIN`.
+- Weryfikacja statyczna pakietu potwierdziła sekwencję diagnostyczną 7/7 kroków bez mutacji oraz poprawne parsowanie klienta, runnera sekwencji, helpera trasy i watchera. Był to test instalacji i podstawowego odczytu, nie pełna regresja modułów.
+- Wszystkie 60 istniejących zapisów zachowały SHA-256; bazową DLL, konfigurację, DLL systemową i stan odpowiedzi przywrócono. Tymczasowy kanał wymiany zarchiwizowano bez żądania ani blokady; po sprzątaniu działało 0 procesów testbedu.
+- Po dodaniu tego wpisu lokalne archiwum kandydata odtworzono, aby zawierało aktualne dokumenty. Smoke-install potwierdza DLL i klienta z poprzedniego archiwum; przy odtworzeniu ich zawartość i SHA DLL nie uległy zmianie, ale nie uruchamiano ponownie gry. Kontrola budowy zweryfikowała manifest i sumy plików nowego archiwum. Nie wykonano publikacji, push, tagowania ani wdrożenia; benchmark wydajności nadal nie istnieje.
 
 ## I — boczny ruch w obie strony na dokładnej DLL 57170021 — 2026-12-05
 

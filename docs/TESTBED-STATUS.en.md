@@ -3,7 +3,15 @@
 # Isolated Runtime Testbed
 ## Current v0.4.0 build — 57170021 (local, unpublished)
 
-x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. A local 35-file candidate ZIP was built and smoke-installed; no package was published.
+
+## Local candidate package — smoke install — 2026-12-05
+
+- `scripts/package.ps1` built a local ZIP with 35 manifest entries, explicitly pinned to DLL SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4`. Archive validation checked the entry count, SHA-256 values for every file, and the packaged and extracted DLL hashes.
+- The extracted DLL was run only in the isolated `build/testbed`. Packaged `ping` returned `ok=true`, `plugin_version=0.4.0`, `protocol_version=1`, and `world_ready=true`; state-changing capabilities remained disabled. Packaged `menu_state` returned `MENU_MAIN`.
+- Static package checks validated the seven-step diagnostic sequence with no mutations and parsed the client, sequence runner, route helper, and watcher successfully. This was an installation and basic read smoke test, not a full module regression.
+- All 60 existing saves retained their SHA-256 values; the baseline DLL, configuration, System DLL, and response state were restored. The temporary exchange channel was archived without a request or lock; zero testbed processes remained after cleanup.
+- After adding this entry, the local candidate archive was rebuilt to include the current documents. The smoke install confirms the DLL and client from the preceding archive; their contents and DLL SHA did not change in the rebuild, but the game was not launched again. The package build verified the new archive manifest and file hashes. No publication, push, tag, or deployment occurred; no performance benchmark exists yet.
 
 ## I — lateral movement in both directions on exact DLL 57170021 — 2026-12-05
 
