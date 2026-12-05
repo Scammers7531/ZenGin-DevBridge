@@ -11,6 +11,14 @@ The same run confirmed a sampled Xardas substate transition on this DLL (`ZS_REA
 
 Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` exited 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and directed Alt+F4 failed, so only that process was closed after rechecking its PID and path. All existing save files retained their SHA-256 values. The baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, config `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA`, and response were restored; no request/lock remained and the final testbed process count was 0. Local evidence: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
 
+## B/D/F — runtime trade event and equipment runner on DLL B3F2EEF0 — 2026-12-05
+
+Two separate runs in isolated Gothic used the exact `B3F2EEF0` DLL, loaded test slot 10, and did not save the game. The `equipment-change.pl.json` sequence passed 7/7 steps in 22,004 ms: state reads, dagger equip, draw, sheath, unequip, and a final inventory read. Engine reads confirmed each change; draw and sheath reported `input_released:true`, and `inventory_unequip` confirmed its result. The dagger remained in inventory, the weapon was sheathed, and the final `ping` reported a ready world.
+
+Orlan's trade sequence passed 23/23 steps in 62,775 ms. Through normal dialogue and the trade interface, it committed a one-dagger sale (inventory 1→0, gold 0→1), then purchased one arrow (NPC stock 21→20, player inventory 0→1, gold 1→0). The `trade.transaction_confirmed` event confirmed the purchase; final inventory held one arrow and no dagger. The final `ping` passed.
+
+After both runs, the baseline DLL, configuration, and System DLL were restored; all 60 existing save files retained their SHA-256 values, no request or lock remained, and the final check found 0 testbed processes. These are direct runtime results for DLL B3, not build 8D.
+
 ## Route helper regression — DLL B3F2EEF0 — 2026-12-05
 
 After updating `Invoke-DevBridgeRoute.ps1`, helper tests passed 7/7. Fixtures simulated contradictory `ok:true`, `target_reached:true` responses with `player_health_end:0` and with `error_code=player_dead`, followed by stale `player_state` samples showing a living player; both returned `FAILED`, `player_died:true`, `all_waypoints_reached:false`, `reason=player_dead`, and `input_released:true`. The other death, stall, and healthy-route cases also passed. This is automated validation, not a Gothic simulation.

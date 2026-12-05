@@ -11,6 +11,14 @@ Ten sam przebieg potwierdził na tej DLL próbkowane przejście podstanu Xardasa
 
 Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` zakończył się kodem 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i kierowany Alt+F4 nie zadziałały, więc po ponownym sprawdzeniu PID i ścieżki zamknięto tylko ten proces. Wszystkie istniejące pliki zapisów zachowały SHA-256. Baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, konfiguracja `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA` i response przywrócono; request/lock nie pozostały, procesów testbedu 0. Artefakt lokalny: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
 
+## B/D/F — handel, zdarzenie transakcji i runner ekwipunku na DLL B3F2EEF0 — 2026-12-05
+
+W dwóch osobnych przebiegach izolowanego Gothica, na dokładnej DLL `B3F2EEF0`, wczytano testowy slot 10 i wykonano sekwencje bez zapisywania gry. Sekwencja `equipment-change.pl.json` przeszła 7/7 kroków w 22 004 ms: odczyt stanu, wyposażenie sztyletu, dobycie, schowanie, zdjęcie wyposażenia i końcowy odczyt ekwipunku. Odczyty silnika potwierdziły każdą zmianę; dobycie i schowanie zgłosiły `input_released:true`, a `inventory_unequip` potwierdziło wynik. Sztylet pozostał w ekwipunku, broń była schowana, a końcowy `ping` potwierdził gotowy świat.
+
+Sekwencja handlu Orlana przeszła 23/23 kroki w 62 775 ms. Zwykłym dialogiem i interfejsem handlu zatwierdzono sprzedaż jednego sztyletu (ekwipunek 1→0, złoto 0→1), a następnie zakup jednej strzały (zapas NPC 21→20, ekwipunek gracza 0→1, złoto 1→0). Zdarzenie `trade.transaction_confirmed` potwierdziło zakup; końcowy ekwipunek zawierał jedną strzałę i nie zawierał sztyletu. Końcowy `ping` przeszedł.
+
+Po obu przebiegach bazowa DLL, konfiguracja i System DLL zostały przywrócone; 60 istniejących plików zapisów zachowało swoje SHA-256, nie pozostał request ani lock, a kontrola końcowa wykazała 0 procesów testbedu. Są to bezpośrednie wyniki runtime DLL B3, a nie kompilacji 8D.
+
 ## Regresja helpera trasy — DLL B3F2EEF0 — 2026-12-05
 
 Po zmianie `Invoke-DevBridgeRoute.ps1` testy helpera przeszły 7/7. Fixture’y symulowały sprzeczne odpowiedzi `ok:true`, `target_reached:true` z `player_health_end:0` oraz z `error_code=player_dead`, a następujący po nich `player_state` pokazywał żywego gracza; oba przypadki zwróciły `FAILED`, `player_died:true`, `all_waypoints_reached:false`, `reason=player_dead`, `input_released:true`. Pozostałe przypadki śmierci, utknięcia i zdrowej trasy także przeszły. To test automatyczny, nie symulacja w Gothicu.
