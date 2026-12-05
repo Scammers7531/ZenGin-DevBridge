@@ -3,7 +3,13 @@
 # Isolated Runtime Testbed
 ## Current v0.4.0 build — 57170021 (local, unpublished)
 
-x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. A local 35-file candidate ZIP was built and smoke-installed; no package was published.
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (built 2026-12-05). The build exited 0; the API still has 79 commands. A local 35-file candidate ZIP was refreshed and validated; an earlier version passed smoke install. The latest archive has not been installed in Gothic again after the most recent route-helper change. No package was published.
+
+## G — stopping the route when the player is unconscious — 2026-12-05
+
+- `Invoke-DevBridgeRoute.ps1` checks `life.unconscious` in the mandatory observation after an apparently reached waypoint. If the player is unconscious, the segment and route end as `FAILED`, the reason is `player_unconscious`, the result includes `player_unconscious:true`, and no further movement request is sent. The route report distinguishes this state from `player_died`.
+- Fixture validation passed 8/8: death from observation, unconsciousness after apparent arrival, contradictory response with HP0 or `player_dead`, death in a movement response, explicit `player_dead`, stalled movement, and healthy completion. The unconscious case returned `FAILED`, `player_died:false`, `player_unconscious:true`, `all_waypoints_reached:false`, and `input_released:true`.
+- This is automated helper validation, not a Gothic runtime test of unconsciousness. The DLL remains at SHA `57170021…D5A4`, API79. The current local ZIP was refreshed after the helper change and its manifest and hashes were verified; no runtime smoke install was repeated.
 
 ## Local candidate package — smoke install — 2026-12-05
 

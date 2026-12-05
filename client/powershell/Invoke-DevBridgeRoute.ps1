@@ -145,12 +145,17 @@ if ($Execute) {
                     $postObservation=[pscustomobject]@{
                         elapsed_ms=$elapsedObservation;player_health=$observedHealth
                         player_dead=[bool]$observed.life.dead
+                        player_unconscious=[bool]$observed.life.unconscious
                         combat_enemy=if($enemy){$enemy.name}else{$null}
                         combat_enemy_vob_id=if($enemy){$enemy.vob_id}else{$null}
                         combat_enemy_hostile=$enemyHostile
                     }
                     if ($observed.life.dead) {
                         $observationReason='player_dead'
+                        break
+                    }
+                    if ($observed.life.unconscious) {
+                        $observationReason='player_unconscious'
                         break
                     }
                     if ($observedHealth -lt [int]$expectedHealth) {
@@ -181,6 +186,7 @@ if ($Execute) {
         $segmentReason=if($observationReason){$observationReason}else{$response.reason}
         $segmentPlayerDied = $observationReason -eq 'player_dead' -or $response.error_code -eq 'player_dead'
         if ($null -ne $response.player_health_end -and [int]$response.player_health_end -le 0) { $segmentPlayerDied = $true }
+        $segmentPlayerUnconscious = $observationReason -eq 'player_unconscious'
         $segments.Add([pscustomobject]@{
             index=$index;kind=$executionTargets[$index].kind;waypoint=$waypoint;status=$segmentStatus;reason=$segmentReason
             start_position=$response.start_position;end_position=$response.end_position
@@ -188,7 +194,7 @@ if ($Execute) {
             target_reached=$response.target_reached;input_released=$response.input_released
             control_ai_frames=$response.control_ai_frames;elapsed_ms=$response.elapsed_ms
             player_health_start=$response.player_health_start;player_health_end=$response.player_health_end
-            player_died=$segmentPlayerDied
+            player_died=$segmentPlayerDied;player_unconscious=$segmentPlayerUnconscious
             player_health_observed_end=if($postObservation){$postObservation.player_health}else{$response.player_health_end}
             combat_interrupted=($response.combat_interrupted -eq $true -or $observationReason -in @('combat_started','player_damaged','player_dead'))
             post_observation=$postObservation
@@ -204,13 +210,14 @@ $healthStart=if($segments.Count -gt 0){$segments[0].player_health_start}else{$nu
 $healthEnd=if($segments.Count -gt 0){$segments[$segments.Count-1].player_health_observed_end}else{$null}
 $combatInterrupted=@($segments | Where-Object { $_.combat_interrupted -eq $true }).Count -gt 0
 $playerDied=@($segments | Where-Object { $_.player_died -eq $true }).Count -gt 0
+$playerUnconscious=@($segments | Where-Object { $_.player_unconscious -eq $true }).Count -gt 0
 $result=[pscustomobject]@{
     status=$status;plugin_version=$ping.plugin_version;protocol_version=$ping.protocol_version
     start=$Start;target=$Target;algorithm=$route.algorithm;graph_cost=$route.cost
     graph_walkability_verified=$route.physical_walkability_verified
     player_start_position=$playerPosition;start_waypoint_position=$startPosition;player_distance_to_start=$startDistance
     control_state_verified=($gameState.normal_control_likely_available -eq $true -and -not $player.dialogue.active -and -not $menu.active)
-    player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted;player_died=$playerDied
+    player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted;player_died=$playerDied;player_unconscious=$playerUnconscious
     planned_waypoints=@($steps | ForEach-Object { $_.name })
     executed_segments=$segments.ToArray();segments_reached=@($segments | Where-Object status -eq 'REACHED').Count
     all_waypoints_reached=($status -eq 'COMPLETED' -and ($segments.Count -eq ([Math]::Max(0,$steps.Count-1)+[int]($startDistance -gt $Tolerance))))

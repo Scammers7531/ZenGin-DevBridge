@@ -3,7 +3,13 @@
 # Odizolowane środowisko testowe
 ## Bieżąca kompilacja v0.4.0 — build 57170021 (lokalna, nieopublikowana)
 
-DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Lokalny kandydat ZIP z 35 plikami został zbudowany i smoke-installowany; nie opublikowano paczki.
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `57170021C0EAA91C34310003CB5F57F3860AF1242FEB4B69E47897648B14D5A4` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Lokalny kandydat ZIP z 35 plikami został odtworzony i zweryfikowany; wcześniejsza wersja przeszła smoke-install. Aktualnego archiwum nie instalowano ponownie w Gothicu po ostatniej zmianie helpera trasy. Nie opublikowano paczki.
+
+## G — odrzucanie trasy po nieprzytomności gracza — 2026-12-05
+
+- `Invoke-DevBridgeRoute.ps1` sprawdza flagę `life.unconscious` w obowiązkowej obserwacji po pozornym dotarciu do waypointu. Gdy gracz jest nieprzytomny, segment i trasa kończą się `FAILED`, powód to `player_unconscious`, wynik zawiera `player_unconscious:true`, a dalszy ruch nie jest wysyłany. Wpis trasy odróżnia ten stan od `player_died`.
+- Walidacja fixture przeszła 8/8: śmierć z obserwacji, nieprzytomność po pozornym dotarciu, sprzeczna odpowiedź z HP0 lub `player_dead`, śmierć z odpowiedzi ruchu, jawne `player_dead`, utknięcie oraz zdrowa trasa. W przypadku nieprzytomności potwierdzono `FAILED`, `player_died:false`, `player_unconscious:true`, `all_waypoints_reached:false`, `input_released:true`.
+- To wynik automatycznej walidacji helpera, nie test rzeczywistej nieprzytomności w Gothicu. DLL pozostaje SHA `57170021…D5A4`, API79. Aktualny lokalny ZIP odtworzono po zmianie helpera i zweryfikowano manifest oraz sumy; nie wykonano ponownego runtime smoke-install.
 
 ## Lokalna paczka kandydata — smoke-install — 2026-12-05
 

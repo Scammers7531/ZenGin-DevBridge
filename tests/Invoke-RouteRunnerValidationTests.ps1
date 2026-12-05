@@ -34,7 +34,8 @@ $response = switch ($Command) {
         }
         [IO.File]::WriteAllText($env:DEVBRIDGE_ROUTE_VALIDATION_STATE, [string]($count + 1))
         $dead = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'dead' -and $count -ge 1
-        @{ok=$true;position=@(0,0,0);health=@{current=$(if($dead){0}else{40})};life=@{dead=$dead;unconscious=$false};dialogue=@{active=$false};combat=@{enemy=$null}}
+        $unconscious = $env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'unconscious' -and $count -ge 1
+        @{ok=$true;position=@(0,0,0);health=@{current=$(if($dead){0}else{40})};life=@{dead=$dead;unconscious=$unconscious};dialogue=@{active=$false};combat=@{enemy=$null}}
     }
     'menu_state' { @{ok=$true;active=$false} }
     'waypoint_inspect' { @{ok=$true;name='WP_START';position=@(0,0,0)} }
@@ -70,6 +71,7 @@ try {
     $results = [Collections.Generic.List[object]]::new()
     foreach ($case in @(
         @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
+        @{name='unconscious state after apparent target arrival fails route';mode='unconscious';expectedExit=1;expectedStatus='FAILED';expectedDead=$false;expectedUnconscious=$true;expectedComplete=$false;expectedReason='player_unconscious'},
         @{name='zero health in target-reached response overrides stale alive sample';mode='response-zero-health';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
         @{name='player_dead error in target-reached response overrides stale alive sample';mode='response-player-dead-code';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
         @{name='death reported by failed movement response';mode='death-during-segment';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_unavailable'},
@@ -112,6 +114,8 @@ try {
         if ($exitCode -ne $case.expectedExit) { throw "Unexpected exit code for '$($case.name)': $exitCode. $stderr" }
         if ($report.status -ne $case.expectedStatus) { throw "Unexpected route status for '$($case.name)': $($report.status)" }
         if ([bool]$report.player_died -ne $case.expectedDead) { throw "Unexpected player_died value for '$($case.name)'" }
+        $expectedUnconscious = if ($case.ContainsKey('expectedUnconscious')) { [bool]$case.expectedUnconscious } else { $false }
+        if ([bool]$report.player_unconscious -ne $expectedUnconscious) { throw "Unexpected player_unconscious value for '$($case.name)'" }
         if ($report.all_waypoints_reached -ne $case.expectedComplete) { throw "Unexpected all_waypoints_reached value for '$($case.name)'" }
         if ($case.expectedReason -and $report.executed_segments[0].reason -ne $case.expectedReason) {
             throw "Expected segment reason '$($case.expectedReason)' for '$($case.name)', got '$($report.executed_segments[0].reason)'"
@@ -119,14 +123,14 @@ try {
         if ($case.ContainsKey('expectedMoved') -and [Math]::Abs([double]$report.executed_segments[0].distance_moved - [double]$case.expectedMoved) -gt 0.001) {
             throw "Unexpected segment distance for '$($case.name)': $($report.executed_segments[0].distance_moved)"
         }
-        if ($case.mode -in @('stalled','death-during-segment','explicit-player-dead') -and $report.executed_segments[0].input_released -ne $true) {
+        if ($case.mode -in @('stalled','death-during-segment','explicit-player-dead','unconscious') -and $report.executed_segments[0].input_released -ne $true) {
             throw "Failed movement did not report released input for '$($case.name)'"
         }
         $expectedStateReads = if ($case.mode -in @('death-during-segment','explicit-player-dead','stalled')) { 1 } else { 2 }
         if ([int](Get-Content -LiteralPath $statePath -Raw) -ne $expectedStateReads) { throw "Unexpected player_state read count for '$($case.name)'" }
         $requestedDuration = [int](Get-Content -LiteralPath $durationPath -Raw)
         if ($requestedDuration -ne 15000) { throw "Route runner did not pass the default 15000 ms segment limit for '$($case.name)': $requestedDuration" }
-        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released;duration_ms=$requestedDuration})
+        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;player_unconscious=$report.player_unconscious;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released;duration_ms=$requestedDuration})
     }
     [pscustomobject]@{status='PASS';tests=$results.ToArray();passed=$results.Count;failed=0} | ConvertTo-Json -Depth 6
 } finally {
