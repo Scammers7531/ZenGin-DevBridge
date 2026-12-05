@@ -1039,6 +1039,7 @@ void processRequest() {
                 if (result.value("ok", false)) appendRuntimeEvent("world.mob_observed", result);
             } else if (command == "journal_read") {
                 result = journalReadResponse(request);
+                recordJournalReadEvents(result);
             } else if (command == "events_start") {
                 result = eventsStartResponse(request);
             } else if (command == "events_read") {

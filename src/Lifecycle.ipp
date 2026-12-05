@@ -59,6 +59,9 @@ std::uint64_t nextCombatDamageEventId = 1;
 std::unordered_map<std::string, json> npcAiObservationSnapshots;
 std::deque<std::string> npcAiObservationOrder;
 constexpr size_t kMaxNpcAiObservationSnapshots = 512;
+std::unordered_map<std::string, json> journalObservationSnapshots;
+std::deque<std::string> journalObservationOrder;
+constexpr size_t kMaxJournalObservationSnapshots = 64;
 json lastCombatActionResult = nullptr;
 LifecycleSample lastLifecycleSample;
 DWORD lastLifecycleSampleTick = 0;
@@ -449,6 +452,7 @@ std::string runtimeEventCaptureMode(const std::string& type) {
     if (type == "dialogue.choice_selected" || type == "trade.transfer_staged" ||
         type == "trade.transfer_rollback" || type == "trade.cancelled" ||
         type == "world.npc_observed" || type == "world.npc_state_transition" ||
+        type == "world.journal_observed" || type == "world.journal_state_transition" ||
         type == "world.mob_observed" || type == "world.mover_observed" ||
         type == "world.trigger_observed")
         return "result_observation";
@@ -522,6 +526,62 @@ void recordNpcInspectionEvents(const json& inspection) {
         {"vob_id", npcId}, {"name", inspection.value("name", std::string{})},
         {"before", previous->second}, {"after", signature},
         {"observation_method", "npc_inspect_sampling"}});
+    previous->second = signature;
+}
+
+void recordJournalReadEvents(const json& observation) {
+    if (!runtimeEventRecording || !observation.value("ok", false) ||
+        !observation.value("available", false) || !observation.contains("topics") ||
+        !observation["topics"].is_array()) return;
+
+    const std::string section = observation.value("section", std::string("all"));
+    const int offset = observation.value("offset", 0);
+    const int limit = observation.value("limit", 0);
+    const int total = observation.value("total", 0);
+    json topics = json::array();
+    for (const json& topic : observation["topics"]) {
+        if (!topic.is_object()) continue;
+        const json entries = topic.value("entries", json::array());
+        const std::string entriesJson = entries.dump();
+        std::uint64_t fingerprint = 14695981039346656037ull;
+        for (const unsigned char byte : entriesJson) {
+            fingerprint ^= byte;
+            fingerprint *= 1099511628211ull;
+        }
+        topics.push_back({
+            {"title", topic.value("title", std::string{})},
+            {"section", topic.value("section", std::string("unknown"))},
+            {"status", topic.value("status", std::string("unknown"))},
+            {"status_id", topic.value("status_id", -1)},
+            {"entry_count", entries.is_array() ? entries.size() : 0},
+            {"entries_fingerprint", std::to_string(fingerprint)}
+        });
+    }
+    const json signature = {{"total", total}, {"topics", topics}};
+    const std::string cacheKey = std::to_string(vobHandleRegistry.worldGeneration) + ":" +
+        section + ":" + std::to_string(offset) + ":" + std::to_string(limit);
+    appendRuntimeEvent("world.journal_observed", {
+        {"section", section}, {"offset", offset}, {"limit", limit}, {"total", total},
+        {"topic_count", topics.size()}, {"topics", topics},
+        {"observation_method", "journal_read_sampling"}});
+
+    auto previous = journalObservationSnapshots.find(cacheKey);
+    if (previous == journalObservationSnapshots.end()) {
+        if (journalObservationSnapshots.size() >= kMaxJournalObservationSnapshots &&
+            !journalObservationOrder.empty()) {
+            journalObservationSnapshots.erase(journalObservationOrder.front());
+            journalObservationOrder.pop_front();
+        }
+        journalObservationOrder.push_back(cacheKey);
+        journalObservationSnapshots.emplace(cacheKey, signature);
+        return;
+    }
+    if (previous->second == signature) return;
+
+    appendRuntimeEvent("world.journal_state_transition", {
+        {"section", section}, {"offset", offset}, {"limit", limit},
+        {"before", previous->second}, {"after", signature},
+        {"observation_method", "journal_read_sampling"}});
     previous->second = signature;
 }
 
@@ -3896,6 +3956,8 @@ json eventsStartResponse(const json& request) {
     runtimeEventRecording = true;
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
+    journalObservationSnapshots.clear();
+    journalObservationOrder.clear();
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
@@ -3905,13 +3967,15 @@ json eventsStartResponse(const json& request) {
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
             "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
             "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission", "npc_ai_observation",
-            "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
+            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
 }
 
 json eventsStopResponse() {
     runtimeEventRecording = false;
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
+    journalObservationSnapshots.clear();
+    journalObservationOrder.clear();
     return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }

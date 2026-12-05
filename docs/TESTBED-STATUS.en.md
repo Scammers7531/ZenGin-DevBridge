@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Isolated Runtime Testbed
-## Latest v0.4.0 build — 8D79A7F7 (local, unpublished)
+## Current v0.4.0 build — B3F2EEF0 (local, unpublished)
+
+x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (built 2026-12-05). The build exited 0; the API still has 79 commands. No package was published.
+
+In isolated Gothic runtime on the exact `B3F2EEF0` DLL, owned slot 10 was loaded. While recording, two explicit `journal_read` calls (`section=missions`, `offset=0`, `limit=5`) returned the same single mission, `Das Auge Innos`, with status `running` and one entry. They produced two filterable `world.journal_observed` events with `result_observation` capture mode; event metadata included an entry fingerprint but no entry text. `events_start` returned the `journal_observation` category. The journal page did not change, so this run did not observe `world.journal_state_transition`; runtime emission of that event remains unconfirmed.
+
+The same run confirmed a sampled Xardas substate transition on this DLL (`ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`→`.../(12) Ref:3`), three passive trigger inspections, one mover inspection, exact event filtering, and capacity-32 ring overflow (13 dropped records). No trigger or mover was activated; the route was skipped. This is evidence for the listed paths, not a full regression of all commands.
+
+Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` exited 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) was verified; normal close and directed Alt+F4 failed, so only that process was closed after rechecking its PID and path. All existing save files retained their SHA-256 values. The baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, config `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA`, and response were restored; no request/lock remained and the final testbed process count was 0. Local evidence: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
+
+## Previous v0.4.0 build — 8D79A7F7 (local, unpublished)
 
 x86 Release DLL `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (built 2026-12-05 00:18). Build exited 0; existing warnings remain in dependencies and MSVC/Union/Gothic API headers. The API still has 79 commands.
 

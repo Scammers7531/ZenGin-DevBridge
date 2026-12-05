@@ -1,7 +1,17 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
 # Odizolowane środowisko testowe
-## Najnowsza kompilacja v0.4.0 — build 8D79A7F7 (lokalna, nieopublikowana)
+## Bieżąca kompilacja v0.4.0 — build B3F2EEF0 (lokalna, nieopublikowana)
+
+DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `B3F2EEF0F69BA78C239A6220B7D0F3E1479D250D3914E1B38B5C0364826EEC76` (kompilacja 2026-12-05). Build zakończył się kodem 0; liczba komend API nadal wynosi 79. Nie opublikowano paczki.
+
+W odizolowanym Gothicu, na dokładnej DLL `B3F2EEF0`, wczytano własny slot 10. Podczas rejestrowania dwa jawne odczyty `journal_read` (`section=missions`, `offset=0`, `limit=5`) zwróciły tę samą jedną misję `Das Auge Innos` ze statusem `running` i jednym wpisem. Powstały dwa filtrowalne `world.journal_observed` w trybie `result_observation`; metadane zdarzeń zawierały fingerprint wpisu bez tekstu. `events_start` zwróciło kategorię `journal_observation`. Nie zmieniła się strona dziennika, dlatego w tym przebiegu nie zaobserwowano `world.journal_state_transition`; jego wykonanie runtime pozostaje niepotwierdzone.
+
+Ten sam przebieg potwierdził na tej DLL próbkowane przejście podstanu Xardasa (`ZS_READ_BOOKSTAND_LOOP/R/(8) Ref:3`→`.../(12) Ref:3`), 3 pasywne inspekcje triggerów, 1 inspekcję movera, dokładny filtr zdarzeń oraz overflow pierścienia capacity 32 (13 utraconych wpisów). Nie aktywowano triggera ani movera; trasa była pominięta. Test jest dowodem dla wymienionych ścieżek, nie pełną regresją wszystkich komend.
+
+Harness `Invoke-JournalEventsRuntime-B3F2EEF0.ps1 -SkipRoute` zakończył się kodem 0. PID 10584 (`D:\DevBridge\build\testbed\System\Gothic2.exe`) zweryfikowano; normalne zamknięcie i kierowany Alt+F4 nie zadziałały, więc po ponownym sprawdzeniu PID i ścieżki zamknięto tylko ten proces. Wszystkie istniejące pliki zapisów zachowały SHA-256. Baseline Autorun DLL `3A05247FEB18F6C282E61CC7B3DBC7420511B59035ED8317E924703259CA871A`, konfiguracja `A3B4D36DB6200015C6A92FFAC648515493D9D65AFBFFE14726789942AD2FA87C`, System DLL `C8FD0166E418CF7BFC3058CD52D2C4008C48553932B3EC55B3696BBB6685C7FA` i response przywrócono; request/lock nie pozostały, procesów testbedu 0. Artefakt lokalny: `build/_local-v0.4.0/journal-events-runtime-B3F2EEF0-20261205-030505/`.
+
+## Poprzednia kompilacja v0.4.0 — build 8D79A7F7 (lokalna, nieopublikowana)
 
 DLL x86 Release `build/g2a-release/ZenGinDevBridge.dll`, SHA-256 `8D79A7F792BB88110648005D91E2AEECCDC7E31889F30CD242E5139E38F55EE1` (kompilacja 2026-12-05 00:18). Build zakończył się kodem 0; pozostały ostrzeżenia istniejące w zależnościach i nagłówkach MSVC/Union/Gothic API. Liczba komend API nadal wynosi 79.
 
