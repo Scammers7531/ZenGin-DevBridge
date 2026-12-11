@@ -1798,24 +1798,29 @@ void processPendingCombatController() {
     const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
     const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
     const std::string playerId = vobHandle(player);
+    // Hit counting and progress rules live in the portable core (src/combat/CombatControllerCore).
+    std::vector<devbridge::combat::DamageRecord> damageRecords;
+    damageRecords.reserve(combatDamageHistory.size());
     for (const json& damage : combatDamageHistory) {
-        const std::uint64_t eventId = damage.value("event_id", std::uint64_t{0});
-        if (eventId <= combat.lastDamageEventId) continue;
-        if (damage.value("victim_vob_id", std::string{}) == combat.targetVobId &&
-            damage.contains("attacker_vob_id") && damage["attacker_vob_id"].is_string() &&
-            damage["attacker_vob_id"].get<std::string>() == playerId &&
-            damage.value("actual_hp_loss", 0) > 0) {
-            ++combat.targetHits;
-            combat.lastProgressAtMs = now;
-        }
+        devbridge::combat::DamageRecord record;
+        record.eventId = damage.value("event_id", std::uint64_t{0});
+        record.victimVobId = damage.value("victim_vob_id", std::string{});
+        if (damage.contains("attacker_vob_id") && damage["attacker_vob_id"].is_string())
+            record.attackerVobId = damage["attacker_vob_id"].get<std::string>();
+        record.actualHpLoss = damage.value("actual_hp_loss", 0);
+        damageRecords.push_back(std::move(record));
     }
-    combat.lastDamageEventId = nextCombatDamageEventId - 1;
-    const float distance = player->GetDistanceToVob(*target);
-    if (std::isfinite(distance) && combat.lastDistance - distance >= 20.0f) {
-        combat.lastDistance = distance;
+    const devbridge::combat::HitScan hitScan = devbridge::combat::scanPlayerHits(
+        damageRecords.data(), damageRecords.size(), combat.lastDamageEventId, nextCombatDamageEventId,
+        combat.targetVobId, playerId);
+    if (hitScan.newHits > 0) {
+        combat.targetHits += hitScan.newHits;
         combat.lastProgressAtMs = now;
     }
-    if (targetHealth < combat.lastTargetHealth) combat.lastProgressAtMs = now;
+    combat.lastDamageEventId = hitScan.lastEventId;
+    const float distance = player->GetDistanceToVob(*target);
+    if (devbridge::combat::registerDistanceProgress(combat.lastDistance, distance)) combat.lastProgressAtMs = now;
+    if (devbridge::combat::isTargetHealthProgress(combat.lastTargetHealth, targetHealth)) combat.lastProgressAtMs = now;
     combat.lastPlayerHealth = playerHealth;
     combat.lastTargetHealth = targetHealth;
     if (combat.blockAttemptPending) {
@@ -1903,18 +1908,25 @@ void processPendingCombatController() {
             combat.blockInputSubmissionsThisAttempt = 0;
         }
     }
-    if (target->IsDead()) { finishCombatController(true, "target_dead"); return; }
-    if (combat.stopCondition == "target_neutralized" && target->IsUnconscious()) {
-        finishCombatController(true, "target_unconscious"); return;
-    }
-    if ((combat.stopCondition == "first_hit" && combat.targetHits >= 1) ||
-        (combat.stopCondition == "hit_count" && combat.targetHits >= combat.requiredHits)) {
-        finishCombatController(true, combat.stopCondition == "first_hit" ? "first_hit" : "hit_count_reached"); return;
-    }
-    if (playerHealth <= combat.minimumPlayerHealth) { finishCombatController(false, "minimum_player_health_reached"); return; }
-    if (now >= combat.deadlineMs) { finishCombatController(false, "timed_out"); return; }
-    if (now - combat.lastProgressAtMs >= static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
-        finishCombatController(false, "no_progress"); return;
+    {
+        devbridge::combat::TerminalInputs terminalInputs;
+        terminalInputs.targetDead = target->IsDead();
+        terminalInputs.targetUnconscious = target->IsUnconscious();
+        terminalInputs.stopCondition = combat.stopCondition;
+        terminalInputs.targetHits = combat.targetHits;
+        terminalInputs.requiredHits = combat.requiredHits;
+        terminalInputs.playerHealth = playerHealth;
+        terminalInputs.minimumPlayerHealth = combat.minimumPlayerHealth;
+        terminalInputs.nowMs = now;
+        terminalInputs.deadlineMs = combat.deadlineMs;
+        terminalInputs.lastProgressAtMs = combat.lastProgressAtMs;
+        terminalInputs.noProgressLimitMs = combat.noProgressLimitMs;
+        const devbridge::combat::TerminalReason terminalReason = devbridge::combat::evaluateTerminal(terminalInputs);
+        if (terminalReason != devbridge::combat::TerminalReason::None) {
+            finishCombatController(devbridge::combat::isSuccessfulTerminal(terminalReason),
+                std::string(devbridge::combat::toReasonString(terminalReason)));
+            return;
+        }
     }
     if (combat.postAttackGuardAtMs != 0 && now >= combat.postAttackGuardAtMs) {
         const int guardRange = std::max(100, player->GetFightRange());

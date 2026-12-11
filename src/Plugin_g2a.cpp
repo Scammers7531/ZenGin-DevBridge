@@ -1,3 +1,6 @@
+// Portable combat logic is included before the engine namespaces so its standard headers
+// are never first-included inside HOOKSPACE.
+#include "combat/CombatControllerCore.hpp"
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
 
