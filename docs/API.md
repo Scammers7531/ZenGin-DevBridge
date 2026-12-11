@@ -349,6 +349,8 @@ player_turn zmienia poziomy kierunek bohatera. look_at musi różnić się pozio
 
 player_move przyjmuje direction: forward, backward, strafe_left albo strafe_right oraz duration_ms 100–30000 (domyślnie 1000). Wstrzykuje wejście gracza tuż przed przetworzeniem jego AI i po zakończeniu przywraca poprzedni stan klawisza. Odpowiedź podaje pozycję początkową i końcową, distance_moved, elapsed_ms, input_released, world_matched oraz control_ai_frames — liczbę klatek AI, w których plugin podał wejście. W scenie sterowanej skryptem lub przy blokadzie ruchu żądanie może zakończyć się bez przemieszczenia; sprawdzaj distance_moved zamiast zakładać ruch na podstawie reason.
 
+
+
 #### Stan ciała i ruchy modyfikowane (v0.5.0, eksperymentalne)
 
 `player_state` zwraca dodatkowe pole `body_state` (`raw_id`, `base_id`, `name`, `category`, `interruptable`, `free_hands`, `modifiers`) opisujące bieżący stan ciała bohatera na podstawie `oCNpc::GetBodyState` i stałych `BS_*`. Pole jest tylko do odczytu i nie zmienia dotychczasowych pól odpowiedzi.
@@ -358,6 +360,8 @@ player_move przyjmuje direction: forward, backward, strafe_left albo strafe_righ
 ```json
 {"command":"player_move","direction":"sneak_forward","duration_ms":1500}
 ```
+
+`player_state` zwraca także tylko do odczytu obiekt `progression` (v0.5.0, eksperymentalny): `level`, `experience_points`, `experience_points_next_level`, `learn_points`, `attributes` (siła, zręczność, HP), `talents` (`id`, `name`, `skill`, `value` z `GetTalentSkill` i `GetTalentValue`), `magic` (mana, aktywny czar i jego kategoria, poziom, scroll, wybrany czar księgi) oraz `ranged` (wyposażona broń dystansowa i dostępność amunicji z `IsMunitionAvailable`). Są to odczyty pól silnika; nie dowodzą, że czar lub strzał można wykonać.
 
 We wcześniejszym buildzie A6107754 odpowiedzi sterowania zawierają także `direction`, `movement_method`, `orientation_restored` i `input_state_frames`. To ostatnie pole zlicza klatki AI, w których odczyt stanu ustawionego wejścia był dodatni; nadal nie dowodzi samo w sobie ruchu. `movement_method` przyjmuje `engine_direction_input` dla ruchu do przodu/tyłu, `lateral_heading_forward` dla strafe i `forward_to_target` dla `player_walk_to`. `orientation_restored` potwierdza przywrócenie tymczasowo zmienionego kierunku; jest też prawdziwe, gdy polecenie nie zmieniało kierunku.
 

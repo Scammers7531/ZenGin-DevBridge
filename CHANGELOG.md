@@ -8,6 +8,7 @@ Gałąź `development/v0.5.0-cloud`, utworzona z punktu kontrolnego v0.4.5 (`352
 
 - `player_state` zwraca `body_state` (stan ciała z `BS_*`), z przenośną tabelą `src/gameplay/BodyState` zsynchronizowaną z silnikiem przez `static_assert`.
 - `player_move` obsługuje eksperymentalne `jump_forward` i `sneak_forward`; sukces tylko po zaobserwowaniu oczekiwanego stanu ciała.
+- `player_state` zwraca tylko do odczytu `progression`: poziom, doświadczenie, punkty nauki, atrybuty, talenty, magię (mana, aktywny czar) i broń dystansową.
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 

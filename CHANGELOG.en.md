@@ -8,6 +8,7 @@ Branch `development/v0.5.0-cloud`, created from the v0.4.5 checkpoint (`3522e92`
 
 - `player_state` returns `body_state` (body state from `BS_*`), with a portable table `src/gameplay/BodyState` kept in sync with the engine by `static_assert`.
 - `player_move` supports experimental `jump_forward` and `sneak_forward`; success only after the expected body state is observed.
+- `player_state` returns a read-only `progression`: level, experience, learn points, attributes, talents, magic (mana, active spell), and ranged weapon.
 
 ## v0.4.5 — development version (unreleased)
 
