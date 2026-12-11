@@ -1,30 +1,30 @@
 // The portable body-state table must match the engine constants exactly.
-static_assert(devbridge::gameplay::kBsStand == oCNpc::BS_STAND && devbridge::gameplay::kBsWalk == oCNpc::BS_WALK &&
-    devbridge::gameplay::kBsSneak == oCNpc::BS_SNEAK && devbridge::gameplay::kBsRun == oCNpc::BS_RUN &&
-    devbridge::gameplay::kBsSprint == oCNpc::BS_SPRINT && devbridge::gameplay::kBsSwim == oCNpc::BS_SWIM &&
-    devbridge::gameplay::kBsCrawl == oCNpc::BS_CRAWL && devbridge::gameplay::kBsDive == oCNpc::BS_DIVE &&
-    devbridge::gameplay::kBsJump == oCNpc::BS_JUMP && devbridge::gameplay::kBsClimb == oCNpc::BS_CLIMB &&
-    devbridge::gameplay::kBsFall == oCNpc::BS_FALL && devbridge::gameplay::kBsSit == oCNpc::BS_SIT &&
-    devbridge::gameplay::kBsLie == oCNpc::BS_LIE && devbridge::gameplay::kBsInventory == oCNpc::BS_INVENTORY &&
-    devbridge::gameplay::kBsItemInteract == oCNpc::BS_ITEMINTERACT &&
-    devbridge::gameplay::kBsMobInteract == oCNpc::BS_MOBINTERACT &&
-    devbridge::gameplay::kBsMobInteractInterrupt == oCNpc::BS_MOBINTERACT_INTERRUPT &&
-    devbridge::gameplay::kBsTakeItem == oCNpc::BS_TAKEITEM && devbridge::gameplay::kBsDropItem == oCNpc::BS_DROPITEM &&
-    devbridge::gameplay::kBsThrowItem == oCNpc::BS_THROWITEM && devbridge::gameplay::kBsPickPocket == oCNpc::BS_PICKPOCKET &&
-    devbridge::gameplay::kBsStumble == oCNpc::BS_STUMBLE && devbridge::gameplay::kBsUnconscious == oCNpc::BS_UNCONSCIOUS &&
-    devbridge::gameplay::kBsDead == oCNpc::BS_DEAD && devbridge::gameplay::kBsAimNear == oCNpc::BS_AIMNEAR &&
-    devbridge::gameplay::kBsAimFar == oCNpc::BS_AIMFAR && devbridge::gameplay::kBsHit == oCNpc::BS_HIT &&
-    devbridge::gameplay::kBsParade == oCNpc::BS_PARADE && devbridge::gameplay::kBsCasting == oCNpc::BS_CASTING &&
-    devbridge::gameplay::kBsPetrified == oCNpc::BS_PETRIFIED && devbridge::gameplay::kBsControlling == oCNpc::BS_CONTROLLING &&
-    devbridge::gameplay::kBsMax == oCNpc::BS_MAX && devbridge::gameplay::kBsModHidden == oCNpc::BS_MOD_HIDDEN &&
-    devbridge::gameplay::kBsModDrunk == oCNpc::BS_MOD_DRUNK && devbridge::gameplay::kBsModNuts == oCNpc::BS_MOD_NUTS &&
-    devbridge::gameplay::kBsModBurning == oCNpc::BS_MOD_BURNING && devbridge::gameplay::kBsModControlled == oCNpc::BS_MOD_CONTROLLED &&
-    devbridge::gameplay::kBsModTransformed == oCNpc::BS_MOD_TRANSFORMED &&
-    devbridge::gameplay::kBsModControlling == oCNpc::BS_MOD_CONTROLLING &&
-    devbridge::gameplay::kBsFlagInterruptable == oCNpc::BS_FLAG_INTERRUPTABLE &&
-    devbridge::gameplay::kBsFlagFreeHands == oCNpc::BS_FLAG_FREEHANDS &&
-    devbridge::gameplay::kBsOnlyState == oCNpc::BS_ONLY_STATE,
-    "src/gameplay/BodyState.hpp is out of sync with oCNpc::BS_* constants");
+static_assert(devbridge::gameplay::kBsStand == BS_STAND && devbridge::gameplay::kBsWalk == BS_WALK &&
+    devbridge::gameplay::kBsSneak == BS_SNEAK && devbridge::gameplay::kBsRun == BS_RUN &&
+    devbridge::gameplay::kBsSprint == BS_SPRINT && devbridge::gameplay::kBsSwim == BS_SWIM &&
+    devbridge::gameplay::kBsCrawl == BS_CRAWL && devbridge::gameplay::kBsDive == BS_DIVE &&
+    devbridge::gameplay::kBsJump == BS_JUMP && devbridge::gameplay::kBsClimb == BS_CLIMB &&
+    devbridge::gameplay::kBsFall == BS_FALL && devbridge::gameplay::kBsSit == BS_SIT &&
+    devbridge::gameplay::kBsLie == BS_LIE && devbridge::gameplay::kBsInventory == BS_INVENTORY &&
+    devbridge::gameplay::kBsItemInteract == BS_ITEMINTERACT &&
+    devbridge::gameplay::kBsMobInteract == BS_MOBINTERACT &&
+    devbridge::gameplay::kBsMobInteractInterrupt == BS_MOBINTERACT_INTERRUPT &&
+    devbridge::gameplay::kBsTakeItem == BS_TAKEITEM && devbridge::gameplay::kBsDropItem == BS_DROPITEM &&
+    devbridge::gameplay::kBsThrowItem == BS_THROWITEM && devbridge::gameplay::kBsPickPocket == BS_PICKPOCKET &&
+    devbridge::gameplay::kBsStumble == BS_STUMBLE && devbridge::gameplay::kBsUnconscious == BS_UNCONSCIOUS &&
+    devbridge::gameplay::kBsDead == BS_DEAD && devbridge::gameplay::kBsAimNear == BS_AIMNEAR &&
+    devbridge::gameplay::kBsAimFar == BS_AIMFAR && devbridge::gameplay::kBsHit == BS_HIT &&
+    devbridge::gameplay::kBsParade == BS_PARADE && devbridge::gameplay::kBsCasting == BS_CASTING &&
+    devbridge::gameplay::kBsPetrified == BS_PETRIFIED && devbridge::gameplay::kBsControlling == BS_CONTROLLING &&
+    devbridge::gameplay::kBsMax == BS_MAX && devbridge::gameplay::kBsModHidden == BS_MOD_HIDDEN &&
+    devbridge::gameplay::kBsModDrunk == BS_MOD_DRUNK && devbridge::gameplay::kBsModNuts == BS_MOD_NUTS &&
+    devbridge::gameplay::kBsModBurning == BS_MOD_BURNING && devbridge::gameplay::kBsModControlled == BS_MOD_CONTROLLED &&
+    devbridge::gameplay::kBsModTransformed == BS_MOD_TRANSFORMED &&
+    devbridge::gameplay::kBsModControlling == BS_MOD_CONTROLLING &&
+    devbridge::gameplay::kBsFlagInterruptable == BS_FLAG_INTERRUPTABLE &&
+    devbridge::gameplay::kBsFlagFreeHands == BS_FLAG_FREEHANDS &&
+    devbridge::gameplay::kBsOnlyState == BS_ONLY_STATE,
+    "src/gameplay/BodyState.hpp is out of sync with BS_* constants");
 
 json bodyStateJson(int rawId) {
     const devbridge::gameplay::BodyStateInfo info = devbridge::gameplay::describeBodyState(rawId);
