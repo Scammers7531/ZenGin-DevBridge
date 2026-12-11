@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.5.5 — development version (unreleased)
+
+Branch `development/v0.5.5-cloud`, created from the v0.5.0 checkpoint (`863ba66`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.5.5-CLOUD-PLAN.en.md).
+
+- Portable planner `src/navigation/RoutePlanner`: Dijkstra with avoided nodes and edges, alternative routes, and a `RouteTracker` that detects leaving the route and getting stuck (34 unit tests).
+- `waynet_route` accepts optional `alternatives` and `avoid_waypoints`; without them behaviour is unchanged.
+
 ## v0.5.0 — development version (unreleased)
 
 Branch `development/v0.5.0-cloud`, created from the v0.4.5 checkpoint (`3522e92`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Scope and status are described in the [plan](docs/V0.5.0-CLOUD-PLAN.en.md).

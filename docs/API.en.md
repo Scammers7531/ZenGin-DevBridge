@@ -313,6 +313,12 @@ Alternatively, waynet_nearest accepts a VOb name in vob. waynet_local_graph requ
 
 waynet_route runs bounded Dijkstra over WayNet edges. It uses a positive edge cost, or Euclidean distance between points when no cost is available. max_nodes is 1–100000. The response explicitly reports algorithm and physical_walkability_verified:false. A graph route is neither the AI's navigation result nor a guarantee that the character can traverse the world.
 
+Planner mode (v0.5.5, experimental): the optional `alternatives` (1–5) returns up to that many distinct routes in the `alternatives` array (later routes come from penalising edges used earlier; `cost` is the real cost and `overlap_with_primary` is the share of common edges), and `avoid_waypoints` (up to 64 names) excludes the listed points from planning except the start and target. Without these fields the existing algorithm runs and the response is unchanged. In planner mode `algorithm` is `Dijkstra over WayNet edges (portable planner)` and `physical_walkability_verified` stays `false`.
+
+```json
+{"command":"waynet_route","start":"WP_START","target":"WP_END","alternatives":3,"avoid_waypoints":["WP_BLOCKED"]}
+```
+
 ### Daedalus reads and mover inspection
 
 daedalus_read can also read constants. Class variables return metadata only with value_available:false because they require an active instance context. Array reads are limited to the range selected by start_index and count.

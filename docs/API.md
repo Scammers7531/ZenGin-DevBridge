@@ -313,6 +313,12 @@ Alternatywnie waynet_nearest przyjmuje nazwę VOba w polu vob. waynet_local_grap
 
 waynet_route wykonuje ograniczony algorytm Dijkstry po krawędziach WayNetu. Używa dodatniego kosztu krawędzi, a gdy go brak, odległości euklidesowej między punktami. max_nodes ma zakres 1–100000. Odpowiedź jawnie zwraca algorithm i physical_walkability_verified:false. Trasa grafowa nie jest wynikiem nawigacji AI ani gwarancją przejścia w świecie.
 
+Tryb planera (v0.5.5, eksperymentalny): opcjonalne `alternatives` (1–5) zwraca do tylu różnych tras w tablicy `alternatives` (kolejne trasy powstają przez karanie krawędzi użytych wcześniej; `cost` to rzeczywisty koszt, a `overlap_with_primary` udział wspólnych krawędzi), a `avoid_waypoints` (do 64 nazw) wyklucza wskazane punkty z planowania z wyjątkiem startu i celu. Bez tych pól działa dotychczasowy algorytm i odpowiedź nie zmienia się. W trybie planera `algorithm` ma wartość `Dijkstra over WayNet edges (portable planner)`, a `physical_walkability_verified` pozostaje `false`.
+
+```json
+{"command":"waynet_route","start":"WP_START","target":"WP_END","alternatives":3,"avoid_waypoints":["WP_BLOCKED"]}
+```
+
 ### Odczyt Daedalusa i inspekcja movera
 
 daedalus_read może odczytywać także stałe. Zmienne klasowe zwracają wyłącznie metadane z value_available:false, ponieważ klasa wymaga aktywnego kontekstu instancji. Odczyt tablic obejmuje tylko zakres wskazany przez start_index i count.

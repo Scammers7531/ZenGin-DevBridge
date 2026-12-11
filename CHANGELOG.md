@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.5.5 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.5.5-cloud`, utworzona z punktu kontrolnego v0.5.0 (`863ba66`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.5.5-CLOUD-PLAN.md).
+
+- Przenośny planer `src/navigation/RoutePlanner`: Dijkstra z listami omijanych węzłów i krawędzi, trasy alternatywne, `RouteTracker` wykrywający zejście z trasy i utknięcie (34 testy jednostkowe).
+- `waynet_route` przyjmuje opcjonalne `alternatives` i `avoid_waypoints`; bez nich zachowanie jest bez zmian.
+
 ## v0.5.0 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.5.0-cloud`, utworzona z punktu kontrolnego v0.4.5 (`3522e92`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Zakres i status opisuje [plan](docs/V0.5.0-CLOUD-PLAN.md).
