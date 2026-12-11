@@ -1668,12 +1668,52 @@ json npcSearch(const json& request, zCWorld* world) {
         {"offset", offset}, {"limit", limit}};
 }
 
+// Read-only progression, magic and ranged-combat diagnostics for the player (v0.5.0).
+json playerProgressionJson(oCNpc* player) {
+    struct TalentName { int id; const char* name; };
+    static const TalentName talentNames[] = {
+        {oCNpcTalent::NPC_TAL_1H, "one_handed"}, {oCNpcTalent::NPC_TAL_2H, "two_handed"},
+        {oCNpcTalent::NPC_TAL_BOW, "bow"}, {oCNpcTalent::NPC_TAL_CROSSBOW, "crossbow"},
+        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {oCNpcTalent::NPC_TAL_PICKPOCKET, "pickpocket"},
+        {oCNpcTalent::NPC_TAL_MAGE, "mage"}, {oCNpcTalent::NPC_TAL_SNEAK, "sneak"},
+        {oCNpcTalent::NPC_TAL_REGENERATE, "regenerate"}, {oCNpcTalent::NPC_TAL_FIREMASTER, "firemaster"},
+        {oCNpcTalent::NPC_TAL_ACROBAT, "acrobat"}, {oCNpcTalent::NPC_TAL_SMITH, "smith"},
+        {oCNpcTalent::NPC_TAL_RUNES, "runes"}, {oCNpcTalent::NPC_TAL_ALCHEMY, "alchemy"},
+        {oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY, "take_animal_trophy"},
+    };
+    json talents = json::array();
+    for (const TalentName& talent : talentNames)
+        talents.push_back({{"id", talent.id}, {"name", talent.name},
+            {"skill", player->GetTalentSkill(talent.id)}, {"value", player->GetTalentValue(talent.id)}});
+    json magic = {{"mana", player->GetAttribute(NPC_ATR_MANA)}, {"mana_max", player->GetAttribute(NPC_ATR_MANAMAX)},
+        {"active_spell_nr", player->GetActiveSpellNr()}, {"active_spell_category", player->GetActiveSpellCategory()},
+        {"active_spell_level", player->GetActiveSpellLevel()},
+        {"active_spell_is_scroll", player->GetActiveSpellIsScroll() != 0}, {"spell_book_available", false},
+        {"selected_spell_nr", nullptr}};
+    if (oCMag_Book* book = player->GetSpellBook()) {
+        magic["spell_book_available"] = true;
+        magic["selected_spell_nr"] = book->GetSelectedSpellNr();
+    }
+    oCItem* ranged = player->GetEquippedRangedWeapon();
+    json rangedInfo = {{"weapon_equipped", ranged != nullptr}, {"weapon", ranged ? json(vobNameUtf8(ranged)) : json(nullptr)},
+        {"munition_available", ranged ? json(player->IsMunitionAvailable(ranged) != 0) : json(nullptr)}};
+    return {{"level", player->level}, {"experience_points", player->experience_points},
+        {"experience_points_next_level", player->experience_points_next_level},
+        {"learn_points", player->learn_points},
+        {"attributes", {{"strength", player->GetAttribute(NPC_ATR_STRENGTH)},
+            {"dexterity", player->GetAttribute(NPC_ATR_DEXTERITY)},
+            {"hitpoints", player->GetAttribute(NPC_ATR_HITPOINTS)},
+            {"hitpoints_max", player->GetAttribute(NPC_ATR_HITPOINTSMAX)}}},
+        {"talents", talents}, {"magic", magic}, {"ranged", rangedInfo}, {"status", "experimental_unverified"}};
+}
+
 json playerState(zCWorld* world) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     json result = inspectNpc(player, world);
     result["player"] = true;
     result["body_state"] = bodyStateJson(player->GetBodyState());
+    result["progression"] = playerProgressionJson(player);
     result["movement"] = nullptr;
     if (player->human_ai) {
         result["movement"] = json{{"state_id", static_cast<int>(player->human_ai->state)},
