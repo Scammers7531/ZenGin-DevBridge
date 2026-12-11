@@ -1,0 +1,182 @@
+// Testy jednostkowe warstwy taktycznej walki (src/combat/CombatTactics.*).
+
+#include "combat/CombatTactics.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <limits>
+
+using namespace devbridge::combat;
+
+namespace {
+int g_failures = 0;
+int g_checks = 0;
+void check(bool condition, const char* name) {
+    ++g_checks;
+    if (!condition) { ++g_failures; std::fprintf(stderr, "FAIL: %s\n", name); }
+}
+
+TacticalInput baseInput() {
+    TacticalInput in;
+    in.nowMs = 10000;
+    in.distance = 120.0f;
+    in.fightRange = 150;
+    in.playerHealth = 40;
+    in.profile = profileFor(WeaponClass::OneHanded, EnemyClass::Humanoid);
+    return in;
+}
+
+void testPhases() {
+    check(attackPhaseOf(FightMoveKind::Windup) == AttackPhase::Windup, "windup phase");
+    check(attackPhaseOf(FightMoveKind::Strike) == AttackPhase::Strike, "strike phase");
+    check(attackPhaseOf(FightMoveKind::ComboWindow) == AttackPhase::Recovery, "combo window is recovery");
+    check(attackPhaseOf(FightMoveKind::Recovery) == AttackPhase::Recovery, "recovery phase");
+    check(attackPhaseOf(FightMoveKind::Idle) == AttackPhase::None, "idle has no phase");
+    check(isThreatening(FightMoveKind::Windup) && isThreatening(FightMoveKind::Strike), "windup and strike threaten");
+    check(!isThreatening(FightMoveKind::Recovery) && !isThreatening(FightMoveKind::Parade), "recovery does not threaten");
+    check(isBusyMove(FightMoveKind::ComboWindow) && !isBusyMove(FightMoveKind::Idle), "busy moves");
+}
+
+void testDistanceBands() {
+    check(classifyDistance(300.0f, 150) == DistanceBand::Approach, "far is approach");
+    check(classifyDistance(200.0f, 150) == DistanceBand::InRange, "within margin is in range");
+    check(classifyDistance(201.0f, 150) == DistanceBand::Approach, "just past margin approaches");
+    check(classifyDistance(30.0f, 150) == DistanceBand::TooClose, "very close is too close");
+    check(classifyDistance(std::numeric_limits<float>::quiet_NaN(), 150) == DistanceBand::Approach, "NaN approaches");
+    check(classifyDistance(100.0f, 0) == DistanceBand::Approach, "zero range does not divide or crash");
+}
+
+void testBasicDecisions() {
+    TacticalInput in = baseInput();
+    check(decide(in).action == Action::Attack, "idle target in range is attacked");
+    in.weaponReady = false;
+    check(decide(in).action == Action::Wait, "no weapon waits");
+    in = baseInput(); in.distance = 400.0f;
+    check(decide(in).action == Action::Approach, "far target approaches");
+}
+
+void testDefence() {
+    TacticalInput in = baseInput();
+    in.targetMove = FightMoveKind::Windup;
+    in.attackAttempts = 1; in.lastBlockAttackAttempt = 0;
+    check(decide(in).action == Action::Block, "windup after attack gets a block");
+    in.lastBlockAttackAttempt = 1;
+    check(decide(in).action == Action::Wait, "no repeated block for the same attempt");
+    in.options.allowBlock = false;
+    check(decide(in).action == Action::Wait, "disabled block waits");
+
+    in = baseInput();
+    in.targetMove = FightMoveKind::Strike;
+    in.profile = profileFor(WeaponClass::OneHanded, EnemyClass::Beast);
+    check(decide(in).action == Action::Dodge, "beast attack prefers dodge");
+    in.options.allowDodge = false; in.attackAttempts = 1;
+    check(decide(in).action == Action::Block, "dodge disabled falls back to block");
+    in = baseInput(); in.targetMove = FightMoveKind::Strike;
+    in.profile.lowHealthThreshold = 10; in.playerHealth = 8;
+    check(decide(in).action == Action::Retreat, "low health under threat retreats");
+    in.options.allowRetreat = false; in.attackAttempts = 1;
+    check(decide(in).action == Action::Block, "retreat disabled blocks instead");
+}
+
+void testComboAndCounter() {
+    TacticalInput in = baseInput();
+    in.playerMove = FightMoveKind::ComboWindow; in.comboStep = 1;
+    check(decide(in).action == Action::ComboAttack, "combo window continues chain");
+    in.comboStep = 2;
+    check(decide(in).action == Action::Wait, "combo limit respected");
+    in = baseInput(); in.playerMove = FightMoveKind::ComboWindow;
+    in.profile = profileFor(WeaponClass::TwoHanded, EnemyClass::Humanoid); in.comboStep = 1;
+    check(decide(in).action == Action::Wait, "two-handed profile limits combo to one");
+    in = baseInput(); in.playerMove = FightMoveKind::Recovery;
+    check(decide(in).action == Action::Wait, "player recovery waits");
+
+    in = baseInput();
+    in.targetMove = FightMoveKind::Recovery; in.lastEffectiveBlockAtMs = 9000;
+    check(decide(in).action == Action::Counterattack, "recovery after effective block is countered");
+    in.lastEffectiveBlockAtMs = 5000;
+    check(decide(in).action == Action::Attack, "stale block is a normal attack");
+    in.lastEffectiveBlockAtMs = 20000;
+    check(decide(in).action == Action::Attack, "future timestamp is not a counter");
+    in.lastEffectiveBlockAtMs = 9000; in.options.allowCounterattack = false;
+    check(decide(in).action == Action::Attack, "counter disabled attacks normally");
+}
+
+void testRepositioning() {
+    TacticalInput in = baseInput();
+    in.deadlockLevel = 1; in.strafeSide = -1;
+    check(decide(in).action == Action::StrafeLeft, "deadlock level 1 strafes left");
+    in.strafeSide = 1;
+    check(decide(in).action == Action::StrafeRight, "deadlock level 1 strafes right");
+    in.deadlockLevel = 2;
+    check(decide(in).action == Action::Retreat, "deadlock level 2 retreats");
+    in.options.allowRetreat = false;
+    check(decide(in).action == Action::StrafeRight || decide(in).action == Action::Attack, "retreat disabled degrades safely");
+    in = baseInput(); in.distance = 30.0f;
+    check(decide(in).action == Action::StrafeRight, "too close repositions");
+    in.options.allowStrafe = false;
+    check(decide(in).action == Action::Attack, "strafe disabled attacks");
+    in = baseInput(); in.distance = 30.0f; in.profile = profileFor(WeaponClass::Ranged, EnemyClass::Other);
+    check(decide(in).action == Action::Attack, "ranged profile does not strafe");
+}
+
+void testTargetSelection() {
+    std::vector<TargetCandidate> c(3);
+    c[0].id = "a"; c[0].distance = 300; c[0].health = 50;
+    c[1].id = "b"; c[1].distance = 200; c[1].health = 50;
+    c[2].id = "c"; c[2].distance = 100; c[2].health = 50;
+    TargetSelection s = selectTarget(c, 0, 10000, 0);
+    check(s.index == 2 && s.switched, "much closer target wins over current");
+    s = selectTarget(c, 2, 10000, 0);
+    check(s.index == 2 && !s.switched, "best current target kept");
+    s = selectTarget(c, 0, 10000, 9500);
+    check(s.index == 0 && !s.switched && s.reason == "switch_cooldown", "cooldown blocks switch");
+    c[1].distance = 290;
+    s = selectTarget(c, 0, 10000, 0);
+    check(s.index == 2, "still switches to far better target");
+    c[2].distance = 290; c[1].distance = 280;
+    s = selectTarget(c, 0, 10000, 0);
+    check(s.index == 0 && !s.switched, "small advantage does not cause flapping");
+    c[0].alive = false;
+    s = selectTarget(c, 0, 10000, 9900);
+    check(s.index != 0 && s.switched, "dead current target is replaced despite cooldown");
+    c[1].alive = false; c[2].alive = false;
+    s = selectTarget(c, 0, 10000, 0);
+    check(s.index == -1 && s.reason == "no_alive_targets", "no living targets");
+    std::vector<TargetCandidate> empty;
+    check(selectTarget(empty, -1, 0, 0).index == -1, "empty candidates");
+
+    TargetCandidate attacker; attacker.distance = 200; attacker.targetsPlayer = true; attacker.move = FightMoveKind::Windup; attacker.health = 50;
+    TargetCandidate idle; idle.distance = 120; idle.health = 50;
+    check(targetScore(attacker) < targetScore(idle), "threatening attacker preferred over closer idle enemy");
+}
+
+void testDeadlock() {
+    DeadlockDetector d(1000);
+    check(d.observe(0, 0, 40, 20, 100.0f) == 0, "first observation initializes");
+    check(d.observe(999, 0, 40, 20, 100.0f) == 0, "inside window no escalation");
+    check(d.observe(1000, 0, 40, 20, 105.0f) == 1, "first window escalates to 1");
+    check(d.observe(1500, 0, 40, 20, 100.0f) == 1, "level stays inside next window");
+    check(d.observe(2000, 0, 40, 20, 100.0f) == 2, "second window escalates to 2");
+    check(d.observe(3000, 0, 40, 20, 100.0f) == 2, "level capped at 2");
+    check(d.observe(3100, 0, 40, 19, 100.0f) == 0, "target HP change resets");
+    d.observe(4200, 0, 40, 19, 100.0f);
+    check(d.level() == 1, "escalation restarts after reset");
+    check(d.observe(4300, 0, 40, 19, 160.0f) == 0, "distance change resets");
+    check(d.observe(4400, 1, 40, 19, 160.0f) == 0, "hit resets");
+    DeadlockDetector back(1000);
+    back.observe(5000, 0, 1, 1, 10.0f);
+    check(back.observe(100, 0, 1, 1, 10.0f) == 0, "clock moved backwards does not escalate");
+}
+
+void testStrings() {
+    check(toString(Action::StrafeLeft) == "strafe_left", "action string");
+    check(toString(FightMoveKind::ComboWindow) == "combo_window", "move string");
+}
+}  // namespace
+
+int main() {
+    testPhases(); testDistanceBands(); testBasicDecisions(); testDefence();
+    testComboAndCounter(); testRepositioning(); testTargetSelection(); testDeadlock(); testStrings();
+    std::printf("CombatTactics tests: %d checks, %d failures\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

@@ -233,6 +233,29 @@ struct PendingCombatController {
     bool targetAiSelfMatchesLast = false;
     bool targetEnemyIsPlayerLast = false;
     bool targetHostileLast = false;
+    // v0.4.5 adaptive tactics. Enabled only by combat_engage "tactics":"adaptive"; the legacy
+    // controller path is unchanged when adaptive is false. Behaviour in Gothic II is unverified.
+    bool adaptive = false;
+    devbridge::combat::TacticalOptions tacticalOptions;
+    std::string attackStyle = "forward";
+    std::vector<std::string> extraTargetVobIds;
+    std::uint64_t lastTargetSwitchAtMs = 0;
+    std::uint64_t lastEffectiveBlockAtMs = 0;
+    std::uint64_t lastDecisionEventAtMs = 0;
+    devbridge::combat::DeadlockDetector deadlock{4000};
+    int targetSwitches = 0;
+    int comboStep = 0;
+    int strafeSide = 1;
+    int styleToggle = 0;
+    int tacticalCombos = 0;
+    int tacticalCounters = 0;
+    int tacticalDodges = 0;
+    int tacticalRetreats = 0;
+    int tacticalStrafes = 0;
+    int deadlockEscalations = 0;
+    int lastDeadlockLevel = 0;
+    std::string lastDecision;
+    std::string lastDecisionReason;
     zVEC3 lastPlayerPosition;
     zVEC3 lastTargetPosition;
 };

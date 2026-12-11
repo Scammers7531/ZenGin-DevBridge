@@ -612,6 +612,7 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
         pendingCombatController.target == attacker;
     if (targetMatchesController) {
         ++pendingCombatController.blockParryEffects;
+        pendingCombatController.lastEffectiveBlockAtMs = unixTimeMs();
         if (pendingCombatController.blockAttemptPending)
             ++pendingCombatController.blockParryEffectsThisAttempt;
     }
@@ -987,6 +988,16 @@ json combatStateResponse(const json& request, zCWorld* world) {
     return result;
 }
 
+json combatTacticsSummary(const PendingCombatController& combat) {
+    return {{"mode", "adaptive"}, {"status", "experimental_unverified"},
+        {"last_decision", combat.lastDecision}, {"last_decision_reason", combat.lastDecisionReason},
+        {"attack_style", combat.attackStyle}, {"extra_targets", combat.extraTargetVobIds.size()},
+        {"target_switches", combat.targetSwitches}, {"combo_attacks", combat.tacticalCombos},
+        {"counterattacks", combat.tacticalCounters}, {"dodges", combat.tacticalDodges},
+        {"retreats", combat.tacticalRetreats}, {"strafes", combat.tacticalStrafes},
+        {"deadlock_escalations", combat.deadlockEscalations}, {"deadlock_level", combat.lastDeadlockLevel}};
+}
+
 json combatControllerSnapshot() {
     if (!pendingCombatController.active) return lastCombatResult;
     const std::uint64_t now = unixTimeMs();
@@ -1010,6 +1021,7 @@ json combatControllerSnapshot() {
         {"block_incoming_attack_frames_while_defending", pendingCombatController.blockIncomingAttackFramesWhileDefending},
         {"block_incoming_attack_frames_in_guard_range", pendingCombatController.blockIncomingAttackFramesInGuardRange},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
+        {"tactics", pendingCombatController.adaptive ? combatTacticsSummary(pendingCombatController) : json("legacy")},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
         {"action_state", pendingCombatController.actionState},
         {"input_released", pendingCombatController.inputFramesRemaining == 0 &&
@@ -1112,6 +1124,7 @@ void finishCombatController(bool success, const std::string& reason) {
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
+    if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
     appendRuntimeEvent("combat.controller_finished", lastCombatResult);
     pendingCombatController = PendingCombatController{};
 }
@@ -1147,7 +1160,58 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         fail("invalid_request", "stop_condition must be first_hit, hit_count, target_neutralized, or target_defeated");
     if (stopCondition == "target_defeated") stopCondition = "target_neutralized";
 
+    const std::string tactics = request.value("tactics", std::string("legacy"));
+    if (tactics != "legacy" && tactics != "adaptive")
+        fail("invalid_request", "tactics must be legacy or adaptive");
+    const bool adaptive = tactics == "adaptive";
+    devbridge::combat::TacticalOptions tacticalOptions;
+    std::string attackStyle = "forward";
+    std::vector<std::string> extraTargetIds;
+    int comboMaxSteps = 2;
+    if (adaptive) {
+        const auto readFlag = [&request](const char* key, bool& value) {
+            if (!request.contains(key)) return;
+            if (!request[key].is_boolean()) fail("invalid_request", std::string(key) + " must be a boolean");
+            value = request[key].get<bool>();
+        };
+        readFlag("allow_block", tacticalOptions.allowBlock);
+        readFlag("allow_dodge", tacticalOptions.allowDodge);
+        readFlag("allow_retreat", tacticalOptions.allowRetreat);
+        readFlag("allow_strafe", tacticalOptions.allowStrafe);
+        readFlag("allow_combo", tacticalOptions.allowCombo);
+        readFlag("allow_counterattack", tacticalOptions.allowCounterattack);
+        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", 2, 1, 4);
+        tacticalOptions.comboMaxSteps = comboMaxSteps;
+        attackStyle = request.value("attack_style", std::string("forward"));
+        if (attackStyle != "forward" && attackStyle != "left" && attackStyle != "right" && attackStyle != "alternate")
+            fail("invalid_request", "attack_style must be forward, left, right, or alternate");
+        if (request.contains("target_vob_ids")) {
+            if (!request["target_vob_ids"].is_array() || request["target_vob_ids"].size() > 8)
+                fail("invalid_request", "target_vob_ids must be an array of at most 8 strings");
+            for (const json& entry : request["target_vob_ids"]) {
+                if (!entry.is_string()) fail("invalid_request", "target_vob_ids must contain only strings");
+                const std::string extraId = entry.get<std::string>();
+                if (extraId == targetId) continue;
+                zCVob* extraVob = resolveVobHandle(extraId, world);
+                if (!extraVob || !classIsOrDerives(extraVob, oCNpc::classDef) || extraVob == player)
+                    fail("combat_target_unavailable", "target_vob_ids entry does not identify another live NPC in the active world");
+                if (std::find(extraTargetIds.begin(), extraTargetIds.end(), extraId) == extraTargetIds.end())
+                    extraTargetIds.push_back(extraId);
+            }
+        }
+    } else {
+        for (const char* key : {"allow_block", "allow_dodge", "allow_retreat", "allow_strafe", "allow_combo",
+                                "allow_counterattack", "combo_max_steps", "attack_style", "target_vob_ids"})
+            if (request.contains(key)) fail("invalid_request", std::string(key) + " requires tactics=adaptive");
+    }
+
     PendingCombatController controller;
+    controller.adaptive = adaptive;
+    controller.tacticalOptions = tacticalOptions;
+    controller.attackStyle = attackStyle;
+    controller.extraTargetVobIds = extraTargetIds;
+    controller.deadlock = devbridge::combat::DeadlockDetector(
+        static_cast<std::uint64_t>(std::max(noProgress, 3)) * 1000ULL / 3ULL);
     controller.active = true;
     controller.combatId = "combat-" + requestState.id;
     controller.requestId = requestState.id;
@@ -1189,12 +1253,14 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
         {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
         {"opening_observation_ms", openingObservationMs},
-        {"stop_condition", stopCondition}});
+        {"stop_condition", stopCondition}, {"tactics", tactics},
+        {"extra_targets", extraTargetIds.size()}});
     return {{"ok", true}, {"combat_id", controller.combatId}, {"status", "running"},
         {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
         {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
         {"opening_observation_ms", openingObservationMs},
-        {"stop_condition", stopCondition}, {"control_ai_frames", 0}, {"result_confirmed", false}};
+        {"stop_condition", stopCondition}, {"tactics", tactics}, {"tactics_status", adaptive ? "experimental_unverified" : "legacy"},
+        {"control_ai_frames", 0}, {"result_confirmed", false}};
 }
 
 json combatStatusResponse(const json& request) {
@@ -1775,6 +1841,216 @@ bool isPlayerCombatActionInProgress(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_STUMBLE;
 }
 
+// ---- v0.4.5 adaptive tactics adapter (experimental, enabled only by tactics=adaptive) ----
+// Maps oCNpc::NPC_FIGHTMOVE_* to portable categories. For targets, COMBOZONE is treated as a
+// possible continuation of an attack, matching isIncomingAttackFightMove(). Mapping of the
+// engine's move ids to attack phases is an assumption pending confirmation in Gothic II.
+devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget) {
+    using Kind = devbridge::combat::FightMoveKind;
+    switch (move) {
+        case oCNpc::NPC_FIGHTMOVE_RUN:
+        case oCNpc::NPC_FIGHTMOVE_RUNBACK:
+        case oCNpc::NPC_FIGHTMOVE_JUMPBACK:
+        case oCNpc::NPC_FIGHTMOVE_TURN:
+        case oCNpc::NPC_FIGHTMOVE_STRAFE: return Kind::Locomotion;
+        case oCNpc::NPC_FIGHTMOVE_TURNTOHIT:
+        case oCNpc::NPC_FIGHTMOVE_PREHIT:
+        case oCNpc::NPC_FIGHTMOVE_STORMPREHIT: return Kind::Windup;
+        case oCNpc::NPC_FIGHTMOVE_ATTACK:
+        case oCNpc::NPC_FIGHTMOVE_SIDEATTACK:
+        case oCNpc::NPC_FIGHTMOVE_FRONTATTACK:
+        case oCNpc::NPC_FIGHTMOVE_TRIPLEATTACK:
+        case oCNpc::NPC_FIGHTMOVE_WHIRLATTACK:
+        case oCNpc::NPC_FIGHTMOVE_MASTERATTACK: return Kind::Strike;
+        case oCNpc::NPC_FIGHTMOVE_COMBOZONE: return forTarget ? Kind::Windup : Kind::ComboWindow;
+        case oCNpc::NPC_FIGHTMOVE_POSTHIT: return Kind::Recovery;
+        case oCNpc::NPC_FIGHTMOVE_PARADE: return Kind::Parade;
+        case oCNpc::NPC_FIGHTMOVE_STUMBLE: return Kind::Stumble;
+        case oCNpc::NPC_FIGHTMOVE_STANDUP:
+        case oCNpc::NPC_FIGHTMOVE_ONGROUND: return Kind::Downed;
+        case oCNpc::NPC_FIGHTMOVE_WAIT:
+        case oCNpc::NPC_FIGHTMOVE_WAIT_LONG:
+        case oCNpc::NPC_FIGHTMOVE_WAIT_EXT:
+        case oCNpc::NPC_FIGHTMOVE_SKIP: return Kind::Wait;
+        default: return Kind::Unknown;
+    }
+}
+
+devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player) {
+    using Weapon = devbridge::combat::WeaponClass;
+    oCItem* melee = player->GetEquippedMeleeWeapon();
+    if (!melee && player->GetWeaponMode() == WMODE_STAND) melee = npcHeldMeleeWeapon(player);
+    if (melee) {
+        return (melee->flags & (ITM_FLAG_2HD_SWD | ITM_FLAG_2HD_AXE)) != 0 ? Weapon::TwoHanded : Weapon::OneHanded;
+    }
+    if (player->GetEquippedRangedWeapon()) return Weapon::Ranged;
+    return Weapon::None;
+}
+
+devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target) {
+    using Enemy = devbridge::combat::EnemyClass;
+    if (target->IsMonster()) return Enemy::Beast;
+    if (target->IsHuman()) return Enemy::Humanoid;
+    return Enemy::Other;
+}
+
+unsigned short combatAdaptiveAttackKey(PendingCombatController& combat) {
+    if (!combat.adaptive || combat.attackStyle == "forward") return GAME_UP;
+    if (combat.attackStyle == "left") return GAME_LEFT;
+    if (combat.attackStyle == "right") return GAME_RIGHT;
+    combat.styleToggle ^= 1;  // alternate
+    return combat.styleToggle ? GAME_LEFT : GAME_RIGHT;
+}
+
+// Switches the controller to a better live candidate. Returns true when the target changed.
+bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
+    if (combat.extraTargetVobIds.empty() || combat.blockAttemptPending) return false;
+    std::vector<std::string> ids;
+    ids.push_back(combat.targetVobId);
+    ids.insert(ids.end(), combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());
+    std::vector<devbridge::combat::TargetCandidate> candidates;
+    std::vector<oCNpc*> npcs;
+    int currentIndex = -1;
+    for (const std::string& id : ids) {
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || !classIsOrDerives(vob, oCNpc::classDef) || vob == player) continue;
+        oCNpc* npc = static_cast<oCNpc*>(vob);
+        devbridge::combat::TargetCandidate candidate;
+        candidate.id = id;
+        candidate.distance = player->GetDistanceToVob(*npc);
+        candidate.health = npc->GetAttribute(NPC_ATR_HITPOINTS);
+        candidate.alive = !npc->IsDead() && !npc->IsUnconscious();
+        candidate.targetsPlayer = npc->enemy == player;
+        candidate.move = combatFightMoveKind(npc->GetCurrentFightMove(), true);
+        if (id == combat.targetVobId) currentIndex = static_cast<int>(candidates.size());
+        candidates.push_back(candidate);
+        npcs.push_back(npc);
+    }
+    const devbridge::combat::TargetSelection selection =
+        devbridge::combat::selectTarget(candidates, currentIndex, now, combat.lastTargetSwitchAtMs);
+    if (selection.index < 0 || !selection.switched) return false;
+    oCNpc* next = npcs[static_cast<std::size_t>(selection.index)];
+    appendRuntimeEvent("combat.target_switched", {{"combat_id", combat.combatId},
+        {"from_target_vob_id", combat.targetVobId},
+        {"to_target_vob_id", candidates[static_cast<std::size_t>(selection.index)].id},
+        {"reason", std::string(selection.reason)}, {"candidates", candidates.size()},
+        {"status", "experimental_unverified"}});
+    combat.targetVobId = candidates[static_cast<std::size_t>(selection.index)].id;
+    combat.target = next;
+    combat.lastTargetSwitchAtMs = now;
+    ++combat.targetSwitches;
+    combat.lastTargetHealth = next->GetAttribute(NPC_ATR_HITPOINTS);
+    combat.lastDistance = player->GetDistanceToVob(*next);
+    combat.lastProgressAtMs = now;
+    combat.targetAiSampleValid = false;
+    player->SetEnemy(next);
+    player->SetFocusVob(next);
+    return true;
+}
+
+void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc* target, const char* label,
+                          int delayMs, float distance, int playerHealth, int targetHealth, std::uint64_t now) {
+    combat.inputKey = GAME_ACTION;
+    combat.secondaryInputKey = combatAdaptiveAttackKey(combat);
+    combat.inputFramesRemaining = 1;
+    combat.actionState = label;
+    ++combat.attackAttempts;
+    appendRuntimeEvent("combat.attack_submitted", {{"combat_id", combat.combatId},
+        {"target_vob_id", combat.targetVobId}, {"attempt", combat.attackAttempts},
+        {"source", "GAME_ACTION+direction"}, {"tactical_action", label}, {"attack_style", combat.attackStyle},
+        {"player_fight_move_id", player->GetCurrentFightMove()},
+        {"target_fight_move_id", target->GetCurrentFightMove()}, {"distance", distance},
+        {"player_health", playerHealth}, {"target_health", targetHealth},
+        {"weapon_mode", player->GetWeaponMode()}, {"input_frames", 1}});
+    combat.nextActionAtMs = now + static_cast<std::uint64_t>(combat.attackAttempts >= combat.maxAttackAttempts ?
+        kCombatGuardWindowMs : static_cast<std::uint64_t>(delayMs));
+    combat.postAttackGuardAtMs = now + 300;
+}
+
+// Applies the portable tactical decision. Handles only the actions that extend the legacy
+// controller (dodge, retreat, strafe, combo, counterattack); block/attack/wait fall through to
+// the proven legacy path by returning false.
+bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc* target, float distance,
+                           int fightRange, int playerHealth, int targetHealth, std::uint64_t now) {
+    namespace dc = devbridge::combat;
+    dc::TacticalInput input;
+    input.nowMs = now;
+    input.distance = distance;
+    input.fightRange = fightRange;
+    input.weaponReady = player->GetWeaponMode() == WMODE_STAND;
+    input.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
+    input.targetMove = combatFightMoveKind(target->GetCurrentFightMove(), true);
+    input.playerHealth = playerHealth;
+    input.guardActive = combat.blockAttemptPending;
+    input.attackAttempts = combat.attackAttempts;
+    input.lastBlockAttackAttempt = combat.lastBlockAttackAttemptCount;
+    input.comboStep = combat.comboStep;
+    input.lastEffectiveBlockAtMs = combat.lastEffectiveBlockAtMs;
+    input.deadlockLevel = combat.lastDeadlockLevel;
+    input.strafeSide = combat.strafeSide;
+    input.profile = dc::profileFor(combatPlayerWeaponClass(player), combatEnemyClass(target));
+    input.profile.lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
+    input.options = combat.tacticalOptions;
+    const dc::Decision decision = dc::decide(input);
+    const std::string action(dc::toString(decision.action));
+    const std::string reason(decision.reason);
+    if (action != combat.lastDecision || reason != combat.lastDecisionReason) {
+        combat.lastDecision = action;
+        combat.lastDecisionReason = reason;
+        if (now - combat.lastDecisionEventAtMs >= 100) {
+            combat.lastDecisionEventAtMs = now;
+            appendRuntimeEvent("combat.tactical_decision", {{"combat_id", combat.combatId},
+                {"action", action}, {"reason", reason}, {"distance", distance},
+                {"player_move", std::string(dc::toString(input.playerMove))},
+                {"target_move", std::string(dc::toString(input.targetMove))},
+                {"deadlock_level", combat.lastDeadlockLevel}, {"status", "experimental_unverified"}});
+        }
+    }
+    switch (decision.action) {
+        case dc::Action::ComboAttack:
+            ++combat.comboStep;
+            ++combat.tacticalCombos;
+            submitAdaptiveAttack(combat, player, target, "combo_attack", 250, distance, playerHealth, targetHealth, now);
+            return true;
+        case dc::Action::Counterattack:
+            ++combat.tacticalCounters;
+            combat.comboStep = 1;
+            combat.lastEffectiveBlockAtMs = 0;
+            submitAdaptiveAttack(combat, player, target, "counterattack", input.profile.attackDelayMs, distance,
+                                 playerHealth, targetHealth, now);
+            return true;
+        case dc::Action::Dodge:
+            combat.inputKey = GAME_DOWN;
+            combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+            combat.inputFramesRemaining = 6;
+            combat.actionState = "adaptive_dodge";
+            combat.nextActionAtMs = now + 900;
+            combat.strafeSide = -combat.strafeSide;
+            ++combat.tacticalDodges;
+            return true;
+        case dc::Action::Retreat:
+            combat.inputKey = GAME_DOWN;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 10;
+            combat.actionState = "adaptive_retreat";
+            combat.nextActionAtMs = now + 500;
+            ++combat.tacticalRetreats;
+            return true;
+        case dc::Action::StrafeLeft:
+        case dc::Action::StrafeRight:
+            combat.inputKey = decision.action == dc::Action::StrafeLeft ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 10;
+            combat.actionState = "adaptive_strafe";
+            combat.nextActionAtMs = now + 400;
+            ++combat.tacticalStrafes;
+            if (combat.tacticalStrafes % 4 == 0) combat.strafeSide = -combat.strafeSide;
+            return true;
+        default:
+            return false;
+    }
+}
+
 void processPendingCombatController() {
     if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
@@ -1795,6 +2071,7 @@ void processPendingCombatController() {
     }
     oCNpc* target = static_cast<oCNpc*>(targetVob);
     combat.target = target;
+    if (combat.adaptive && adaptiveRetarget(combat, player, now)) return;
     const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
     const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
     const std::string playerId = vobHandle(player);
@@ -1823,6 +2100,17 @@ void processPendingCombatController() {
     if (devbridge::combat::isTargetHealthProgress(combat.lastTargetHealth, targetHealth)) combat.lastProgressAtMs = now;
     combat.lastPlayerHealth = playerHealth;
     combat.lastTargetHealth = targetHealth;
+    if (combat.adaptive) {
+        const int deadlockLevel = combat.deadlock.observe(now, combat.targetHits, playerHealth, targetHealth, distance);
+        if (deadlockLevel > combat.lastDeadlockLevel) {
+            ++combat.deadlockEscalations;
+            appendRuntimeEvent("combat.deadlock_suspected", {{"combat_id", combat.combatId},
+                {"level", deadlockLevel}, {"distance", distance}, {"player_health", playerHealth},
+                {"target_health", targetHealth}, {"target_hits", combat.targetHits},
+                {"action_state", combat.actionState}, {"status", "experimental_unverified"}});
+        }
+        combat.lastDeadlockLevel = deadlockLevel;
+    }
     if (combat.blockAttemptPending) {
         observeCombatBlockMessage(combat, player);
         const int playerFightMove = player->GetCurrentFightMove();
@@ -2025,6 +2313,8 @@ void processPendingCombatController() {
         combat.nextActionAtMs = now + 150;
         return;
     }
+    if (combat.adaptive && runAdaptiveCombatTick(combat, player, target, distance, fightRange, playerHealth, targetHealth, now))
+        return;
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
         if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
@@ -2105,8 +2395,9 @@ void processPendingCombatController() {
         return;
     }
     combat.inputKey = GAME_ACTION;
-    combat.secondaryInputKey = GAME_UP;
+    combat.secondaryInputKey = combatAdaptiveAttackKey(combat);
     combat.inputFramesRemaining = 1;
+    if (combat.adaptive) combat.comboStep = 1;
     combat.actionState = "attack_attempt";
     ++combat.attackAttempts;
     appendRuntimeEvent("combat.attack_submitted", {{"combat_id", combat.combatId},

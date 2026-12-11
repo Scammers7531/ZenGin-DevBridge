@@ -1,0 +1,224 @@
+// Implementacja przenośnej warstwy taktycznej walki. Patrz CombatTactics.hpp.
+
+#include "CombatTactics.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace devbridge::combat {
+
+AttackPhase attackPhaseOf(FightMoveKind kind) {
+    switch (kind) {
+        case FightMoveKind::Windup: return AttackPhase::Windup;
+        case FightMoveKind::Strike: return AttackPhase::Strike;
+        case FightMoveKind::ComboWindow:
+        case FightMoveKind::Recovery: return AttackPhase::Recovery;
+        default: return AttackPhase::None;
+    }
+}
+
+bool isThreatening(FightMoveKind kind) {
+    return kind == FightMoveKind::Windup || kind == FightMoveKind::Strike;
+}
+
+bool isBusyMove(FightMoveKind kind) {
+    switch (kind) {
+        case FightMoveKind::Windup:
+        case FightMoveKind::Strike:
+        case FightMoveKind::ComboWindow:
+        case FightMoveKind::Recovery:
+        case FightMoveKind::Parade:
+        case FightMoveKind::Stumble:
+        case FightMoveKind::Downed:
+            return true;
+        default:
+            return false;
+    }
+}
+
+std::string_view toString(FightMoveKind kind) {
+    switch (kind) {
+        case FightMoveKind::Unknown: return "unknown";
+        case FightMoveKind::Idle: return "idle";
+        case FightMoveKind::Locomotion: return "locomotion";
+        case FightMoveKind::Windup: return "windup";
+        case FightMoveKind::Strike: return "strike";
+        case FightMoveKind::ComboWindow: return "combo_window";
+        case FightMoveKind::Recovery: return "recovery";
+        case FightMoveKind::Parade: return "parade";
+        case FightMoveKind::Stumble: return "stumble";
+        case FightMoveKind::Downed: return "downed";
+        case FightMoveKind::Wait: return "wait";
+    }
+    return "unknown";
+}
+
+DistanceBand classifyDistance(float distance, int fightRange, float closeFraction, float approachMargin) {
+    const float range = static_cast<float>(std::max(fightRange, 1));
+    if (!std::isfinite(distance)) return DistanceBand::Approach;
+    if (distance > range + approachMargin) return DistanceBand::Approach;
+    if (distance < range * closeFraction) return DistanceBand::TooClose;
+    return DistanceBand::InRange;
+}
+
+TacticalProfile profileFor(WeaponClass weapon, EnemyClass enemy) {
+    TacticalProfile profile;
+    switch (weapon) {
+        case WeaponClass::OneHanded: profile.attackDelayMs = 750; profile.maxComboSteps = 2; break;
+        case WeaponClass::TwoHanded: profile.attackDelayMs = 1000; profile.maxComboSteps = 1; break;
+        case WeaponClass::Fist: profile.attackDelayMs = 600; profile.maxComboSteps = 2; break;
+        case WeaponClass::Ranged: profile.attackDelayMs = 900; profile.maxComboSteps = 1; profile.strafeUseful = false; break;
+        case WeaponClass::None: profile.attackDelayMs = 750; profile.maxComboSteps = 1; break;
+    }
+    // Założenie do weryfikacji: ataki zwierząt i potworów zwykle nie są parowalne.
+    if (enemy == EnemyClass::Beast) profile.preferDodge = true;
+    return profile;
+}
+
+std::string_view toString(Action action) {
+    switch (action) {
+        case Action::Wait: return "wait";
+        case Action::Approach: return "approach";
+        case Action::Attack: return "attack";
+        case Action::ComboAttack: return "combo_attack";
+        case Action::Counterattack: return "counterattack";
+        case Action::Block: return "block";
+        case Action::Dodge: return "dodge";
+        case Action::Retreat: return "retreat";
+        case Action::StrafeLeft: return "strafe_left";
+        case Action::StrafeRight: return "strafe_right";
+    }
+    return "wait";
+}
+
+Decision decide(const TacticalInput& in) {
+    const TacticalOptions& opts = in.options;
+    const TacticalProfile& profile = in.profile;
+    if (!in.weaponReady) return {Action::Wait, "weapon_not_ready"};
+
+    const DistanceBand band = classifyDistance(in.distance, in.fightRange);
+    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_range"};
+
+    const Action strafe = in.strafeSide < 0 ? Action::StrafeLeft : Action::StrafeRight;
+
+    if (isThreatening(in.targetMove)) {
+        if (opts.allowRetreat && profile.lowHealthThreshold > 0 && in.playerHealth <= profile.lowHealthThreshold &&
+            !in.guardActive)
+            return {Action::Retreat, "low_health_under_threat"};
+        if (opts.allowDodge && profile.preferDodge && !in.guardActive)
+            return {Action::Dodge, "target_attack_prefer_dodge"};
+        if (opts.allowBlock) {
+            if (in.attackAttempts <= in.lastBlockAttackAttempt) return {Action::Wait, "waiting_for_target_recovery"};
+            return {Action::Block, "incoming_attack"};
+        }
+        return {Action::Wait, "block_disabled_waiting"};
+    }
+
+    if (isBusyMove(in.playerMove)) {
+        const int limit = std::min(profile.maxComboSteps, std::max(opts.comboMaxSteps, 1));
+        if (in.playerMove == FightMoveKind::ComboWindow && opts.allowCombo && in.comboStep < limit)
+            return {Action::ComboAttack, "combo_window_open"};
+        return {Action::Wait, "waiting_for_player_recovery"};
+    }
+
+    if (in.deadlockLevel >= 2 && opts.allowRetreat) return {Action::Retreat, "deadlock_break_retreat"};
+    if (in.deadlockLevel == 1 && opts.allowStrafe && profile.strafeUseful)
+        return {strafe, "deadlock_break_strafe"};
+    if (band == DistanceBand::TooClose && opts.allowStrafe && profile.strafeUseful)
+        return {strafe, "too_close_reposition"};
+
+    const bool targetVulnerable = in.targetMove == FightMoveKind::Recovery || in.targetMove == FightMoveKind::Stumble ||
+        in.targetMove == FightMoveKind::Parade || in.targetMove == FightMoveKind::Downed;
+    if (targetVulnerable && opts.allowCounterattack && in.lastEffectiveBlockAtMs != 0 &&
+        in.nowMs >= in.lastEffectiveBlockAtMs && in.nowMs - in.lastEffectiveBlockAtMs <= in.counterWindowMs)
+        return {Action::Counterattack, "after_effective_block"};
+
+    return {Action::Attack, "target_in_range"};
+}
+
+float targetScore(const TargetCandidate& candidate) {
+    float score = std::isfinite(candidate.distance) ? candidate.distance : 1.0e9f;
+    if (candidate.targetsPlayer) {
+        score -= 50.0f;
+        if (isThreatening(candidate.move)) score -= 150.0f;
+    }
+    score += static_cast<float>(std::min(std::max(candidate.health, 0), 500)) * 0.1f;
+    return score;
+}
+
+TargetSelection selectTarget(const std::vector<TargetCandidate>& candidates, int currentIndex,
+                             std::uint64_t nowMs, std::uint64_t lastSwitchAtMs,
+                             const TargetSelectionOptions& options) {
+    TargetSelection result;
+    int best = -1;
+    float bestScore = 0.0f;
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (!candidates[i].alive) continue;
+        const float score = targetScore(candidates[i]);
+        if (best < 0 || score < bestScore) {
+            best = static_cast<int>(i);
+            bestScore = score;
+        }
+    }
+    if (best < 0) {
+        result.index = -1;
+        result.switched = currentIndex >= 0;
+        result.reason = "no_alive_targets";
+        return result;
+    }
+    const bool currentValid = currentIndex >= 0 && static_cast<std::size_t>(currentIndex) < candidates.size() &&
+        candidates[static_cast<std::size_t>(currentIndex)].alive;
+    if (!currentValid) {
+        result.index = best;
+        result.switched = best != currentIndex;
+        result.reason = "current_unavailable";
+        return result;
+    }
+    result.index = currentIndex;
+    if (best == currentIndex) {
+        result.reason = "current_best";
+        return result;
+    }
+    if (nowMs >= lastSwitchAtMs && nowMs - lastSwitchAtMs < options.minMsBetweenSwitches) {
+        result.reason = "switch_cooldown";
+        return result;
+    }
+    if (bestScore + options.switchMargin < targetScore(candidates[static_cast<std::size_t>(currentIndex)])) {
+        result.index = best;
+        result.switched = true;
+        result.reason = "better_target";
+        return result;
+    }
+    result.reason = "current_retained";
+    return result;
+}
+
+void DeadlockDetector::reset(std::uint64_t nowMs, int hits, int playerHealth, int targetHealth, float distance) {
+    windowStartMs_ = nowMs;
+    hits_ = hits;
+    playerHealth_ = playerHealth;
+    targetHealth_ = targetHealth;
+    distance_ = distance;
+    level_ = 0;
+    initialized_ = true;
+}
+
+int DeadlockDetector::observe(std::uint64_t nowMs, int hits, int playerHealth, int targetHealth, float distance) {
+    if (!initialized_) {
+        reset(nowMs, hits, playerHealth, targetHealth, distance);
+        return level_;
+    }
+    const bool distanceMoved = std::isfinite(distance) && std::isfinite(distance_) &&
+        std::fabs(distance - distance_) >= 40.0f;
+    if (hits != hits_ || playerHealth != playerHealth_ || targetHealth != targetHealth_ || distanceMoved) {
+        reset(nowMs, hits, playerHealth, targetHealth, distance);
+        return level_;
+    }
+    if (nowMs >= windowStartMs_ && nowMs - windowStartMs_ >= windowMs_) {
+        level_ = std::min(level_ + 1, 2);
+        windowStartMs_ = nowMs;
+    }
+    return level_;
+}
+
+}  // namespace devbridge::combat

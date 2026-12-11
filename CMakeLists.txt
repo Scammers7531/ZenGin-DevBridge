@@ -44,6 +44,7 @@ add_subdirectory(third_party/gothic-api)
 add_library(ZenGinDevBridge SHARED
     src/Plugin_g2a.cpp
     src/combat/CombatControllerCore.cpp
+    src/combat/CombatTactics.cpp
 )
 
 target_include_directories(ZenGinDevBridge PRIVATE

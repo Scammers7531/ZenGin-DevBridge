@@ -4,10 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$(mktemp -d)"
 CXX_BIN="${CXX:-g++}"
-"$CXX_BIN" -std=c++20 -Wall -Wextra -Wpedantic -Werror \
-    -I"$ROOT/src" \
-    "$ROOT/src/combat/CombatControllerCore.cpp" \
-    "$ROOT/tests/cloud/CombatControllerCoreTests.cpp" \
-    -o "$OUT/combat_core_tests"
-"$OUT/combat_core_tests"
+FLAGS=(-std=c++20 -Wall -Wextra -Wpedantic -Werror -I"$ROOT/src")
+for name in CombatControllerCore CombatTactics; do
+    "$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/combat/$name.cpp" "$ROOT/tests/cloud/${name}Tests.cpp" -o "$OUT/$name"
+    "$OUT/$name"
+done
 rm -rf "$OUT"
