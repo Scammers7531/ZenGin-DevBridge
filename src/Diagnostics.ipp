@@ -1,4 +1,49 @@
+// The portable body-state table must match the engine constants exactly.
+static_assert(devbridge::gameplay::kBsStand == oCNpc::BS_STAND && devbridge::gameplay::kBsWalk == oCNpc::BS_WALK &&
+    devbridge::gameplay::kBsSneak == oCNpc::BS_SNEAK && devbridge::gameplay::kBsRun == oCNpc::BS_RUN &&
+    devbridge::gameplay::kBsSprint == oCNpc::BS_SPRINT && devbridge::gameplay::kBsSwim == oCNpc::BS_SWIM &&
+    devbridge::gameplay::kBsCrawl == oCNpc::BS_CRAWL && devbridge::gameplay::kBsDive == oCNpc::BS_DIVE &&
+    devbridge::gameplay::kBsJump == oCNpc::BS_JUMP && devbridge::gameplay::kBsClimb == oCNpc::BS_CLIMB &&
+    devbridge::gameplay::kBsFall == oCNpc::BS_FALL && devbridge::gameplay::kBsSit == oCNpc::BS_SIT &&
+    devbridge::gameplay::kBsLie == oCNpc::BS_LIE && devbridge::gameplay::kBsInventory == oCNpc::BS_INVENTORY &&
+    devbridge::gameplay::kBsItemInteract == oCNpc::BS_ITEMINTERACT &&
+    devbridge::gameplay::kBsMobInteract == oCNpc::BS_MOBINTERACT &&
+    devbridge::gameplay::kBsMobInteractInterrupt == oCNpc::BS_MOBINTERACT_INTERRUPT &&
+    devbridge::gameplay::kBsTakeItem == oCNpc::BS_TAKEITEM && devbridge::gameplay::kBsDropItem == oCNpc::BS_DROPITEM &&
+    devbridge::gameplay::kBsThrowItem == oCNpc::BS_THROWITEM && devbridge::gameplay::kBsPickPocket == oCNpc::BS_PICKPOCKET &&
+    devbridge::gameplay::kBsStumble == oCNpc::BS_STUMBLE && devbridge::gameplay::kBsUnconscious == oCNpc::BS_UNCONSCIOUS &&
+    devbridge::gameplay::kBsDead == oCNpc::BS_DEAD && devbridge::gameplay::kBsAimNear == oCNpc::BS_AIMNEAR &&
+    devbridge::gameplay::kBsAimFar == oCNpc::BS_AIMFAR && devbridge::gameplay::kBsHit == oCNpc::BS_HIT &&
+    devbridge::gameplay::kBsParade == oCNpc::BS_PARADE && devbridge::gameplay::kBsCasting == oCNpc::BS_CASTING &&
+    devbridge::gameplay::kBsPetrified == oCNpc::BS_PETRIFIED && devbridge::gameplay::kBsControlling == oCNpc::BS_CONTROLLING &&
+    devbridge::gameplay::kBsMax == oCNpc::BS_MAX && devbridge::gameplay::kBsModHidden == oCNpc::BS_MOD_HIDDEN &&
+    devbridge::gameplay::kBsModDrunk == oCNpc::BS_MOD_DRUNK && devbridge::gameplay::kBsModNuts == oCNpc::BS_MOD_NUTS &&
+    devbridge::gameplay::kBsModBurning == oCNpc::BS_MOD_BURNING && devbridge::gameplay::kBsModControlled == oCNpc::BS_MOD_CONTROLLED &&
+    devbridge::gameplay::kBsModTransformed == oCNpc::BS_MOD_TRANSFORMED &&
+    devbridge::gameplay::kBsModControlling == oCNpc::BS_MOD_CONTROLLING &&
+    devbridge::gameplay::kBsFlagInterruptable == oCNpc::BS_FLAG_INTERRUPTABLE &&
+    devbridge::gameplay::kBsFlagFreeHands == oCNpc::BS_FLAG_FREEHANDS &&
+    devbridge::gameplay::kBsOnlyState == oCNpc::BS_ONLY_STATE,
+    "src/gameplay/BodyState.hpp is out of sync with oCNpc::BS_* constants");
+
+json bodyStateJson(int rawId) {
+    const devbridge::gameplay::BodyStateInfo info = devbridge::gameplay::describeBodyState(rawId);
+    json modifiers = json::array();
+    for (const std::string_view modifier : info.modifiers) modifiers.push_back(std::string(modifier));
+    return {{"raw_id", info.rawId}, {"base_id", info.baseId}, {"name", std::string(info.name)},
+        {"category", std::string(info.category)}, {"interruptable", info.interruptable},
+        {"free_hands", info.freeHands}, {"modifiers", modifiers}};
+}
+
 struct PendingPlayerControl {
+    // Experimental modifier directions (jump_forward, sneak_forward): the movement is only
+    // reported as successful when the expected body state was actually observed.
+    unsigned short secondaryInputKey = 0;
+    std::string expectedBodyState;
+    std::string modifierKeyName;
+    int bodyStateBefore = -1;
+    bool modifierEffectObserved = false;
+    std::vector<int> observedBodyStates;
     bool active = false;
     bool walkTo = false;
     bool settling = false;
@@ -428,7 +473,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
         injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
-    const unsigned short secondaryInputKey = injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
+    const unsigned short secondaryInputKey = injectMovement ? pendingPlayerControl.secondaryInputKey :
         (injectCombatAction ? pendingCombatAction.secondaryInputKey :
         (injectCombatController ? pendingCombatController.secondaryInputKey : 0));
     const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
@@ -1628,6 +1673,7 @@ json playerState(zCWorld* world) {
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     json result = inspectNpc(player, world);
     result["player"] = true;
+    result["body_state"] = bodyStateJson(player->GetBodyState());
     result["movement"] = nullptr;
     if (player->human_ai) {
         result["movement"] = json{{"state_id", static_cast<int>(player->human_ai->state)},
@@ -1725,6 +1771,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason = positionSettled ? "target_overshot" : "movement_unsettled";
         }
     }
+    if (success && !finished.expectedBodyState.empty() && !finished.modifierEffectObserved) {
+        success = false;
+        finalReason = "expected_body_state_not_observed";
+    }
     json response = {{"ok", success}, {"reason", finalReason}, {"start_position", vec(finished.startPosition)},
         {"end_position", vec(finalPosition)}, {"distance_moved", moved},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
@@ -1736,6 +1786,18 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         {"movement_modifier", finished.walkTo ? json("GAME_SLOW") : json(nullptr)},
         {"orientation_restored", orientationRestored},
         {"world_matched", world == finished.world}, {"player_available", player != nullptr}};
+    if (!finished.expectedBodyState.empty()) {
+        json observedStates = json::array();
+        for (const int bodyState : finished.observedBodyStates)
+            observedStates.push_back(std::string(devbridge::gameplay::describeBodyState(bodyState).name));
+        response["movement_modifier"] = finished.modifierKeyName;
+        response["experimental"] = true;
+        response["expected_body_state"] = finished.expectedBodyState;
+        response["modifier_effect_observed"] = finished.modifierEffectObserved;
+        response["body_state_before"] = bodyStateJson(finished.bodyStateBefore);
+        response["body_state_after"] = player ? bodyStateJson(player->GetBodyState()) : json(nullptr);
+        response["body_states_observed"] = observedStates;
+    }
     if (finished.walkTo) {
         response["target_position"] = vec(finished.targetPosition);
         response["target_distance"] = player ? json(targetDistance) : json(nullptr);
@@ -1756,6 +1818,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "world_changed" ? "loaded world changed during player control" :
             finalReason == "player_unavailable" ? "player became unavailable or dead" :
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
+            finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
         writeDiagnostic(finalReason, finished.id, finished.command);
@@ -1918,13 +1981,28 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             player->SetHeadingAtWorld(unitHeading);
         }
         operation.inputKey = GAME_UP;
+        operation.secondaryInputKey = GAME_SLOW;
     } else {
         if (!request.contains("direction") || !request["direction"].is_string())
-            fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, or strafe_right");
+            fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, strafe_right, jump_forward, or sneak_forward");
         const std::string direction = request["direction"].get<std::string>();
         operation.direction = direction;
         if (direction == "forward") operation.inputKey = GAME_UP;
         else if (direction == "backward") operation.inputKey = GAME_DOWN;
+        else if (direction == "jump_forward" || direction == "sneak_forward") {
+            // Experimental: the modifier keys are engine input assumptions (GAME_SMOVE / GAME_SNEAK).
+            operation.inputKey = GAME_UP;
+            if (direction == "jump_forward") {
+                operation.secondaryInputKey = GAME_SMOVE;
+                operation.expectedBodyState = "jump";
+                operation.modifierKeyName = "GAME_SMOVE";
+            } else {
+                operation.secondaryInputKey = GAME_SNEAK;
+                operation.expectedBodyState = "sneak";
+                operation.modifierKeyName = "GAME_SNEAK";
+            }
+            operation.bodyStateBefore = player->GetBodyState();
+        }
         else if (direction == "strafe_left" || direction == "strafe_right") {
             operation.headingBasedStrafe = true;
             operation.inputKey = GAME_UP;
@@ -1979,6 +2057,14 @@ void processPendingPlayerControl() {
             }
         }
         const std::uint64_t now = unixTimeMs();
+        if (!pendingPlayerControl.expectedBodyState.empty()) {
+            const int bodyState = player->GetBodyState();
+            std::vector<int>& observed = pendingPlayerControl.observedBodyStates;
+            if (observed.size() < 16 && std::find(observed.begin(), observed.end(), bodyState) == observed.end())
+                observed.push_back(bodyState);
+            if (devbridge::gameplay::bodyStateMatchesExpectation(bodyState, pendingPlayerControl.expectedBodyState))
+                pendingPlayerControl.modifierEffectObserved = true;
+        }
         if (pendingPlayerControl.walkTo) {
             const float distance = distanceBetween(vobPosition(player), pendingPlayerControl.targetPosition);
             if (distance <= pendingPlayerControl.tolerance) {

@@ -5,8 +5,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$(mktemp -d)"
 CXX_BIN="${CXX:-g++}"
 FLAGS=(-std=c++20 -Wall -Wextra -Wpedantic -Werror -I"$ROOT/src")
-for name in CombatControllerCore CombatTactics; do
-    "$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/combat/$name.cpp" "$ROOT/tests/cloud/${name}Tests.cpp" -o "$OUT/$name"
+for entry in combat/CombatControllerCore combat/CombatTactics gameplay/BodyState; do
+    name="${entry##*/}"
+    "$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/$entry.cpp" "$ROOT/tests/cloud/${name}Tests.cpp" -o "$OUT/$name"
     "$OUT/$name"
 done
 rm -rf "$OUT"
