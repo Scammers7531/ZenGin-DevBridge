@@ -2,6 +2,16 @@
 
 # Dziennik zmian
 
+## v0.4.5 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod kompiluje się pod MSVC x86 w workflow `dev-build`; zachowanie w Gothic II nie zostało zweryfikowane.
+
+- Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
+- Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
+- `combat_engage` z `tactics:"adaptive"`: unik, odwrót, ruch boczny, kombinacje, kontratak po skutecznym bloku, style ataku, wiele celów, eskalacja przy zakleszczeniu; domyślnie `legacy`.
+- Nowe zdarzenia: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
+- Workflow `.github/workflows/dev-build.yml` buduje wyłącznie artefakt deweloperski.
+
 ## v0.4.0 — wydanie publiczne
 
 Wydanie zachowuje 57 komend v0.3.0, dodaje 22 komendy (łącznie 79) i utrzymuje protokół 1. Na dokładnej DLL `897E0102` runtime potwierdził między innymi walkę z pokonaniem przeciwnika, handel i rollback anulowanej transakcji, ekwipunek, drop/pickup, fizyczne trasy, touchplate i mover, próbkowaną diagnostykę NPC, filtrowanie/przepełnienie zdarzeń oraz watcher podczas ładowania. Macierz odnotowuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie jest dowodem działania wszystkich komend w Gothicu.

@@ -553,6 +553,18 @@ Na historycznej DLL B9F0E1E9, SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630B
 
 Przed pierwszą próbą ataku kontroler wykonuje krótką obserwację początkową. Odpowiedź startowa i zdarzenie `combat.controller_started` podają `opening_observation_ms`: maksymalnie 1500 ms, ograniczone połową `no_progress_seconds`. Dodatkowo, gdy dobyta broń i dystans na to pozwalają, kontroler może czekać do 8 s na pierwszą animację ataku celu; status wtedy raportuje `action_state:"waiting_for_target_windup"`. Wynik `combat_status` i końcowy wynik walki raportują liczniki `block_incoming_attack_frames_while_defending` oraz `block_incoming_attack_frames_in_guard_range`. Są to liczniki nakładania się obserwowanych klatek ataku, obrony i zasięgu; nie są liczbą zablokowanych trafień.
 
+#### Taktyki adaptacyjne `combat_engage` (v0.4.5, eksperymentalne)
+
+Opcjonalne pole `tactics` przyjmuje `legacy` (domyślnie, dotychczasowa ścieżka bez zmian) albo `adaptive`. Tryb `adaptive` jest nieweryfikowany w Gothic II i działa tylko po jawnym wskazaniu. Pozostałe pola są dozwolone wyłącznie z `tactics:"adaptive"`; w innym przypadku żądanie kończy się `invalid_request`.
+
+```json
+{"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","tactics":"adaptive","target_vob_ids":["<other_npc_vob_id>"],"attack_style":"forward","combo_max_steps":2,"allow_block":true,"allow_dodge":true,"allow_retreat":true,"allow_strafe":true,"allow_combo":true,"allow_counterattack":true}
+```
+
+`attack_style` przyjmuje `forward`, `left`, `right` albo `alternate` (kierunek ataku przez `GAME_UP`, `GAME_LEFT`, `GAME_RIGHT`; mapowanie na ataki silnika jest niepotwierdzone). `combo_max_steps` ma zakres 1–4 (domyślnie 2). `target_vob_ids` to maksymalnie 8 dodatkowych NPC; kontroler zmienia cel po śmierci lub ogłuszeniu bieżącego albo po wyraźnej przewadze innego kandydata (zagrażający atakujący gracza ma pierwszeństwo, przerwa między zmianami 2 s). Pozostałe flagi `allow_*` mają domyślnie wartość `true` i wyłączają odpowiednie zachowania.
+
+Odpowiedź startowa podaje `tactics` i `tactics_status:"experimental_unverified"`. `combat_status` i wynik końcowy zawierają obiekt `tactics` z licznikami `target_switches`, `combo_attacks`, `counterattacks`, `dodges`, `retreats`, `strafes`, `deadlock_escalations` oraz `last_decision` i `last_decision_reason`. Nowe zdarzenia: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`. Zakleszczenie (brak zmiany trafień, HP i dystansu w oknie równym jednej trzeciej `no_progress_seconds`) eskaluje najpierw do okrążania, potem do odwrotu; istniejący limit `no_progress` nadal kończy walkę. Przeciwnicy typu potwór są domyślnie traktowani jako niepodatni na parowanie, więc kontroler woli unik; założenie wymaga potwierdzenia. Liczba komend API (79) i protokół 1 nie zmieniają się.
+
 Na DLL F2A7CD6C sekwencja `combat-cancel.pl.json` anulowała aktywny kontroler przed pierwszym atakiem: `combat_cancel` zwróciło `cancelled:true`, `input_released:true`, 0 prób i 0 trafień; gracz zachował 40/40 HP. Późniejsze `combat_status` zwróciło `status:"cancelled"` i `input_released:true` z `ok:false`, ponieważ cel walki nie został osiągnięty. Odpowiedź `combat_cancel` sama ma `ok:true`; klient sekwencji może asertywnie sprawdzić jej zagnieżdżone `result`.
 
 Na DLL F2A7CD6C kontroler z limitem `max_duration_seconds:5` na żywej owcy zakończył się po 5,011 ms wynikiem `status:"timed_out"`, `reason:"timed_out"`, 2 próbami i 0 trafień. Owca pozostała 10/10 HP, gracz 40/40 HP, `input_released:true`; kolejny `ping` działał.

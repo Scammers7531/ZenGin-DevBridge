@@ -553,6 +553,18 @@ On historical DLL B9F0E1E9, SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1
 
 Before its first attack attempt, the controller performs a short initial observation. The start response and `combat.controller_started` event report `opening_observation_ms`: up to 1500 ms, bounded by half of `no_progress_seconds`. In addition, if a drawn weapon and distance allow it, the controller can wait up to 8 s for the target's first attack animation; status reports `action_state:"waiting_for_target_windup"`. `combat_status` and the final combat result report `block_incoming_attack_frames_while_defending` and `block_incoming_attack_frames_in_guard_range`. These count observed overlap among target attack frames, player defense, and guard range; they are not counts of blocked hits.
 
+#### `combat_engage` adaptive tactics (v0.4.5, experimental)
+
+The optional `tactics` field accepts `legacy` (default, the existing path unchanged) or `adaptive`. The `adaptive` mode is unverified in Gothic II and runs only when requested explicitly. The other fields are allowed only with `tactics:"adaptive"`; otherwise the request fails with `invalid_request`.
+
+```json
+{"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","tactics":"adaptive","target_vob_ids":["<other_npc_vob_id>"],"attack_style":"forward","combo_max_steps":2,"allow_block":true,"allow_dodge":true,"allow_retreat":true,"allow_strafe":true,"allow_combo":true,"allow_counterattack":true}
+```
+
+`attack_style` accepts `forward`, `left`, `right`, or `alternate` (attack direction through `GAME_UP`, `GAME_LEFT`, `GAME_RIGHT`; mapping to engine attacks is unconfirmed). `combo_max_steps` ranges 1–4 (default 2). `target_vob_ids` lists up to 8 additional NPCs; the controller switches target when the current one dies or is knocked out, or when another candidate is clearly better (an enemy attacking the player has priority, 2 s between switches). The remaining `allow_*` flags default to `true` and disable the matching behaviours.
+
+The start response reports `tactics` and `tactics_status:"experimental_unverified"`. `combat_status` and the final result contain a `tactics` object with `target_switches`, `combo_attacks`, `counterattacks`, `dodges`, `retreats`, `strafes`, `deadlock_escalations`, plus `last_decision` and `last_decision_reason`. New events: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`. A deadlock (no change in hits, HP, or distance within a window of one third of `no_progress_seconds`) escalates first to circling and then to retreat; the existing `no_progress` limit still ends the fight. Monster-type enemies are treated as not parryable by default, so the controller prefers a dodge; this assumption needs confirmation. The API command count (79) and protocol 1 are unchanged.
+
 On DLL F2A7CD6C, `combat-cancel.en.json` cancelled the active controller before its first attack: `combat_cancel` returned `cancelled:true`, `input_released:true`, 0 attempts, and 0 hits; the player remained at 40/40 HP. A later `combat_status` returned `status:"cancelled"` and `input_released:true` with `ok:false` because the combat objective was not reached. The `combat_cancel` response itself has `ok:true`; a sequence client can assert its nested `result`.
 
 On DLL F2A7CD6C, a controller with `max_duration_seconds:5` against a live sheep ended after 5,011 ms with `status:"timed_out"`, `reason:"timed_out"`, 2 attempts, and 0 hits. The sheep remained at 10/10 HP, the player at 40/40 HP, `input_released:true`, and the next `ping` succeeded.

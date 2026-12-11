@@ -2,6 +2,16 @@
 
 # Changelog
 
+## v0.4.5 — development version (unreleased)
+
+Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code builds with MSVC x86 in the `dev-build` workflow; behaviour in Gothic II has not been verified.
+
+- Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
+- The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).
+- `combat_engage` with `tactics:"adaptive"`: dodge, retreat, strafing, combos, counterattack after an effective block, attack styles, multiple targets, deadlock escalation; `legacy` by default.
+- New events: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
+- The `.github/workflows/dev-build.yml` workflow builds a development artifact only.
+
 ## v0.4.0 — public release
 
 The release retains the 57 v0.3.0 commands, adds 22 (79 total), and keeps protocol 1. Runtime on the exact `897E0102` DLL confirmed, among other cases, combat defeat, trade and cancelled-transaction rollback, inventory, drop/pickup, physical routes, a touchplate and mover, sampled NPC diagnostics, event filtering/overflow, and watcher behavior during loading. The matrix records separate runtime evidence for 51 commands; mock routing 79/79 does not prove that every command works in Gothic.
