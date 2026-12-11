@@ -3,6 +3,7 @@
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
 #include "gameplay/BodyState.hpp"
+#include "navigation/RoutePlanner.hpp"
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
 

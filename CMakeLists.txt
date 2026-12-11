@@ -46,6 +46,7 @@ add_library(ZenGinDevBridge SHARED
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
     src/gameplay/BodyState.cpp
+    src/navigation/RoutePlanner.cpp
 )
 
 target_include_directories(ZenGinDevBridge PRIVATE

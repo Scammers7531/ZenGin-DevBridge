@@ -2639,6 +2639,71 @@ json waynetCheck(const json& request, zCWorld* world) {
         {"component_scan_limit", componentLimit}};
 }
 
+// v0.5.5: planner mode of waynet_route (alternatives, avoid_waypoints). The legacy Dijkstra
+// below stays the default so existing clients keep byte-compatible behaviour.
+json waynetPlannedRoute(const json& request, zCWorld* world, zCWaypoint* start, zCWaypoint* target,
+                        const std::vector<zCWaypoint*>& waypoints, int limit) {
+    namespace nav = devbridge::navigation;
+    nav::Graph graph;
+    std::unordered_map<zCWaypoint*, int> indexOf;
+    indexOf.reserve(waypoints.size());
+    for (zCWaypoint* waypoint : waypoints) {
+        const zVEC3 position = waypoint->GetPositionWorld();
+        indexOf[waypoint] = graph.addNode(nav::Vec3{position.n[0], position.n[1], position.n[2]});
+    }
+    for (zCWaypoint* waypoint : waypoints) {
+        for (zCList<zCWay>* item = waypoint->wayList.next; item; item = item->next) {
+            zCWay* way = item->data;
+            if (!way) continue;
+            zCWaypoint* next = way->GetGoalWaypoint(waypoint);
+            const auto to = next ? indexOf.find(next) : indexOf.end();
+            if (to == indexOf.end()) continue;
+            const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
+                static_cast<double>(distanceBetween(waypoint->GetPositionWorld(), next->GetPositionWorld()));
+            graph.addEdge(indexOf[waypoint], to->second, weight);
+        }
+    }
+    nav::PlanOptions options;
+    options.maxExpanded = limit;
+    json avoided = json::array();
+    if (request.contains("avoid_waypoints")) {
+        if (!request["avoid_waypoints"].is_array() || request["avoid_waypoints"].size() > 64)
+            fail("invalid_request", "avoid_waypoints must be an array of at most 64 waypoint names");
+        for (const json& entry : request["avoid_waypoints"]) {
+            if (!entry.is_string()) fail("invalid_request", "avoid_waypoints must contain only strings");
+            const std::string name = entry.get<std::string>();
+            if (name.empty() || name.size() > 128) fail("invalid_request", "waypoint names must contain 1..128 characters");
+            const std::string encoded = transcode(name, CP_UTF8, 1250);
+            zCWaypoint* waypoint = world->wayNet->GetWaypoint(zSTRING(encoded.c_str()));
+            const auto found = waypoint ? indexOf.find(waypoint) : indexOf.end();
+            if (found == indexOf.end()) fail("waypoint_not_found", "avoid_waypoints entry is not in the current WayNet");
+            options.blockedNodes.insert(found->second);
+            avoided.push_back(name);
+        }
+    }
+    const int alternatives = boundedRequestInt(request, "alternatives", 1, 1, 5);
+    const std::vector<nav::Route> routes = nav::planAlternatives(graph, indexOf[start], indexOf[target], alternatives, options);
+    if (routes.empty())
+        return json{{"ok", true}, {"found", false}, {"algorithm", "Dijkstra over WayNet edges (portable planner)"},
+            {"avoided_waypoints", avoided}, {"physical_walkability_verified", false}};
+    const auto stepsOf = [&waypoints](const nav::Route& route) {
+        json steps = json::array();
+        for (const int node : route.nodes) steps.push_back(waypointSummary(waypoints[static_cast<std::size_t>(node)]));
+        return steps;
+    };
+    json result = {{"ok", true}, {"found", true}, {"cost", routes[0].cost}, {"steps", stepsOf(routes[0])},
+        {"expanded", routes[0].expanded}, {"truncated", false},
+        {"algorithm", "Dijkstra over WayNet edges (portable planner)"}, {"avoided_waypoints", avoided},
+        {"physical_walkability_verified", false}};
+    json alternativeRows = json::array();
+    for (std::size_t i = 0; i < routes.size(); ++i)
+        alternativeRows.push_back({{"index", i}, {"cost", routes[i].cost}, {"step_count", routes[i].nodes.size()},
+            {"overlap_with_primary", i == 0 ? 1.0 : nav::routeOverlap(routes[0], routes[i])},
+            {"steps", stepsOf(routes[i])}});
+    result["alternatives"] = alternativeRows;
+    return result;
+}
+
 json waynetRoute(const json& request, zCWorld* world) {
     if (!world || !world->wayNet) fail("waynet_unavailable", "WayNet is unavailable");
     if (!request.contains("start") || !request["start"].is_string() ||
@@ -2659,6 +2724,8 @@ json waynetRoute(const json& request, zCWorld* world) {
                                          1, 100000);
     std::unordered_set<zCWaypoint*> members(waypoints.begin(), waypoints.end());
     if (!members.count(start) || !members.count(target)) fail("waypoint_not_found", "waypoint is not in the current WayNet");
+    if (request.contains("alternatives") || request.contains("avoid_waypoints"))
+        return waynetPlannedRoute(request, world, start, target, waypoints, limit);
     struct Entry { double cost; zCWaypoint* waypoint; bool operator>(const Entry& rhs) const { return cost > rhs.cost; } };
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     std::unordered_map<zCWaypoint*, double> costs;
