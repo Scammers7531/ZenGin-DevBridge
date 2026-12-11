@@ -349,6 +349,16 @@ player_turn changes the player's horizontal heading. look_at must differ from th
 
 player_move accepts direction: forward, backward, strafe_left, or strafe_right and duration_ms 100–30000 (default 1000). It injects the player's input immediately before that player's AI is processed, then restores the previous key state when it ends. The response includes start and end positions, distance_moved, elapsed_ms, input_released, world_matched, and control_ai_frames—the number of AI frames in which the plugin supplied input. In scripted scenes or when movement is blocked, the command may finish without moving the player; check distance_moved instead of assuming movement from the reason alone.
 
+#### Body state and modified movement (v0.5.0, experimental)
+
+`player_state` returns an additional `body_state` field (`raw_id`, `base_id`, `name`, `category`, `interruptable`, `free_hands`, `modifiers`) describing the hero's current body state from `oCNpc::GetBodyState` and the `BS_*` constants. The field is read-only and does not change existing response fields.
+
+`player_move` additionally accepts `direction:"jump_forward"` (`GAME_UP` input with the `GAME_SMOVE` modifier) and `direction:"sneak_forward"` (`GAME_UP` with `GAME_SNEAK`). Both require `allow_player_control:true`, are experimental, and the key assignment for jumping and sneaking is an assumption to confirm in Gothic II. The response contains `movement_modifier`, `experimental:true`, `expected_body_state`, `modifier_effect_observed`, `body_state_before`, `body_state_after`, and `body_states_observed`. The operation succeeds only when the expected body state (`jump` or `sneak`) was observed; otherwise `reason` is `expected_body_state_not_observed`.
+
+```json
+{"command":"player_move","direction":"sneak_forward","duration_ms":1500}
+```
+
 In earlier build A6107754, control responses also include `direction`, `movement_method`, `orientation_restored`, and `input_state_frames`. The last field counts AI frames in which the state of the injected input read as active; it does not by itself prove movement. `movement_method` is `engine_direction_input` for forward/backward movement, `lateral_heading_forward` for strafe, and `forward_to_target` for `player_walk_to`. `orientation_restored` confirms restoration of a temporarily changed heading; it is also true when a command did not change heading.
 
 In the isolated v0.2.0 testbed (Gothic II 2.6 (fix), Union 1.0M, `useGothic1Controls=1`), a 1,014 ms / 87 AI-frame `strafe_left` test moved 0.092 units, and a 1,014 ms / 83-frame `strafe_right` test moved 0.108 units; X/Z remained unchanged in both cases, and input was released. The tests used an open, supported `NW_NATURE_PATH_05` patch. In that historical build, the code mapped these requests to `GAME_STRAFELEFT` (18) and `GAME_STRAFERIGHT` (19), and the testbed contained `keyStrafeLeft=d3001e00` and `keyStrafeRight=d1002000`.

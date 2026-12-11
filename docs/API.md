@@ -349,6 +349,16 @@ player_turn zmienia poziomy kierunek bohatera. look_at musi różnić się pozio
 
 player_move przyjmuje direction: forward, backward, strafe_left albo strafe_right oraz duration_ms 100–30000 (domyślnie 1000). Wstrzykuje wejście gracza tuż przed przetworzeniem jego AI i po zakończeniu przywraca poprzedni stan klawisza. Odpowiedź podaje pozycję początkową i końcową, distance_moved, elapsed_ms, input_released, world_matched oraz control_ai_frames — liczbę klatek AI, w których plugin podał wejście. W scenie sterowanej skryptem lub przy blokadzie ruchu żądanie może zakończyć się bez przemieszczenia; sprawdzaj distance_moved zamiast zakładać ruch na podstawie reason.
 
+#### Stan ciała i ruchy modyfikowane (v0.5.0, eksperymentalne)
+
+`player_state` zwraca dodatkowe pole `body_state` (`raw_id`, `base_id`, `name`, `category`, `interruptable`, `free_hands`, `modifiers`) opisujące bieżący stan ciała bohatera na podstawie `oCNpc::GetBodyState` i stałych `BS_*`. Pole jest tylko do odczytu i nie zmienia dotychczasowych pól odpowiedzi.
+
+`player_move` przyjmuje dodatkowo `direction:"jump_forward"` (wejście `GAME_UP` z modyfikatorem `GAME_SMOVE`) oraz `direction:"sneak_forward"` (`GAME_UP` z `GAME_SNEAK`). Oba wymagają `allow_player_control:true`, są eksperymentalne, a przypisanie klawiszy do skoku i skradania się jest założeniem do potwierdzenia w Gothic II. Odpowiedź zawiera `movement_modifier`, `experimental:true`, `expected_body_state`, `modifier_effect_observed`, `body_state_before`, `body_state_after` i `body_states_observed`. Operacja kończy się sukcesem tylko wtedy, gdy oczekiwany stan ciała (`jump` albo `sneak`) został zaobserwowany; w przeciwnym razie `reason` to `expected_body_state_not_observed`.
+
+```json
+{"command":"player_move","direction":"sneak_forward","duration_ms":1500}
+```
+
 We wcześniejszym buildzie A6107754 odpowiedzi sterowania zawierają także `direction`, `movement_method`, `orientation_restored` i `input_state_frames`. To ostatnie pole zlicza klatki AI, w których odczyt stanu ustawionego wejścia był dodatni; nadal nie dowodzi samo w sobie ruchu. `movement_method` przyjmuje `engine_direction_input` dla ruchu do przodu/tyłu, `lateral_heading_forward` dla strafe i `forward_to_target` dla `player_walk_to`. `orientation_restored` potwierdza przywrócenie tymczasowo zmienionego kierunku; jest też prawdziwe, gdy polecenie nie zmieniało kierunku.
 
 W izolowanym testbedzie v0.2.0 (Gothic II 2.6 (fix), Union 1.0M, `useGothic1Controls=1`) test `strafe_left` przez 1 014 ms / 87 klatek AI dał 0,092 jednostki, a `strafe_right` przez 1 014 ms / 83 klatki dał 0,108 jednostki; w obu przypadkach współrzędne X/Z pozostały bez zmian, a wejście zostało zwolnione. Próby wykonano na otwartym, podpartym fragmencie `NW_NATURE_PATH_05`. W tym historycznym buildzie kod mapował żądania na `GAME_STRAFELEFT` (18) i `GAME_STRAFERIGHT` (19), a testbed zawierał wpisy `keyStrafeLeft=d3001e00` i `keyStrafeRight=d1002000`.

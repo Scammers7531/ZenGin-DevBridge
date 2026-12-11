@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.5.0 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.5.0-cloud`, utworzona z punktu kontrolnego v0.4.5 (`3522e92`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Zakres i status opisuje [plan](docs/V0.5.0-CLOUD-PLAN.md).
+
+- `player_state` zwraca `body_state` (stan ciała z `BS_*`), z przenośną tabelą `src/gameplay/BodyState` zsynchronizowaną z silnikiem przez `static_assert`.
+- `player_move` obsługuje eksperymentalne `jump_forward` i `sneak_forward`; sukces tylko po zaobserwowaniu oczekiwanego stanu ciała.
+
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod kompiluje się pod MSVC x86 w workflow `dev-build`; zachowanie w Gothic II nie zostało zweryfikowane.

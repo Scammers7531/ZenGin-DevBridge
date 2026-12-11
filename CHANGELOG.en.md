@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.5.0 — development version (unreleased)
+
+Branch `development/v0.5.0-cloud`, created from the v0.4.5 checkpoint (`3522e92`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Scope and status are described in the [plan](docs/V0.5.0-CLOUD-PLAN.en.md).
+
+- `player_state` returns `body_state` (body state from `BS_*`), with a portable table `src/gameplay/BodyState` kept in sync with the engine by `static_assert`.
+- `player_move` supports experimental `jump_forward` and `sneak_forward`; success only after the expected body state is observed.
+
 ## v0.4.5 — development version (unreleased)
 
 Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code builds with MSVC x86 in the `dev-build` workflow; behaviour in Gothic II has not been verified.
