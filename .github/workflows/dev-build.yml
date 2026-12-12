@@ -17,6 +17,22 @@ jobs:
       - name: Portable combat core unit tests (no Gothic, no Union API)
         run: bash tests/cloud/Invoke-CombatCoreTests.sh
 
+  powershell-tests:
+    # Tests that need no Gothic: client validation, mock protocol, locks, snapshots, watcher.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell client and mock-protocol tests
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SessionWatcherTests') {
+            Write-Host "=== $t"
+            try { & "./tests/$t.ps1"; if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { $failed += $t } }
+            catch { Write-Host "FAILED: $($_.Exception.Message)"; $failed += $t }
+          }
+          if ($failed.Count) { Write-Host "Failed: $($failed -join ', ')"; exit 1 }
+
   windows-x86-dll:
     runs-on: windows-2022
     needs: portable-tests
