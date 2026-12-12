@@ -1,0 +1,412 @@
+{
+  "catalog_version": 1,
+  "protocol_version": 1,
+  "description": "Machine-readable list of DevBridge commands. Generated from src/Plugin.ipp; checked by tests/cloud/check_command_catalog.py.",
+  "commands": [
+    {
+      "name": "camera_get",
+      "access": "read_only",
+      "category": "camera"
+    },
+    {
+      "name": "camera_restore",
+      "access": "mutating",
+      "category": "camera"
+    },
+    {
+      "name": "camera_set",
+      "access": "mutating",
+      "category": "camera"
+    },
+    {
+      "name": "combat_attack",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "combat_block",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "combat_cancel",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "combat_dodge",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "combat_engage",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "combat_state",
+      "access": "read_only",
+      "category": "combat"
+    },
+    {
+      "name": "combat_status",
+      "access": "read_only",
+      "category": "combat"
+    },
+    {
+      "name": "daedalus_read",
+      "access": "read_only",
+      "category": "script"
+    },
+    {
+      "name": "daedalus_search",
+      "access": "read_only",
+      "category": "script"
+    },
+    {
+      "name": "damage_history",
+      "access": "read_only",
+      "category": "combat"
+    },
+    {
+      "name": "dialogue_advance",
+      "access": "mutating",
+      "category": "dialogue"
+    },
+    {
+      "name": "dialogue_choices",
+      "access": "read_only",
+      "category": "dialogue"
+    },
+    {
+      "name": "dialogue_history",
+      "access": "read_only",
+      "category": "dialogue"
+    },
+    {
+      "name": "dialogue_select",
+      "access": "mutating",
+      "category": "dialogue"
+    },
+    {
+      "name": "dialogue_state",
+      "access": "read_only",
+      "category": "dialogue"
+    },
+    {
+      "name": "events_read",
+      "access": "read_only",
+      "category": "events"
+    },
+    {
+      "name": "events_start",
+      "access": "mutating",
+      "category": "events"
+    },
+    {
+      "name": "events_stop",
+      "access": "mutating",
+      "category": "events"
+    },
+    {
+      "name": "game_state",
+      "access": "read_only",
+      "category": "state"
+    },
+    {
+      "name": "inventory_equip",
+      "access": "mutating",
+      "category": "inventory"
+    },
+    {
+      "name": "inventory_list",
+      "access": "read_only",
+      "category": "inventory"
+    },
+    {
+      "name": "inventory_unequip",
+      "access": "mutating",
+      "category": "inventory"
+    },
+    {
+      "name": "inventory_use",
+      "access": "mutating",
+      "category": "inventory"
+    },
+    {
+      "name": "item_drop",
+      "access": "mutating",
+      "category": "inventory"
+    },
+    {
+      "name": "item_pickup",
+      "access": "mutating",
+      "category": "inventory"
+    },
+    {
+      "name": "journal_read",
+      "access": "read_only",
+      "category": "journal"
+    },
+    {
+      "name": "lock_state",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "menu_back",
+      "access": "mutating",
+      "category": "menu"
+    },
+    {
+      "name": "menu_list",
+      "access": "read_only",
+      "category": "menu"
+    },
+    {
+      "name": "menu_open",
+      "access": "mutating",
+      "category": "menu"
+    },
+    {
+      "name": "menu_select",
+      "access": "mutating",
+      "category": "menu"
+    },
+    {
+      "name": "menu_state",
+      "access": "read_only",
+      "category": "menu"
+    },
+    {
+      "name": "mob_inspect",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "monitor",
+      "access": "read_only",
+      "category": "diagnostics"
+    },
+    {
+      "name": "mover_inspect",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "npc_inspect",
+      "access": "read_only",
+      "category": "npc"
+    },
+    {
+      "name": "npc_interact",
+      "access": "mutating",
+      "category": "npc"
+    },
+    {
+      "name": "npc_search",
+      "access": "read_only",
+      "category": "npc"
+    },
+    {
+      "name": "ping",
+      "access": "read_only",
+      "category": "state"
+    },
+    {
+      "name": "player_collision",
+      "access": "read_only",
+      "category": "player"
+    },
+    {
+      "name": "player_move",
+      "access": "mutating",
+      "category": "player"
+    },
+    {
+      "name": "player_state",
+      "access": "read_only",
+      "category": "player"
+    },
+    {
+      "name": "player_teleport",
+      "access": "mutating",
+      "category": "player"
+    },
+    {
+      "name": "player_turn",
+      "access": "mutating",
+      "category": "player"
+    },
+    {
+      "name": "player_walk_to",
+      "access": "mutating",
+      "category": "player"
+    },
+    {
+      "name": "raycast",
+      "access": "read_only",
+      "category": "diagnostics"
+    },
+    {
+      "name": "raycast_batch",
+      "access": "read_only",
+      "category": "diagnostics"
+    },
+    {
+      "name": "save_create",
+      "access": "mutating",
+      "category": "save"
+    },
+    {
+      "name": "save_inspect",
+      "access": "read_only",
+      "category": "save"
+    },
+    {
+      "name": "save_list",
+      "access": "read_only",
+      "category": "save"
+    },
+    {
+      "name": "save_load",
+      "access": "mutating",
+      "category": "save"
+    },
+    {
+      "name": "save_status",
+      "access": "read_only",
+      "category": "save"
+    },
+    {
+      "name": "scenario_start",
+      "access": "mutating",
+      "category": "scenario"
+    },
+    {
+      "name": "scenario_status",
+      "access": "read_only",
+      "category": "scenario"
+    },
+    {
+      "name": "screenshot",
+      "access": "read_only",
+      "category": "diagnostics"
+    },
+    {
+      "name": "surface_grid",
+      "access": "read_only",
+      "category": "diagnostics"
+    },
+    {
+      "name": "test_setup",
+      "access": "mutating",
+      "category": "test_setup"
+    },
+    {
+      "name": "trade_cancel",
+      "access": "mutating",
+      "category": "trade"
+    },
+    {
+      "name": "trade_commit",
+      "access": "mutating",
+      "category": "trade"
+    },
+    {
+      "name": "trade_items",
+      "access": "read_only",
+      "category": "trade"
+    },
+    {
+      "name": "trade_state",
+      "access": "read_only",
+      "category": "trade"
+    },
+    {
+      "name": "trade_transfer",
+      "access": "mutating",
+      "category": "trade"
+    },
+    {
+      "name": "trigger_inspect",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "trigger_search",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "visual_diagnostics",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "vob",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "vob_focus",
+      "access": "mutating",
+      "category": "world"
+    },
+    {
+      "name": "vob_hierarchy",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "vob_interact",
+      "access": "mutating",
+      "category": "world"
+    },
+    {
+      "name": "vob_search",
+      "access": "read_only",
+      "category": "world"
+    },
+    {
+      "name": "waynet_check",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "waynet_local_graph",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "waynet_nearest",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "waynet_route",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "waypoint_inspect",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "waypoint_search",
+      "access": "read_only",
+      "category": "navigation"
+    },
+    {
+      "name": "weapon_draw",
+      "access": "mutating",
+      "category": "combat"
+    },
+    {
+      "name": "weapon_sheath",
+      "access": "mutating",
+      "category": "combat"
+    }
+  ]
+}

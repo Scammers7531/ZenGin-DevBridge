@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.9.0 — development version (unreleased)
+
+Branch `development/v0.9.0-cloud`, created from the v0.8.0 checkpoint. 81 commands, protocol 1 unchanged. Plan and status: [plan](docs/V0.9.0-CLOUD-PLAN.en.md).
+
+- New `docs/api-commands.json`: a machine-readable catalog of the 81 commands (name, `read_only`/`mutating` access, category).
+- New `tests/cloud/check_command_catalog.py` (run in CI) enforces agreement between the catalog, the plugin dispatch, the capability lists, `API.md`/`API.en.md`, and the PowerShell client `ValidateSet`.
+
 ## v0.8.0 — development version (unreleased)
 
 Branch `development/v0.8.0-cloud`, created from the v0.7.0 checkpoint (`a12443e`). 81 commands, protocol 1 unchanged. Plan and status: [plan](docs/V0.8.0-CLOUD-PLAN.en.md).

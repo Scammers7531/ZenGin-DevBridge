@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.9.0 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.9.0-cloud`, utworzona z checkpointu v0.8.0. 81 komend, protokół 1 bez zmian. Plan i status: [plan](docs/V0.9.0-CLOUD-PLAN.md).
+
+- Nowy `docs/api-commands.json`: maszynowo czytelny katalog 81 komend (nazwa, dostęp `read_only`/`mutating`, kategoria).
+- Nowy `tests/cloud/check_command_catalog.py` (uruchamiany w CI) wymusza zgodność katalogu z dispatchem wtyczki, listami capabilities, `API.md`/`API.en.md` i `ValidateSet` klienta PowerShell.
+
 ## v0.8.0 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.8.0-cloud`, utworzona z checkpointu v0.7.0 (`a12443e`). 81 komend, protokół 1 bez zmian. Plan i status: [plan](docs/V0.8.0-CLOUD-PLAN.md).
