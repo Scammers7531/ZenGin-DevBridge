@@ -8,7 +8,7 @@ param(
     [string]$CancelFile,
     [switch]$AllowMutations,
     [switch]$ValidateOnly,
-    [hashtable]$Parameter,
+    [string]$ParametersJson,
     [string]$CheckpointPath,
     [switch]$Resume,
     [string]$SummaryPath
@@ -639,7 +639,13 @@ function New-SequenceSummary($Report) {
 }
 
 try {
-    $validated = Read-Sequence $SequencePath $Parameter
+    $overrides = $null
+    if ($ParametersJson) {
+        if ($ParametersJson.Length -gt 4096) { throw '-ParametersJson is too long.' }
+        try { $overrides = $ParametersJson | ConvertFrom-Json -AsHashtable } catch { throw '-ParametersJson is not valid JSON.' }
+        if ($overrides -isnot [System.Collections.IDictionary]) { throw '-ParametersJson must be a JSON object.' }
+    }
+    $validated = Read-Sequence $SequencePath $overrides
     $sequence = $validated.Sequence
     $script:ClientScript = [IO.Path]::GetFullPath($ClientScript)
     if (-not (Test-Path -LiteralPath $script:ClientScript -PathType Leaf)) { throw "Bundled client script not found: $script:ClientScript" }

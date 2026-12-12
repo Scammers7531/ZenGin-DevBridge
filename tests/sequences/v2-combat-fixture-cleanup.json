@@ -1,0 +1,92 @@
+{
+  "sequence_version": 2,
+  "name": "Combat with prepared fixture and cleanup",
+  "description": "Needs allow_test_setup, allow_combat_control and allow_player_control. Prepares health through test_setup (ledgered as setup, not gameplay), runs adaptive combat against a SHEEP, then restores the prepared conditions in cleanup_steps. Run only in a dedicated test world.",
+  "max_duration_seconds": 240,
+  "requires_mutations": true,
+  "parameters": {
+    "target_instance": "SHEEP",
+    "hitpoints": 200
+  },
+  "steps": [
+    {
+      "id": "find_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "${target_instance}",
+        "center_vob": "PC_HERO",
+        "radius": 900,
+        "limit": 1
+      },
+      "assertions": [
+        {
+          "path": "results[0].dead",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "prepare_health",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "set_attribute",
+        "attribute": "hitpoints",
+        "value": "${hitpoints}"
+      },
+      "assertions": [
+        {
+          "path": "natural_gameplay",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "engage",
+      "command": "combat_engage",
+      "timeout_seconds": 20,
+      "payload": {
+        "target_vob_id": {
+          "$ref": "find_target.results[0].vob_id"
+        },
+        "tactics": "adaptive",
+        "stop_condition": "first_hit",
+        "duration_ms": 60000
+      }
+    },
+    {
+      "id": "wait_result",
+      "command": "combat_status",
+      "timeout_seconds": 70,
+      "payload": {},
+      "wait_for": {
+        "command": "combat_status",
+        "timeout_seconds": 65,
+        "interval_ms": 500,
+        "assertions": [
+          {
+            "path": "status",
+            "equals": "completed"
+          }
+        ]
+      }
+    }
+  ],
+  "cleanup_steps": [
+    {
+      "id": "restore_setup",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "restore"
+      }
+    },
+    {
+      "id": "cancel_combat",
+      "command": "combat_cancel",
+      "timeout_seconds": 10,
+      "payload": {}
+    }
+  ]
+}

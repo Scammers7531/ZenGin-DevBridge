@@ -2283,7 +2283,9 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             const json& route = request.at("route");
             if (!route.is_array() || route.size() < 2 || route.size() > 64)
                 fail("invalid_request", "route must contain 2 to 64 positions");
-            for (const json& point : route) operation.routePoints.push_back(readVec(point));
+            // Entries may be [x,y,z] or objects with "position" (the "steps" array of waynet_route can be passed as is).
+            for (const json& point : route)
+                operation.routePoints.push_back(readVec(point.is_object() && point.contains("position") ? point.at("position") : point));
             operation.targetPosition = operation.routePoints.back();
         } else if (request.contains("target")) operation.targetPosition = readVec(request.at("target"));
         else if (request.contains("waypoint") && request["waypoint"].is_string() && world->wayNet) {

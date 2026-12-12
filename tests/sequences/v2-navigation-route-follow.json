@@ -1,0 +1,69 @@
+{
+  "sequence_version": 2,
+  "name": "Plan a WayNet route and follow it with the plugin tracker",
+  "description": "Plans with waynet_route and walks the returned steps through player_walk_to route mode (RouteTracker in the plugin). Needs allow_player_control. The plan is a graph result, not proof that the route is walkable; the walk result reports off-route or stuck states.",
+  "max_duration_seconds": 180,
+  "requires_mutations": true,
+  "parameters": {
+    "from_waypoint": "START",
+    "to_waypoint": "TARGET"
+  },
+  "steps": [
+    {
+      "id": "plan",
+      "command": "waynet_route",
+      "timeout_seconds": 20,
+      "payload": {
+        "start": "${from_waypoint}",
+        "target": "${to_waypoint}"
+      },
+      "assertions": [
+        {
+          "path": "found",
+          "equals": true
+        },
+        {
+          "path": "physical_walkability_verified",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "teleport_to_start",
+      "command": "player_teleport",
+      "timeout_seconds": 10,
+      "payload": {
+        "waypoint": "${from_waypoint}"
+      }
+    },
+    {
+      "id": "follow",
+      "command": "player_walk_to",
+      "timeout_seconds": 120,
+      "run_if": {
+        "step": "plan",
+        "path": "found",
+        "equals": true
+      },
+      "payload": {
+        "route": {
+          "$ref": "plan.steps"
+        },
+        "duration_ms": 90000,
+        "tolerance": 150,
+        "off_route_distance": 400,
+        "stagnation_ms": 3000
+      },
+      "assertions": [
+        {
+          "path": "target_reached",
+          "equals": true
+        },
+        {
+          "path": "route.teleported",
+          "equals": false
+        }
+      ]
+    }
+  ]
+}

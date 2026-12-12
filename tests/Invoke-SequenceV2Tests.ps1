@@ -63,8 +63,7 @@ try {
     $r = Validate $bad; Check ($r.Code -ne 0 -and $r.Err -match 'between 1 and 20') 'repeat count above 20 is rejected'
     $bad = Seq 'param-command' '{"sequence_version":2,"name":"v2","max_duration_seconds":30,"requires_mutations":false,"parameters":{"c":"ping"},"steps":[{"id":"p","command":"${c}","timeout_seconds":5}]}'
     $r = Validate $bad; Check ($r.Code -ne 0 -and $r.Err -match 'not allowed in step id or command') 'parameters cannot choose the command'
-    $r = Validate $v2 @('-Parameter','@{nope=1}'); 
-    $r = Invoke-Runner @('-SequencePath',$v2,'-ValidateOnly','-Parameter','@{nope=1}')
+    $r = Invoke-Runner @('-SequencePath',$v2,'-ValidateOnly','-ParametersJson','{"nope":1}')
     Check ($r.Code -ne 0 -and $r.Err -match 'Unknown parameter override') 'unknown parameter overrides are rejected'
     $bad = Seq 'unknown-ref' '{"sequence_version":2,"name":"v2","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"p","command":"ping","timeout_seconds":5,"payload":{"x":"${missing}"}}]}'
     $r = Validate $bad; Check ($r.Code -ne 0 -and $r.Err -match 'Unknown parameter reference') 'unknown parameter references are rejected'
@@ -75,7 +74,7 @@ try {
     # ---- parameters substitution ----
     Reset-Mock
     $p = Seq 'params' '{"sequence_version":2,"name":"params","max_duration_seconds":30,"requires_mutations":false,"parameters":{"limit":5,"who":"goblin"},"steps":[{"id":"s","command":"npc_search","timeout_seconds":5,"payload":{"limit":"${limit}","name":"npc ${who}"}}]}'
-    $r = Invoke-Runner @('-SequencePath',$p,'-ClientScript',$mock,'-Parameter','@{limit=9;who="orc"}')
+    $r = Invoke-Runner @('-SequencePath',$p,'-ClientScript',$mock,'-ParametersJson','{"limit":9,"who":"orc"}')
     $payload = Get-Content -LiteralPath (Join-Path $root 'payload-npc_search.json') -Raw | ConvertFrom-Json
     Check ($r.Code -eq 0 -and $payload.limit -eq 9 -and $payload.limit -is [long] -and $payload.name -eq 'npc orc') 'parameters are substituted with their own types'
     Reset-Mock

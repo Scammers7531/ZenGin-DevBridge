@@ -1,0 +1,54 @@
+{
+  "sequence_version": 2,
+  "name": "Repeated read-only diagnostics",
+  "description": "Runs three read-only checks five times to measure repeatability; flaky steps show up in aggregate.flaky_steps.",
+  "max_duration_seconds": 120,
+  "requires_mutations": false,
+  "repeat": {
+    "count": 5
+  },
+  "steps": [
+    {
+      "id": "ping",
+      "command": "ping",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "protocol_version",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "game_state",
+      "command": "game_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "player_state",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "run_if": {
+        "step": "game_state",
+        "path": "world_ready",
+        "equals": true
+      },
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

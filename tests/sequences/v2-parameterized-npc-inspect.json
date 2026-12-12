@@ -1,0 +1,85 @@
+{
+  "sequence_version": 2,
+  "name": "Parameterized NPC inspection",
+  "description": "Finds an NPC by instance text and inspects it with dialogue infos. Override with -ParametersJson '{\"instance\":\"SHEEP\",\"radius\":1500}'.",
+  "max_duration_seconds": 60,
+  "requires_mutations": false,
+  "parameters": {
+    "instance": "SHEEP",
+    "radius": 1500,
+    "limit": 3
+  },
+  "steps": [
+    {
+      "id": "find",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "${instance}",
+        "center_vob": "PC_HERO",
+        "radius": "${radius}",
+        "limit": "${limit}"
+      },
+      "assertions": [
+        {
+          "path": "results[0].vob_id",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "command": "npc_inspect",
+      "timeout_seconds": 15,
+      "run_if": {
+        "all": [
+          {
+            "step": "find",
+            "path": "results[0].vob_id",
+            "exists": true
+          },
+          {
+            "step": "find",
+            "path": "ok",
+            "equals": true
+          }
+        ]
+      },
+      "payload": {
+        "vob_id": {
+          "$ref": "find.results[0].vob_id"
+        },
+        "include_dialogue_infos": true,
+        "dialogue_info_limit": 10
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "visual",
+      "command": "visual_diagnostics",
+      "timeout_seconds": 15,
+      "run_if": {
+        "step": "find",
+        "path": "results[0].vob_id",
+        "exists": true
+      },
+      "payload": {
+        "mode": "inspect",
+        "vob_id": {
+          "$ref": "find.results[0].vob_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}
