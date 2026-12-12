@@ -7,7 +7,7 @@
 Branch `development/v1.0.0-completion-cloud` (from `development/v1.0.0-cloud`). 82 commands, protocol 1 unchanged; builds with MSVC x86, portable and PowerShell tests pass in CI; behaviour in Gothic II is not verified. Status and blockers: [COMPLETION-STATUS](docs/COMPLETION-STATUS.en.md), test matrix: [RUNTIME-MATRIX-COMPLETION](docs/RUNTIME-MATRIX-COMPLETION.en.md), local agent guide: [LOCAL-AGENT-GUIDE](docs/LOCAL-AGENT-GUIDE.en.md).
 
 - Combat: decision and outcome telemetry (`combat.telemetry`, event `combat.action_outcome`) with an explicit `inference` field.
-- Navigation: `player_walk_to` with `route`, plugin-side RouteTracker, terrain probe, slope classification.
+- Navigation: `player_walk_to` with `route`, plugin-side RouteTracker, terrain probe, slope classification; re-planning (`RouteSupervisor`, `replan`, `-MaximumReplans`, `avoid_edges`), doors and ladders as passages (`include_passages`), `follow` and escort analysis.
 - Mechanics: guild, spell book and ammunition in `player_state`; `player_move` `direction:"keys"` and `expect_body_state`.
 - Scripts: `script_trace` command (off by default, `allow_script_tracing`); NPC behaviour analysis in `monitor` (`behavior_analysis`); `monitor` `performance` (frame, RAM, CPU).
 - `test_setup`: `remove_item`, `set_daedalus_int` (`test_setup_symbols` list), `restore`.

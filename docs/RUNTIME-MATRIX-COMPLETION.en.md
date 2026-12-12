@@ -42,6 +42,12 @@ Required configuration: `allow_player_control`, `allow_combat_control`, `allow_t
 | RT-C-32 | `Measure-DevBridgeLatency.ps1 -Count 50` | `failures:0`, p95 reported | Informational, no threshold. |
 | RT-C-33 | Backward compatibility: the 79 v0.4.0 commands with v0.4.0 requests | same response fields | `Invoke-BackwardCompatibilityTests.ps1` plus manual review. |
 | RT-C-34 | `ping` → compare `capabilities` with `docs/api-commands.json` | match for all 82 commands | |
+| RT-C-35 | `waynet_route` with `include_passages:true` on a route through a known door | `passages` contains the door with `kind:"door"`, `vob_id`, `step_index` matching the route | Geometric association: check for false matches. |
+| RT-C-36 | `player_walk_to` with `route` and `replan` with a blocked passage (for example a closed gate) | `route.replans` non-empty, the new route avoids the edge, no teleporting; with `passage_policy:"report"` on a door `route_blocked_by_passage` | |
+| RT-C-37 | After `route_blocked_by_passage`: `vob_interact` on the door and walking the same route again | the walk ends with `target_reached` | |
+| RT-C-38 | `player_walk_to` with `follow` after a walking NPC, `duration_ms` 15000 | `follow_completed`, `follow.walk_ms` > 0, final distance ≤ `max_distance` | Does the hold state really release the movement key. |
+| RT-C-39 | `follow` after an NPC that disappears or dies | `follow_target_lost` | |
+| RT-C-40 | `monitor` on an NPC (`reference_vob` = player) during an in-game escort | `escort_analysis.verdict` matches the observation | |
 
 ## Blocked items and experiments
 

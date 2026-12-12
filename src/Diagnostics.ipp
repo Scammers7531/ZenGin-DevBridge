@@ -3392,7 +3392,7 @@ WaynetGraphData buildWaynetGraph(const std::vector<zCWaypoint*>& waypoints) {
     return data;
 }
 
-// Doors and ladders (oCMobDoor / oCMobLadder) closeEdges a graph edge. The association is geometric
+// Doors and ladders (oCMobDoor / oCMobLadder) near a graph edge. The association is geometric
 // (distance from the mob to the edge segment) and therefore a heuristic: the WayNet itself carries
 // no passage information.
 struct PassageScan {

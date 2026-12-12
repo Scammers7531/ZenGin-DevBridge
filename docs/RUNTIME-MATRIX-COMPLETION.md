@@ -42,6 +42,12 @@ Wymagana konfiguracja: `allow_player_control`, `allow_combat_control`, `allow_te
 | RT-C-32 | `Measure-DevBridgeLatency.ps1 -Count 50` | `failures:0`, p95 podany | Wartość informacyjna, bez progu. |
 | RT-C-33 | Zgodność wsteczna: 79 komend z v0.4.0 z żądaniami z v0.4.0 | te same pola odpowiedzi | `Invoke-BackwardCompatibilityTests.ps1` plus ręczny przegląd. |
 | RT-C-34 | `ping` → porównanie `capabilities` z `docs/api-commands.json` | zgodność dla wszystkich 82 komend | |
+| RT-C-35 | `waynet_route` z `include_passages:true` na trasie przez znane drzwi | w `passages` drzwi z `kind:"door"`, `vob_id`, `step_index` zgodny z trasą | Skojarzenie geometryczne: sprawdź, czy nie ma fałszywych dopasowań. |
+| RT-C-36 | `player_walk_to` z `route` i `replan` przy zablokowanym przejściu (np. zamknięta krata) | `route.replans` niepusty, nowa trasa omija krawędź, brak teleportu; przy `passage_policy:"report"` na drzwiach `route_blocked_by_passage` | |
+| RT-C-37 | Po `route_blocked_by_passage`: `vob_interact` na drzwiach i ponowny marsz tą samą trasą | marsz kończy się `target_reached` | |
+| RT-C-38 | `player_walk_to` z `follow` za idącym NPC, `duration_ms` 15000 | `follow_completed`, `follow.walk_ms` > 0, dystans końcowy ≤ `max_distance` | Czy zatrzymanie (`hold`) faktycznie zwalnia klawisz ruchu. |
+| RT-C-39 | `follow` za NPC, który znika lub ginie | `follow_target_lost` | |
+| RT-C-40 | `monitor` NPC (`reference_vob` = gracz) podczas eskorty z gry | `escort_analysis.verdict` zgodny z obserwacją | |
 
 ## Blokady (BLOCKED) i eksperymenty
 

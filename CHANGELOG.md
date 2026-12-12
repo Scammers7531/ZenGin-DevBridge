@@ -7,7 +7,7 @@
 Gałąź `development/v1.0.0-completion-cloud` (z `development/v1.0.0-cloud`). 82 komendy, protokół 1 bez zmian; buduje się MSVC x86, testy przenośne i PowerShell przechodzą w CI; zachowanie w Gothicu II nie zostało zweryfikowane. Status i blokady: [COMPLETION-STATUS](docs/COMPLETION-STATUS.md), macierz testów: [RUNTIME-MATRIX-COMPLETION](docs/RUNTIME-MATRIX-COMPLETION.md), instrukcja dla lokalnego agenta: [LOCAL-AGENT-GUIDE](docs/LOCAL-AGENT-GUIDE.md).
 
 - Walka: telemetria decyzji i skutków (`combat.telemetry`, zdarzenie `combat.action_outcome`) z jawnym polem `inference`.
-- Nawigacja: `player_walk_to` z `route`, RouteTracker we wtyczce, sonda terenu, klasyfikacja nachylenia.
+- Nawigacja: `player_walk_to` z `route`, RouteTracker we wtyczce, sonda terenu, klasyfikacja nachylenia; ponowne planowanie (`RouteSupervisor`, `replan`, `-MaximumReplans`, `avoid_edges`), drzwi i drabiny jako przejścia (`include_passages`), `follow` i analiza eskorty.
 - Mechaniki: gildia, księga czarów i amunicja w `player_state`; `player_move` `direction:"keys"` i `expect_body_state`.
 - Skrypty: komenda `script_trace` (domyślnie wyłączona, `allow_script_tracing`); analiza zachowania NPC w `monitor` (`behavior_analysis`); `monitor` `performance` (klatka, RAM, CPU).
 - `test_setup`: `remove_item`, `set_daedalus_int` (lista `test_setup_symbols`), `restore`.

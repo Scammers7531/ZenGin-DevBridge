@@ -20,7 +20,7 @@ Cel: sprawdzić w prawdziwej grze to, co w chmurze jest tylko skompilowane i prz
 ## 2. Kolejność testów
 
 1. Regresja i zgodność: scenariusze RT-01…RT-08 z [V1.0.0-CLOUD-READINESS.md](V1.0.0-CLOUD-READINESS.md), potem RT-V*.
-2. Macierz rozszerzona: [RUNTIME-MATRIX-COMPLETION.md](RUNTIME-MATRIX-COMPLETION.md) (RT-C-01…34).
+2. Macierz rozszerzona: [RUNTIME-MATRIX-COMPLETION.md](RUNTIME-MATRIX-COMPLETION.md) (RT-C-01…40).
 3. Sekwencje: `tests/sequences/*.json` przez `client/powershell/Invoke-DevBridgeTestSequence.ps1` (v2: `-ParametersJson`, `-CheckpointPath`, `-SummaryPath`).
 4. Porównanie buildów: `tests/Compare-DevBridgeSequenceResults.ps1`.
 5. Pomiar opóźnień: `client/powershell/Measure-DevBridgeLatency.ps1 -Count 50`; wydajność gry: `monitor` z `target_type:"performance"`.

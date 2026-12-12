@@ -20,7 +20,7 @@ Goal: check in the real game what is only compiled and unit-tested in the cloud.
 ## 2. Order of tests
 
 1. Regression and compatibility: RT-01…RT-08 from [V1.0.0-CLOUD-READINESS.en.md](V1.0.0-CLOUD-READINESS.en.md), then RT-V*.
-2. Extended matrix: [RUNTIME-MATRIX-COMPLETION.en.md](RUNTIME-MATRIX-COMPLETION.en.md) (RT-C-01…34).
+2. Extended matrix: [RUNTIME-MATRIX-COMPLETION.en.md](RUNTIME-MATRIX-COMPLETION.en.md) (RT-C-01…40).
 3. Sequences: `tests/sequences/*.json` through `client/powershell/Invoke-DevBridgeTestSequence.ps1` (v2: `-ParametersJson`, `-CheckpointPath`, `-SummaryPath`).
 4. Build comparison: `tests/Compare-DevBridgeSequenceResults.ps1`.
 5. Latency: `client/powershell/Measure-DevBridgeLatency.ps1 -Count 50`; game performance: `monitor` with `target_type:"performance"`.
