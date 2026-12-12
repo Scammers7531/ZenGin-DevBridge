@@ -52,7 +52,7 @@
         },
         "tactics": "adaptive",
         "stop_condition": "first_hit",
-        "duration_ms": 60000
+        "max_duration_seconds": 60
       }
     },
     {
