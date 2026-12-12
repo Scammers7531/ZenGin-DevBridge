@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.8.0 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.8.0-cloud`, utworzona z checkpointu v0.7.0 (`a12443e`). 81 komend, protokół 1 bez zmian. Plan i status: [plan](docs/V0.8.0-CLOUD-PLAN.md).
+
+- Workflow `dev-build` uruchamia teraz testy PowerShell niewymagające Gothica (mock protokołu 81 nazw, walidacja runnera sekwencji i tras, blokady klienta, porównanie snapshotów, watcher). Wcześniej nie były uruchamiane w chmurze.
+- Nowe `tests/Compare-DevBridgeSequenceResults.ps1` porównuje wyniki sekwencji między buildami (regresje, poprawki, dodane/usunięte kroki, wolniejsze kroki) i ma własne testy.
+
 ## v0.7.0 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.7.0-cloud`, utworzona z checkpointu v0.6.5 (`3023241`). 81 komend (jedna nowa), protokół 1; buduje się MSVC x86; zachowanie w Gothicu II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.7.0-CLOUD-PLAN.md).

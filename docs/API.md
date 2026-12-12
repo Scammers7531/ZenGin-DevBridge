@@ -23,6 +23,10 @@ Wysyłaj jedno żądanie naraz. Plugin sprawdza identyfikator żądania przed u�
 
 `client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie i pozostawi plik blokady, przed usunięciem go ręcznie upewnij się, że żaden klient DevBridge nie działa.
 
+### Porównanie wyników sekwencji (v0.8.0)
+
+`tests/Compare-DevBridgeSequenceResults.ps1 -BeforePath a.json -AfterPath b.json [-ReportPath r.json] [-DurationToleranceMs N]` porównuje dwa pliki wyników z `Invoke-DevBridgeTestSequence.ps1 -ResultPath` (np. dwa buildy wtyczki). Raportuje regresje (`PASS` → inny status), poprawki, inne zmiany statusu, dodane i usunięte kroki oraz wolniejsze kroki; nie łączy się z grą. Kod wyjścia 1 oznacza co najmniej jedną regresję (także `PASS` → `UNAVAILABLE`).
+
 ### Klient PowerShell
 
 Dołączony klient działa w Windows PowerShell 5.1 i PowerShell 7; skrypty testowe wymagają PowerShell 7 (pwsh). Parametr -SaveJsonPath zapisuje całą odpowiedź JSON. Parametr -ExportCsvPath eksportuje wiersze results tylko dla raycast_batch i surface_grid.

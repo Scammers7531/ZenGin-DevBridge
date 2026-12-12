@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.8.0 — development version (unreleased)
+
+Branch `development/v0.8.0-cloud`, created from the v0.7.0 checkpoint (`a12443e`). 81 commands, protocol 1 unchanged. Plan and status: [plan](docs/V0.8.0-CLOUD-PLAN.en.md).
+
+- The `dev-build` workflow now runs the PowerShell tests that need no Gothic (81-name protocol mock, sequence and route runner validation, client locks, snapshot comparison, watcher). They were not run in the cloud before.
+- New `tests/Compare-DevBridgeSequenceResults.ps1` compares sequence results between builds (regressions, fixes, added/removed steps, slower steps) and has its own tests.
+
 ## v0.7.0 — development version (unreleased)
 
 Branch `development/v0.7.0-cloud`, created from the v0.6.5 checkpoint (`3023241`). 81 commands (one new), protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.7.0-CLOUD-PLAN.en.md).

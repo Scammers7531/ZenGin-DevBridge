@@ -23,6 +23,10 @@ Send one request at a time. The plugin validates the request ID before using it 
 
 `client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes and leaves a lock file behind, verify that no DevBridge client is active before removing it manually.
 
+### Comparing sequence results (v0.8.0)
+
+`tests/Compare-DevBridgeSequenceResults.ps1 -BeforePath a.json -AfterPath b.json [-ReportPath r.json] [-DurationToleranceMs N]` compares two result files from `Invoke-DevBridgeTestSequence.ps1 -ResultPath` (for example two plugin builds). It reports regressions (`PASS` → another status), fixes, other status changes, added and removed steps, and slower steps; it never connects to the game. Exit code 1 means at least one regression (including `PASS` → `UNAVAILABLE`).
+
 ### PowerShell client
 
 The included client runs in Windows PowerShell 5.1 and PowerShell 7; the test scripts require PowerShell 7 (pwsh). -SaveJsonPath saves the full JSON response. -ExportCsvPath exports results rows only for raycast_batch and surface_grid.
