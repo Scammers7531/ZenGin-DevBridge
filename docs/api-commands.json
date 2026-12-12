@@ -294,6 +294,11 @@
       "category": "diagnostics"
     },
     {
+      "name": "script_trace",
+      "access": "mutating",
+      "category": "script"
+    },
+    {
       "name": "surface_grid",
       "access": "read_only",
       "category": "diagnostics"

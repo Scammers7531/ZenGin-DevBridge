@@ -62,6 +62,7 @@ struct BridgeSettings {
     bool allowWorldInteractions = false;
     bool allowCombatControl = false;
     bool allowTestSetup = false;
+    bool allowScriptTracing = false;
     std::vector<std::string> testSetupSymbols;   // allowlist for test_setup set_daedalus_int
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
@@ -165,6 +166,7 @@ void loadBridgeSettings() {
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         settings.allowCombatControl = config.value("allow_combat_control", false);
         settings.allowTestSetup = config.value("allow_test_setup", false);
+        settings.allowScriptTracing = config.value("allow_script_tracing", false);
         settings.testSetupSymbols.clear();
         if (config.contains("test_setup_symbols")) {
             const auto& symbols = config["test_setup_symbols"];
@@ -218,6 +220,7 @@ void loadBridgeSettings() {
         settings.allowWorldInteractions = false;
         settings.allowCombatControl = false;
         settings.allowTestSetup = false;
+        settings.allowScriptTracing = false;
         settings.testSetupSymbols.clear();
         settings.configError = error.what();
     }
@@ -819,7 +822,8 @@ json bridgeCapabilities() {
         {"combat_dodge", settings.configValid && settings.allowCombatControl},
         {"combat_engage", settings.configValid && settings.allowCombatControl},
         {"combat_cancel", true},
-        {"test_setup", settings.configValid && settings.allowTestSetup}
+        {"test_setup", settings.configValid && settings.allowTestSetup},
+        {"script_trace", settings.configValid && settings.allowScriptTracing}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
                    {"config_valid", settings.configValid},
@@ -831,6 +835,7 @@ json bridgeCapabilities() {
                    {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
                    {"combat_control_enabled", settings.configValid && settings.allowCombatControl},
                    {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
+                   {"script_trace_enabled", settings.configValid && settings.allowScriptTracing},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
@@ -841,6 +846,7 @@ json npcDialogueStatus(oCNpc* npc);
 bool isIncomingAttackFightMove(int fightMove);
 bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore);
 json testSetupResponse(const json& request, zCWorld* world);
+json scriptTraceResponse(const json& request);
 #include "Diagnostics.ipp"
 #include "Lifecycle.ipp"
 
@@ -983,6 +989,8 @@ void processRequest() {
                 result = combatActionResponse(request, command, world);
             } else if (command == "test_setup") {
                 result = testSetupResponse(request, world);
+            } else if (command == "script_trace") {
+                result = scriptTraceResponse(request);
             } else if (command == "combat_engage") {
                 result = combatEngageResponse(request, world);
             } else if (command == "combat_status") {

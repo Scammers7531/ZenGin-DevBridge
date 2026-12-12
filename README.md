@@ -92,7 +92,9 @@ Opcjonalny plik `ZenGinDevBridge.config.json` umieść w katalogu głównym gry 
   "allow_dialogue_control": false,
   "allow_world_interactions": false,
   "allow_combat_control": false,
-  "allow_test_setup": false
+  "allow_test_setup": false,
+  "allow_script_tracing": false,
+  "test_setup_symbols": []
 }
 ```
 

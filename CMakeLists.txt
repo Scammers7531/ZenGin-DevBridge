@@ -50,6 +50,7 @@ add_library(ZenGinDevBridge SHARED
     src/navigation/RoutePlanner.cpp
     src/visual/VisualFindings.cpp
     src/protocol/RequestEnvelope.cpp
+    src/script/ScriptTrace.cpp
 )
 
 target_include_directories(ZenGinDevBridge PRIVATE

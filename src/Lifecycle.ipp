@@ -4545,3 +4545,147 @@ json testSetupResponse(const json& request, zCWorld* world) {
     result["natural_gameplay"] = false;
     return result;
 }
+
+// ---- Etap D: tracepointy i statystyki wywołań funkcji Daedalus (domyślnie wyłączone: allow_script_tracing) ----
+// Hak na zCParser::DoStack liczy wywołania skryptów głównego parsera i mierzy czas włącznie. To nie jest
+// debugger: gra nie jest zatrzymywana, a tracepoint zapisuje tylko stos wywołań. Założenie do potwierdzenia
+// w Gothicu (RUNTIME REQUIRED): argument DoStack jest pozycją funkcji równą offsetowi jej symbolu.
+devbridge::script::ScriptTrace scriptTraceData;
+bool scriptTraceActive = false;
+std::map<int, std::string> scriptTraceNames;   // pozycja -> nazwa funkcji
+std::uint64_t scriptTraceStartedMs = 0;
+
+std::uint64_t scriptTraceMicros() {
+    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position);
+auto ParserDoStackHook = Union::CreateHook(
+    SIGNATURE_OF(&zCParser::DoStack), &BridgeParserDoStack, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position) {
+    if (!scriptTraceActive || self != parser) {
+        ParserDoStackHook(self, edx, position);
+        return;
+    }
+    bool entered = false;
+    try {
+        scriptTraceData.enter(position, unixTimeMs(), scriptTraceMicros());
+        entered = true;
+    } catch (...) {}
+    ParserDoStackHook(self, edx, position);
+    if (entered) {
+        try { scriptTraceData.exit(position, scriptTraceMicros()); } catch (...) {}
+    }
+}
+
+json scriptTraceName(int position) {
+    const auto found = scriptTraceNames.find(position);
+    return found == scriptTraceNames.end() ? json(nullptr) : json(found->second);
+}
+
+json scriptTraceStats(const std::pair<int, devbridge::script::FunctionStats>& row) {
+    const auto& s = row.second;
+    return {{"position", row.first}, {"function", scriptTraceName(row.first)}, {"calls", s.calls},
+        {"inclusive_us", s.inclusiveUs}, {"max_us", s.maxUs}, {"max_depth", s.maxDepth},
+        {"first_seen_unix_ms", s.firstSeenMs}, {"last_seen_unix_ms", s.lastSeenMs}};
+}
+
+json scriptTraceResponse(const json& request) {
+    const BridgeSettings& settings = bridgeSettings();
+    const std::string action = request.value("action", std::string("status"));
+    json base = {{"ok", true}, {"enabled", settings.configValid && settings.allowScriptTracing},
+        {"active", scriptTraceActive}, {"source", "engine hook zCParser::DoStack"},
+        {"position_semantics", "assumed equal to the function symbol offset (unverified)"},
+        {"verified_in_game", false}};
+    if (action == "status") {
+        base["total_calls"] = scriptTraceData.totalCalls();
+        base["functions_seen"] = scriptTraceData.functions().size();
+        base["max_depth"] = scriptTraceData.maxDepth();
+        base["dropped_functions"] = scriptTraceData.droppedFunctions();
+        base["unbalanced_exits"] = scriptTraceData.unbalancedExits();
+        base["tracepoint_hits"] = scriptTraceData.hits().size();
+        base["started_unix_ms"] = scriptTraceStartedMs;
+        return base;
+    }
+    if (!settings.configValid || !settings.allowScriptTracing)
+        fail("capability_disabled", "script tracing is disabled in local configuration");
+    if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+    if (action == "stop") {
+        scriptTraceActive = false;
+        base["active"] = false;
+        base["total_calls"] = scriptTraceData.totalCalls();
+        return base;
+    }
+    if (action == "start") {
+        std::set<int> tracepoints;
+        std::vector<std::string> tracepointNames;
+        if (request.contains("tracepoints")) {
+            if (!request["tracepoints"].is_array() || request["tracepoints"].size() > 8)
+                fail("invalid_request", "tracepoints must be an array of at most 8 function names");
+            for (const json& entry : request["tracepoints"]) {
+                if (!entry.is_string() || !validSymbolName(entry.get<std::string>()))
+                    fail("invalid_request", "tracepoint names must be printable ASCII Daedalus symbols");
+                const std::string name = entry.get<std::string>();
+                const int index = parser->GetIndex(zSTRING(name.c_str()));
+                zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+                if (!symbol) fail("configured_symbol_missing", "tracepoint function was not found: " + name);
+                if (symbol->type != zPAR_TYPE_FUNC) fail("invalid_request", "tracepoint is not a function: " + name);
+                tracepoints.insert(symbol->GetOffset());
+                tracepointNames.push_back(name);
+            }
+        }
+        // Names are resolved once per trace: a bounded scan of the symbol table for function symbols.
+        scriptTraceNames.clear();
+        int scanned = 0;
+        for (zCPar_Symbol* symbol = parser->symtab.firstsym; symbol && scanned < 200000; symbol = symbol->next, ++scanned) {
+            if (symbol->type != zPAR_TYPE_FUNC) continue;
+            if (scriptTraceNames.size() >= 60000) break;
+            scriptTraceNames.emplace(symbol->GetOffset(), transcode(symbol->name.ToChar(), 1250, CP_UTF8));
+        }
+        if (request.value("reset", true)) scriptTraceData.reset();
+        if (!scriptTraceData.setTracepoints(tracepoints)) fail("invalid_request", "too many tracepoints");
+        scriptTraceData.setRecordRecent(request.value("record_recent", false));
+        scriptTraceActive = true;
+        scriptTraceStartedMs = unixTimeMs();
+        base["active"] = true;
+        base["tracepoints"] = tracepointNames;
+        base["function_symbols_resolved"] = scriptTraceNames.size();
+        return base;
+    }
+    if (action == "read") {
+        const int count = boundedRequestInt(request, "top", 20, 1, 64);
+        const std::string sortBy = request.value("sort_by", std::string("calls"));
+        if (sortBy != "calls" && sortBy != "time" && sortBy != "max_time")
+            fail("invalid_request", "sort_by must be calls, time, or max_time");
+        const auto order = sortBy == "calls" ? devbridge::script::SortBy::Calls :
+            sortBy == "time" ? devbridge::script::SortBy::InclusiveTime : devbridge::script::SortBy::MaxTime;
+        json top = json::array();
+        for (const auto& row : scriptTraceData.top(static_cast<std::size_t>(count), order)) top.push_back(scriptTraceStats(row));
+        json hits = json::array();
+        for (const auto& hit : scriptTraceData.hits()) {
+            json stack = json::array();
+            for (const int frame : hit.stack) stack.push_back({{"position", frame}, {"function", scriptTraceName(frame)}});
+            hits.push_back({{"position", hit.position}, {"function", scriptTraceName(hit.position)},
+                {"at_unix_ms", hit.atMs}, {"stack", stack}});
+        }
+        json recent = json::array();
+        for (const auto& record : scriptTraceData.recent())
+            recent.push_back({{"position", record.position}, {"function", scriptTraceName(record.position)},
+                {"depth", record.depth}, {"at_unix_ms", record.atMs}, {"duration_us", record.durationUs}});
+        base["total_calls"] = scriptTraceData.totalCalls();
+        base["functions_seen"] = scriptTraceData.functions().size();
+        base["max_depth"] = scriptTraceData.maxDepth();
+        base["dropped_functions"] = scriptTraceData.droppedFunctions();
+        base["dropped_hits"] = scriptTraceData.droppedHits();
+        base["unbalanced_exits"] = scriptTraceData.unbalancedExits();
+        base["sort_by"] = sortBy;
+        base["top"] = top;
+        base["tracepoint_hits"] = hits;
+        base["recent_calls"] = recent;
+        return base;
+    }
+    fail("invalid_request", "script_trace action must be status, start, stop, or read");
+    return base;
+}

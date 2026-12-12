@@ -1925,11 +1925,33 @@ json playerProgressionJson(oCNpc* player) {
     if (oCMag_Book* book = player->GetSpellBook()) {
         magic["spell_book_available"] = true;
         magic["selected_spell_nr"] = book->GetSelectedSpellNr();
+        magic["book_active"] = book->IsActive() != 0;
+        magic["book_in_movement"] = book->IsInMovement() != 0;
+        magic["in_cast"] = book->Spell_InCast() != 0;
+        json spells = json::array();
+        const int spellCount = std::min(std::max(0, book->spells.numInArray), 32);
+        for (int i = 0; i < spellCount; ++i) {
+            oCSpell* spell = book->spells[i];
+            if (!spell) continue;
+            json row = {{"index", i}, {"key_no", spell->keyNo}, {"spell_id", spell->spellID},
+                {"level", spell->spellLevel}, {"status", spell->spellStatus}, {"enabled", spell->spellEnabled != 0},
+                {"mana_invested", spell->manaInvested}, {"damage_type", spell->damageType},
+                {"spell_type", spell->spellType}, {"target_collect_range", spell->targetCollectRange}};
+            if (i < book->spellitems.numInArray && book->spellitems[i])
+                row["item"] = vobNameUtf8(book->spellitems[i]);
+            spells.push_back(std::move(row));
+        }
+        magic["spells"] = spells;
+        magic["spell_count"] = std::max(0, book->spells.numInArray);
     }
     oCItem* ranged = player->GetEquippedRangedWeapon();
     json rangedInfo = {{"weapon_equipped", ranged != nullptr}, {"weapon", ranged ? json(vobNameUtf8(ranged)) : json(nullptr)},
-        {"munition_available", ranged ? json(player->IsMunitionAvailable(ranged) != 0) : json(nullptr)}};
-    return {{"level", player->level}, {"experience_points", player->experience_points},
+        {"munition_available", ranged ? json(player->IsMunitionAvailable(ranged) != 0) : json(nullptr)},
+        {"munition_in_hand", ranged ? json(player->HasMunitionInHand(ranged) != 0) : json(nullptr)},
+        {"weapon_mode", player->GetWeaponMode()}};
+    json guild = {{"guild", player->GetGuild()}, {"true_guild", player->GetTrueGuild()},
+        {"name", transcode(player->GetGuildName().ToChar(), 1250, CP_UTF8)}};
+    return {{"level", player->level}, {"experience_points", player->experience_points}, {"guild", guild},
         {"experience_points_next_level", player->experience_points_next_level},
         {"learn_points", player->learn_points},
         {"attributes", {{"strength", player->GetAttribute(NPC_ATR_STRENGTH)},
@@ -2354,7 +2376,46 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             }
             operation.movementHeading = lateralHeading;
         }
+        else if (direction == "keys") {
+            // Experimental: up to two movement keys from a fixed allowlist, so a local agent can try
+            // swim/dive/climb inputs without a rebuild. Success needs an observed body state.
+            static const std::pair<const char*, unsigned short> allowedKeys[] = {
+                {"GAME_UP", GAME_UP}, {"GAME_DOWN", GAME_DOWN}, {"GAME_STRAFELEFT", GAME_STRAFELEFT},
+                {"GAME_STRAFERIGHT", GAME_STRAFERIGHT}, {"GAME_SMOVE", GAME_SMOVE}, {"GAME_SNEAK", GAME_SNEAK},
+                {"GAME_SLOW", GAME_SLOW}};
+            if (!request.contains("keys") || !request["keys"].is_array() || request["keys"].empty() || request["keys"].size() > 2)
+                fail("invalid_request", "direction keys requires keys: one or two names from the movement key allowlist");
+            std::string joined;
+            unsigned short resolved[2] = {0, 0};
+            std::size_t index = 0;
+            for (const json& entry : request["keys"]) {
+                bool known = false;
+                if (entry.is_string())
+                    for (const auto& allowed : allowedKeys)
+                        if (entry.get<std::string>() == allowed.first) { resolved[index] = allowed.second; known = true; }
+                if (!known) fail("invalid_request", "key is not in the movement key allowlist");
+                joined += (index ? "+" : "") + entry.get<std::string>();
+                ++index;
+            }
+            operation.inputKey = resolved[0];
+            operation.secondaryInputKey = resolved[1];
+            operation.modifierKeyName = joined;
+            if (!request.contains("expect_body_state"))
+                fail("invalid_request", "direction keys requires expect_body_state, because completion alone does not prove the effect");
+        }
         else fail("invalid_request", "unsupported player movement direction");
+        if (request.contains("expect_body_state")) {
+            if (!request["expect_body_state"].is_string())
+                fail("invalid_request", "expect_body_state must be a body state name");
+            const std::string wanted = request["expect_body_state"].get<std::string>();
+            bool knownState = false;
+            for (int id = 0; id < devbridge::gameplay::kBsMax; ++id)
+                if (devbridge::gameplay::describeBodyState(id).name == wanted) knownState = true;
+            if (!knownState) fail("invalid_request", "expect_body_state is not a known body state name");
+            operation.expectedBodyState = wanted;
+            if (operation.modifierKeyName.empty()) operation.modifierKeyName = "none";
+            operation.bodyStateBefore = player->GetBodyState();
+        }
     }
     checkRequestControl(id, requestState.deadlineMs);
     operation.savedInputState = zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;

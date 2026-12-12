@@ -6,6 +6,7 @@
 #include "gameplay/BodyState.hpp"
 #include "navigation/RoutePlanner.hpp"
 #include "protocol/RequestEnvelope.hpp"
+#include "script/ScriptTrace.hpp"
 #include "visual/VisualFindings.hpp"
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>

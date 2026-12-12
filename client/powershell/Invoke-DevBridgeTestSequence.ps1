@@ -27,13 +27,13 @@ $script:SupportedCommands = @(
     'dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list',
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
-    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics'
+    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','script_trace'
 )
 $script:MutatingCommands = @(
     'scenario_start','camera_set','player_teleport','player_turn','player_move','player_walk_to',
     'menu_select','menu_open','menu_back','save_create','save_load','dialogue_select','dialogue_advance','trade_transfer','trade_commit','trade_cancel',
     'npc_interact','vob_focus','vob_interact','item_pickup','inventory_use','inventory_equip','inventory_unequip','item_drop','weapon_draw',
-    'weapon_sheath','combat_attack','combat_block','combat_dodge','combat_engage','combat_cancel','test_setup'
+    'weapon_sheath','combat_attack','combat_block','combat_dodge','combat_engage','combat_cancel','test_setup','script_trace'
 )
 $script:WaitForCommands = @(
     'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
