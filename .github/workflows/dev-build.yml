@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SessionWatcherTests') {
+          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SessionWatcherTests') {
             Write-Host "=== $t"
             try { & "./tests/$t.ps1"; if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { $failed += $t } }
             catch { Write-Host "FAILED: $($_.Exception.Message)"; $failed += $t }
