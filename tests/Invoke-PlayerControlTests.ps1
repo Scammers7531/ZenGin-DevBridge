@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
+    [string]$ExpectedPluginVersion = '0.4.0',
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20,
     [ValidateRange(100,30000)][int]$MoveDurationMs = 800,
     [switch]$IncludeDeadlineProbe
@@ -301,7 +302,7 @@ function Invoke-DeadlineDuringSettlement([string]$Direction, [int]$DurationMs = 
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
+Assert-True ($ping.plugin_version -eq $ExpectedPluginVersion) "Expected plugin $ExpectedPluginVersion; got $($ping.plugin_version)."
 Assert-True ($ping.capabilities.mutating.player_control -eq $true) 'The running plugin does not report player control as enabled.'
 
 $before = Invoke-Bridge 'player_state'

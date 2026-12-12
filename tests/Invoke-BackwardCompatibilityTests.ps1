@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
+    [string]$ExpectedPluginVersion = '0.4.0',
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20
 )
 
@@ -68,7 +69,7 @@ function ConvertTo-PsLiteral([string]$Value) {
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.4.0' -and $ping.world_ready -eq $true) 'The v0.4.0 plugin or loaded world was not detected.'
+Assert-True ($ping.plugin_version -eq $ExpectedPluginVersion -and $ping.world_ready -eq $true) "Expected plugin $ExpectedPluginVersion and a loaded world; got $($ping.plugin_version)."
 'PASS: ping and loaded world'
 
 $vob = Invoke-Bridge -Command 'vob' -Name 'PC_HERO'

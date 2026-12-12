@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
     [switch]$IncludePlayerControl,
+    [string]$ExpectedPluginVersion = '0.4.0',
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20
 )
 
@@ -68,7 +69,7 @@ function Record-Pass([string]$Name) {
 
 $ping = Invoke-Bridge 'ping'
 Assert-True ($ping.world_ready -eq $true) 'Gothic did not report a loaded world.'
-Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
+Assert-True ($ping.plugin_version -eq $ExpectedPluginVersion) "Expected plugin $ExpectedPluginVersion; got $($ping.plugin_version)."
 foreach ($capability in @('vob_search','npc_inspect','player_collision','waynet_local_graph',
         'daedalus_read','mover_inspect','monitor','screenshot','combat_state','damage_history',
         'trade_state','mob_inspect','lock_state','trigger_search','trigger_inspect')) {

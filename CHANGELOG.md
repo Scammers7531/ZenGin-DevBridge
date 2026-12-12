@@ -8,6 +8,8 @@ Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod zos
 
 Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commita `3522e922` nadal raportuje `plugin_version=0.4.0`; poprawione źródło nie zostało jeszcze przebudowane ani przetestowane, więc ten wpis nie oznacza gotowego kandydata wydania.
 
+- Skrypty testów runtime przyjmują teraz oczekiwaną wersję pluginu jako parametr (domyślnie `0.4.0`), aby testy zgodności i smoke mogły sprawdzać także kandydata `0.4.5` bez osłabiania asercji wersji.
+
 - Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
 - `combat_engage` z `tactics:"adaptive"`: unik, odwrót, ruch boczny, kombinacje, kontratak po skutecznym bloku, style ataku, wiele celów, eskalacja przy zakleszczeniu; domyślnie `legacy`.

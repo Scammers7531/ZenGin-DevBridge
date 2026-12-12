@@ -8,6 +8,8 @@ Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code wa
 
 The source version declaration has been corrected to `0.4.5`. The earlier DLL from commit `3522e922` still reports `plugin_version=0.4.0`; the corrected source has not yet been rebuilt or tested, so this entry does not indicate a release-ready candidate.
 
+- Runtime test scripts now accept the expected plugin version as a parameter (default `0.4.0`), so compatibility and smoke tests can also check a `0.4.5` candidate without weakening version assertions.
+
 - Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).
 - `combat_engage` with `tactics:"adaptive"`: dodge, retreat, strafing, combos, counterattack after an effective block, attack styles, multiple targets, deadlock escalation; `legacy` by default.
