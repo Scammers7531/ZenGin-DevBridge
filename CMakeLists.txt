@@ -49,6 +49,7 @@ add_library(ZenGinDevBridge SHARED
     src/gameplay/BodyState.cpp
     src/navigation/RoutePlanner.cpp
     src/visual/VisualFindings.cpp
+    src/protocol/RequestEnvelope.cpp
 )
 
 target_include_directories(ZenGinDevBridge PRIVATE

@@ -844,14 +844,7 @@ json testSetupResponse(const json& request, zCWorld* world);
 #include "Diagnostics.ipp"
 #include "Lifecycle.ipp"
 
-bool validRequestId(const std::string& id) {
-    if (id.empty() || id.size() > 80 || id == "." || id == "..") return false;
-    for (unsigned char c : id) {
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) return false;
-    }
-    return true;
-}
+bool validRequestId(const std::string& id) { return devbridge::protocol::validRequestId(id); }
 
 void writeHookHeartbeat() {
     static std::atomic_flag written = ATOMIC_FLAG_INIT;
@@ -911,34 +904,38 @@ void processRequest() {
         return;
     }
 
-    json request;
-    try {
+    // Envelope validation (JSON shape, identity, protocol, deadline) lives in the portable
+    // src/protocol/RequestEnvelope and is unit-tested without Gothic.
+    std::string requestText;
+    {
         std::ifstream input(path, std::ios::binary);
         if (!input) {
             writeDiagnostic("request_open_failed");
             return;
         }
-        request = json::parse(input);
-        if (!request.is_object() || !request.contains("id") || !request["id"].is_string() ||
-            !request.contains("command") || !request["command"].is_string()) {
-            writeDiagnostic("malformed_request");
-            std::filesystem::remove(path, ec);
-            return;
-        }
-    } catch (...) {
+        requestText.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    }
+    devbridge::protocol::EnvelopeLimits envelopeLimits;
+    envelopeLimits.maxBytes = kRequestLimit;
+    envelopeLimits.supportedProtocol = kProtocolVersion;
+    envelopeLimits.maxLifetimeMs = kMaximumRequestLifetimeMs;
+    const devbridge::protocol::EnvelopeResult envelope =
+        devbridge::protocol::parseRequestEnvelope(requestText, unixTimeMs(), envelopeLimits);
+    if (envelope.status == devbridge::protocol::EnvelopeStatus::TooLarge ||
+        envelope.status == devbridge::protocol::EnvelopeStatus::Malformed ||
+        envelope.status == devbridge::protocol::EnvelopeStatus::InvalidIdentity) {
+        writeDiagnostic(envelope.diagnostic);
+        std::filesystem::remove(path, ec);
+        return;
+    }
+    json request = json::parse(requestText, nullptr, false);
+    if (request.is_discarded()) {
         writeDiagnostic("malformed_request");
         std::filesystem::remove(path, ec);
         return;
     }
-
-    const std::string id = request.at("id").get<std::string>();
-    const std::string command = request.at("command").get<std::string>();
-    if (!validRequestId(id) || command.empty() || command.size() > 64 ||
-        command.find('\0') != std::string::npos) {
-        writeDiagnostic("invalid_request_identity");
-        std::filesystem::remove(path, ec);
-        return;
-    }
+    const std::string id = envelope.envelope.id;
+    const std::string command = envelope.envelope.command;
 
     requestState = RequestState{};
     requestState.active = true;
@@ -959,20 +956,19 @@ void processRequest() {
             if (!combatSafeCommands.contains(command))
                 fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
         }
-        int protocolVersion = kProtocolVersion;
-        if (request.contains("protocol_version")) {
-            if (!request["protocol_version"].is_number_integer())
-                fail("invalid_request", "protocol_version must be an integer");
-            protocolVersion = request["protocol_version"].get<int>();
-        }
-        if (protocolVersion != kProtocolVersion) {
+        using devbridge::protocol::EnvelopeStatus;
+        if (envelope.status == EnvelopeStatus::InvalidProtocolField || envelope.status == EnvelopeStatus::InvalidDeadline ||
+            envelope.status == EnvelopeStatus::DeadlineTooFar)
+            fail("invalid_request", envelope.message);
+        if (envelope.status == EnvelopeStatus::UnsupportedProtocol) {
             json response = {{"ok", false}, {"error_code", "protocol_version_unsupported"},
                 {"error", "unsupported protocol version"}, {"supported_protocol_versions", json::array({kProtocolVersion})}};
             queueResponse(std::move(response), id, command);
             writeDiagnostic("protocol_version_unsupported", id, command);
         } else {
-            requestState.deadlineMs = requestDeadline(request, path);
-            if (requestState.deadlineMs <= unixTimeMs())
+            requestState.deadlineMs = envelope.envelope.hasDeadline ? envelope.envelope.deadlineMs
+                                                                    : requestDeadline(request, path);
+            if (envelope.status == EnvelopeStatus::Expired || requestState.deadlineMs <= unixTimeMs())
                 fail("timeout", "request deadline expired before it was processed");
             if (command != "camera_restore") checkRequestControl(id, requestState.deadlineMs);
 
