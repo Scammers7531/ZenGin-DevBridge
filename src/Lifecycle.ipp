@@ -4313,14 +4313,94 @@ json testSetupLedgerJson() {
     return rows;
 }
 
+// Undo information is stored in the ledger row as "undo"; restore applies it newest-first.
+// Only conditions that the engine API can set back are undone; everything else is reported as irreversible.
+oCItem* testSetupInvItem(oCNpc* player, const std::string& instance) {
+    return player->IsInInv(zSTRING(instance.c_str()), 1);
+}
+
+int testSetupInvAmount(oCNpc* player, const std::string& instance) {
+    oCItem* item = testSetupInvItem(player, instance);
+    return item ? std::max(0, item->amount) : 0;
+}
+
+zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
+    if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+    if (!validSymbolName(instance)) fail("invalid_request", "instance must be a printable ASCII Daedalus symbol name");
+    const int index = parser->GetIndex(zSTRING(instance.c_str()));
+    zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+    if (!symbol) fail("configured_symbol_missing", "item instance was not found");
+    const zSTRING parentName = symbol->parent ? symbol->parent->name : zSTRING("");
+    if (symbol->type != zPAR_TYPE_INSTANCE || _stricmp(parentName.ToChar(), "C_ITEM") != 0)
+        fail("invalid_request", "instance is not a C_ITEM instance");
+    return symbol;
+}
+
+zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name) {
+    if (std::find(settings.testSetupSymbols.begin(), settings.testSetupSymbols.end(), name) == settings.testSetupSymbols.end())
+        fail("symbol_not_allowed", "symbol is not listed in test_setup_symbols in the local configuration");
+    if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+    const int index = parser->GetIndex(zSTRING(name.c_str()));
+    zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+    if (!symbol) fail("configured_symbol_missing", "symbol was not found");
+    if (symbol->type != zPAR_TYPE_INT || symbol->ele != 1)
+        fail("invalid_request", "only scalar integer Daedalus variables can be set");
+    return symbol;
+}
+
+json testSetupRestore(oCNpc* player) {
+    json restored = json::array(), irreversible = json::array();
+    for (auto it = testSetupLedger.rbegin(); it != testSetupLedger.rend(); ++it) {
+        json& row = *it;
+        if (row.value("restored", false) || !row.contains("undo")) {
+            if (!row.contains("undo") && !row.value("restored", false)) irreversible.push_back(row["setup_id"]);
+            continue;
+        }
+        const json& undo = row["undo"];
+        const std::string kind = undo.value("kind", std::string{});
+        bool ok = false;
+        if (kind == "time") {
+            oCWorldTimer* timer = ogame ? ogame->GetWorldTimer() : nullptr;
+            if (timer) {
+                timer->SetDay(undo.value("day", 0));
+                timer->SetTime(undo.value("hour", 0), undo.value("minute", 0));
+                ok = true;
+            }
+        } else if (kind == "attribute") {
+            player->SetAttribute(undo.value("attribute_id", 0), undo.value("value", 0));
+            ok = player->GetAttribute(undo.value("attribute_id", 0)) == undo.value("value", 0);
+        } else if (kind == "remove_item") {
+            const std::string instance = undo.value("instance", std::string{});
+            const int amount = undo.value("amount", 0);
+            if (amount > 0 && player->PutInInv(zSTRING(instance.c_str()), amount)) ok = true;
+        } else if (kind == "give_item") {
+            const std::string instance = undo.value("instance", std::string{});
+            const int amount = undo.value("amount", 0);
+            if (amount > 0 && testSetupInvAmount(player, instance) >= amount) {
+                player->RemoveFromInv(zSTRING(instance.c_str()), amount);
+                ok = true;
+            }
+        } else if (kind == "daedalus_int") {
+            zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}));
+            symbol->SetValue(undo.value("value", 0), 0);
+            int now = 0; symbol->GetValue(now, 0);
+            ok = now == undo.value("value", 0);
+        }
+        row["restored"] = ok;
+        (ok ? restored : irreversible).push_back(row["setup_id"]);
+    }
+    return json{{"restored_setup_ids", restored}, {"not_restored_setup_ids", irreversible}};
+}
+
 json testSetupResponse(const json& request, zCWorld* world) {
     const BridgeSettings& settings = bridgeSettings();
     if (!request.contains("action") || !request["action"].is_string())
-        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, or give_item");
+        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, give_item, remove_item, set_daedalus_int, or restore");
     const std::string action = request["action"].get<std::string>();
     if (action == "status") {
         return {{"ok", true}, {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
             {"ledger_size", testSetupLedger.size()}, {"ledger", testSetupLedgerJson()},
+            {"allowed_daedalus_symbols", settings.testSetupSymbols},
             {"natural_gameplay_confirmed", testSetupLedger.empty()}};
     }
     if (!settings.configValid || !settings.allowTestSetup)
@@ -4347,6 +4427,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["before"] = {{"day", dayBefore}, {"hour", hourBefore}, {"minute", minuteBefore}};
         record["after"] = {{"day", timer->GetDay()}, {"hour", hourAfter}, {"minute", minuteAfter}};
         record["note"] = "NPC routines react on later timer ticks; confirm with npc_inspect or monitor";
+        record["undo"] = {{"kind", "time"}, {"day", dayBefore}, {"hour", hourBefore}, {"minute", minuteBefore}};
     } else if (action == "set_attribute") {
         static const std::pair<const char*, int> attributes[] = {
             {"hitpoints", NPC_ATR_HITPOINTS}, {"hitpoints_max", NPC_ATR_HITPOINTSMAX}, {"mana", NPC_ATR_MANA},
@@ -4364,16 +4445,10 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["before"] = before;
         record["after"] = player->GetAttribute(attributeId);
         record["target"] = "player";
+        record["undo"] = {{"kind", "attribute"}, {"attribute_id", attributeId}, {"value", before}};
     } else if (action == "give_item") {
-        if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
         const std::string instance = request.value("instance", std::string{});
-        if (!validSymbolName(instance)) fail("invalid_request", "instance must be a printable ASCII Daedalus symbol name");
-        const int index = parser->GetIndex(zSTRING(instance.c_str()));
-        zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
-        if (!symbol) fail("configured_symbol_missing", "item instance was not found");
-        const zSTRING parentName = symbol->parent ? symbol->parent->name : zSTRING("");
-        if (symbol->type != zPAR_TYPE_INSTANCE || _stricmp(parentName.ToChar(), "C_ITEM") != 0)
-            fail("invalid_request", "instance is not a C_ITEM instance");
+        testSetupItemSymbol(instance);
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
         oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
         if (!item) fail("item_creation_failed", "the engine did not create the item");
@@ -4381,8 +4456,47 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["amount_requested"] = amount;
         record["item_name"] = vobNameUtf8(item);
         record["target"] = "player";
+        record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", amount}};
+    } else if (action == "remove_item") {
+        // Uses the engine's own inventory removal; the removed item is not dropped into the world.
+        const std::string instance = request.value("instance", std::string{});
+        testSetupItemSymbol(instance);
+        const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+        const int before = testSetupInvAmount(player, instance);
+        if (before < amount) fail("insufficient_items", "the player does not carry the requested amount");
+        player->RemoveFromInv(zSTRING(instance.c_str()), amount);
+        const int after = testSetupInvAmount(player, instance);
+        if (after != before - amount) fail("item_removal_unconfirmed", "inventory amount did not change as requested");
+        record["instance"] = instance;
+        record["amount_removed"] = amount;
+        record["amount_before"] = before;
+        record["amount_after"] = after;
+        record["target"] = "player";
+        record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}};
+        record["note"] = "restore creates a new item of the same instance, not the original object";
+    } else if (action == "set_daedalus_int") {
+        const std::string name = request.value("symbol", std::string{});
+        zCPar_Symbol* symbol = testSetupAllowedIntSymbol(settings, name);
+        if (!request.contains("value")) fail("invalid_request", "set_daedalus_int requires value");
+        const int value = boundedRequestInt(request, "value", 0, -1000000000, 1000000000);
+        int before = 0; symbol->GetValue(before, 0);
+        symbol->SetValue(value, 0);
+        int after = 0; symbol->GetValue(after, 0);
+        if (after != value) fail("symbol_write_unconfirmed", "the variable did not take the requested value");
+        record["symbol"] = name;
+        record["before"] = before;
+        record["after"] = after;
+        record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}};
+        record["note"] = "script variable written directly; scripts that already read it keep their own state";
+    } else if (action == "restore") {
+        json outcome = testSetupRestore(player);
+        outcome["ok"] = true;
+        outcome["test_setup"] = true;
+        outcome["natural_gameplay"] = false;
+        appendRuntimeEvent("testsetup.restored", outcome);
+        return outcome;
     } else {
-        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, or give_item");
+        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, give_item, remove_item, set_daedalus_int, or restore");
     }
     testSetupLedger.push_back(record);
     while (testSetupLedger.size() > 128) testSetupLedger.pop_front();

@@ -62,6 +62,7 @@ struct BridgeSettings {
     bool allowWorldInteractions = false;
     bool allowCombatControl = false;
     bool allowTestSetup = false;
+    std::vector<std::string> testSetupSymbols;   // allowlist for test_setup set_daedalus_int
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
@@ -164,6 +165,17 @@ void loadBridgeSettings() {
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         settings.allowCombatControl = config.value("allow_combat_control", false);
         settings.allowTestSetup = config.value("allow_test_setup", false);
+        settings.testSetupSymbols.clear();
+        if (config.contains("test_setup_symbols")) {
+            const auto& symbols = config["test_setup_symbols"];
+            if (!symbols.is_array() || symbols.size() > 32)
+                throw std::runtime_error("test_setup_symbols_must_be_an_array_of_at_most_32");
+            for (const auto& entry : symbols) {
+                if (!entry.is_string() || !validSymbolName(entry.get<std::string>()))
+                    throw std::runtime_error("test_setup_symbols_contains_an_invalid_name");
+                settings.testSetupSymbols.push_back(entry.get<std::string>());
+            }
+        }
         if (config.contains("scenario_dispatch")) {
             const auto& dispatch = config["scenario_dispatch"];
             if (!dispatch.is_object())
@@ -206,6 +218,7 @@ void loadBridgeSettings() {
         settings.allowWorldInteractions = false;
         settings.allowCombatControl = false;
         settings.allowTestSetup = false;
+        settings.testSetupSymbols.clear();
         settings.configError = error.what();
     }
 }
