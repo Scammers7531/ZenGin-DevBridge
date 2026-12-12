@@ -12,6 +12,8 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 - The current local patch maps target `COMBOZONE` to a strike phase based on damage-hook observations, handles adaptive `Attack` directly instead of entering the legacy wait, and routes attacks the engine reports as unparryable (`CanParade=false`) to dodge while releasing an earlier guard. Adaptive can react within a separate threat range derived from both fighters' ranges before ordinary approach; this does not extend the player's attack range. Dodge now holds input for 32 AI frames. Portable `CombatTactics` tests passed 65/65 on both x64 and i386 with GCC/MinGW. The DLL was not rebuilt and this patch was not tested in Gothic II; the available DLL and earlier runtime results remain unchanged. The API still has 79 commands.
 
+- A local follow-up now queues dodge/retreat input directly from the target-AI attack-phase observer and avoids resetting an active input on subsequent frames of the same phase. An x86 Release build used the existing MSVC 14.44 and Windows SDK 10.0.26100.0 toolchain; DLL SHA-256: `215D48ACACC0847299F55579CBD19C2369999BFBA85D09DBCD833D677103E4E0`. Runtime validation of this change remains pending. The API (79 commands) and protocol 1 are unchanged.
+
 - Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).
 - `combat_engage` with `tactics:"adaptive"`: dodge, retreat, strafing, combos, counterattack after an effective block, attack styles, multiple targets, deadlock escalation; `legacy` by default.

@@ -1760,12 +1760,6 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         const bool selectRetreat = combat.tacticalOptions.allowRetreat &&
             player->GetAttribute(NPC_ATR_HITPOINTS) <= lowHealthThreshold;
         if (selectDodge || selectRetreat) {
-            if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
-                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"target_fight_move_id", targetFightMove}, {"distance", distance},
-                {"target_can_be_parried", canParade},
-                {"choice", selectRetreat ? "retreat" : "dodge"},
-                {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)}});
             if (combat.blockAttemptPending) {
                 cancelQueuedCombatMessage(combat, player, "adaptive_defense_routed_away_from_guard");
                 restoreCombatGuardInput(combat);
@@ -1775,6 +1769,48 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 combat.nextActionAtMs = std::min(combat.nextActionAtMs, now);
                 combat.blockWindowReleaseReason = "adaptive_defense_routed_away_from_guard";
             }
+
+            // Dispatch the defensive input from the target-AI observation hook. Waiting for the
+            // next controller-pump tick can miss the remaining PREHIT/COMBOZONE window. Do not
+            // restart an already queued defensive input on every AI frame while that move persists.
+            const bool defensiveInputAlreadyActive =
+                (combat.actionState == "adaptive_dodge" || combat.actionState == "adaptive_retreat") &&
+                (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs);
+            const bool retreat = selectRetreat;
+            const char* choice = retreat ? "retreat" : "dodge";
+            const char* decisionReason = retreat ? "low_health_under_threat" :
+                (canParade ? "target_attack_prefer_dodge" : "target_attack_not_parryable");
+            int queuedInputFrames = 0;
+            const char* queuedAction = defensiveInputAlreadyActive ? combat.actionState.c_str() : choice;
+            if (!defensiveInputAlreadyActive) {
+                combat.postAttackGuardAtMs = 0;
+                combat.inputKey = GAME_DOWN;
+                if (retreat) {
+                    combat.secondaryInputKey = 0;
+                    combat.inputFramesRemaining = 10;
+                    combat.actionState = "adaptive_retreat";
+                    combat.nextActionAtMs = now + 500;
+                    ++combat.tacticalRetreats;
+                } else {
+                    combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                    combat.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
+                    combat.actionState = "adaptive_dodge";
+                    combat.nextActionAtMs = now + 900;
+                    combat.strafeSide = -combat.strafeSide;
+                    ++combat.tacticalDodges;
+                }
+                queuedInputFrames = combat.inputFramesRemaining;
+                combat.lastDecision = choice;
+                combat.lastDecisionReason = decisionReason;
+                combat.lastDecisionEventAtMs = now;
+            }
+            if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"target_fight_move_id", targetFightMove}, {"distance", distance},
+                {"target_can_be_parried", canParade}, {"choice", choice},
+                {"decision_reason", decisionReason}, {"input_queued", !defensiveInputAlreadyActive},
+                {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
+                {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)}});
             return;
         }
     }

@@ -12,6 +12,8 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 
 - Bieżąca poprawka lokalna mapuje `COMBOZONE` celu jako fazę ciosu na podstawie obserwacji hooka obrażeń, obsługuje decyzję adaptive `Attack` bez przechodzenia do oczekiwania legacy oraz kieruje ataki, których nie można sparować (`CanParade=false`), do uniku i zwalnia wcześniejszy guard. Adaptive może podjąć obronę w osobnym zasięgu zagrożenia wyliczanym z zasięgu bohatera i przeciwnika, zanim rozpocznie zwykłe podchodzenie; ten zasięg nie wydłuża zasięgu ataku bohatera. Unik utrzymuje wejście przez 32 klatki AI. Przenośne testy logiki `CombatTactics` przeszły 65/65 zarówno dla x64, jak i i386 z GCC/MinGW. Nie kompilowano DLL ani nie testowano tej poprawki w Gothic II; dostępna DLL i wcześniejsze wyniki runtime pozostają niezmienione. API nadal ma 79 komend.
 
+- Kolejna poprawka lokalna zakolejkowuje wejście uniku/odwrotu bezpośrednio podczas obserwacji fazy ataku AI celu i nie resetuje aktywnego wejścia w kolejnych klatkach tej samej fazy. Build x86 Release wykonano istniejącym toolchainem MSVC 14.44 i Windows SDK 10.0.26100.0; SHA-256 DLL: `215D48ACACC0847299F55579CBD19C2369999BFBA85D09DBCD833D677103E4E0`. Runtime tej poprawki pozostaje do sprawdzenia. Nie zmieniono API (79 komend) ani protokołu 1.
+
 - Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
 - `combat_engage` z `tactics:"adaptive"`: unik, odwrót, ruch boczny, kombinacje, kontratak po skutecznym bloku, style ataku, wiele celów, eskalacja przy zakleszczeniu; domyślnie `legacy`.
