@@ -7,7 +7,11 @@ param(
     [string]$ResultPath,
     [string]$CancelFile,
     [switch]$AllowMutations,
-    [switch]$ValidateOnly
+    [switch]$ValidateOnly,
+    [hashtable]$Parameter,
+    [string]$CheckpointPath,
+    [switch]$Resume,
+    [string]$SummaryPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,19 +39,158 @@ $script:WaitForCommands = @(
     'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
     'inventory_list','combat_state','combat_status','damage_history','events_read','dialogue_state',
     'dialogue_choices','trade_state','trade_items','mover_inspect','trigger_search','trigger_inspect','mob_inspect',
-    'lock_state','save_status'
+    'lock_state','save_status','visual_diagnostics'
 )
 $script:UnavailableErrors = @('capability_disabled','game_not_running','world_unavailable','player_unavailable')
 
-function Read-Sequence([string]$Path) {
+
+$script:ParameterNamePattern = '^[A-Za-z_][A-Za-z0-9_]{0,31}$'
+
+function ConvertTo-ParameterValue($Default, [string]$Raw, [string]$Name) {
+    if ($Raw.Length -gt 200) { throw "Parameter '$Name' override is too long." }
+    if ($Default -is [bool]) {
+        $parsed = $false
+        if (-not [bool]::TryParse($Raw, [ref]$parsed)) { throw "Parameter '$Name' must be true or false." }
+        return $parsed
+    }
+    if ($Default -is [int] -or $Default -is [long]) {
+        $parsed = [long]0
+        if (-not [long]::TryParse($Raw, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
+            throw "Parameter '$Name' must be an integer."
+        }
+        return $parsed
+    }
+    if ($Default -is [double]) {
+        $parsed = [double]0
+        if (-not [double]::TryParse($Raw, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
+            throw "Parameter '$Name' must be a number."
+        }
+        return $parsed
+    }
+    return $Raw
+}
+
+function Expand-ParameterValue($Value, [hashtable]$Values) {
+    if ($Value -is [string]) {
+        $whole = [regex]::Match($Value, '^\$\{([A-Za-z_][A-Za-z0-9_]{0,31})\}$')
+        if ($whole.Success) {
+            if (-not $Values.ContainsKey($whole.Groups[1].Value)) { throw "Unknown parameter reference '$Value'." }
+            return ,$Values[$whole.Groups[1].Value]
+        }
+        $expanded = [regex]::Replace($Value, '\$\{([A-Za-z_][A-Za-z0-9_]{0,31})\}', {
+            param($match)
+            $name = $match.Groups[1].Value
+            if (-not $Values.ContainsKey($name)) { throw "Unknown parameter reference '`${$name}'." }
+            [string]([Convert]::ToString($Values[$name], [Globalization.CultureInfo]::InvariantCulture))
+        })
+        if ($expanded.Contains('${')) { throw "Unresolved parameter reference in '$Value'." }
+        return $expanded
+    }
+    if ($Value -is [System.Collections.IDictionary]) {
+        $copy = [ordered]@{}
+        foreach ($key in $Value.Keys) {
+            if (([string]$key).Contains('${')) { throw 'Parameter references are not allowed in property names.' }
+            $copy[$key] = Expand-ParameterValue $Value[$key] $Values
+        }
+        return $copy
+    }
+    if ($Value -is [array]) {
+        $items = @(); foreach ($item in $Value) { $items += ,(Expand-ParameterValue $item $Values) }
+        return ,$items
+    }
+    return $Value
+}
+
+function Resolve-SequenceParameters($Sequence, $Overrides) {
+    $values = @{}
+    if ($Sequence.Contains('parameters')) {
+        $defs = $Sequence.parameters
+        if ($defs -isnot [System.Collections.IDictionary] -or $defs.Count -gt 32) { throw 'parameters must be an object with at most 32 entries.' }
+        foreach ($name in $defs.Keys) {
+            if ([string]$name -notmatch $script:ParameterNamePattern) { throw "Invalid parameter name: $name" }
+            $default = $defs[$name]
+            if ($default -isnot [string] -and $default -isnot [bool] -and $default -isnot [int] -and $default -isnot [long] -and $default -isnot [double]) {
+                throw "Parameter '$name' default must be a string, number, or boolean."
+            }
+            if ($default -is [string] -and $default.Length -gt 200) { throw "Parameter '$name' default is too long." }
+            $values[[string]$name] = $default
+        }
+    }
+    if ($Overrides) {
+        foreach ($name in $Overrides.Keys) {
+            if (-not $values.ContainsKey([string]$name)) { throw "Unknown parameter override: $name" }
+            $values[[string]$name] = ConvertTo-ParameterValue $values[[string]$name] ([string]$Overrides[$name]) ([string]$name)
+        }
+    }
+    $lists = @('steps'); if ($Sequence.Contains('cleanup_steps')) { $lists += 'cleanup_steps' }
+    foreach ($listName in $lists) {
+        if ($Sequence[$listName] -isnot [array]) { continue }
+        foreach ($step in $Sequence[$listName]) {
+            if ($step -isnot [System.Collections.IDictionary]) { continue }
+            if (([string]$step.id).Contains('${') -or ([string]$step.command).Contains('${')) {
+                throw 'Parameter references are not allowed in step id or command.'
+            }
+            foreach ($field in @('payload','assertions','run_if','wait_for','expect_error_code')) {
+                if ($step.Contains($field)) { $step[$field] = Expand-ParameterValue $step[$field] $values }
+            }
+        }
+    }
+    return $values
+}
+
+function Test-RunIfDefinition($Condition, $PriorIds, [string]$StepId, [int]$Depth) {
+    if ($Condition -isnot [System.Collections.IDictionary]) { throw "run_if for '$StepId' must be an object." }
+    if ($Condition.Contains('all') -or $Condition.Contains('any')) {
+        if ($Depth -ge 2) { throw "run_if for '$StepId' is nested too deeply." }
+        if ($Condition.Count -ne 1) { throw "run_if all/any for '$StepId' must be the only property." }
+        $key = if ($Condition.Contains('all')) { 'all' } else { 'any' }
+        $items = $Condition[$key]
+        if ($items -isnot [array] -or $items.Count -lt 1 -or $items.Count -gt 8) { throw "run_if $key for '$StepId' needs 1 to 8 conditions." }
+        foreach ($item in $items) { Test-RunIfDefinition $item $PriorIds $StepId ($Depth + 1) }
+        return
+    }
+    if ([string]$Condition.step -notin $PriorIds -or [string]::IsNullOrWhiteSpace([string]$Condition.path)) {
+        throw "run_if for '$StepId' must reference a prior step and a response path."
+    }
+    $operators = @('equals','not_equals','greater_than','less_than','contains','exists','truthy')
+    foreach ($key in $Condition.Keys) { if ($key -notin (@('step','path') + $operators)) { throw "Unsupported run_if property '$key' in '$StepId'." } }
+    $selected = @($operators | Where-Object { $Condition.Contains($_) })
+    if ($selected.Count -ne 1) { throw "run_if for '$StepId' must specify exactly one operator." }
+}
+
+function Read-Sequence([string]$Path, $Overrides) {
     $resolved = [IO.Path]::GetFullPath($Path)
     if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) { throw "Sequence file not found: $resolved" }
     try { $sequence = Get-Content -LiteralPath $resolved -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable }
     catch { throw "Sequence is not valid JSON: $($_.Exception.Message)" }
     if ($sequence -isnot [System.Collections.IDictionary]) { throw 'Sequence root must be a JSON object.' }
-    $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps')
+    $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps')
     foreach ($key in $sequence.Keys) { if ($key -notin $rootKeys) { throw "Unsupported sequence property: $key" } }
-    if ($sequence.sequence_version -ne 1) { throw 'sequence_version must be 1.' }
+    if ($sequence.sequence_version -notin @(1, 2)) { throw 'sequence_version must be 1 or 2.' }
+    $isV2 = $sequence.sequence_version -eq 2
+    foreach ($v2Key in @('parameters','repeat','cleanup_steps')) {
+        if ($sequence.Contains($v2Key) -and -not $isV2) { throw "$v2Key requires sequence_version 2." }
+    }
+    $repeatCount = 1; $repeatStopOnFailure = $false
+    if ($sequence.Contains('repeat')) {
+        $repeat = $sequence.repeat
+        if ($repeat -isnot [System.Collections.IDictionary]) { throw 'repeat must be an object.' }
+        foreach ($key in $repeat.Keys) { if ($key -notin @('count','stop_on_failure')) { throw "Unsupported repeat property: $key" } }
+        if ($repeat.count -isnot [int] -and $repeat.count -isnot [long]) { throw 'repeat.count must be an integer.' }
+        if ($repeat.count -lt 1 -or $repeat.count -gt 20) { throw 'repeat.count must be between 1 and 20.' }
+        if ($repeat.Contains('stop_on_failure') -and $repeat.stop_on_failure -isnot [bool]) { throw 'repeat.stop_on_failure must be a JSON boolean.' }
+        $repeatCount = [int]$repeat.count
+        if ($repeat.Contains('stop_on_failure')) { $repeatStopOnFailure = [bool]$repeat.stop_on_failure }
+    }
+    $resolvedParameters = @{}
+    if ($isV2) {
+        if ($sequence.steps -is [array]) { $resolvedParameters = Resolve-SequenceParameters $sequence $Overrides }
+    } elseif ($Overrides -and $Overrides.Count -gt 0) { throw 'Parameter overrides require sequence_version 2.' }
+    $cleanupSteps = @()
+    if ($sequence.Contains('cleanup_steps')) {
+        if ($sequence.cleanup_steps -isnot [array] -or $sequence.cleanup_steps.Count -gt 16) { throw 'cleanup_steps must be an array of at most 16 entries.' }
+        $cleanupSteps = @($sequence.cleanup_steps)
+    }
     if ([string]::IsNullOrWhiteSpace([string]$sequence.name) -or $sequence.name.Length -gt 100) { throw 'name must contain 1 to 100 characters.' }
     if ($sequence.max_duration_seconds -isnot [int] -and $sequence.max_duration_seconds -isnot [long]) { throw 'max_duration_seconds must be an integer.' }
     if ($sequence.max_duration_seconds -lt 1 -or $sequence.max_duration_seconds -gt 1800) { throw 'max_duration_seconds must be between 1 and 1800.' }
@@ -57,7 +200,7 @@ function Read-Sequence([string]$Path) {
 
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $hasMutation = $false
-    foreach ($step in $sequence.steps) {
+    foreach ($step in @($sequence.steps) + $cleanupSteps) {
         if ($step -isnot [System.Collections.IDictionary]) { throw 'Each step must be a JSON object.' }
         $stepKeys = @('id','command','timeout_seconds','payload','assertions','expect_error_code','retry_on_transport_error','continue_on_failure','run_if','wait_for')
         foreach ($key in $step.Keys) { if ($key -notin $stepKeys) { throw "Unsupported property '$key' in step '$($step.id)'." } }
@@ -105,19 +248,15 @@ function Read-Sequence([string]$Path) {
                 throw "wait_for assertions for '$($step.id)' must contain between 1 and 16 entries."
             }
         }
-        if ($step.Contains('run_if')) {
-            $condition = $step.run_if
-            if ($condition -isnot [System.Collections.IDictionary] -or [string]$condition.step -notin $priorIds -or [string]::IsNullOrWhiteSpace([string]$condition.path)) { throw "run_if for '$($step.id)' must reference a prior step and a response path." }
-            foreach ($key in $condition.Keys) { if ($key -notin @('step','path','equals','exists','truthy')) { throw "Unsupported run_if property '$key' in '$($step.id)'." } }
-            $conditionOps = @(@('equals','exists','truthy') | Where-Object { $condition.Contains($_) })
-            if ($conditionOps.Count -ne 1) { throw "run_if for '$($step.id)' must specify exactly one of equals, exists, or truthy." }
-        }
+        if ($step.Contains('run_if')) { Test-RunIfDefinition $step.run_if $priorIds ([string]$step.id) 0 }
         if ($step.Contains('expect_error_code') -and [string]::IsNullOrWhiteSpace([string]$step.expect_error_code)) { throw "expect_error_code for '$($step.id)' must be a non-empty string." }
         if ($step.Contains('continue_on_failure') -and $step.continue_on_failure -isnot [bool]) { throw "continue_on_failure for '$($step.id)' must be a JSON boolean." }
         if ([string]$step.command -in $script:MutatingCommands) { $hasMutation = $true }
     }
     if ($hasMutation -and -not $sequence.requires_mutations) { throw 'Sequence contains mutating commands but requires_mutations is false.' }
-    return [pscustomobject]@{ Sequence=$sequence; Path=$resolved; ContainsMutations=$hasMutation }
+    return [pscustomobject]@{ Sequence=$sequence; Path=$resolved; ContainsMutations=$hasMutation; RepeatCount=$repeatCount
+        RepeatStopOnFailure=$repeatStopOnFailure; CleanupSteps=$cleanupSteps; Parameters=$resolvedParameters
+        Sha256=(Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash }
 }
 
 function Get-JsonPathValue($Object, [string]$Path, [ref]$Found) {
@@ -210,6 +349,14 @@ function Test-Assertion($Response, $Assertion, [string]$StepId) {
 }
 
 function Test-RunCondition($Condition, [hashtable]$Previous) {
+    if ($Condition.Contains('all')) {
+        foreach ($item in $Condition.all) { if (-not (Test-RunCondition $item $Previous)) { return $false } }
+        return $true
+    }
+    if ($Condition.Contains('any')) {
+        foreach ($item in $Condition.any) { if (Test-RunCondition $item $Previous) { return $true } }
+        return $false
+    }
     if (-not $Previous.ContainsKey([string]$Condition.step)) { return $false }
     $found = $false
     $actual = Get-JsonPathValue $Previous[[string]$Condition.step] ([string]$Condition.path) ([ref]$found)
@@ -222,7 +369,16 @@ function Test-RunCondition($Condition, [hashtable]$Previous) {
         return ($truth -eq [bool]$Condition.truthy)
     }
     if (-not $found) { return $false }
-    return ((ConvertTo-Json -InputObject $actual -Compress -Depth 20) -ceq (ConvertTo-Json -InputObject $Condition.equals -Compress -Depth 20))
+    if ($Condition.Contains('greater_than')) { return ([double]$actual -gt [double]$Condition.greater_than) }
+    if ($Condition.Contains('less_than')) { return ([double]$actual -lt [double]$Condition.less_than) }
+    if ($Condition.Contains('contains')) {
+        if ($actual -is [string]) { return $actual.Contains([string]$Condition.contains, [StringComparison]::OrdinalIgnoreCase) }
+        if ($actual -is [array]) { return (@($actual | Where-Object { [string]$_ -ceq [string]$Condition.contains }).Count -gt 0) }
+        return $false
+    }
+    $actualJson = ConvertTo-Json -InputObject $actual -Compress -Depth 20
+    if ($Condition.Contains('not_equals')) { return ($actualJson -cne (ConvertTo-Json -InputObject $Condition.not_equals -Compress -Depth 20)) }
+    return ($actualJson -ceq (ConvertTo-Json -InputObject $Condition.equals -Compress -Depth 20))
 }
 
 function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [string]$PowerShellPath, [string]$CancelSignal) {
@@ -340,8 +496,150 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
     }
 }
 
+$script:StatusRank = @{ PASS=0; UNAVAILABLE=1; SKIPPED=1; RESUMED=0; AMBIGUOUS=2; FAIL=3; ERROR=3; TIMEOUT=4; CANCELLED=5 }
+
+function Get-FailureKind([string]$Status, [string]$Reason, $Invoked, $WaitReport) {
+    if ($Status -in @('PASS','SKIPPED','RESUMED')) { return 'none' }
+    if ($Status -eq 'UNAVAILABLE') { return 'unavailable' }
+    if ($Status -eq 'CANCELLED') { return 'cancelled' }
+    if ($Status -in @('AMBIGUOUS','ERROR')) { return 'transport' }
+    if ($Status -eq 'TIMEOUT') {
+        if ($WaitReport -and $WaitReport.status -eq 'TIMEOUT' -and $Reason -like 'wait condition*') { return 'mechanic' }
+        if ($Invoked -and $Invoked.status -eq 'TIMEOUT') { return 'transport' }
+        return 'timeout'
+    }
+    if ($Reason -like 'plugin rejected*' -or $Reason -like 'wait command failed*') { return 'plugin' }
+    if ($Reason -like 'assertion failed*' -or $Reason -like 'expected error*' -or $Reason -like 'combat controller ended*') { return 'mechanic' }
+    return 'client'
+}
+
+function Write-SequenceCheckpoint([string]$Path, $Document) {
+    $full = [IO.Path]::GetFullPath($Path)
+    $parent = Split-Path -Parent $full
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
+    $temp = $full + '.tmp'
+    [IO.File]::WriteAllText($temp, (ConvertTo-Json -InputObject $Document -Depth 30), [Text.UTF8Encoding]::new($false))
+    [IO.File]::Move($temp, $full, $true)
+}
+
+function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$State, [string]$TempRoot, [string]$PowerShellPath,
+    [DateTime]$GlobalDeadline, [hashtable]$Restored, [scriptblock]$AfterStep) {
+    foreach ($step in $Steps) {
+        if ($Restored -and $Restored.ContainsKey([string]$step.id)) {
+            $entry = $Restored[[string]$step.id]
+            $Previous[[string]$step.id] = $entry.response
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='RESUMED'; failure_kind='none'; reason='restored from checkpoint'; duration_ms=0; response=$entry.response })
+            continue
+        }
+        if ($State.skip) {
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason='a prior step failed'; duration_ms=0 })
+            continue
+        }
+        if ($script:CancelFile -and (Test-Path -LiteralPath $script:CancelFile -PathType Leaf)) {
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='CANCELLED'; failure_kind='cancelled'; reason='sequence cancellation requested before this step'; duration_ms=0 })
+            $State.overall='CANCELLED'; $State.skip=$true; continue
+        }
+        if ([DateTime]::UtcNow -ge $GlobalDeadline) {
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='TIMEOUT'; failure_kind='timeout'; reason='sequence deadline expired'; duration_ms=0 })
+            $State.overall='TIMEOUT'; $State.skip=$true; continue
+        }
+        if ($step.Contains('run_if') -and -not (Test-RunCondition $step.run_if $Previous)) {
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason='run_if condition was false or its source was unavailable'; duration_ms=0 })
+            if ($State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
+            continue
+        }
+        $stepStarted=[DateTime]::UtcNow
+        $invoked=Invoke-SequenceStep $step $Previous $TempRoot $PowerShellPath $script:CancelFile
+        $status=$invoked.status; $reason=$invoked.error; $response=$invoked.response
+        $waitReport = $null
+        $mutating = [string]$step.command -in $script:MutatingCommands
+        if ($status -eq 'CANCELLED') {
+            $reason = 'sequence cancellation requested'
+        } elseif ($status -in @('TIMEOUT','ERROR') -and $mutating) {
+            # A state-changing request without a trustworthy answer may or may not have been applied.
+            $status = 'AMBIGUOUS'
+            $reason = "outcome of mutating command '$($step.command)' is unknown: $reason"
+        } elseif ($status -eq 'RESPONSE') {
+            $errorCode=[string]$response.error_code
+            if ($errorCode -eq 'cancelled') {
+                $status='CANCELLED'; $reason='sequence cancellation requested'
+            } elseif ($response.ok -eq $true) {
+                if ($step.Contains('expect_error_code')) { $status='FAIL'; $reason="expected error '$($step.expect_error_code)', received success" }
+                else { $status='PASS' }
+            } elseif ($step.Contains('expect_error_code') -and $errorCode -ceq [string]$step.expect_error_code) {
+                $status='PASS'; $reason="expected error $errorCode"
+            } elseif ($errorCode -in $script:UnavailableErrors) {
+                $status='UNAVAILABLE'; $reason="command unavailable: $errorCode"
+            } else {
+                $status='FAIL'; $reason="plugin rejected request: $errorCode"
+            }
+            $Previous[[string]$step.id]=$response
+            if ($status -eq 'PASS' -and $step.Contains('assertions')) {
+                foreach ($assertion in $step.assertions) {
+                    if (-not (Test-Assertion $response $assertion ([string]$step.id))) {
+                        $status='FAIL'; $reason="assertion failed at '$($assertion.path)'"; break
+                    }
+                }
+            }
+            if ($status -eq 'PASS' -and $step.Contains('wait_for')) {
+                $waitReport = Invoke-WaitForCondition $step.wait_for $Previous ([string]$step.id) $TempRoot $PowerShellPath $GlobalDeadline $script:CancelFile
+                if ($waitReport.status -ne 'PASS') {
+                    $status = $waitReport.status
+                    $reason = $waitReport.reason
+                } else {
+                    $response['wait_response'] = $waitReport.response
+                    $response['wait_polls'] = $waitReport.polls
+                    $response['wait_elapsed_ms'] = $waitReport.duration_ms
+                    $Previous[[string]$step.id] = $response
+                }
+            }
+        }
+        $kind = Get-FailureKind $status ([string]$reason) $invoked $waitReport
+        $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$status; failure_kind=$kind; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; wait_for=$waitReport })
+        if ($AfterStep) { & $AfterStep $step $status $response }
+        if ($status -eq 'CANCELLED') { $State.overall='CANCELLED'; $State.skip=$true; continue }
+        if ($status -eq 'AMBIGUOUS') {
+            if ($State.overall -in @('PASS','UNAVAILABLE')) { $State.overall='AMBIGUOUS' }
+            $State.skip=$true; continue
+        }
+        if ($status -notin @('PASS') ) {
+            $State.overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'UNAVAILABLE' -and $State.overall -eq 'PASS') { 'UNAVAILABLE' } elseif ($status -eq 'UNAVAILABLE') { $State.overall } else { 'FAIL' }
+            $continueOnFailure = $false
+            if ($step.Contains('continue_on_failure')) { $continueOnFailure = [bool]$step['continue_on_failure'] }
+            if (-not $continueOnFailure) { $State.skip=$true }
+        }
+    }
+}
+
+function New-SequenceSummary($Report) {
+    $lines = [Collections.Generic.List[string]]::new()
+    $lines.Add("# Sequence report: $($Report.sequence)")
+    $lines.Add('')
+    $lines.Add("- Status: **$($Report.status)**")
+    $lines.Add("- Duration: $($Report.duration_ms) ms")
+    if ($Report.Contains('iterations_run')) { $lines.Add("- Iterations: $($Report.iterations_run) (pass rate $($Report.aggregate.pass_rate))") }
+    if ($Report.failure_kinds.Count -gt 0) {
+        $lines.Add("- Failure kinds: " + (($Report.failure_kinds.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '))
+    }
+    $lines.Add('')
+    $lines.Add('| Step | Command | Status | Kind | Reason |')
+    $lines.Add('|------|---------|--------|------|--------|')
+    foreach ($step in $Report.steps) {
+        $reasonText = ([string]$step.reason) -replace '[\r\n|]', ' '
+        $lines.Add("| $($step.id) | $($step.command) | $($step.status) | $($step.failure_kind) | $reasonText |")
+    }
+    if ($Report.Contains('cleanup') -and $Report.cleanup.Count -gt 0) {
+        $lines.Add(''); $lines.Add('## Cleanup'); $lines.Add('')
+        foreach ($step in $Report.cleanup) { $lines.Add("- $($step.id): $($step.status)") }
+    }
+    if ($Report.Contains('aggregate') -and $Report.aggregate.flaky_steps.Count -gt 0) {
+        $lines.Add(''); $lines.Add("Flaky steps: " + ($Report.aggregate.flaky_steps -join ', '))
+    }
+    return ($lines -join "`n") + "`n"
+}
+
 try {
-    $validated = Read-Sequence $SequencePath
+    $validated = Read-Sequence $SequencePath $Parameter
     $sequence = $validated.Sequence
     $script:ClientScript = [IO.Path]::GetFullPath($ClientScript)
     if (-not (Test-Path -LiteralPath $script:ClientScript -PathType Leaf)) { throw "Bundled client script not found: $script:ClientScript" }
@@ -349,90 +647,74 @@ try {
     if ($GameRoot) { $script:GameRoot = [IO.Path]::GetFullPath($GameRoot) }
     if ($ExchangeDirectory) { $script:ExchangeDirectory = [IO.Path]::GetFullPath($ExchangeDirectory) }
     if ($CancelFile) { $script:CancelFile = [IO.Path]::GetFullPath($CancelFile) }
+    if ($Resume -and -not $CheckpointPath) { throw '-Resume requires -CheckpointPath.' }
+    if ($CheckpointPath -and $validated.RepeatCount -gt 1) { throw 'Checkpoints are supported only for sequences without repeat.' }
     if ($validated.ContainsMutations -and -not $ValidateOnly -and -not $AllowMutations) {
         throw 'This sequence mutates game state. Review its steps and rerun with -AllowMutations only in a dedicated test world.'
     }
     if ($ValidateOnly) {
-        [pscustomobject]@{ valid=$true; name=$sequence.name; steps=$sequence.steps.Count; contains_mutations=$validated.ContainsMutations; max_duration_seconds=$sequence.max_duration_seconds } | ConvertTo-Json -Compress
+        [pscustomobject]@{ valid=$true; name=$sequence.name; sequence_version=$sequence.sequence_version; steps=$sequence.steps.Count; cleanup_steps=@($validated.CleanupSteps).Count; repeat=$validated.RepeatCount; contains_mutations=$validated.ContainsMutations; max_duration_seconds=$sequence.max_duration_seconds } | ConvertTo-Json -Compress
         exit 0
     }
+
+    $restored = @{}
+    $checkpointDocument = $null
+    if ($Resume) {
+        $checkpointFull = [IO.Path]::GetFullPath($CheckpointPath)
+        if (-not (Test-Path -LiteralPath $checkpointFull -PathType Leaf)) { throw "Checkpoint not found: $checkpointFull" }
+        try { $checkpointDocument = Get-Content -LiteralPath $checkpointFull -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable }
+        catch { throw 'Checkpoint is not valid JSON.' }
+        if ($checkpointDocument.checkpoint_version -ne 1 -or $checkpointDocument.steps -isnot [array]) { throw 'Checkpoint format is not supported.' }
+        if ([string]$checkpointDocument.sequence_sha256 -ne $validated.Sha256) { throw 'Checkpoint belongs to a different version of this sequence file (SHA-256 mismatch); refusing to resume.' }
+        $position = 0
+        foreach ($entry in $checkpointDocument.steps) {
+            if ($position -ge $sequence.steps.Count -or [string]$entry.id -ne [string]$sequence.steps[$position].id) { throw 'Checkpoint step order does not match the sequence.' }
+            $definition = $sequence.steps[$position]
+            if ([string]$entry.status -ne 'PASS') {
+                if ([string]$definition.command -in $script:MutatingCommands) {
+                    throw "Step '$($entry.id)' is a mutating step with status $($entry.status); its effect on the game is unknown, so the sequence cannot be resumed automatically."
+                }
+                break
+            }
+            $restored[[string]$entry.id] = $entry
+            $position++
+        }
+    }
+
     $powerShell = (Get-Command pwsh -ErrorAction Stop).Source
     $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-sequence-" + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($tempRoot)
     $started = [DateTime]::UtcNow
     $globalDeadline = $started.AddSeconds([int]$sequence.max_duration_seconds)
-    $previous = @{}
-    $results = [Collections.Generic.List[object]]::new()
-    $overall = 'PASS'
-    $skipRemaining = $false
+    $iterations = [Collections.Generic.List[object]]::new()
+    $lastResults = $null; $lastCleanup = $null
+    $checkpointSteps = [Collections.Generic.List[object]]::new()
+    foreach ($step in $sequence.steps) { if ($restored.ContainsKey([string]$step.id)) { $checkpointSteps.Add($restored[[string]$step.id]) } }
+    $afterStep = $null
+    if ($CheckpointPath) {
+        $afterStep = {
+            param($step, $status, $response)
+            $checkpointSteps.Add([ordered]@{ id=[string]$step.id; command=[string]$step.command; status=[string]$status; response=$response })
+            Write-SequenceCheckpoint $CheckpointPath ([ordered]@{ checkpoint_version=1; sequence=$sequence.name; sequence_sha256=$validated.Sha256; updated_utc=[DateTime]::UtcNow.ToString('o'); steps=$checkpointSteps.ToArray() })
+        }.GetNewClosure()
+    }
     try {
-        foreach ($step in $sequence.steps) {
-            if ($skipRemaining) {
-                $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; reason='a prior step failed'; duration_ms=0 })
-                continue
+        for ($iteration = 1; $iteration -le $validated.RepeatCount; $iteration++) {
+            $iterationStarted = [DateTime]::UtcNow
+            $previous = @{}
+            $results = [Collections.Generic.List[object]]::new()
+            $state = @{ overall='PASS'; skip=$false }
+            Invoke-StepList $sequence.steps $previous $results $state $tempRoot $powerShell $globalDeadline $(if ($iteration -eq 1) { $restored } else { $null }) $afterStep
+            $cleanupResults = [Collections.Generic.List[object]]::new()
+            if (@($validated.CleanupSteps).Count -gt 0 -and $state.overall -ne 'CANCELLED') {
+                $cleanupState = @{ overall='PASS'; skip=$false }
+                Invoke-StepList $validated.CleanupSteps $previous $cleanupResults $cleanupState $tempRoot $powerShell ([DateTime]::UtcNow.AddSeconds(120)) $null $null
+                if ($cleanupState.overall -notin @('PASS','UNAVAILABLE') -and $state.overall -in @('PASS','UNAVAILABLE')) { $state.overall = 'FAIL' }
             }
-            if ($script:CancelFile -and (Test-Path -LiteralPath $script:CancelFile -PathType Leaf)) {
-                $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='CANCELLED'; reason='sequence cancellation requested before this step'; duration_ms=0 })
-                $overall='CANCELLED'; $skipRemaining=$true; continue
-            }
-            if ([DateTime]::UtcNow -ge $globalDeadline) {
-                $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='TIMEOUT'; reason='sequence deadline expired'; duration_ms=0 })
-                $overall='TIMEOUT'; $skipRemaining=$true; continue
-            }
-            if ($step.Contains('run_if') -and -not (Test-RunCondition $step.run_if $previous)) {
-                $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; reason='run_if condition was false or its source was unavailable'; duration_ms=0 })
-                if ($overall -eq 'PASS') { $overall='UNAVAILABLE' }
-                continue
-            }
-            $stepStarted=[DateTime]::UtcNow
-            $invoked=Invoke-SequenceStep $step $previous $tempRoot $powerShell $script:CancelFile
-            $status=$invoked.status; $reason=$invoked.error; $response=$invoked.response
-            $waitReport = $null
-            if ($status -eq 'CANCELLED') {
-                $reason = 'sequence cancellation requested'
-            } elseif ($status -eq 'RESPONSE') {
-                $errorCode=[string]$response.error_code
-                if ($errorCode -eq 'cancelled') {
-                    $status='CANCELLED'; $reason='sequence cancellation requested'
-                } elseif ($response.ok -eq $true) {
-                    if ($step.Contains('expect_error_code')) { $status='FAIL'; $reason="expected error '$($step.expect_error_code)', received success" }
-                    else { $status='PASS' }
-                } elseif ($step.Contains('expect_error_code') -and $errorCode -ceq [string]$step.expect_error_code) {
-                    $status='PASS'; $reason="expected error $errorCode"
-                } elseif ($errorCode -in $script:UnavailableErrors) {
-                    $status='UNAVAILABLE'; $reason="command unavailable: $errorCode"
-                } else {
-                    $status='FAIL'; $reason="plugin rejected request: $errorCode"
-                }
-                $previous[[string]$step.id]=$response
-                if ($status -eq 'PASS' -and $step.Contains('assertions')) {
-                    foreach ($assertion in $step.assertions) {
-                        if (-not (Test-Assertion $response $assertion ([string]$step.id))) {
-                            $status='FAIL'; $reason="assertion failed at '$($assertion.path)'"; break
-                        }
-                    }
-                }
-                if ($status -eq 'PASS' -and $step.Contains('wait_for')) {
-                    $waitReport = Invoke-WaitForCondition $step.wait_for $previous ([string]$step.id) $tempRoot $powerShell $globalDeadline $script:CancelFile
-                    if ($waitReport.status -ne 'PASS') {
-                        $status = $waitReport.status
-                        $reason = $waitReport.reason
-                    } else {
-                        $response['wait_response'] = $waitReport.response
-                        $response['wait_polls'] = $waitReport.polls
-                        $response['wait_elapsed_ms'] = $waitReport.duration_ms
-                        $previous[[string]$step.id] = $response
-                    }
-                }
-            }
-            $results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$status; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; wait_for=$waitReport })
-            if ($status -eq 'CANCELLED') { $overall='CANCELLED'; $skipRemaining=$true; continue }
-            if ($status -notin @('PASS') ) {
-                $overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'UNAVAILABLE' -and $overall -eq 'PASS') { 'UNAVAILABLE' } else { 'FAIL' }
-                $continueOnFailure = $false
-                if ($step.Contains('continue_on_failure')) { $continueOnFailure = [bool]$step['continue_on_failure'] }
-                if (-not $continueOnFailure) { $skipRemaining=$true }
-            }
+            $iterations.Add([pscustomobject]@{ iteration=$iteration; status=$state.overall; duration_ms=[int]([DateTime]::UtcNow-$iterationStarted).TotalMilliseconds; steps=$results.ToArray(); cleanup=$cleanupResults.ToArray() })
+            $lastResults = $results; $lastCleanup = $cleanupResults
+            if ($state.overall -in @('CANCELLED','TIMEOUT')) { break }
+            if ($validated.RepeatStopOnFailure -and $state.overall -notin @('PASS','UNAVAILABLE')) { break }
         }
     } finally {
         $resolvedTemp=[IO.Path]::GetFullPath($tempRoot); $tempParent=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
@@ -441,14 +723,54 @@ try {
             Remove-Item -LiteralPath $resolvedTemp -Recurse -Force
         } else { throw 'Refusing to remove sequence temp data outside the system temp directory.' }
     }
-    $report=[pscustomobject]@{ sequence=$sequence.name; sequence_version=1; status=$overall; started_utc=$started.ToString('o'); duration_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds; steps=$results.ToArray() }
+
+    $overall = 'PASS'
+    foreach ($item in $iterations) { if ($script:StatusRank[[string]$item.status] -gt $script:StatusRank[$overall]) { $overall = [string]$item.status } }
+    $failureKinds = @{}
+    foreach ($item in $iterations) { foreach ($step in $item.steps) { if ($step.failure_kind -ne 'none') { $failureKinds[[string]$step.failure_kind] = 1 + [int]$failureKinds[[string]$step.failure_kind] } } }
+    $report=[ordered]@{ sequence=$sequence.name; sequence_version=[int]$sequence.sequence_version; status=$overall; started_utc=$started.ToString('o'); duration_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
+        failure_kinds=$failureKinds; steps=$lastResults.ToArray() }
+    if ($validated.Parameters.Count -gt 0) { $report['parameters']=$validated.Parameters }
+    if (@($validated.CleanupSteps).Count -gt 0) { $report['cleanup']=$lastCleanup.ToArray() }
+    if ($Resume) { $report['resumed_steps']=@($restored.Keys | Sort-Object) }
+    if ($validated.RepeatCount -gt 1 -or $iterations.Count -gt 1) {
+        $perStep = [ordered]@{}
+        foreach ($item in $iterations) {
+            foreach ($step in $item.steps) {
+                $key = [string]$step.id
+                if (-not $perStep.Contains($key)) { $perStep[$key] = [ordered]@{ statuses=[ordered]@{}; durations=[Collections.Generic.List[int]]::new() } }
+                $perStep[$key].statuses[[string]$step.status] = 1 + [int]$perStep[$key].statuses[[string]$step.status]
+                $perStep[$key].durations.Add([int]$step.duration_ms)
+            }
+        }
+        $stepStats = [ordered]@{}; $flaky = @()
+        foreach ($key in $perStep.Keys) {
+            $durations = $perStep[$key].durations
+            $measure = $durations | Measure-Object -Minimum -Maximum -Average
+            $stepStats[$key] = [ordered]@{ statuses=$perStep[$key].statuses; duration_ms_min=[int]$measure.Minimum; duration_ms_max=[int]$measure.Maximum; duration_ms_mean=[Math]::Round([double]$measure.Average, 1) }
+            if ($perStep[$key].statuses.Count -gt 1) { $flaky += $key }
+        }
+        $passed = @($iterations | Where-Object { $_.status -eq 'PASS' }).Count
+        $report['iterations_run'] = $iterations.Count
+        $report['iterations'] = @($iterations | ForEach-Object { [ordered]@{ iteration=$_.iteration; status=$_.status; duration_ms=$_.duration_ms; steps=@($_.steps | ForEach-Object { [ordered]@{ id=$_.id; status=$_.status; failure_kind=$_.failure_kind } }) } })
+        $report['aggregate'] = [ordered]@{ requested=$validated.RepeatCount; completed=$iterations.Count; passed=$passed; pass_rate=[Math]::Round($passed / [double]$iterations.Count, 3); per_step=$stepStats; flaky_steps=$flaky }
+    }
     $reportJson=ConvertTo-Json -InputObject $report -Depth 30
     if ($ResultPath) {
         $resultFull=[IO.Path]::GetFullPath($ResultPath); $parent=Split-Path -Parent $resultFull
         if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
         [IO.File]::WriteAllText($resultFull,$reportJson,[Text.UTF8Encoding]::new($false))
     }
-    $report | Select-Object sequence,status,duration_ms,@{n='passed';e={@($_.steps|Where-Object status -eq 'PASS').Count}},@{n='failed';e={@($_.steps|Where-Object status -in @('FAIL','ERROR','TIMEOUT')).Count}},@{n='cancelled';e={@($_.steps|Where-Object status -eq 'CANCELLED').Count}},@{n='unavailable';e={@($_.steps|Where-Object status -eq 'UNAVAILABLE').Count}} | ConvertTo-Json -Compress
+    if ($SummaryPath) {
+        $summaryFull=[IO.Path]::GetFullPath($SummaryPath); $parent=Split-Path -Parent $summaryFull
+        if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
+        [IO.File]::WriteAllText($summaryFull,(New-SequenceSummary $report),[Text.UTF8Encoding]::new($false))
+    }
+    $steps = $report.steps
+    [pscustomobject]@{ sequence=$report.sequence; status=$overall; duration_ms=$report.duration_ms
+        passed=@($steps|Where-Object status -in @('PASS','RESUMED')).Count; failed=@($steps|Where-Object status -in @('FAIL','ERROR','TIMEOUT')).Count
+        cancelled=@($steps|Where-Object status -eq 'CANCELLED').Count; unavailable=@($steps|Where-Object status -eq 'UNAVAILABLE').Count
+        ambiguous=@($steps|Where-Object status -eq 'AMBIGUOUS').Count; iterations=$iterations.Count } | ConvertTo-Json -Compress
     if ($overall -notin @('PASS','UNAVAILABLE')) { exit 1 }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
