@@ -93,9 +93,11 @@ struct TacticalInput {
     std::uint64_t nowMs = 0;
     float distance = 0.0f;
     int fightRange = 100;
+    float threatRange = 0.0f; // Defensive reaction envelope; does not extend the player's attack range.
     bool weaponReady = true;
     FightMoveKind playerMove = FightMoveKind::Idle;
     FightMoveKind targetMove = FightMoveKind::Idle;
+    bool targetCanBeParried = true; // Runtime result from oCAniCtrl_Human::CanParade; unknown defaults to legacy behavior.
     int playerHealth = 0;
     bool guardActive = false;
     int attackAttempts = 0;

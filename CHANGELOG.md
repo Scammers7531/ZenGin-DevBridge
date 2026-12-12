@@ -10,6 +10,8 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 
 - Skrypty testów runtime przyjmują teraz oczekiwaną wersję pluginu jako parametr (domyślnie `0.4.0`), aby testy zgodności i smoke mogły sprawdzać także kandydata `0.4.5` bez osłabiania asercji wersji.
 
+- Bieżąca poprawka lokalna mapuje `COMBOZONE` celu jako fazę ciosu na podstawie obserwacji hooka obrażeń, obsługuje decyzję adaptive `Attack` bez przechodzenia do oczekiwania legacy oraz kieruje ataki, których nie można sparować (`CanParade=false`), do uniku i zwalnia wcześniejszy guard. Adaptive może podjąć obronę w osobnym zasięgu zagrożenia wyliczanym z zasięgu bohatera i przeciwnika, zanim rozpocznie zwykłe podchodzenie; ten zasięg nie wydłuża zasięgu ataku bohatera. Unik utrzymuje wejście przez 32 klatki AI. Przenośne testy logiki `CombatTactics` przeszły 65/65 zarówno dla x64, jak i i386 z GCC/MinGW. Nie kompilowano DLL ani nie testowano tej poprawki w Gothic II; dostępna DLL i wcześniejsze wyniki runtime pozostają niezmienione. API nadal ma 79 komend.
+
 - Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
 - `combat_engage` z `tactics:"adaptive"`: unik, odwrót, ruch boczny, kombinacje, kontratak po skutecznym bloku, style ataku, wiele celów, eskalacja przy zakleszczeniu; domyślnie `legacy`.

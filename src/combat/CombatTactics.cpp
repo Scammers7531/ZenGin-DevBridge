@@ -96,15 +96,17 @@ Decision decide(const TacticalInput& in) {
     const TacticalProfile& profile = in.profile;
     if (!in.weaponReady) return {Action::Wait, "weapon_not_ready"};
 
-    const DistanceBand band = classifyDistance(in.distance, in.fightRange);
-    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_range"};
-
     const Action strafe = in.strafeSide < 0 ? Action::StrafeLeft : Action::StrafeRight;
 
-    if (isThreatening(in.targetMove)) {
+    const float minimumThreatRange = static_cast<float>(std::max(in.fightRange, 0) + 50);
+    const float defensiveRange = std::max(minimumThreatRange,
+        std::isfinite(in.threatRange) ? std::max(in.threatRange, 0.0f) : 0.0f);
+    if (isThreatening(in.targetMove) && std::isfinite(in.distance) && in.distance <= defensiveRange) {
         if (opts.allowRetreat && profile.lowHealthThreshold > 0 && in.playerHealth <= profile.lowHealthThreshold &&
             !in.guardActive)
             return {Action::Retreat, "low_health_under_threat"};
+        if (opts.allowDodge && !in.targetCanBeParried && !in.guardActive)
+            return {Action::Dodge, "target_attack_not_parryable"};
         if (opts.allowDodge && profile.preferDodge && !in.guardActive)
             return {Action::Dodge, "target_attack_prefer_dodge"};
         if (opts.allowBlock) {
@@ -113,6 +115,9 @@ Decision decide(const TacticalInput& in) {
         }
         return {Action::Wait, "block_disabled_waiting"};
     }
+
+    const DistanceBand band = classifyDistance(in.distance, in.fightRange);
+    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_range"};
 
     if (isBusyMove(in.playerMove)) {
         const int limit = std::min(profile.maxComboSteps, std::max(opts.comboMaxSteps, 1));

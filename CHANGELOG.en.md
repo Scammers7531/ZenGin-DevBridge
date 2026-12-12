@@ -10,6 +10,8 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 - Runtime test scripts now accept the expected plugin version as a parameter (default `0.4.0`), so compatibility and smoke tests can also check a `0.4.5` candidate without weakening version assertions.
 
+- The current local patch maps target `COMBOZONE` to a strike phase based on damage-hook observations, handles adaptive `Attack` directly instead of entering the legacy wait, and routes attacks the engine reports as unparryable (`CanParade=false`) to dodge while releasing an earlier guard. Adaptive can react within a separate threat range derived from both fighters' ranges before ordinary approach; this does not extend the player's attack range. Dodge now holds input for 32 AI frames. Portable `CombatTactics` tests passed 65/65 on both x64 and i386 with GCC/MinGW. The DLL was not rebuilt and this patch was not tested in Gothic II; the available DLL and earlier runtime results remain unchanged. The API still has 79 commands.
+
 - Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).
 - `combat_engage` with `tactics:"adaptive"`: dodge, retreat, strafing, combos, counterattack after an effective block, attack styles, multiple targets, deadlock escalation; `legacy` by default.

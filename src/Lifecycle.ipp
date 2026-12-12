@@ -1745,6 +1745,37 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.targetHostileLast = hostileToPlayer;
 
     const std::uint64_t now = unixTimeMs();
+    // Keep the same-frame guard for legacy. Adaptive must first route un-parryable moves to its
+    // dodge/retreat policy; otherwise this hook locks the controller into a long EV_PARADE window.
+    if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
+        enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inBlockTriggerRange) {
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        const bool canParade = !animationController || animationController->CanParade(target) != 0;
+        const auto profile = devbridge::combat::profileFor(
+            combatPlayerWeaponClass(player), combatEnemyClass(target));
+        const int lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
+        const bool selectDodge = combat.tacticalOptions.allowDodge && (!canParade || profile.preferDodge);
+        const bool selectRetreat = combat.tacticalOptions.allowRetreat &&
+            player->GetAttribute(NPC_ATR_HITPOINTS) <= lowHealthThreshold;
+        if (selectDodge || selectRetreat) {
+            if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"target_fight_move_id", targetFightMove}, {"distance", distance},
+                {"target_can_be_parried", canParade},
+                {"choice", selectRetreat ? "retreat" : "dodge"},
+                {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)}});
+            if (combat.blockAttemptPending) {
+                cancelQueuedCombatMessage(combat, player, "adaptive_defense_routed_away_from_guard");
+                restoreCombatGuardInput(combat);
+                combat.blockAttemptPending = false;
+                combat.blockWindowUntilMs = 0;
+                combat.nextBlockMessageAtMs = 0;
+                combat.nextActionAtMs = std::min(combat.nextActionAtMs, now);
+                combat.blockWindowReleaseReason = "adaptive_defense_routed_away_from_guard";
+            }
+            return;
+        }
+    }
     if (combat.blockAttemptPending) {
         if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
             !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove ||
@@ -1842,9 +1873,8 @@ bool isPlayerCombatActionInProgress(int fightMove) {
 }
 
 // ---- v0.4.5 adaptive tactics adapter (experimental, enabled only by tactics=adaptive) ----
-// Maps oCNpc::NPC_FIGHTMOVE_* to portable categories. For targets, COMBOZONE is treated as a
-// possible continuation of an attack, matching isIncomingAttackFightMove(). Mapping of the
-// engine's move ids to attack phases is an assumption pending confirmation in Gothic II.
+// Maps oCNpc::NPC_FIGHTMOVE_* to portable categories. Runtime damage hooks observed Goblin and
+// Wolf damage resolving while the attacker reports COMBOZONE, so targets map that move to Strike.
 devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget) {
     using Kind = devbridge::combat::FightMoveKind;
     switch (move) {
@@ -1862,7 +1892,7 @@ devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget) {
         case oCNpc::NPC_FIGHTMOVE_TRIPLEATTACK:
         case oCNpc::NPC_FIGHTMOVE_WHIRLATTACK:
         case oCNpc::NPC_FIGHTMOVE_MASTERATTACK: return Kind::Strike;
-        case oCNpc::NPC_FIGHTMOVE_COMBOZONE: return forTarget ? Kind::Windup : Kind::ComboWindow;
+        case oCNpc::NPC_FIGHTMOVE_COMBOZONE: return forTarget ? Kind::Strike : Kind::ComboWindow;
         case oCNpc::NPC_FIGHTMOVE_POSTHIT: return Kind::Recovery;
         case oCNpc::NPC_FIGHTMOVE_PARADE: return Kind::Parade;
         case oCNpc::NPC_FIGHTMOVE_STUMBLE: return Kind::Stumble;
@@ -1967,9 +1997,9 @@ void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc*
     combat.postAttackGuardAtMs = now + 300;
 }
 
-// Applies the portable tactical decision. Handles only the actions that extend the legacy
-// controller (dodge, retreat, strafe, combo, counterattack); block/attack/wait fall through to
-// the proven legacy path by returning false.
+// Applies the portable tactical decision. Approach/block/wait retain the existing controller
+// path; movement and chain actions are handled here, and adaptive attacks are submitted directly
+// so they cannot fall through to the legacy opening-guard wait.
 bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc* target, float distance,
                            int fightRange, int playerHealth, int targetHealth, std::uint64_t now) {
     namespace dc = devbridge::combat;
@@ -1977,9 +2007,14 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     input.nowMs = now;
     input.distance = distance;
     input.fightRange = fightRange;
+    const int targetFightRange = std::max(100, target->GetFightRange());
+    input.threatRange = static_cast<float>(std::max(fightRange, targetFightRange) +
+        static_cast<int>(kCombatEarlyGuardRangeMargin));
     input.weaponReady = player->GetWeaponMode() == WMODE_STAND;
     input.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
     input.targetMove = combatFightMoveKind(target->GetCurrentFightMove(), true);
+    if (oCAniCtrl_Human* animationController = player->GetAnictrl())
+        input.targetCanBeParried = animationController->CanParade(target) != 0;
     input.playerHealth = playerHealth;
     input.guardActive = combat.blockAttemptPending;
     input.attackAttempts = combat.attackAttempts;
@@ -2001,8 +2036,11 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
             combat.lastDecisionEventAtMs = now;
             appendRuntimeEvent("combat.tactical_decision", {{"combat_id", combat.combatId},
                 {"action", action}, {"reason", reason}, {"distance", distance},
+                {"player_fight_range", fightRange}, {"target_fight_range", targetFightRange},
+                {"threat_range", input.threatRange},
                 {"player_move", std::string(dc::toString(input.playerMove))},
                 {"target_move", std::string(dc::toString(input.targetMove))},
+                {"target_can_be_parried", input.targetCanBeParried},
                 {"deadlock_level", combat.lastDeadlockLevel}, {"status", "experimental_unverified"}});
         }
     }
@@ -2022,7 +2060,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
         case dc::Action::Dodge:
             combat.inputKey = GAME_DOWN;
             combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-            combat.inputFramesRemaining = 6;
+            combat.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
             combat.actionState = "adaptive_dodge";
             combat.nextActionAtMs = now + 900;
             combat.strafeSide = -combat.strafeSide;
@@ -2045,6 +2083,12 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
             combat.nextActionAtMs = now + 400;
             ++combat.tacticalStrafes;
             if (combat.tacticalStrafes % 4 == 0) combat.strafeSide = -combat.strafeSide;
+            return true;
+        case dc::Action::Attack:
+            // Handle adaptive attack decisions here so they do not fall through into the legacy
+            // opening-guard wait. That wait caused adaptive to signal "attack" then idle 8 seconds.
+            submitAdaptiveAttack(combat, player, target, "attack", input.profile.attackDelayMs,
+                                 distance, playerHealth, targetHealth, now);
             return true;
         default:
             return false;
@@ -2305,6 +2349,10 @@ void processPendingCombatController() {
     }
     const int fightRange = std::max(100, player->GetFightRange());
     if (!std::isfinite(distance)) { finishCombatController(false, "target_distance_unavailable"); return; }
+    // Let adaptive observe a live incoming move before the legacy approach branch. Its separate
+    // threatRange can trigger defense without treating the enemy's reach as the player's range.
+    if (combat.adaptive && runAdaptiveCombatTick(combat, player, target, distance, fightRange, playerHealth, targetHealth, now))
+        return;
     if (distance > static_cast<float>(fightRange + 50)) {
         combat.inputKey = GAME_UP;
         combat.secondaryInputKey = 0;
@@ -2313,8 +2361,6 @@ void processPendingCombatController() {
         combat.nextActionAtMs = now + 150;
         return;
     }
-    if (combat.adaptive && runAdaptiveCombatTick(combat, player, target, distance, fightRange, playerHealth, targetHealth, now))
-        return;
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
         if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
