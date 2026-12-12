@@ -2,6 +2,20 @@
 
 # Dziennik zmian
 
+## v1.0.0 — dokończenie rozwojowe (nie wydane, NIE stabilne)
+
+Gałąź `development/v1.0.0-completion-cloud` (z `development/v1.0.0-cloud`). 82 komendy, protokół 1 bez zmian; buduje się MSVC x86, testy przenośne i PowerShell przechodzą w CI; zachowanie w Gothicu II nie zostało zweryfikowane. Status i blokady: [COMPLETION-STATUS](docs/COMPLETION-STATUS.md), macierz testów: [RUNTIME-MATRIX-COMPLETION](docs/RUNTIME-MATRIX-COMPLETION.md), instrukcja dla lokalnego agenta: [LOCAL-AGENT-GUIDE](docs/LOCAL-AGENT-GUIDE.md).
+
+- Walka: telemetria decyzji i skutków (`combat.telemetry`, zdarzenie `combat.action_outcome`) z jawnym polem `inference`.
+- Nawigacja: `player_walk_to` z `route`, RouteTracker we wtyczce, sonda terenu, klasyfikacja nachylenia.
+- Mechaniki: gildia, księga czarów i amunicja w `player_state`; `player_move` `direction:"keys"` i `expect_body_state`.
+- Skrypty: komenda `script_trace` (domyślnie wyłączona, `allow_script_tracing`); analiza zachowania NPC w `monitor` (`behavior_analysis`); `monitor` `performance` (klatka, RAM, CPU).
+- `test_setup`: `remove_item`, `set_daedalus_int` (lista `test_setup_symbols`), `restore`.
+- `visual_diagnostics`: światła, dźwięki, cząsteczki, materiały i tekstury, budżet skanu.
+- Sekwencje v2 (parametry, powtórzenia, checkpointy, sprzątanie, `AMBIGUOUS`).
+- API: walidacja koperty żądania, katalog parametrów (`docs/api-command-params.json`, generator `tools/gen_command_params.py`), schematy kopert, `config_warnings`, narzędzie `Measure-DevBridgeLatency.ps1`.
+- Poprawki: błąd `(if ...)` w runnerze sekwencji; ponowna weryfikacja uchwytu celu w oczekujących interakcjach NPC/mob.
+
 ## v1.0.0 — przygotowanie (nie wydane, NIE stabilne)
 
 Gałąź `development/v1.0.0-cloud`, utworzona z checkpointu v0.9.0. Zmiany w kodzie: brak. Dodano [raport gotowości](docs/V1.0.0-CLOUD-READINESS.md) ze zbiorczą macierzą 27 scenariuszy runtime i listą blokerów. Wersja 1.0.0 nie jest ogłoszona jako stabilna do czasu testów w Gothicu II.
