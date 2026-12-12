@@ -395,6 +395,12 @@ screenshot takes no additional fields. After rendering the current frame it save
 
 target_type is player, npc, or mover; npc and mover require target with a VOb name. Optional reference_vob adds reference_distance. duration_ms is 100–30000, interval_ms 50–5000, max_samples 1–256, and stagnation_ms 0–10000. The monitor returns position samples and, depending on the target, NPC, movement, or mover keyframe data. It ends on elapsed time, sample limit, or no-progress detection. The request remains subject to its deadline and cancel.<id> marker; timeout/cancellation returns an error and clears the active request. Only one monitor or player-control operation can run at a time.
 
+The additional `target_type:"daedalus"` (v0.6.0, read-only) samples up to 8 global script variables (`int`, `float`, `string`; element 0) listed in `symbols`. Each sample contains `values` and a `changed` list relative to the previous sample. `stop_on_change:true` ends the monitor with `reason:"value_changed"` on the first change, and `stagnation_ms` ends it with `no_progress` when no value changed for the given time. Instance (`classvar`) variables and non-scalar symbols are rejected. String values are limited to 512 characters.
+
+```json
+{"command":"monitor","target_type":"daedalus","symbols":["KAPITEL","MIS_FindOrc"],"duration_ms":10000,"interval_ms":250,"stop_on_change":true}
+```
+
 ### Additional error codes
 
 | Error code | Meaning |

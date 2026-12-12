@@ -397,6 +397,12 @@ screenshot nie wymaga dodatkowych pól. Po renderowaniu bieżącej klatki zapisu
 
 target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOba. Opcjonalny reference_vob dodaje reference_distance. duration_ms ma zakres 100–30000, interval_ms 50–5000, max_samples 1–256, a stagnation_ms 0–10000. Monitor zwraca próbki pozycji i zależnie od celu dane NPC, ruchu albo klatek movera. Kończy się po upływie czasu, limicie próbek albo wykryciu braku postępu. Żądanie nadal podlega deadline i plikowi cancel.<id>; po timeout/cancel operacja zwraca błąd i usuwa aktywne żądanie. Jednocześnie może działać tylko jedna operacja monitorowania lub sterowania bohaterem.
 
+Dodatkowy `target_type:"daedalus"` (v0.6.0, tylko odczyt) próbkuje do 8 globalnych zmiennych skryptowych (`int`, `float`, `string`; element 0) podanych w `symbols`. Każda próbka zawiera `values` i listę `changed` względem poprzedniej próbki. `stop_on_change:true` kończy monitor z `reason:"value_changed"` przy pierwszej zmianie, a `stagnation_ms` kończy go z `no_progress`, gdy żadna wartość nie zmieniała się przez podany czas. Zmienne instancyjne (`classvar`) i symbole nieskalarne są odrzucane. Wartości tekstowe są ograniczone do 512 znaków.
+
+```json
+{"command":"monitor","target_type":"daedalus","symbols":["KAPITEL","MIS_FindOrc"],"duration_ms":10000,"interval_ms":250,"stop_on_change":true}
+```
+
 ### Dodatkowe kody błędów
 
 | Kod błędu | Znaczenie |
