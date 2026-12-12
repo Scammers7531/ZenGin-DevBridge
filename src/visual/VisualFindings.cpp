@@ -1,3 +1,4 @@
+#include <string>
 #include "visual/VisualFindings.hpp"
 
 #include <algorithm>
@@ -71,6 +72,12 @@ std::vector<Finding> analyzeVisual(const VisualFacts& f) {
         if (f.activeAnimations == 0)
             out.push_back({"model_no_active_animation", Severity::Info, "model has no active animation"});
     }
+    if (f.materialCount == 0)
+        out.push_back({"mesh_without_materials", Severity::Warning, "progressive mesh reports zero sub-meshes with materials"});
+    else if (f.materialCount > 0 && f.materialsWithoutTexture > 0)
+        out.push_back({"material_without_texture", Severity::Info,
+            std::to_string(f.materialsWithoutTexture) + " of " + std::to_string(f.materialCount) +
+            " materials have no texture assigned (may be intentional, for example color-only materials)"});
     if (!f.collisionStatic && !f.collisionDynamic)
         out.push_back({"no_collision_detection", Severity::Info, "static and dynamic collision detection are both off"});
     return out;

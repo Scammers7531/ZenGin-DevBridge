@@ -1476,7 +1476,7 @@ devbridge::visual::VisualFacts collectVisualFacts(zCVob* vob, json* details) {
     }
     zCVisual* visual = vob->visual;
     facts.hasVisual = visual != nullptr;
-    if (details) (*details)["model"] = nullptr;
+    if (details) { (*details)["model"] = nullptr; (*details)["materials"] = nullptr; }
     if (!visual) return facts;
     facts.visualName = transcode(visual->GetVisualName().ToChar(), 1250, CP_UTF8);
     zCClassDef* def = visual->_GetClassDef();
@@ -1504,6 +1504,26 @@ devbridge::visual::VisualFacts collectVisualFacts(zCVob* vob, json* details) {
                                         {"prototype_count", facts.modelPrototypes},
                                         {"prototypes", prototypes}};
         }
+    }
+    if (facts.visualClass == "zCProgMeshProto") {
+        // Materials and texture names of a static mesh (read-only; never loads or touches resources).
+        zCProgMeshProto* mesh = static_cast<zCProgMeshProto*>(visual);
+        const int subMeshes = std::clamp(mesh->numSubMeshes, 0, 256);
+        facts.materialCount = 0;
+        json materials = json::array();
+        for (int i = 0; i < subMeshes && mesh->subMeshList; ++i) {
+            zCMaterial* material = mesh->subMeshList[i].material;
+            if (!material) continue;
+            ++facts.materialCount;
+            zCTexture* texture = material->texture;
+            if (!texture) ++facts.materialsWithoutTexture;
+            if (materials.size() < 16)
+                materials.push_back({{"name", transcode(material->GetObjectName().ToChar(), 1250, CP_UTF8)},
+                    {"texture", texture ? json(transcode(texture->GetObjectName().ToChar(), 1250, CP_UTF8)) : json(nullptr)}});
+        }
+        if (details) (*details)["materials"] = json{{"count", facts.materialCount},
+            {"without_texture", facts.materialsWithoutTexture}, {"items", materials},
+            {"items_truncated", facts.materialCount > static_cast<int>(materials.size())}};
     }
     return facts;
 }
@@ -1543,6 +1563,7 @@ json visualDiagnostics(const json& request, zCWorld* world) {
                                     {"alpha_enabled", facts.alphaEnabled}, {"alpha", facts.alpha},
                                     {"last_time_drawn_raw", target->lastTimeDrawn}}},
                     {"model", details["model"]},
+                    {"materials", details["materials"]},
                     {"effect", details["effect"]},
                     {"camera_distance", facts.cameraDistance >= 0.0f ? json(facts.cameraDistance) : json(nullptr)},
                     {"findings", visualFindingsJson(devbridge::visual::analyzeVisual(facts))},

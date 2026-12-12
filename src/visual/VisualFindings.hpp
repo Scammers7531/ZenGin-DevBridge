@@ -32,6 +32,9 @@ struct VisualFacts {
     float effectVolume = 1.0f;       // dźwięk
     float effectRadius = 0.0f;       // dźwięk
     std::string effectName;          // nazwa dźwięku lub systemu cząsteczek
+    // Materiały siatki progresywnej (zCProgMeshProto); -1 = brak danych (inny rodzaj wizualizacji).
+    int materialCount = -1;
+    int materialsWithoutTexture = 0;
     // Odległość do kamery; wartość ujemna oznacza brak danych.
     float cameraDistance = -1.0f;
 };

@@ -80,6 +80,26 @@ int main() {
     e.effectName = "FIRE_BIG"; check(analyzeVisual(e).empty(), "named particle is clean");
     e = VisualFacts{}; e.effectKind = "light"; e.lightRange = std::numeric_limits<float>::infinity();
     check(has(analyzeVisual(e), "light_range_invalid"), "infinite light range");
-    std::printf("VisualFindings tests: %d checks, %d failures\n", g_checks, g_failures);
+        {
+        VisualFacts f;
+        f.hasVisual = true; f.visualName = "TEST.3DS"; f.bboxSize[0] = f.bboxSize[1] = f.bboxSize[2] = 10.0f;
+        f.collisionStatic = true; f.materialCount = 3; f.materialsWithoutTexture = 1;
+        bool found = false;
+        for (const auto& finding : analyzeVisual(f)) if (finding.code == "material_without_texture") found = true;
+        check(found, "material_without_texture reported");
+        f.materialsWithoutTexture = 0;
+        found = false;
+        for (const auto& finding : analyzeVisual(f)) if (finding.code == "material_without_texture") found = true;
+        check(!found, "no finding when all materials have textures");
+        f.materialCount = 0;
+        found = false;
+        for (const auto& finding : analyzeVisual(f)) if (finding.code == "mesh_without_materials") found = true;
+        check(found, "mesh_without_materials reported");
+        f.materialCount = -1;
+        found = false;
+        for (const auto& finding : analyzeVisual(f)) if (finding.code == "mesh_without_materials" || finding.code == "material_without_texture") found = true;
+        check(!found, "unknown material count is silent");
+    }
+std::printf("VisualFindings tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
