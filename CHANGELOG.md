@@ -2,6 +2,10 @@
 
 # Dziennik zmian
 
+## v1.0.0 — przygotowanie (nie wydane, NIE stabilne)
+
+Gałąź `development/v1.0.0-cloud`, utworzona z checkpointu v0.9.0. Zmiany w kodzie: brak. Dodano [raport gotowości](docs/V1.0.0-CLOUD-READINESS.md) ze zbiorczą macierzą 27 scenariuszy runtime i listą blokerów. Wersja 1.0.0 nie jest ogłoszona jako stabilna do czasu testów w Gothicu II.
+
 ## v0.9.0 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.9.0-cloud`, utworzona z checkpointu v0.8.0. 81 komend, protokół 1 bez zmian. Plan i status: [plan](docs/V0.9.0-CLOUD-PLAN.md).

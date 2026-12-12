@@ -2,6 +2,10 @@
 
 # Changelog
 
+## v1.0.0 — preparation (unreleased, NOT stable)
+
+Branch `development/v1.0.0-cloud`, created from the v0.9.0 checkpoint. Code changes: none. Added a [readiness report](docs/V1.0.0-CLOUD-READINESS.en.md) with a combined matrix of 27 runtime scenarios and a list of blockers. Version 1.0.0 is not declared stable until tests in Gothic II.
+
 ## v0.9.0 — development version (unreleased)
 
 Branch `development/v0.9.0-cloud`, created from the v0.8.0 checkpoint. 81 commands, protocol 1 unchanged. Plan and status: [plan](docs/V0.9.0-CLOUD-PLAN.en.md).
