@@ -60,6 +60,7 @@ struct BridgeSettings {
     bool allowDialogueControl = false;
     bool allowWorldInteractions = false;
     bool allowCombatControl = false;
+    bool allowTestSetup = false;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
@@ -161,6 +162,7 @@ void loadBridgeSettings() {
         settings.allowDialogueControl = config.value("allow_dialogue_control", false);
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         settings.allowCombatControl = config.value("allow_combat_control", false);
+        settings.allowTestSetup = config.value("allow_test_setup", false);
         if (config.contains("scenario_dispatch")) {
             const auto& dispatch = config["scenario_dispatch"];
             if (!dispatch.is_object())
@@ -202,6 +204,7 @@ void loadBridgeSettings() {
         settings.allowDialogueControl = false;
         settings.allowWorldInteractions = false;
         settings.allowCombatControl = false;
+        settings.allowTestSetup = false;
         settings.configError = error.what();
     }
 }
@@ -801,7 +804,8 @@ json bridgeCapabilities() {
         {"combat_block", settings.configValid && settings.allowCombatControl},
         {"combat_dodge", settings.configValid && settings.allowCombatControl},
         {"combat_engage", settings.configValid && settings.allowCombatControl},
-        {"combat_cancel", true}
+        {"combat_cancel", true},
+        {"test_setup", settings.configValid && settings.allowTestSetup}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
                    {"config_valid", settings.configValid},
@@ -812,6 +816,7 @@ json bridgeCapabilities() {
                    {"dialogue_control_enabled", settings.configValid && settings.allowDialogueControl},
                    {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
                    {"combat_control_enabled", settings.configValid && settings.allowCombatControl},
+                   {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
@@ -821,6 +826,7 @@ json bridgeCapabilities() {
 json npcDialogueStatus(oCNpc* npc);
 bool isIncomingAttackFightMove(int fightMove);
 bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore);
+json testSetupResponse(const json& request, zCWorld* world);
 #include "Diagnostics.ipp"
 #include "Lifecycle.ipp"
 
@@ -965,6 +971,8 @@ void processRequest() {
             } else if (command == "weapon_draw" || command == "weapon_sheath" ||
                        command == "combat_attack" || command == "combat_block" || command == "combat_dodge") {
                 result = combatActionResponse(request, command, world);
+            } else if (command == "test_setup") {
+                result = testSetupResponse(request, world);
             } else if (command == "combat_engage") {
                 result = combatEngageResponse(request, world);
             } else if (command == "combat_status") {

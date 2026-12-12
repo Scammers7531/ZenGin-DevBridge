@@ -4299,3 +4299,98 @@ json eventsStopResponse() {
     return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }
+
+// ---- v0.6.5 controlled test setup (default off: allow_test_setup) ----
+// Every applied change is recorded in a ledger and emitted as testsetup.applied so a test can
+// always tell prepared conditions apart from natural gameplay. Nothing here fakes game results:
+// it only sets the starting conditions a scenario needs (clock, player attributes, inventory).
+std::deque<json> testSetupLedger;
+std::uint64_t nextTestSetupId = 1;
+
+json testSetupLedgerJson() {
+    json rows = json::array();
+    for (const json& row : testSetupLedger) rows.push_back(row);
+    return rows;
+}
+
+json testSetupResponse(const json& request, zCWorld* world) {
+    const BridgeSettings& settings = bridgeSettings();
+    if (!request.contains("action") || !request["action"].is_string())
+        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, or give_item");
+    const std::string action = request["action"].get<std::string>();
+    if (action == "status") {
+        return {{"ok", true}, {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
+            {"ledger_size", testSetupLedger.size()}, {"ledger", testSetupLedgerJson()},
+            {"natural_gameplay_confirmed", testSetupLedger.empty()}};
+    }
+    if (!settings.configValid || !settings.allowTestSetup)
+        fail("capability_disabled", "test setup is disabled in local configuration");
+    if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
+    oCNpc* player = ogame->GetSelfPlayerVob();
+    if (!player || player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is unavailable, dead, or unconscious");
+    json record = {{"setup_id", nextTestSetupId}, {"action", action}, {"applied_at_unix_ms", unixTimeMs()}};
+    if (action == "set_time") {
+        if (!request.contains("hour") || !request.contains("minute"))
+            fail("invalid_request", "set_time requires hour (0-23) and minute (0-59); day is optional");
+        const int hour = boundedRequestInt(request, "hour", 0, 0, 23);
+        const int minute = boundedRequestInt(request, "minute", 0, 0, 59);
+        const int day = boundedRequestInt(request, "day", -1, -1, 100000);
+        oCWorldTimer* timer = ogame->GetWorldTimer();
+        if (!timer) fail("timer_unavailable", "world timer is unavailable");
+        int hourBefore = 0, minuteBefore = 0;
+        timer->GetTime(hourBefore, minuteBefore);
+        const int dayBefore = timer->GetDay();
+        if (day >= 0) timer->SetDay(day);
+        timer->SetTime(hour, minute);
+        int hourAfter = 0, minuteAfter = 0;
+        timer->GetTime(hourAfter, minuteAfter);
+        record["before"] = {{"day", dayBefore}, {"hour", hourBefore}, {"minute", minuteBefore}};
+        record["after"] = {{"day", timer->GetDay()}, {"hour", hourAfter}, {"minute", minuteAfter}};
+        record["note"] = "NPC routines react on later timer ticks; confirm with npc_inspect or monitor";
+    } else if (action == "set_attribute") {
+        static const std::pair<const char*, int> attributes[] = {
+            {"hitpoints", NPC_ATR_HITPOINTS}, {"hitpoints_max", NPC_ATR_HITPOINTSMAX}, {"mana", NPC_ATR_MANA},
+            {"mana_max", NPC_ATR_MANAMAX}, {"strength", NPC_ATR_STRENGTH}, {"dexterity", NPC_ATR_DEXTERITY}};
+        const std::string name = request.value("attribute", std::string{});
+        int attributeId = -1;
+        for (const auto& entry : attributes) if (name == entry.first) attributeId = entry.second;
+        if (attributeId < 0)
+            fail("invalid_request", "attribute must be hitpoints, hitpoints_max, mana, mana_max, strength, or dexterity");
+        if (!request.contains("value")) fail("invalid_request", "set_attribute requires value");
+        const int value = boundedRequestInt(request, "value", 0, (name == "hitpoints" || name == "hitpoints_max") ? 1 : 0, 100000);
+        const int before = player->GetAttribute(attributeId);
+        player->SetAttribute(attributeId, value);
+        record["attribute"] = name;
+        record["before"] = before;
+        record["after"] = player->GetAttribute(attributeId);
+        record["target"] = "player";
+    } else if (action == "give_item") {
+        if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+        const std::string instance = request.value("instance", std::string{});
+        if (!validSymbolName(instance)) fail("invalid_request", "instance must be a printable ASCII Daedalus symbol name");
+        const int index = parser->GetIndex(zSTRING(instance.c_str()));
+        zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+        if (!symbol) fail("configured_symbol_missing", "item instance was not found");
+        const zSTRING parentName = symbol->parent ? symbol->parent->name : zSTRING("");
+        if (symbol->type != zPAR_TYPE_INSTANCE || _stricmp(parentName.ToChar(), "C_ITEM") != 0)
+            fail("invalid_request", "instance is not a C_ITEM instance");
+        const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+        oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
+        if (!item) fail("item_creation_failed", "the engine did not create the item");
+        record["instance"] = instance;
+        record["amount_requested"] = amount;
+        record["item_name"] = vobNameUtf8(item);
+        record["target"] = "player";
+    } else {
+        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, or give_item");
+    }
+    testSetupLedger.push_back(record);
+    while (testSetupLedger.size() > 128) testSetupLedger.pop_front();
+    ++nextTestSetupId;
+    appendRuntimeEvent("testsetup.applied", record);
+    json result = record;
+    result["ok"] = true;
+    result["test_setup"] = true;
+    result["natural_gameplay"] = false;
+    return result;
+}
