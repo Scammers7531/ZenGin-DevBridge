@@ -4,7 +4,9 @@
 
 ## v0.4.5 — development version (unreleased)
 
-Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code builds with MSVC x86 in the `dev-build` workflow; behaviour in Gothic II has not been verified.
+Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code was built by the `dev-build` workflow and received limited Gothic II runtime validation on the binary from commit `3522e922`. A comparison of legacy and adaptive modes against the official v0.4.0 DLL did not establish a superior mode; adaptive remains experimental. Cancellation, timeout and control release were checked separately. No FPS benchmark was run.
+
+The source version declaration has been corrected to `0.4.5`. The earlier DLL from commit `3522e922` still reports `plugin_version=0.4.0`; the corrected source has not yet been rebuilt or tested, so this entry does not indicate a release-ready candidate.
 
 - Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).

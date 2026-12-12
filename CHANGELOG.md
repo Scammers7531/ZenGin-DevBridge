@@ -4,7 +4,9 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
-Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod kompiluje się pod MSVC x86 w workflow `dev-build`; zachowanie w Gothic II nie zostało zweryfikowane.
+Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod został zbudowany przez workflow `dev-build` i zweryfikowany w ograniczonym zakresie w Gothic II na binarium z commita `3522e922`. Porównanie trybów legacy i adaptive z oficjalną DLL v0.4.0 nie rozstrzyga przewagi żadnego trybu; adaptive pozostaje eksperymentalny. Anulowanie, timeout i zwalnianie sterowania sprawdzono oddzielnie. Pomiaru FPS nie wykonano.
+
+Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commita `3522e922` nadal raportuje `plugin_version=0.4.0`; poprawione źródło nie zostało jeszcze przebudowane ani przetestowane, więc ten wpis nie oznacza gotowego kandydata wydania.
 
 - Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
