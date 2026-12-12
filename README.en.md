@@ -91,7 +91,8 @@ Place the optional `ZenGinDevBridge.config.json` in the game root next to the `S
   "allow_save_operations": false,
   "allow_dialogue_control": false,
   "allow_world_interactions": false,
-  "allow_combat_control": false
+  "allow_combat_control": false,
+  "allow_test_setup": false
 }
 ```
 

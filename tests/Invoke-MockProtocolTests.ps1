@@ -131,7 +131,7 @@ try {
         'trade_items', 'trade_transfer', 'trade_commit', 'trade_cancel',
         'inventory_equip', 'inventory_unequip', 'item_drop', 'combat_state', 'damage_history',
         'weapon_draw', 'weapon_sheath', 'combat_attack', 'combat_block', 'combat_dodge',
-        'combat_engage', 'combat_status', 'combat_cancel'
+        'combat_engage', 'combat_status', 'combat_cancel', 'test_setup'
     )
     $testedCommandNames = @($legacyCommands + $newCommands + 'ping' | Sort-Object -Unique)
     $pluginSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw

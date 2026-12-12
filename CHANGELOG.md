@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.6.5 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.6.5-cloud`, utworzona z punktu kontrolnego v0.6.0 (`59218c9`). 80 komend (jedna nowa), protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.6.5-CLOUD-PLAN.md).
+
+- Nowa komenda `test_setup` (`status`, `set_time`, `set_attribute`, `give_item`), domyślnie wyłączona (`allow_test_setup`), z rejestrem zmian i zdarzeniem `testsetup.applied`.
+- Klient `Query-DevBridge.ps1`, runner sekwencji i test mock znają nową komendę (testów PowerShell nie uruchamiano w chmurze).
+
 ## v0.6.0 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.6.0-cloud`, utworzona z punktu kontrolnego v0.5.5 (`0f83a94`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.6.0-CLOUD-PLAN.md).

@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.6.5 — development version (unreleased)
+
+Branch `development/v0.6.5-cloud`, created from the v0.6.0 checkpoint (`59218c9`). 80 commands (one new), protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.6.5-CLOUD-PLAN.en.md).
+
+- New command `test_setup` (`status`, `set_time`, `set_attribute`, `give_item`), disabled by default (`allow_test_setup`), with a change ledger and the `testsetup.applied` event.
+- The `Query-DevBridge.ps1` client, the sequence runner, and the mock test know the new command (PowerShell tests were not run in the cloud).
+
 ## v0.6.0 — development version (unreleased)
 
 Branch `development/v0.6.0-cloud`, created from the v0.5.5 checkpoint (`0f83a94`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.6.0-CLOUD-PLAN.en.md).
