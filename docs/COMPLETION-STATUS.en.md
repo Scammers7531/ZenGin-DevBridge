@@ -44,6 +44,10 @@ Labels: I = IMPLEMENTED/INTEGRATED, B = BUILD PASS (MSVC x86 in Actions), U = UN
 - Mutations: all new state-changing operations have separate config flags (`allow_test_setup`, `allow_script_tracing`, `allow_player_control`, `allow_combat_control`), off by default.
 - The candidate is NOT a stable v1.0.0.
 
+## Final stage (audit, local validation, package)
+
+Details: [CLOUD-FINAL-HANDOVER.en.md](CLOUD-FINAL-HANDOVER.en.md). Independent audit A1–A5 (0 P0; 21 fixes), a catalogue of 59 runtime scenarios and the master runner ([LOCAL-VALIDATION-PLAN.en.md](LOCAL-VALIDATION-PLAN.en.md)), blocker research `docs/research/D1…D5`, [performance analysis](PERFORMANCE-ANALYSIS.en.md), [agent quick-start](AGENT-QUICKSTART.en.md), a development package verified in CI. Everything on the game side: RUNTIME NOT RUN.
+
 ## Blocked or not done (with reason and experiment for the local agent)
 
 | Item | Status | Technical reason | Experiment |

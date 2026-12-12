@@ -6,6 +6,8 @@ Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)*
 
 **Najnowsze wydanie: v0.4.0 (Latest) · Windows x86 · protokół 1 · 79 komend API · licencja MIT.**
 
+> Kandydat deweloperski (NIE wydanie, NIE stabilny): gałąź `development/v1.0.0-completion-cloud`, 82 komendy; stan i dalsze kroki: [przekazanie prac chmurowych](docs/CLOUD-FINAL-HANDOVER.md), [plan walidacji lokalnej](docs/LOCAL-VALIDATION-PLAN.md).
+
 Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22 nowe. Operacje zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych.
 
 [Pobierz ZIP v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt)

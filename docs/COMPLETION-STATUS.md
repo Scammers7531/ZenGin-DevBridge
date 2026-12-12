@@ -44,6 +44,10 @@ Etykiety: I = IMPLEMENTED/INTEGRATED, B = BUILD PASS (MSVC x86 w Actions), U = U
 - Mutacje: wszystkie nowe operacje zmieniające stan mają osobne flagi konfiguracji (`allow_test_setup`, `allow_script_tracing`, `allow_player_control`, `allow_combat_control`), domyślnie wyłączone.
 - Kandydat NIE jest wersją stabilną v1.0.0.
 
+## Etap końcowy (audyt, walidacja lokalna, pakiet)
+
+Szczegóły: [CLOUD-FINAL-HANDOVER.md](CLOUD-FINAL-HANDOVER.md). Audyt niezależny A1–A5 (0 P0; 21 poprawek), katalog 59 scenariuszy runtime i runner wzorcowy ([LOCAL-VALIDATION-PLAN.md](LOCAL-VALIDATION-PLAN.md)), badania blokerów `docs/research/D1…D5`, [analiza wydajności](PERFORMANCE-ANALYSIS.md), [szybki start agenta](AGENT-QUICKSTART.md), pakiet deweloperski z weryfikacją w CI. Wszystko po stronie gry: RUNTIME NOT RUN.
+
 ## Zablokowane lub niewykonane (z przyczyną i eksperymentem dla lokalnego agenta)
 
 | Pozycja | Status | Przyczyna techniczna | Eksperyment |
