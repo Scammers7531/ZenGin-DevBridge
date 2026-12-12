@@ -1570,6 +1570,41 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     return result;
 }
 
+// v0.6.0: read-only listing of the Daedalus dialogue infos registered for an NPC instance.
+// Condition functions are NOT evaluated (DoCheck would run script code); only names and flags are read.
+json daedalusSymbolNameOrNull(int index) {
+    if (!parser || index < 0) return nullptr;
+    zCPar_Symbol* symbol = parser->GetSymbol(index);
+    if (!symbol) return nullptr;
+    const zSTRING name = symbol->name;
+    return transcode(name.ToChar(), 1250, CP_UTF8);
+}
+
+json dialogueInfosJson(oCNpc* npc, int limit) {
+    oCInfoManager* manager = ogame ? ogame->GetInfoManager() : nullptr;
+    if (!manager) return {{"available", false}};
+    const int instance = npc->GetInstance();
+    json rows = json::array();
+    int total = 0, told = 0;
+    for (zCListSort<oCInfo>* item = manager->infoList.next; item; item = item->next) {
+        oCInfo* info = item->data;
+        if (!info || info->pd.npc != instance) continue;
+        ++total;
+        if (info->told) ++told;
+        if (static_cast<int>(rows.size()) >= limit) continue;
+        const zSTRING name = info->name;
+        const zSTRING description = info->pd.description;
+        rows.push_back({{"name", transcode(name.ToChar(), 1250, CP_UTF8)}, {"nr", info->pd.nr},
+            {"important", info->pd.important != 0}, {"permanent", info->pd.permanent != 0},
+            {"trade", info->pd.trade != 0}, {"told", info->told != 0},
+            {"description", transcode(description.ToChar(), 1250, CP_UTF8)},
+            {"condition_function", daedalusSymbolNameOrNull(info->pd.conditions)},
+            {"information_function", daedalusSymbolNameOrNull(info->pd.information)}});
+    }
+    return {{"available", true}, {"npc_instance", instance}, {"total", total}, {"told", told},
+        {"truncated", total > limit}, {"conditions_evaluated", false}, {"infos", rows}};
+}
+
 json npcInspect(const json& request, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (!request.contains("name") || !request["name"].is_string())
@@ -1579,7 +1614,14 @@ json npcInspect(const json& request, zCWorld* world) {
     if (className(vob).find("oCNpc") == std::string::npos)
         fail("object_not_npc", "the named VOb is not an NPC");
     const int inventoryLimit = boundedRequestInt(request, "inventory_limit", 8, 0, 16);
-    return inspectNpc(static_cast<oCNpc*>(vob), world, inventoryLimit);
+    json result = inspectNpc(static_cast<oCNpc*>(vob), world, inventoryLimit);
+    if (request.contains("include_dialogue_infos")) {
+        if (!request["include_dialogue_infos"].is_boolean())
+            fail("invalid_request", "include_dialogue_infos must be a boolean");
+        if (request["include_dialogue_infos"].get<bool>())
+            result["dialogue_infos"] = dialogueInfosJson(static_cast<oCNpc*>(vob), boundedRequestInt(request, "dialogue_info_limit", 64, 1, 256));
+    }
+    return result;
 }
 
 json npcSearch(const json& request, zCWorld* world) {
