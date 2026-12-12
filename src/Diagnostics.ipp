@@ -2675,6 +2675,35 @@ void finishMonitor(bool success, const std::string& reason = {}) {
         {"duration_ms", unixTimeMs() - finished.startMs}, {"sample_count", finished.samples.size()},
         {"stalled", finished.stalled}, {"no_progress_detected", finished.stalled},
         {"samples", finished.samples}};
+    if (finished.targetType == "npc" || finished.targetType == "player") {
+        // Heuristic summary over the collected samples (portable analyzer, no engine access).
+        std::vector<devbridge::gameplay::NpcSample> npcSamples;
+        for (const json& entry : finished.samples) {
+            if (!entry.is_object() || !entry.contains("position") || !entry["position"].is_array() ||
+                entry["position"].size() != 3) continue;
+            devbridge::gameplay::NpcSample sample;
+            sample.elapsedMs = entry.value("elapsed_ms", static_cast<std::uint64_t>(0));
+            sample.x = entry["position"][0].get<float>();
+            sample.y = entry["position"][1].get<float>();
+            sample.z = entry["position"][2].get<float>();
+            sample.aiState = entry.value("ai_state", std::string{});
+            sample.action = entry.value("action", std::string{});
+            sample.routine = entry.value("routine", std::string{});
+            sample.dead = entry.value("dead", false);
+            npcSamples.push_back(std::move(sample));
+        }
+        const auto report = devbridge::gameplay::analyzeNpcBehavior(npcSamples);
+        json findings = json::array();
+        for (const auto& finding : report.findings)
+            findings.push_back({{"code", finding.code}, {"detail", finding.detail}, {"inference", finding.inference}});
+        response["behavior_analysis"] = {
+            {"classification", devbridge::gameplay::toString(report.classification)},
+            {"method", "heuristic_over_samples"}, {"sample_count", report.sampleCount},
+            {"path_length", report.pathLength}, {"net_displacement", report.netDisplacement},
+            {"longest_stationary_ms", report.longestStationaryMs}, {"state_changes", report.stateChanges},
+            {"routine_changes", report.routineChanges}, {"direction_reversals", report.directionReversals},
+            {"distinct_states", report.distinctStates}, {"findings", findings}};
+    }
     queueResponse(std::move(response), finished.id, "monitor");
 }
 

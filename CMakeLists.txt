@@ -47,6 +47,7 @@ add_library(ZenGinDevBridge SHARED
     src/combat/CombatTactics.cpp
     src/combat/CombatTelemetry.cpp
     src/gameplay/BodyState.cpp
+    src/gameplay/NpcBehavior.cpp
     src/navigation/RoutePlanner.cpp
     src/visual/VisualFindings.cpp
     src/protocol/RequestEnvelope.cpp

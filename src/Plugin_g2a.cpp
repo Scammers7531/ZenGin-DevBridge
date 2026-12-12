@@ -4,6 +4,7 @@
 #include "combat/CombatTactics.hpp"
 #include "combat/CombatTelemetry.hpp"
 #include "gameplay/BodyState.hpp"
+#include "gameplay/NpcBehavior.hpp"
 #include "navigation/RoutePlanner.hpp"
 #include "protocol/RequestEnvelope.hpp"
 #include "script/ScriptTrace.hpp"
