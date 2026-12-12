@@ -26,6 +26,24 @@ std::string visualKind(const std::string& visualName) {
 
 std::vector<Finding> analyzeVisual(const VisualFacts& f) {
     std::vector<Finding> out;
+    // Efekty szczególne nie mają zwykłej wizualizacji, więc oceniamy je przed regułą no_visual.
+    if (f.effectKind == "light") {
+        if (!std::isfinite(f.lightRange) || f.lightRange <= 0.0f)
+            out.push_back({"light_range_invalid", Severity::Warning, "light has a non-positive or non-finite range"});
+        else if (!f.lightOn)
+            out.push_back({"light_off", Severity::Info, "light is turned off"});
+    } else if (f.effectKind == "sound") {
+        if (f.effectName.empty())
+            out.push_back({"sound_name_empty", Severity::Warning, "sound VOb has no sound name"});
+        if (!std::isfinite(f.effectRadius) || f.effectRadius <= 0.0f)
+            out.push_back({"sound_radius_invalid", Severity::Warning, "sound radius is non-positive or non-finite"});
+        if (f.effectVolume <= 0.0f)
+            out.push_back({"sound_silent", Severity::Info, "sound volume is zero or negative"});
+    } else if (f.effectKind == "particle") {
+        if (f.effectName.empty())
+            out.push_back({"particle_name_empty", Severity::Warning, "particle controller has no effect name"});
+    }
+    if (f.effectKind != "none") return out;
     if (!f.hasVisual) {
         out.push_back({"no_visual", Severity::Info, "VOb has no visual attached (invisible helper or visual not loaded)"});
         return out;

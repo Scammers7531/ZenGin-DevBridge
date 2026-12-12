@@ -25,6 +25,15 @@ struct VisualFacts {
     int modelPrototypes = 0;
     bool collisionStatic = false;
     bool collisionDynamic = false;
+    // v1.0.0-completion: efekty szczególne (światło, dźwięk, cząsteczki). kind: "none", "light", "sound", "particle".
+    std::string effectKind = "none";
+    bool lightOn = true;
+    float lightRange = 0.0f;
+    float effectVolume = 1.0f;       // dźwięk
+    float effectRadius = 0.0f;       // dźwięk
+    std::string effectName;          // nazwa dźwięku lub systemu cząsteczek
+    // Odległość do kamery; wartość ujemna oznacza brak danych.
+    float cameraDistance = -1.0f;
 };
 
 enum class Severity { Info, Warning };

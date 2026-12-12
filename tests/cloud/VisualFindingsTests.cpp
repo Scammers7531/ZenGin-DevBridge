@@ -63,6 +63,23 @@ int main() {
     const auto order = analyzeVisual(f);
     check(order.size() == 2 && order[0].code == "visual_hidden" && order[1].code == "alpha_zero", "stable order");
     check(std::string(toString(Severity::Warning)) == "warning" && std::string(toString(Severity::Info)) == "info", "severity names");
+    VisualFacts e;
+    e.effectKind = "light"; e.lightRange = 500.0f; e.lightOn = true;
+    check(analyzeVisual(e).empty(), "healthy light has no findings");
+    e.lightRange = 0.0f;
+    check(has(analyzeVisual(e), "light_range_invalid"), "zero-range light");
+    e.lightRange = 500.0f; e.lightOn = false;
+    check(has(analyzeVisual(e), "light_off") && analyzeVisual(e).size() == 1, "light off is info only");
+    e = VisualFacts{}; e.effectKind = "sound"; e.effectName = "FIRE.WAV"; e.effectRadius = 800; e.effectVolume = 100;
+    check(analyzeVisual(e).empty(), "healthy sound has no findings");
+    e.effectName.clear(); e.effectRadius = -1; e.effectVolume = 0;
+    const auto snd = analyzeVisual(e);
+    check(snd.size() == 3 && snd[0].code == "sound_name_empty" && snd[1].code == "sound_radius_invalid" && snd[2].code == "sound_silent", "sound findings in stable order");
+    e = VisualFacts{}; e.effectKind = "particle";
+    check(has(analyzeVisual(e), "particle_name_empty") && !has(analyzeVisual(e), "no_visual"), "particle without name, no_visual suppressed");
+    e.effectName = "FIRE_BIG"; check(analyzeVisual(e).empty(), "named particle is clean");
+    e = VisualFacts{}; e.effectKind = "light"; e.lightRange = std::numeric_limits<float>::infinity();
+    check(has(analyzeVisual(e), "light_range_invalid"), "infinite light range");
     std::printf("VisualFindings tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
