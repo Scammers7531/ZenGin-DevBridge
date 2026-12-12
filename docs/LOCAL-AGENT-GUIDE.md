@@ -2,6 +2,8 @@
 
 # Instrukcja dla lokalnego agenta weryfikującego w Gothic II
 
+> **Aktualna kolejność prac:** [LOCAL-VALIDATION-PLAN.md](LOCAL-VALIDATION-PLAN.md) (fazy 1–7, runner wzorcowy, wdrożenie do testbedu, wycofanie), [AGENT-QUICKSTART.md](AGENT-QUICKSTART.md), [CLOUD-FINAL-HANDOVER.md](CLOUD-FINAL-HANDOVER.md). Poniższa instrukcja zostaje jako opis ręcznej ścieżki.
+
 Cel: sprawdzić w prawdziwej grze to, co w chmurze jest tylko skompilowane i przetestowane jednostkowo. Kandydat NIE jest wydaniem stabilnym; nie twórz tagów ani wydań, nie zmieniaj `main`.
 
 ## 1. Przygotowanie

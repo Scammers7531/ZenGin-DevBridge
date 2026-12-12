@@ -34,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SequenceV2Tests','Invoke-SessionWatcherTests','Invoke-ClientScriptSyntaxTests','Invoke-RouteReplanTests','Invoke-LocalValidationTests') {
+          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SequenceV2Tests','Invoke-SessionWatcherTests','Invoke-ClientScriptSyntaxTests','Invoke-RouteReplanTests','Invoke-LocalValidationTests','Invoke-DevTestbedScriptTests') {
             Write-Host "=== $t"
             # Separate process: its exit code is the script's own, not a stale $LASTEXITCODE.
             pwsh -NoProfile -File "./tests/$t.ps1"
@@ -106,6 +106,16 @@ jobs:
           pwsh -NoProfile -File "$root/client/powershell/Invoke-DevBridgeLocalValidation.ps1" -ValidateCatalogOnly
           if ($LASTEXITCODE -ne 0) { throw 'catalog from the unpacked package is invalid' }
           Get-Content "$root/SHA256SUMS.txt" | Select-String 'ZenGinDevBridge.dll'
+          # Deploy the real package into a throw-away testbed and roll it back (proves the scripts on the real artifact).
+          $bed = Join-Path $env:RUNNER_TEMP 'devbridge-testbed'
+          New-Item -ItemType Directory -Force -Path (Join-Path $bed 'System') | Out-Null
+          $expected = (Get-FileHash dist/ZenGinDevBridge.dll -Algorithm SHA256).Hash
+          pwsh -NoProfile -File ./scripts/Update-DevTestbed.ps1 -TestbedRoot $bed -PackagePath $zip.FullName -ExpectedDllSha256 $expected -ConfigSample safe -InitializeMarker
+          if ($LASTEXITCODE -ne 0) { throw 'testbed deployment failed' }
+          if ((Get-FileHash (Join-Path $bed 'System/Autorun/ZenGinDevBridge.dll') -Algorithm SHA256).Hash -ne $expected) { throw 'deployed DLL differs' }
+          pwsh -NoProfile -File ./scripts/Restore-DevTestbed.ps1 -TestbedRoot $bed
+          if ($LASTEXITCODE -ne 0) { throw 'testbed rollback failed' }
+          if (Test-Path (Join-Path $bed 'System/Autorun/ZenGinDevBridge.dll')) { throw 'rollback left the DLL' }
       - uses: actions/upload-artifact@v4
         with:
           name: ZenGinDevBridge-dev-package-${{ github.sha }}

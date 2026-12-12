@@ -15,6 +15,10 @@ Branch `development/v1.0.0-completion-cloud` (from `development/v1.0.0-cloud`). 
 - Sequences v2 (parameters, repeats, checkpoints, cleanup, `AMBIGUOUS`).
 - API: request envelope validation, parameter catalog (`docs/api-command-params.json`, generator `tools/gen_command_params.py`), envelope schemas, `config_warnings`, `Measure-DevBridgeLatency.ps1`.
 - Fixes: `(if ...)` bug in the sequence runner; target handle re-verification in pending NPC/mob interactions.
+- Independent audit (A1–A5) and fixes: shared live-vob snapshot, guarded runtime pump (per-stage recovery, request removal retried without re-execution), `script_trace` using `GetStackPos`, parameter validation and automatic stop, `test_setup restore` with world-change handling and symbol validation, correct route aiming in the `DoAI` hook, restoring the secondary input key, `plugin_version` `1.0.0-rc.cloud.1`. Sequence runner behaviour vs v0.4.0: a timeout of a state-changing operation ends as `AMBIGUOUS`, and a second `UNAVAILABLE` stays `UNAVAILABLE`.
+- Tests: ASan/UBSan runs, strict warnings and clang-tidy, deterministic property and mutation tests (envelope, configuration, route planner, ScriptTrace), local runner tests with a mock client.
+- Local validation: the `tests/runtime/catalog.json` catalogue (59 scenarios, 20 groups), master runner `Invoke-DevBridgeLocalValidation.ps1`, [validation plan](docs/LOCAL-VALIDATION-PLAN.en.md), [agent quick-start](docs/AGENT-QUICKSTART.en.md), [performance analysis](docs/PERFORMANCE-ANALYSIS.en.md), research documents `docs/research/D1…D5`.
+- Development package: `scripts/New-DevPackage.ps1`, `Test-DevPackage.ps1`, `Update-DevTestbed.ps1`, `Restore-DevTestbed.ps1`, configuration samples, `dev-package` CI job (30-day retention).
 
 ## v1.0.0 — preparation (unreleased, NOT stable)
 

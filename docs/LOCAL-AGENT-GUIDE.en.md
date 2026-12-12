@@ -2,6 +2,8 @@
 
 # Guide for the local agent verifying in Gothic II
 
+> **Current work order:** [LOCAL-VALIDATION-PLAN.en.md](LOCAL-VALIDATION-PLAN.en.md) (phases 1–7, master runner, testbed deployment, rollback), [AGENT-QUICKSTART.en.md](AGENT-QUICKSTART.en.md), [CLOUD-FINAL-HANDOVER.en.md](CLOUD-FINAL-HANDOVER.en.md). The text below remains as the manual path.
+
 Goal: check in the real game what is only compiled and unit-tested in the cloud. The candidate is NOT a stable release; do not create tags or releases and do not change `main`.
 
 ## 1. Preparation

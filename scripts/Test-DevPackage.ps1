@@ -106,3 +106,4 @@ try {
 }
 if ($problems.Count -gt 0) { Write-Host "Package verification FAILED with $($problems.Count) problem(s)."; exit 1 }
 Write-Host 'Package verification passed.'
+exit 0

@@ -15,6 +15,10 @@ Gałąź `development/v1.0.0-completion-cloud` (z `development/v1.0.0-cloud`). 8
 - Sekwencje v2 (parametry, powtórzenia, checkpointy, sprzątanie, `AMBIGUOUS`).
 - API: walidacja koperty żądania, katalog parametrów (`docs/api-command-params.json`, generator `tools/gen_command_params.py`), schematy kopert, `config_warnings`, narzędzie `Measure-DevBridgeLatency.ps1`.
 - Poprawki: błąd `(if ...)` w runnerze sekwencji; ponowna weryfikacja uchwytu celu w oczekujących interakcjach NPC/mob.
+- Audyt niezależny (A1–A5) i poprawki: wspólna migawka żywych vobów, zabezpieczona pompa wykonawcza (odzyskiwanie per etap, ponowne usunięcie żądania bez ponownego wykonania), `script_trace` z `GetStackPos`, walidacją parametrów i automatycznym zatrzymaniem, `test_setup restore` ze zmianą świata i walidacją symboli, poprawne celowanie trasy w hooku `DoAI`, przywracanie wtórnego klawisza wejścia, `plugin_version` `1.0.0-rc.cloud.1`. Zachowanie runnera sekwencji względem v0.4.0: timeout operacji zmieniającej stan kończy się `AMBIGUOUS`, a drugie `UNAVAILABLE` pozostaje `UNAVAILABLE`.
+- Testy: przebiegi ASan/UBSan, ścisłe ostrzeżenia i clang-tidy, deterministyczne testy własności i mutacji (koperty, konfiguracja, planista tras, ScriptTrace), testy runnera lokalnego z atrapą klienta.
+- Walidacja lokalna: katalog `tests/runtime/catalog.json` (59 scenariuszy, 20 grup), runner wzorcowy `Invoke-DevBridgeLocalValidation.ps1`, [plan walidacji](docs/LOCAL-VALIDATION-PLAN.md), [szybki start agenta](docs/AGENT-QUICKSTART.md), [analiza wydajności](docs/PERFORMANCE-ANALYSIS.md), dokumenty badawcze `docs/research/D1…D5`.
+- Pakiet deweloperski: `scripts/New-DevPackage.ps1`, `Test-DevPackage.ps1`, `Update-DevTestbed.ps1`, `Restore-DevTestbed.ps1`, próbki konfiguracji, job `dev-package` w CI (retencja 30 dni).
 
 ## v1.0.0 — przygotowanie (nie wydane, NIE stabilne)
 
