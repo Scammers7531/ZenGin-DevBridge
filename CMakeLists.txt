@@ -45,6 +45,7 @@ add_library(ZenGinDevBridge SHARED
     src/Plugin_g2a.cpp
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
+    src/combat/CombatTelemetry.cpp
     src/gameplay/BodyState.cpp
     src/navigation/RoutePlanner.cpp
     src/visual/VisualFindings.cpp

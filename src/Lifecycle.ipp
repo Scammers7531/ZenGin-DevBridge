@@ -988,6 +988,23 @@ json combatStateResponse(const json& request, zCWorld* world) {
     return result;
 }
 
+json combatOutcomeJson(const devbridge::combat::Outcome& o) {
+    return {{"decision_id", o.decisionId}, {"action", o.action}, {"reason", o.reason}, {"result", o.result},
+        {"inference", o.inference}, {"input_animation_observed", o.inputAnimationObserved},
+        {"enemy_attack_observed", o.enemyAttackObserved}, {"damage_taken", o.damageTaken},
+        {"hits_confirmed", o.hitsConfirmed}, {"window_ms", o.resolvedMs - o.startedMs}};
+}
+
+json combatTelemetrySummary(const PendingCombatController& combat) {
+    json counts = json::object();
+    for (const auto& entry : combat.telemetry.counts()) counts[entry.first] = entry.second;
+    json recent = json::array();
+    for (const auto& outcome : combat.telemetry.recent()) recent.push_back(combatOutcomeJson(outcome));
+    return {{"decisions_tracked", combat.telemetry.totalDecisions()}, {"outcome_counts", counts},
+        {"damage_taken_in_windows", combat.telemetry.totalDamageTaken()}, {"recent_outcomes", recent},
+        {"note", "outcomes are observations; evasion and block effectiveness are heuristic inferences"}};
+}
+
 json combatTacticsSummary(const PendingCombatController& combat) {
     return {{"mode", "adaptive"}, {"status", "experimental_unverified"},
         {"last_decision", combat.lastDecision}, {"last_decision_reason", combat.lastDecisionReason},
@@ -995,7 +1012,8 @@ json combatTacticsSummary(const PendingCombatController& combat) {
         {"target_switches", combat.targetSwitches}, {"combo_attacks", combat.tacticalCombos},
         {"counterattacks", combat.tacticalCounters}, {"dodges", combat.tacticalDodges},
         {"retreats", combat.tacticalRetreats}, {"strafes", combat.tacticalStrafes},
-        {"deadlock_escalations", combat.deadlockEscalations}, {"deadlock_level", combat.lastDeadlockLevel}};
+        {"deadlock_escalations", combat.deadlockEscalations}, {"deadlock_level", combat.lastDeadlockLevel},
+        {"telemetry", combatTelemetrySummary(combat)}};
 }
 
 json combatControllerSnapshot() {
@@ -1124,7 +1142,15 @@ void finishCombatController(bool success, const std::string& reason) {
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
-    if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
+    if (finished.adaptive) {
+        PendingCombatController closing = finished;
+        devbridge::combat::Observation last;
+        last.nowMs = unixTimeMs();
+        last.playerHealth = closing.lastPlayerHealth;
+        last.confirmedHits = closing.targetHits;
+        closing.telemetry.finish(last);
+        lastCombatResult["tactics"] = combatTacticsSummary(closing);
+    }
     appendRuntimeEvent("combat.controller_finished", lastCombatResult);
     pendingCombatController = PendingCombatController{};
 }
@@ -1994,6 +2020,17 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     const dc::Decision decision = dc::decide(input);
     const std::string action(dc::toString(decision.action));
     const std::string reason(decision.reason);
+    {
+        dc::Observation observation;
+        observation.nowMs = now;
+        observation.playerMove = input.playerMove;
+        observation.targetMove = input.targetMove;
+        observation.playerHealth = playerHealth;
+        observation.confirmedHits = combat.targetHits;
+        for (const dc::Outcome& outcome : combat.telemetry.observe(observation))
+            appendRuntimeEvent("combat.action_outcome", [&] { json e = combatOutcomeJson(outcome); e["combat_id"] = combat.combatId; e["status"] = "experimental_unverified"; return e; }());
+        combat.telemetry.recordDecision(now, decision.action, reason, observation);
+    }
     if (action != combat.lastDecision || reason != combat.lastDecisionReason) {
         combat.lastDecision = action;
         combat.lastDecisionReason = reason;

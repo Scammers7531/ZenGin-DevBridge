@@ -2,6 +2,7 @@
 // are never first-included inside HOOKSPACE.
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
+#include "combat/CombatTelemetry.hpp"
 #include "gameplay/BodyState.hpp"
 #include "navigation/RoutePlanner.hpp"
 #include "visual/VisualFindings.hpp"
