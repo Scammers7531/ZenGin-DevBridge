@@ -11,6 +11,8 @@ const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
 
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
+devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player);
+devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target);
 
 struct LifecycleSample {
     bool initialized = false;
