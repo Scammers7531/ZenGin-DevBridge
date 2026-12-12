@@ -2091,6 +2091,13 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
         }
     }
     switch (decision.action) {
+        case dc::Action::Approach:
+            combat.inputKey = GAME_UP;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 8;
+            combat.actionState = "adaptive_approaching";
+            combat.nextActionAtMs = now + 150;
+            return true;
         case dc::Action::ComboAttack:
             ++combat.comboStep;
             ++combat.tacticalCombos;

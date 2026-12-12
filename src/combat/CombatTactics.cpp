@@ -116,15 +116,19 @@ Decision decide(const TacticalInput& in) {
         return {Action::Wait, "block_disabled_waiting"};
     }
 
-    const DistanceBand band = classifyDistance(in.distance, in.fightRange);
-    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_range"};
-
     if (isBusyMove(in.playerMove)) {
         const int limit = std::min(profile.maxComboSteps, std::max(opts.comboMaxSteps, 1));
-        if (in.playerMove == FightMoveKind::ComboWindow && opts.allowCombo && in.comboStep < limit)
+        const float attackRange = static_cast<float>(std::max(in.fightRange, 0));
+        if (in.playerMove == FightMoveKind::ComboWindow && opts.allowCombo && in.comboStep < limit &&
+            std::isfinite(in.distance) && in.distance <= attackRange)
             return {Action::ComboAttack, "combo_window_open"};
         return {Action::Wait, "waiting_for_player_recovery"};
     }
+
+    // Use GetFightRange as a conservative attack boundary. The former +50 approach margin let
+    // adaptive submit attacks that runtime damage evidence showed could fail to connect.
+    const DistanceBand band = classifyDistance(in.distance, in.fightRange, 0.55f, 0.0f);
+    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_attack_range"};
 
     if (in.deadlockLevel >= 2 && opts.allowRetreat) return {Action::Retreat, "deadlock_break_retreat"};
     if (in.deadlockLevel == 1 && opts.allowStrafe && profile.strafeUseful)

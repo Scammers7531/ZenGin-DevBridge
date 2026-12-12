@@ -53,6 +53,8 @@ void testBasicDecisions() {
     check(decide(in).action == Action::Wait, "no weapon waits");
     in = baseInput(); in.distance = 400.0f;
     check(decide(in).action == Action::Approach, "far target approaches");
+    in = baseInput(); in.fightRange = 110; in.distance = 110.9f;
+    check(decide(in).action == Action::Approach, "target beyond engine attack reach approaches");
 }
 
 void testDefence() {
@@ -93,6 +95,10 @@ void testComboAndCounter() {
     TacticalInput in = baseInput();
     in.playerMove = FightMoveKind::ComboWindow; in.comboStep = 1;
     check(decide(in).action == Action::ComboAttack, "combo window continues chain");
+    in.distance = 151.0f; in.fightRange = 110;
+    check(decide(in).action == Action::Wait, "combo does not submit outside attack reach");
+    in.distance = 110.0f;
+    check(decide(in).action == Action::ComboAttack, "combo is allowed at attack reach");
     in.comboStep = 2;
     check(decide(in).action == Action::Wait, "combo limit respected");
     in = baseInput(); in.playerMove = FightMoveKind::ComboWindow;

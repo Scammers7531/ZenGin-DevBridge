@@ -6,9 +6,11 @@
 
 Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Kod został zbudowany przez workflow `dev-build` i zweryfikowany w ograniczonym zakresie w Gothic II na binarium z commita `3522e922`. Porównanie trybów legacy i adaptive z oficjalną DLL v0.4.0 nie rozstrzyga przewagi żadnego trybu; adaptive pozostaje eksperymentalny. Anulowanie, timeout i zwalnianie sterowania sprawdzono oddzielnie. Pomiaru FPS nie wykonano.
 
-Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commita `3522e922` nadal raportuje `plugin_version=0.4.0`; poprawione źródło nie zostało jeszcze przebudowane ani przetestowane, więc ten wpis nie oznacza gotowego kandydata wydania.
+Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commita `3522e922` nadal raportuje `plugin_version=0.4.0`; kolejne lokalne kompilacje raportują już `0.4.5`. Wyniki runtime dotyczą wyłącznie wymienionych niżej sum SHA-256.
 
 - Skrypty testów runtime przyjmują teraz oczekiwaną wersję pluginu jako parametr (domyślnie `0.4.0`), aby testy zgodności i smoke mogły sprawdzać także kandydata `0.4.5` bez osłabiania asercji wersji.
+
+- Nowa kompilacja x86 Release `0F9ACF8F50147FEC5E748C4AF46B418E02E56E0D3CA508C597C14DB4A17A913D` ogranicza próby adaptive do `GetFightRange()`: poza nim kontroler podchodzi krótkimi seriami, a combo jest pomijane, gdy gracz jest za daleko. To odpowiada na zaobserwowane próby z 151 i 110,9 jednostki przy zasięgu 110; runtime nowej DLL pozostaje do sprawdzenia. API nadal ma 79 komend i protokół 1.
 
 - Bieżąca poprawka lokalna mapuje `COMBOZONE` celu jako fazę ciosu na podstawie obserwacji hooka obrażeń, obsługuje decyzję adaptive `Attack` bez przechodzenia do oczekiwania legacy oraz kieruje ataki, których nie można sparować (`CanParade=false`), do uniku i zwalnia wcześniejszy guard. Adaptive może podjąć obronę w osobnym zasięgu zagrożenia wyliczanym z zasięgu bohatera i przeciwnika, zanim rozpocznie zwykłe podchodzenie; ten zasięg nie wydłuża zasięgu ataku bohatera. Unik utrzymuje wejście przez 32 klatki AI. Przenośne testy logiki `CombatTactics` przeszły 65/65 zarówno dla x64, jak i i386 z GCC/MinGW. Nie kompilowano DLL ani nie testowano tej poprawki w Gothic II; dostępna DLL i wcześniejsze wyniki runtime pozostają niezmienione. API nadal ma 79 komend.
 

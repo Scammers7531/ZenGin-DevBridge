@@ -6,9 +6,11 @@
 
 Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. The code was built by the `dev-build` workflow and received limited Gothic II runtime validation on the binary from commit `3522e922`. A comparison of legacy and adaptive modes against the official v0.4.0 DLL did not establish a superior mode; adaptive remains experimental. Cancellation, timeout and control release were checked separately. No FPS benchmark was run.
 
-The source version declaration has been corrected to `0.4.5`. The earlier DLL from commit `3522e922` still reports `plugin_version=0.4.0`; the corrected source has not yet been rebuilt or tested, so this entry does not indicate a release-ready candidate.
+The source version declaration has been corrected to `0.4.5`. The earlier DLL from commit `3522e922` still reports `plugin_version=0.4.0`; subsequent local builds now report `0.4.5`. Runtime results apply only to the SHA-256 hashes listed below.
 
 - Runtime test scripts now accept the expected plugin version as a parameter (default `0.4.0`), so compatibility and smoke tests can also check a `0.4.5` candidate without weakening version assertions.
+
+- A new x86 Release build, `0F9ACF8F50147FEC5E748C4AF46B418E02E56E0D3CA508C597C14DB4A17A913D`, confines adaptive attack attempts to `GetFightRange()`: outside it, the controller advances in short bursts, and it skips a combo strike when the player is too far away. This addresses observed attempts at 151 and 110.9 units with a range of 110; runtime validation of the new DLL is pending. The API remains at 79 commands and protocol 1.
 
 - The current local patch maps target `COMBOZONE` to a strike phase based on damage-hook observations, handles adaptive `Attack` directly instead of entering the legacy wait, and routes attacks the engine reports as unparryable (`CanParade=false`) to dodge while releasing an earlier guard. Adaptive can react within a separate threat range derived from both fighters' ranges before ordinary approach; this does not extend the player's attack range. Dodge now holds input for 32 AI frames. Portable `CombatTactics` tests passed 65/65 on both x64 and i386 with GCC/MinGW. The DLL was not rebuilt and this patch was not tested in Gothic II; the available DLL and earlier runtime results remain unchanged. The API still has 79 commands.
 
