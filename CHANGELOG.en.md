@@ -2,6 +2,12 @@
 
 # Changelog
 
+## v0.6.0 — development version (unreleased)
+
+Branch `development/v0.6.0-cloud`, created from the v0.5.5 checkpoint (`0f83a94`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.6.0-CLOUD-PLAN.en.md).
+
+- `npc_inspect` with `include_dialogue_infos:true` returns a read-only list of the NPC's Daedalus dialogue entries (condition functions are not executed).
+
 ## v0.5.5 — development version (unreleased)
 
 Branch `development/v0.5.5-cloud`, created from the v0.5.0 checkpoint (`863ba66`). Keeps 79 commands and protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.5.5-CLOUD-PLAN.en.md).

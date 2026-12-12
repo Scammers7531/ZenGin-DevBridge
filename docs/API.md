@@ -289,6 +289,12 @@ npc_search filtruje po name_contains, instance_contains i guild_contains. Wyniki
 
 npc_inspect przyjmuje nazwę VOba NPC i inventory_limit 0–16 (domyślnie 8). Zwraca dostępne informacje o instancji, pozycji i orientacji, zdrowiu, stanie życia, gildii, AI, rutynie i bieżącej czynności, celu ruchu, walce, waypointcie, animacji, dialogu, percepcji i ekwipunku. Informacje opcjonalne są pomijane albo oznaczane jako niedostępne; plugin nie wyprowadza ich z przypuszczeń.
 
+Opcjonalne `include_dialogue_infos:true` (v0.6.0, tylko odczyt) dodaje `dialogue_infos`: listę wpisów Daedalus `oCInfo` zarejestrowanych dla instancji NPC (`name`, `nr`, `important`, `permanent`, `trade`, `told`, `description`, `condition_function`, `information_function`) wraz z `total`, `told` i `truncated`; `dialogue_info_limit` ma zakres 1–256 (domyślnie 64). Funkcje warunków nie są wykonywane (`conditions_evaluated:false`), więc lista pokazuje, co istnieje i co zostało powiedziane, a nie które opcje są teraz dostępne.
+
+```json
+{"command":"npc_inspect","name":"NPC_VOB_NAME","include_dialogue_infos":true,"dialogue_info_limit":64}
+```
+
 Obiekt `perception` zawiera surowe pola `active_raw`, `active_time_raw` i `active_delta_raw` z `oCNpc` oraz `registered_callbacks`: listę identyfikatorów `NPC_PERC_*`, dla których `HasPerception` zwraca prawdę, wraz z surowym `function_id` z `GetPerceptionFunc`. `registered_count` podaje liczbę takich wpisów. `player_state` zwraca ten sam obiekt dla bohatera. Są to pola i rejestr callbacków silnika, nie historia zdarzeń percepcji, lista ostatnio zauważonych obiektów ani dowód wywołania funkcji skryptowej.
 
 W obiekcie `dialogue` pole `active` oznacza udział NPC w aktywnym menedżerze dialogów albo w widocznym widoku rozmowy. `participant_link_active` osobno pokazuje, czy `talkOther` wskazuje inną postać; samo takie powiązanie nie dowodzi trwającej rozmowy. `manager_active` i `conversation_view_visible` ujawniają źródła potwierdzenia.

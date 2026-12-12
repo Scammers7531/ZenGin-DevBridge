@@ -2,6 +2,12 @@
 
 # Dziennik zmian
 
+## v0.6.0 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.6.0-cloud`, utworzona z punktu kontrolnego v0.5.5 (`0f83a94`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.6.0-CLOUD-PLAN.md).
+
+- `npc_inspect` z `include_dialogue_infos:true` zwraca tylko do odczytu listę wpisów dialogowych Daedalus NPC (bez wykonywania funkcji warunków).
+
 ## v0.5.5 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.5.5-cloud`, utworzona z punktu kontrolnego v0.5.0 (`863ba66`). Zachowuje 79 komend i protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.5.5-CLOUD-PLAN.md).

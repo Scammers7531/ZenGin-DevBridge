@@ -289,6 +289,12 @@ npc_search filters by name_contains, instance_contains, and guild_contains. Resu
 
 npc_inspect takes the VOb name of an NPC and inventory_limit 0–16 (default 8). It returns available information about its instance, position and orientation, health, life state, guild, AI, routine and current action, movement target, combat, waypoint, animation, dialogue, perception, and inventory. Optional data is omitted or marked unavailable; the plugin does not infer it.
 
+The optional `include_dialogue_infos:true` (v0.6.0, read-only) adds `dialogue_infos`: the list of Daedalus `oCInfo` entries registered for the NPC's instance (`name`, `nr`, `important`, `permanent`, `trade`, `told`, `description`, `condition_function`, `information_function`) with `total`, `told`, and `truncated`; `dialogue_info_limit` ranges 1–256 (default 64). Condition functions are not executed (`conditions_evaluated:false`), so the list shows what exists and what was told, not which options are available right now.
+
+```json
+{"command":"npc_inspect","name":"NPC_VOB_NAME","include_dialogue_infos":true,"dialogue_info_limit":64}
+```
+
 The `perception` object contains raw `active_raw`, `active_time_raw`, and `active_delta_raw` fields from `oCNpc`, plus `registered_callbacks`: the IDs of `NPC_PERC_*` entries for which `HasPerception` returns true, together with the raw `function_id` from `GetPerceptionFunc`. `registered_count` reports the number of such entries. `player_state` returns the same object for the player. These are engine fields and callback registrations, not a perception event history, a list of recently noticed objects, or proof that a script function ran.
 
 In the `dialogue` object, `active` means the NPC participates in the active dialogue manager or a visible conversation view. `participant_link_active` separately reports whether `talkOther` points to another character; that link alone does not prove a conversation is in progress. `manager_active` and `conversation_view_visible` expose the evidence sources.
