@@ -3392,7 +3392,7 @@ WaynetGraphData buildWaynetGraph(const std::vector<zCWaypoint*>& waypoints) {
     return data;
 }
 
-// Doors and ladders (oCMobDoor / oCMobLadder) near a graph edge. The association is geometric
+// Doors and ladders (oCMobDoor / oCMobLadder) closeEdges a graph edge. The association is geometric
 // (distance from the mob to the edge segment) and therefore a heuristic: the WayNet itself carries
 // no passage information.
 struct PassageScan {
@@ -3421,17 +3421,17 @@ PassageScan scanPassages(zCWorld* world, const devbridge::navigation::Graph& gra
         }
         const zVEC3 position = vobPosition(vob);
         const nav::Vec3 p{position.n[0], position.n[1], position.n[2]};
-        std::vector<std::pair<double, std::pair<int, int>>> near;
+        std::vector<std::pair<double, std::pair<int, int>>> closeEdges;
         for (int a = 0; a < graph.nodeCount(); ++a)
             for (const nav::Edge& edge : graph.adjacency[static_cast<std::size_t>(a)]) {
                 if (edge.to <= a) continue;   // undirected pairs once (a < b); directed-only edges are matched below
                 const double d = nav::distanceToSegment(p, graph.positions[static_cast<std::size_t>(a)],
                                                         graph.positions[static_cast<std::size_t>(edge.to)]);
-                if (d <= radius) near.push_back({d, {a, edge.to}});
+                if (d <= radius) closeEdges.push_back({d, {a, edge.to}});
             }
-        std::sort(near.begin(), near.end());
-        if (near.size() > 3) near.resize(3);
-        for (const auto& entry : near) {
+        std::sort(closeEdges.begin(), closeEdges.end());
+        if (closeEdges.size() > 3) closeEdges.resize(3);
+        for (const auto& entry : closeEdges) {
             scan.passages.push_back({entry.second.first, entry.second.second,
                 door ? nav::PassageKind::Door : nav::PassageKind::Ladder, vobNameUtf8(vob)});
             scan.vobIds.push_back(vobHandle(vob));
