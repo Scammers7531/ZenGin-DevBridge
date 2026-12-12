@@ -612,6 +612,10 @@ struct PendingScreenshot {
 PendingScreenshot pendingScreenshot;
 
 struct PendingMonitor {
+    // v0.6.0 target_type "daedalus": sampled global script variables (element 0).
+    std::vector<std::string> daedalusSymbols;
+    json daedalusLast = nullptr;
+    bool stopOnChange = false;
     bool active = false;
     std::string id;
     std::string targetType;
@@ -2345,8 +2349,8 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (pendingMonitor.active) fail("operation_busy", "a monitor request is already active");
     const std::string targetType = request.value("target_type", std::string{});
-    if (targetType != "player" && targetType != "npc" && targetType != "mover")
-        fail("invalid_request", "target_type must be player, npc, or mover");
+    if (targetType != "player" && targetType != "npc" && targetType != "mover" && targetType != "daedalus")
+        fail("invalid_request", "target_type must be player, npc, mover, or daedalus");
     PendingMonitor monitor;
     monitor.active = true;
     monitor.id = id;
@@ -2359,6 +2363,31 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     monitor.stallLimitMs = static_cast<std::uint64_t>(boundedRequestInt(request, "stagnation_ms", 0, 0, 10000));
     monitor.requestDeadlineMs = requestState.deadlineMs;
     monitor.nextSampleMs = monitor.startMs;
+    if (targetType == "daedalus") {
+        if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+        if (!request.contains("symbols") || !request["symbols"].is_array() || request["symbols"].empty() ||
+            request["symbols"].size() > 8)
+            fail("invalid_request", "daedalus monitoring requires 1..8 symbol names in symbols");
+        for (const json& entry : request["symbols"]) {
+            if (!entry.is_string()) fail("invalid_request", "symbols must contain only strings");
+            const std::string name = entry.get<std::string>();
+            if (!validSymbolName(name)) fail("invalid_request", "symbol name must be printable ASCII and at most 128 characters");
+            const int index = parser->GetIndex(zSTRING(name.c_str()));
+            zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+            if (!symbol) fail("configured_symbol_missing", "Daedalus symbol was not found");
+            const bool supported = symbol->type == zPAR_TYPE_INT || symbol->type == zPAR_TYPE_FLOAT || symbol->type == zPAR_TYPE_STRING;
+            if (!supported || (symbol->flags & zPAR_FLAG_CLASSVAR) != 0 || symbol->ele == 0)
+                fail("invalid_request", "only global int, float, and string symbols can be monitored");
+            monitor.daedalusSymbols.push_back(name);
+        }
+        if (request.contains("stop_on_change")) {
+            if (!request["stop_on_change"].is_boolean()) fail("invalid_request", "stop_on_change must be a boolean");
+            monitor.stopOnChange = request["stop_on_change"].get<bool>();
+        }
+        monitor.samples.reserve(static_cast<size_t>(monitor.maxSamples));
+        pendingMonitor = std::move(monitor);
+        return;
+    }
     if (targetType == "npc" || targetType == "mover") {
         if (!request.contains("target") || !request["target"].is_string())
             fail("invalid_request", "npc and mover monitoring require target name");
@@ -2397,6 +2426,54 @@ void processPendingMonitor() {
         }
         const std::uint64_t now = unixTimeMs();
         if (now < pendingMonitor.nextSampleMs) return;
+
+        if (pendingMonitor.targetType == "daedalus") {
+            if (!parser) {
+                finishMonitor(false, "parser_unavailable");
+                return;
+            }
+            json values = json::object();
+            for (const std::string& name : pendingMonitor.daedalusSymbols) {
+                const int index = parser->GetIndex(zSTRING(name.c_str()));
+                zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+                if (!symbol) {
+                    finishMonitor(false, "target_not_found");
+                    return;
+                }
+                if (symbol->type == zPAR_TYPE_INT) {
+                    int value = 0; symbol->GetValue(value, 0); values[name] = value;
+                } else if (symbol->type == zPAR_TYPE_FLOAT) {
+                    float value = 0.0f; symbol->GetValue(value, 0);
+                    values[name] = std::isfinite(value) ? json(value) : json(nullptr);
+                } else {
+                    zSTRING value; symbol->GetValue(value, 0);
+                    std::string text = transcode(value.ToChar(), 1250, CP_UTF8);
+                    if (text.size() > 512) text.resize(512);
+                    values[name] = text;
+                }
+            }
+            json changed = json::array();
+            if (pendingMonitor.daedalusLast.is_object())
+                for (auto it = values.begin(); it != values.end(); ++it)
+                    if (pendingMonitor.daedalusLast.value(it.key(), json(nullptr)) != it.value()) changed.push_back(it.key());
+            json sample = {{"index", pendingMonitor.samples.size()}, {"elapsed_ms", now - pendingMonitor.startMs},
+                {"values", values}, {"changed", changed}};
+            const bool anyChange = !changed.empty();
+            pendingMonitor.daedalusLast = values;
+            if (pendingMonitor.stallLimitMs > 0) {
+                if (anyChange || !pendingMonitor.hasPosition) pendingMonitor.lastProgressMs = now;
+                pendingMonitor.stalled = pendingMonitor.hasPosition &&
+                    now - pendingMonitor.lastProgressMs >= pendingMonitor.stallLimitMs;
+            }
+            pendingMonitor.hasPosition = true;
+            pendingMonitor.samples.push_back(std::move(sample));
+            pendingMonitor.nextSampleMs = now + static_cast<std::uint64_t>(pendingMonitor.intervalMs);
+            const bool sampleLimit = pendingMonitor.samples.size() >= static_cast<size_t>(pendingMonitor.maxSamples);
+            if (pendingMonitor.stopOnChange && anyChange) finishMonitor(true, "value_changed");
+            else if (pendingMonitor.stalled) finishMonitor(true, "no_progress");
+            else if (now >= pendingMonitor.endMs || sampleLimit) finishMonitor(true, sampleLimit ? "sample_limit" : "completed");
+            return;
+        }
 
         zCVob* targetVob = nullptr;
         oCNpc* npc = nullptr;
