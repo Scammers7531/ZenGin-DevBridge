@@ -1,0 +1,98 @@
+{
+  "sequence_version": 2,
+  "name": "WayNet route planning",
+  "description": "Plans routes with alternatives and avoids; read-only.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "parameters": {
+    "from_waypoint": "@CONFIGURE",
+    "to_waypoint": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_wp",
+      "command": "waypoint_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "name": "${from_waypoint}"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "command": "waynet_route",
+      "timeout_seconds": 20,
+      "payload": {
+        "start": "${from_waypoint}",
+        "target": "${to_waypoint}",
+        "alternatives": 3
+      },
+      "assertions": [
+        {
+          "path": "found",
+          "equals": true
+        },
+        {
+          "path": "physical_walkability_verified",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "plan_avoid",
+      "command": "waynet_route",
+      "timeout_seconds": 20,
+      "payload": {
+        "start": "${from_waypoint}",
+        "target": "${to_waypoint}",
+        "avoid_waypoints": [
+          {
+            "$ref": "plan.steps[1].name"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "path": "found",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "plan_passages",
+      "command": "waynet_route",
+      "timeout_seconds": 20,
+      "payload": {
+        "start": "${from_waypoint}",
+        "target": "${to_waypoint}",
+        "include_passages": true
+      },
+      "assertions": [
+        {
+          "path": "found",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "sequence_version": 2,
+  "name": "test_setup input guards",
+  "description": "Rejects an item that is not C_ITEM and a symbol outside the allowlist.",
+  "max_duration_seconds": 60,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_enabled",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "status"
+      },
+      "assertions": [
+        {
+          "path": "test_setup_enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "bad_item",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "give_item",
+        "instance": "KAPITEL",
+        "amount": 1
+      },
+      "expect_error_code": "invalid_request"
+    },
+    {
+      "id": "bad_symbol",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "set_daedalus_int",
+        "symbol": "KAPITEL",
+        "value": 3
+      },
+      "expect_error_code": "symbol_not_allowed"
+    }
+  ]
+}

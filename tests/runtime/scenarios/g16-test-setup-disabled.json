@@ -1,0 +1,49 @@
+{
+  "sequence_version": 2,
+  "name": "test_setup refused when disabled",
+  "description": "Expects capability_disabled and a working status endpoint.",
+  "max_duration_seconds": 30,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_ping",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "protocol_version",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "status"
+      },
+      "assertions": [
+        {
+          "path": "test_setup_enabled",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "refused",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "set_time",
+        "hour": 8,
+        "minute": 30
+      },
+      "expect_error_code": "capability_disabled"
+    }
+  ]
+}

@@ -21,7 +21,9 @@ jobs:
       - name: Static checks (strict warnings, clang-tidy bugprone/analyzer) of portable code
         run: bash tests/cloud/Invoke-StaticChecks.sh
       - name: Command catalog, plugin dispatch, docs and client consistency
-        run: python3 tests/cloud/check_command_catalog.py
+        run: |
+          python3 tests/cloud/check_command_catalog.py
+          python3 tests/cloud/check_runtime_catalog.py
 
   powershell-tests:
     # Tests that need no Gothic: client validation, mock protocol, locks, snapshots, watcher.
@@ -32,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SequenceV2Tests','Invoke-SessionWatcherTests','Invoke-ClientScriptSyntaxTests','Invoke-RouteReplanTests') {
+          foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SequenceV2Tests','Invoke-SessionWatcherTests','Invoke-ClientScriptSyntaxTests','Invoke-RouteReplanTests','Invoke-LocalValidationTests') {
             Write-Host "=== $t"
             # Separate process: its exit code is the script's own, not a stale $LASTEXITCODE.
             pwsh -NoProfile -File "./tests/$t.ps1"

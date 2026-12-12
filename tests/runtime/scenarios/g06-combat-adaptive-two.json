@@ -1,0 +1,117 @@
+{
+  "sequence_version": 2,
+  "name": "Adaptive tactics against two monsters (experimental)",
+  "description": "Engages with target_vob_ids so the controller may switch targets.",
+  "max_duration_seconds": 200,
+  "requires_mutations": true,
+  "parameters": {
+    "target_instance": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_targets",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "${target_instance}",
+        "center_vob": "PC_HERO",
+        "radius": 2500,
+        "limit": 2,
+        "scan_limit": 50000
+      },
+      "assertions": [
+        {
+          "path": "results[1].health",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "engage",
+      "command": "combat_engage",
+      "timeout_seconds": 10,
+      "payload": {
+        "tactics": "adaptive",
+        "target_vob_id": {
+          "$ref": "pre_targets.results[0].vob_id"
+        },
+        "target_vob_ids": [
+          {
+            "$ref": "pre_targets.results[1].vob_id"
+          }
+        ],
+        "max_duration_seconds": 90,
+        "minimum_player_health": 20,
+        "no_progress_seconds": 30
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "running"
+        }
+      ]
+    },
+    {
+      "id": "wait_end",
+      "command": "combat_status",
+      "timeout_seconds": 10,
+      "payload": {
+        "combat_id": {
+          "$ref": "engage.combat_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "exists": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_status",
+        "payload": {
+          "combat_id": {
+            "$ref": "engage.combat_id"
+          }
+        },
+        "assertions": [
+          {
+            "path": "status",
+            "not_equals": "running"
+          }
+        ],
+        "timeout_seconds": 100,
+        "interval_ms": 1000
+      }
+    }
+  ]
+}

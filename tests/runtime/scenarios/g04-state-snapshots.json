@@ -1,0 +1,91 @@
+{
+  "sequence_version": 2,
+  "name": "Player, journal, trade and combat state snapshots",
+  "description": "Read-only state endpoints return structured data in a quiet scene.",
+  "max_duration_seconds": 60,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "player_state",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "body_state.name",
+          "exists": true
+        },
+        {
+          "path": "progression.level",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "journal",
+      "command": "journal_read",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "trade",
+      "command": "trade_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "active",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "combat",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "command": "menu_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

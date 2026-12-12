@@ -1,0 +1,2174 @@
+{
+  "catalog_version": 1,
+  "description": "Executable local validation scenarios for ZenGin DevBridge. Everything here is NOT RUN until a human or Codex runs it in Gothic II.",
+  "groups": [
+    {
+      "id": 1,
+      "name": {
+        "pl": "Instalacja i inicjalizacja",
+        "en": "Install and initialization"
+      }
+    },
+    {
+      "id": 2,
+      "name": {
+        "pl": "Smoke",
+        "en": "Smoke"
+      }
+    },
+    {
+      "id": 3,
+      "name": {
+        "pl": "Zgodność z v0.4.0",
+        "en": "v0.4.0 compatibility"
+      }
+    },
+    {
+      "id": 4,
+      "name": {
+        "pl": "Odczyt (tylko do odczytu)",
+        "en": "Read-only"
+      }
+    },
+    {
+      "id": 5,
+      "name": {
+        "pl": "Sterowanie bohaterem",
+        "en": "Hero control"
+      }
+    },
+    {
+      "id": 6,
+      "name": {
+        "pl": "Walka i taktyki",
+        "en": "Combat and tactics"
+      }
+    },
+    {
+      "id": 7,
+      "name": {
+        "pl": "Nawigacja",
+        "en": "Navigation"
+      }
+    },
+    {
+      "id": 8,
+      "name": {
+        "pl": "Podążanie i eskorta",
+        "en": "Follow and escort"
+      }
+    },
+    {
+      "id": 9,
+      "name": {
+        "pl": "Dialogi i handel",
+        "en": "Dialogue and trade"
+      }
+    },
+    {
+      "id": 10,
+      "name": {
+        "pl": "NPC i AI",
+        "en": "NPC and AI"
+      }
+    },
+    {
+      "id": 11,
+      "name": {
+        "pl": "Daedalus i script_trace",
+        "en": "Daedalus and script_trace"
+      }
+    },
+    {
+      "id": 12,
+      "name": {
+        "pl": "Ekwipunek",
+        "en": "Inventory"
+      }
+    },
+    {
+      "id": 13,
+      "name": {
+        "pl": "Obiekty interaktywne",
+        "en": "Interactive objects"
+      }
+    },
+    {
+      "id": 14,
+      "name": {
+        "pl": "Wyzwalacze i mechanizmy",
+        "en": "Triggers and movers"
+      }
+    },
+    {
+      "id": 15,
+      "name": {
+        "pl": "Diagnostyka wizualna",
+        "en": "Visual diagnostics"
+      }
+    },
+    {
+      "id": 16,
+      "name": {
+        "pl": "Przygotowanie środowiska testowego",
+        "en": "Test environment preparation"
+      }
+    },
+    {
+      "id": 17,
+      "name": {
+        "pl": "Monitoring i wydajność",
+        "en": "Monitoring and performance"
+      }
+    },
+    {
+      "id": 18,
+      "name": {
+        "pl": "Automatyzacja sekwencji",
+        "en": "Sequence automation"
+      }
+    },
+    {
+      "id": 19,
+      "name": {
+        "pl": "Anulowanie i sytuacje awaryjne",
+        "en": "Cancel and emergencies"
+      }
+    },
+    {
+      "id": 20,
+      "name": {
+        "pl": "Zmiana świata, wczytanie, wyjście",
+        "en": "World change, load, exit"
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "RTL-01-01",
+      "group": 1,
+      "kind": "sequence",
+      "title": {
+        "pl": "Uścisk dłoni z pluginem i tożsamość buildu",
+        "en": "Plugin handshake and build identity"
+      },
+      "goal": {
+        "pl": "Plugin odpowiada, zgłasza protokół 1 i wersję deweloperską (1.0.0-rc...), tablicę uprawnień.",
+        "en": "Plugin answers, reports protocol 1 and a development version (1.0.0-rc...), and the capability table."
+      },
+      "prerequisites": {
+        "pl": [
+          "Gra uruchomiona z załadowaną wtyczką z kandydata.",
+          "Folder wymiany istnieje (wtyczka tworzy go przy starcie)."
+        ],
+        "en": [
+          "Game running with the candidate plugin loaded.",
+          "Exchange folder exists (the plugin creates it at start)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "smoke",
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-C-34"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g01-plugin-handshake.json"
+    },
+    {
+      "id": "RTL-01-02",
+      "group": 1,
+      "kind": "sequence",
+      "title": {
+        "pl": "Tabela uprawnień zgodna z katalogiem",
+        "en": "Capability table matches the catalog"
+      },
+      "goal": {
+        "pl": "Każda grupa komend z flagą jest raportowana jako wartość logiczna; porównanie z docs/api-commands.json robi runner.",
+        "en": "Each flag-gated command group is reported as a boolean; the runner compares with docs/api-commands.json."
+      },
+      "prerequisites": {
+        "pl": [
+          "Gra z załadowaną wtyczką."
+        ],
+        "en": [
+          "Game with the plugin loaded."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "smoke",
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-C-34",
+        "RT-V090-01"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g01-capability-catalog.json"
+    },
+    {
+      "id": "RTL-01-03",
+      "group": 1,
+      "kind": "manual",
+      "title": {
+        "pl": "Literówka w konfiguracji daje ostrzeżenie (ręcznie)",
+        "en": "Config typo produces a warning (manual)"
+      },
+      "goal": {
+        "pl": "Z kluczem allow_player_contol ping zwraca config_warnings z sugestią allow_player_control.",
+        "en": "With the key allow_player_contol ping returns config_warnings suggesting allow_player_control."
+      },
+      "prerequisites": {
+        "pl": [
+          "Tymczasowa edycja ZenGinDevBridge.config.json w testbedzie; po teście przywróć plik."
+        ],
+        "en": [
+          "A temporary edit of ZenGinDevBridge.config.json in the testbed; restore the file afterwards."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-01"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-02-01",
+      "group": 2,
+      "kind": "sequence",
+      "title": {
+        "pl": "Dymny test diagnostyczny tylko do odczytu",
+        "en": "Read-only diagnostics smoke"
+      },
+      "goal": {
+        "pl": "Ping, game_state, player_state, npc_search, combat_state, trigger_search, trade_state bez zmian stanu.",
+        "en": "Ping, game_state, player_state, npc_search, combat_state, trigger_search, trade_state with no state change."
+      },
+      "prerequisites": {
+        "pl": [
+          "Załadowany świat, bohater żywy."
+        ],
+        "en": [
+          "World loaded, hero alive."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "smoke",
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-08"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/diagnostic-smoke.json"
+    },
+    {
+      "id": "RTL-02-02",
+      "group": 2,
+      "kind": "sequence",
+      "title": {
+        "pl": "Przegląd komend tylko do odczytu",
+        "en": "Read-only command sweep"
+      },
+      "goal": {
+        "pl": "Jedna tania komenda z każdej kategorii odczytu zwraca ok:true z małymi limitami.",
+        "en": "One cheap command from every read-only category returns ok:true with small limits."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat załadowany, brak otwartego menu ani dialogu."
+        ],
+        "en": [
+          "World loaded, no menu or dialogue open."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "smoke",
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g02-readonly-sweep.json"
+    },
+    {
+      "id": "RTL-03-01",
+      "group": 3,
+      "kind": "script",
+      "title": {
+        "pl": "Zgodność v0.4.0: komendy odczytu z żądaniami z v0.4.0",
+        "en": "v0.4.0 compatibility: read commands with v0.4.0 requests"
+      },
+      "goal": {
+        "pl": "Skrypt zgodności wstecznej wysyła żądania w kształcie v0.4.0 i porównuje pola odpowiedzi.",
+        "en": "The backward-compatibility script sends v0.4.0-shaped requests and compares response fields."
+      },
+      "prerequisites": {
+        "pl": [
+          "Gra z kandydatem; -GameRoot wskazuje katalog gry."
+        ],
+        "en": [
+          "Game with the candidate; -GameRoot points to the game folder."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "compat",
+        "full"
+      ],
+      "covers": [
+        "RT-08",
+        "RT-C-33"
+      ],
+      "manual": false,
+      "experimental": false,
+      "script": "tests/Invoke-BackwardCompatibilityTests.ps1",
+      "script_args": [
+        "-GameRoot",
+        "{GameRoot}"
+      ]
+    },
+    {
+      "id": "RTL-03-02",
+      "group": 3,
+      "kind": "sequence",
+      "title": {
+        "pl": "Zgodność v0.4.0: sekwencja odczytów",
+        "en": "v0.4.0 compatibility: read sequence"
+      },
+      "goal": {
+        "pl": "Odczyty odziedziczone działają z polami żądań z v0.4.0.",
+        "en": "Inherited reads work with v0.4.0 request fields."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat załadowany; bohater PC_HERO istnieje."
+        ],
+        "en": [
+          "World loaded; PC_HERO exists."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "compat",
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-C-33"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g03-inherited-read.json"
+    },
+    {
+      "id": "RTL-03-03",
+      "group": 3,
+      "kind": "script",
+      "title": {
+        "pl": "Zgodność v0.4.0: smoke z kontrolą bohatera",
+        "en": "v0.4.0 compatibility: smoke with hero control"
+      },
+      "goal": {
+        "pl": "Oryginalny test dymny v0.4.0 z komendami sterowania.",
+        "en": "The original v0.4.0 smoke test including control commands."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; bohater w otwartym terenie."
+        ],
+        "en": [
+          "allow_player_control:true; hero in open terrain."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "compat",
+        "full"
+      ],
+      "covers": [
+        "RT-08"
+      ],
+      "manual": false,
+      "experimental": false,
+      "script": "tests/Invoke-RuntimeSmokeTests.ps1",
+      "script_args": [
+        "-GameRoot",
+        "{GameRoot}",
+        "-IncludePlayerControl"
+      ]
+    },
+    {
+      "id": "RTL-04-01",
+      "group": 4,
+      "kind": "sequence",
+      "title": {
+        "pl": "Zapytania o świat wokół bohatera",
+        "en": "World queries around the hero"
+      },
+      "goal": {
+        "pl": "vob_search, npc_search, waynet_nearest, waynet_check i daedalus_search odpowiadają na filtry dokumentowane.",
+        "en": "vob_search, npc_search, waynet_nearest, waynet_check and daedalus_search answer the documented filters."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat z WayNetem."
+        ],
+        "en": [
+          "A world with a WayNet."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g04-world-queries.json"
+    },
+    {
+      "id": "RTL-04-02",
+      "group": 4,
+      "kind": "sequence",
+      "title": {
+        "pl": "Migawki stanu gracza i systemów",
+        "en": "Player and subsystem state snapshots"
+      },
+      "goal": {
+        "pl": "player_state ma body_state i progression (v0.5.0), pozostałe punkty zwracają ok:true.",
+        "en": "player_state has body_state and progression (v0.5.0); the other endpoints return ok:true."
+      },
+      "prerequisites": {
+        "pl": [
+          "Spokojna scena, brak walki ani dialogu."
+        ],
+        "en": [
+          "A quiet scene without combat or dialogue."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-V05-03",
+        "RT-C-16",
+        "RT-C-18"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g04-state-snapshots.json"
+    },
+    {
+      "id": "RTL-05-01",
+      "group": 5,
+      "kind": "sequence",
+      "title": {
+        "pl": "Ruch bohatera: przód i tył",
+        "en": "Hero movement: forward and backward"
+      },
+      "goal": {
+        "pl": "player_move uwalnia wejście i zgłasza ramki AI; ruch faktycznie zmierzony przez distance_moved.",
+        "en": "player_move releases input and reports AI frames; real movement is measured by distance_moved."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; bohater w otwartym terenie, bez przeszkody przed nim."
+        ],
+        "en": [
+          "allow_player_control:true; hero in open terrain, nothing in front."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "standard",
+        "full"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g05-turn-move-basic.json",
+      "manual_checks": {
+        "pl": [
+          "Obserwuj, czy postać faktycznie idzie (distance_moved > 0 w raporcie)."
+        ],
+        "en": [
+          "Watch that the character really walks (distance_moved > 0 in the report)."
+        ]
+      }
+    },
+    {
+      "id": "RTL-05-02",
+      "group": 5,
+      "kind": "sequence",
+      "title": {
+        "pl": "Marsz do pobliskiego waypointu",
+        "en": "Walk to a nearby waypoint"
+      },
+      "goal": {
+        "pl": "player_walk_to kończy się target_reached lub opisaną przyczyną; wejście zawsze uwolnione.",
+        "en": "player_walk_to ends with target_reached or a described reason; input is always released."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; parametr waypoint ustawiony na istniejący punkt blisko bohatera (-ScenarioParameters)."
+        ],
+        "en": [
+          "allow_player_control:true; parameter waypoint set to an existing point near the hero (-ScenarioParameters)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "standard",
+        "full"
+      ],
+      "covers": [
+        "RT-C-12"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g05-walk-to-waypoint.json",
+      "required_parameters": [
+        "waypoint"
+      ]
+    },
+    {
+      "id": "RTL-05-03",
+      "group": 5,
+      "kind": "sequence",
+      "title": {
+        "pl": "Skradanie i skok (eksperymentalne)",
+        "en": "Sneak and jump modifiers (experimental)"
+      },
+      "goal": {
+        "pl": "Sukces tylko gdy zaobserwowano stan ciała; inaczej expected_body_state_not_observed.",
+        "en": "Success only when the body state was observed; otherwise expected_body_state_not_observed."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; otwarty teren."
+        ],
+        "en": [
+          "allow_player_control:true; open terrain."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V05-01",
+        "RT-V05-02",
+        "RT-C-14",
+        "RT-C-15"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g05-body-state-modifiers.json",
+      "manual_checks": {
+        "pl": [
+          "Czy postać faktycznie się skradała / skoczyła (obraz) zgodnie z body_states_observed."
+        ],
+        "en": [
+          "Whether the character really sneaked/jumped (visual) matches body_states_observed."
+        ]
+      }
+    },
+    {
+      "id": "RTL-06-01",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Walka z potworem: kontroler klasyczny",
+        "en": "Combat against a weak monster (legacy controller)"
+      },
+      "goal": {
+        "pl": "Regresja RT-01: kontroler kończy walkę z uwolnionym wejściem; wynik opisany powodem.",
+        "en": "Regression RT-01: the controller ends the fight with released input; the result has a reason."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control:true; w pobliżu żywy słaby potwór (parametr target_instance); wysokie HP bohatera."
+        ],
+        "en": [
+          "allow_combat_control:true; a living weak monster nearby (parameter target_instance); high hero HP."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-01",
+        "RT-02",
+        "RT-05"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g06-combat-fixture.json",
+      "manual_checks": {
+        "pl": [
+          "Czy walka wygląda zgodnie z raportem (ciosy, zakończenie)."
+        ],
+        "en": [
+          "Whether the fight matches the report (hits, ending)."
+        ]
+      }
+    },
+    {
+      "id": "RTL-06-02",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Anulowanie kontrolera walki",
+        "en": "Cancel an active combat controller"
+      },
+      "goal": {
+        "pl": "combat_cancel zatrzymuje kontroler, uwalnia wejście; ping działa.",
+        "en": "combat_cancel stops the controller, releases input; ping works."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control:true; owca w promieniu 800 (slot testowy)."
+        ],
+        "en": [
+          "allow_combat_control:true; a sheep within 800 (test slot)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-04"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/combat-cancel.en.json"
+    },
+    {
+      "id": "RTL-06-03",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Taktyka adaptacyjna przeciw jednemu potworowi",
+        "en": "Adaptive tactics against one monster"
+      },
+      "goal": {
+        "pl": "combat.telemetry opisuje wynik każdej decyzji; zwycięstwo nie dowodzi skuteczności taktyki.",
+        "en": "combat.telemetry describes the outcome of each decision; a win does not prove the tactic works."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control:true; potwór w pobliżu; wysokie HP."
+        ],
+        "en": [
+          "allow_combat_control:true; a monster nearby; high HP."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-19"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g06-combat-adaptive.json",
+      "manual_checks": {
+        "pl": [
+          "Czy bohater unika / kontruje / cofa się, jak mówią zdarzenia combat.tactical_decision."
+        ],
+        "en": [
+          "Whether the hero dodges/counters/retreats as the combat.tactical_decision events say."
+        ]
+      }
+    },
+    {
+      "id": "RTL-06-04",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Sekwencja: walka z fixturą i sprzątaniem",
+        "en": "Combat fixture with cleanup (v2)"
+      },
+      "goal": {
+        "pl": "Po walce cleanup_steps przywracają ekwipunek i atrybuty (test_setup).",
+        "en": "After the fight cleanup_steps restore inventory and attributes (test_setup)."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control i allow_test_setup:true."
+        ],
+        "en": [
+          "allow_combat_control and allow_test_setup:true."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-26"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/v2-combat-fixture-cleanup.json"
+    },
+    {
+      "id": "RTL-06-05",
+      "group": 6,
+      "kind": "manual",
+      "title": {
+        "pl": "Blok i unik (tryb ręczny)",
+        "en": "Block and dodge (manual)"
+      },
+      "goal": {
+        "pl": "Obserwacja zdarzeń combat.block_observed / combat.block_unconfirmed.",
+        "en": "Observe combat.block_observed / combat.block_unconfirmed events."
+      },
+      "prerequisites": {
+        "pl": [
+          "Potwór atakujący bohatera; uruchomić combat_block ręcznie w trakcie walki."
+        ],
+        "en": [
+          "A monster attacking the hero; run combat_block manually during the fight."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-07",
+        "RT-06"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-06-06",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Zakończenie no_progress kontrolera walki",
+        "en": "Combat controller no-progress ending"
+      },
+      "goal": {
+        "pl": "Cel poza zasięgiem kończy walkę powodem no_progress po ok. 3 s (RT-03).",
+        "en": "A target out of reach ends the fight with no_progress after about 3 s (RT-03)."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control:true; żywy potwór daleko od bohatera (parametr target_instance)."
+        ],
+        "en": [
+          "allow_combat_control:true; a living monster far from the hero (parameter target_instance)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-03"
+      ],
+      "manual": true,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g06-combat-no-progress.json",
+      "required_parameters": [
+        "target_instance"
+      ],
+      "manual_checks": {
+        "pl": [
+          "Sprawdź w combat_status.result.reason wartość no_progress."
+        ],
+        "en": [
+          "Check combat_status.result.reason is no_progress."
+        ]
+      }
+    },
+    {
+      "id": "RTL-06-07",
+      "group": 6,
+      "kind": "sequence",
+      "title": {
+        "pl": "Taktyka adaptacyjna przeciw dwóm potworom",
+        "en": "Adaptive tactics against two monsters"
+      },
+      "goal": {
+        "pl": "target_switches > 0 albo brak zmiany jest uzasadniony zdarzeniami combat.target_switched.",
+        "en": "target_switches > 0 or the absence of a switch is justified by combat.target_switched events."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_combat_control:true; dwa żywe potwory blisko (parametr target_instance)."
+        ],
+        "en": [
+          "allow_combat_control:true; two living monsters nearby (parameter target_instance)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-20"
+      ],
+      "manual": true,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g06-combat-adaptive-two.json",
+      "required_parameters": [
+        "target_instance"
+      ]
+    },
+    {
+      "id": "RTL-07-01",
+      "group": 7,
+      "kind": "sequence",
+      "title": {
+        "pl": "Planowanie tras WayNet z alternatywami i omijaniem",
+        "en": "WayNet route planning with alternatives and avoids"
+      },
+      "goal": {
+        "pl": "Alternatywy, avoid_waypoints i include_passages zwracają spójne wyniki; trasa nie dowodzi przechodniości.",
+        "en": "Alternatives, avoid_waypoints and include_passages return consistent results; a route does not prove walkability."
+      },
+      "prerequisites": {
+        "pl": [
+          "Parametry from_waypoint/to_waypoint ustawione na istniejące punkty z trasą ≥3 węzły (-ScenarioParameters)."
+        ],
+        "en": [
+          "Parameters from_waypoint/to_waypoint set to existing waypoints joined by a route of ≥3 nodes (-ScenarioParameters)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-V055-01",
+        "RT-V055-02",
+        "RT-V055-03",
+        "RT-C-35"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g07-route-planning.json",
+      "required_parameters": [
+        "from_waypoint",
+        "to_waypoint"
+      ]
+    },
+    {
+      "id": "RTL-07-02",
+      "group": 7,
+      "kind": "sequence",
+      "title": {
+        "pl": "Marsz trasą śledzoną przez plugin",
+        "en": "Walk a tracked route"
+      },
+      "goal": {
+        "pl": "player_walk_to z route: target_reached bez teleportu.",
+        "en": "player_walk_to with route: target_reached without teleport."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; parametry from_waypoint/to_waypoint."
+        ],
+        "en": [
+          "allow_player_control:true; parameters from_waypoint/to_waypoint."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-12"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/v2-navigation-route-follow.json",
+      "required_parameters": [
+        "from_waypoint",
+        "to_waypoint"
+      ]
+    },
+    {
+      "id": "RTL-07-03",
+      "group": 7,
+      "kind": "sequence",
+      "title": {
+        "pl": "Marsz z ponownym planowaniem i przejściami",
+        "en": "Route walk with re-planning and passages"
+      },
+      "goal": {
+        "pl": "route.replans opisuje każdą próbę; zamknięte przejście daje route_blocked_by_passage.",
+        "en": "route.replans describes every attempt; a closed passage gives route_blocked_by_passage."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; trasa przez drzwi lub bramę (opcjonalnie zamkniętą)."
+        ],
+        "en": [
+          "allow_player_control:true; a route through a door or gate (optionally closed)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-36",
+        "RT-C-37",
+        "RT-C-13"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g07-route-replan.json",
+      "required_parameters": [
+        "from_waypoint",
+        "to_waypoint"
+      ]
+    },
+    {
+      "id": "RTL-08-01",
+      "group": 8,
+      "kind": "sequence",
+      "title": {
+        "pl": "Podążanie za idącym NPC",
+        "en": "Follow a walking NPC"
+      },
+      "goal": {
+        "pl": "follow_completed lub follow_target_lost, wejście uwolnione.",
+        "en": "follow_completed or follow_target_lost, input released."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; NPC idący trasą (parametr npc_name)."
+        ],
+        "en": [
+          "allow_player_control:true; an NPC walking a routine (parameter npc_name)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-38",
+        "RT-C-39"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g08-follow-npc.json",
+      "required_parameters": [
+        "npc_name"
+      ],
+      "manual_checks": {
+        "pl": [
+          "Czy bohater podąża w odstępie, zatrzymuje się gdy NPC stoi."
+        ],
+        "en": [
+          "Whether the hero keeps its distance and stops when the NPC stands."
+        ]
+      }
+    },
+    {
+      "id": "RTL-08-02",
+      "group": 8,
+      "kind": "sequence",
+      "title": {
+        "pl": "Analiza eskorty przez monitor",
+        "en": "Escort analysis through monitoring"
+      },
+      "goal": {
+        "pl": "escort_analysis.verdict zgodny z obserwacją na ekranie.",
+        "en": "escort_analysis.verdict matches what is seen in game."
+      },
+      "prerequisites": {
+        "pl": [
+          "NPC towarzyszy bohaterowi lub idzie obok (parametry)."
+        ],
+        "en": [
+          "An NPC accompanying the hero or walking beside it (parameters)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-C-40"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g08-escort-monitor.json",
+      "required_parameters": [
+        "npc_name",
+        "npc_vob_name"
+      ],
+      "manual_checks": {
+        "pl": [
+          "Porównaj verdict z tym, co widać w grze."
+        ],
+        "en": [
+          "Compare the verdict with what is visible in game."
+        ]
+      }
+    },
+    {
+      "id": "RTL-09-01",
+      "group": 9,
+      "kind": "sequence",
+      "title": {
+        "pl": "Inspekcja dialogu bez zmian",
+        "en": "Dialogue inspection without changes"
+      },
+      "goal": {
+        "pl": "dialogue_state/choices/history są spójne, gdy brak dialogu.",
+        "en": "dialogue_state/choices/history are consistent when no dialogue is active."
+      },
+      "prerequisites": {
+        "pl": [
+          "Brak aktywnego dialogu."
+        ],
+        "en": [
+          "No active dialogue."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/dialogue-inspection.json"
+    },
+    {
+      "id": "RTL-09-02",
+      "group": 9,
+      "kind": "sequence",
+      "title": {
+        "pl": "Rozpoczęcie dialogu z pobliskim NPC",
+        "en": "Start a dialogue with a nearby NPC"
+      },
+      "goal": {
+        "pl": "npc_interact otwiera dialog, dialogue_choices zwraca wybory. Dialog zostaje otwarty: zakończ ręcznie.",
+        "en": "npc_interact opens a dialogue, dialogue_choices returns the choices. The dialogue stays open: end it manually."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_dialogue_control i allow_world_interactions:true; NPC w promieniu 800."
+        ],
+        "en": [
+          "allow_dialogue_control and allow_world_interactions:true; an NPC within 800."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [],
+      "manual": true,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g09-npc-interact-dialogue.json",
+      "required_parameters": [
+        "npc_name"
+      ],
+      "manual_checks": {
+        "pl": [
+          "Zakończ dialog w grze po teście."
+        ],
+        "en": [
+          "End the dialogue in game after the test."
+        ]
+      }
+    },
+    {
+      "id": "RTL-09-03",
+      "group": 9,
+      "kind": "manual",
+      "title": {
+        "pl": "Handel: stan i transfer (ręcznie)",
+        "en": "Trade state and transfer (manual)"
+      },
+      "goal": {
+        "pl": "trade_state/trade_items/trade_transfer/trade_commit w aktywnym handlu.",
+        "en": "trade_state/trade_items/trade_transfer/trade_commit with an active trade."
+      },
+      "prerequisites": {
+        "pl": [
+          "Otwarte okno handlu z handlarzem."
+        ],
+        "en": [
+          "A trade window open with a merchant."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-10-01",
+      "group": 10,
+      "kind": "sequence",
+      "title": {
+        "pl": "Inspekcja NPC z informacjami o dialogach",
+        "en": "NPC inspection with dialogue infos"
+      },
+      "goal": {
+        "pl": "Bez flagi odpowiedź jak w v0.5.5; z flagą dochodzi dialogue_infos.",
+        "en": "Without the flag the response matches v0.5.5; with it dialogue_infos is added."
+      },
+      "prerequisites": {
+        "pl": [
+          "NPC z dialogami (parametry)."
+        ],
+        "en": [
+          "An NPC with dialogues (parameters)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-V06-01",
+        "RT-V06-02"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g10-npc-inspect.json",
+      "required_parameters": [
+        "npc_name",
+        "npc_vob_name"
+      ]
+    },
+    {
+      "id": "RTL-10-02",
+      "group": 10,
+      "kind": "sequence",
+      "title": {
+        "pl": "Analiza zachowania NPC przez monitor",
+        "en": "NPC behaviour analysis through monitoring"
+      },
+      "goal": {
+        "pl": "behavior_analysis.classification opisuje stan NPC; porównaj z obrazem.",
+        "en": "behavior_analysis.classification describes the NPC state; compare with the picture."
+      },
+      "prerequisites": {
+        "pl": [
+          "Strażnik stojący lub NPC idący rutyną."
+        ],
+        "en": [
+          "A guard standing still or an NPC walking a routine."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-C-04",
+        "RT-C-05"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g10-monitor-npc.json",
+      "required_parameters": [
+        "npc_name",
+        "npc_vob_name"
+      ],
+      "manual_checks": {
+        "pl": [
+          "Czy klasyfikacja zgadza się z obserwacją (stoi / idzie)."
+        ],
+        "en": [
+          "Whether the classification matches observation (standing / walking)."
+        ]
+      }
+    },
+    {
+      "id": "RTL-11-01",
+      "group": 11,
+      "kind": "sequence",
+      "title": {
+        "pl": "Odczyt i monitor symboli Daedalus",
+        "en": "Daedalus symbol read and monitor"
+      },
+      "goal": {
+        "pl": "daedalus_read i monitor daedalus zwracają wartości skalarne.",
+        "en": "daedalus_read and the daedalus monitor return scalar values."
+      },
+      "prerequisites": {
+        "pl": [
+          "Symbol istnieje w skryptach (domyślnie KAPITEL)."
+        ],
+        "en": [
+          "The symbol exists in the scripts (default KAPITEL)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g11-daedalus-read-monitor.json"
+    },
+    {
+      "id": "RTL-11-02",
+      "group": 11,
+      "kind": "sequence",
+      "title": {
+        "pl": "Ślad wywołań funkcji Daedalus",
+        "en": "Daedalus function call tracing"
+      },
+      "goal": {
+        "pl": "Tracepoint trafia, nazwy funkcji rozwiązane (top[0].function != null); to potwierdza pozycje DoStack.",
+        "en": "The tracepoint hits and function names resolve (top[0].function != null); this confirms the DoStack positions."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_script_tracing:true; funkcja istnieje i jest wywoływana w scenie (parametr function)."
+        ],
+        "en": [
+          "allow_script_tracing:true; the function exists and is called in the scene (parameter function)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-06",
+        "RT-C-08"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g11-script-trace.json",
+      "manual_checks": {
+        "pl": [
+          "Jeżeli function jest null we wszystkich wierszach, hipoteza pozycji DoStack jest fałszywa: zgłoś jako błąd P1."
+        ],
+        "en": [
+          "If function is null in every row, the DoStack position hypothesis is false: report as a P1 bug."
+        ]
+      }
+    },
+    {
+      "id": "RTL-11-03",
+      "group": 11,
+      "kind": "sequence",
+      "title": {
+        "pl": "script_trace odrzucony bez uprawnienia",
+        "en": "script_trace refused without permission"
+      },
+      "goal": {
+        "pl": "Przy allow_script_tracing:false start daje capability_disabled.",
+        "en": "With allow_script_tracing:false start returns capability_disabled."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_script_tracing:false (domyślnie)."
+        ],
+        "en": [
+          "allow_script_tracing:false (default)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-07"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g11-script-trace-disabled.json",
+      "requires_disabled": [
+        "script_trace"
+      ]
+    },
+    {
+      "id": "RTL-12-01",
+      "group": 12,
+      "kind": "sequence",
+      "title": {
+        "pl": "Odczyt ekwipunku ze stronicowaniem",
+        "en": "Inventory reading with paging"
+      },
+      "goal": {
+        "pl": "inventory_list zwraca total i strony.",
+        "en": "inventory_list returns total and pages."
+      },
+      "prerequisites": {
+        "pl": [
+          "Bohater żywy."
+        ],
+        "en": [
+          "Hero alive."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g12-inventory-list.json"
+    },
+    {
+      "id": "RTL-12-02",
+      "group": 12,
+      "kind": "sequence",
+      "title": {
+        "pl": "Dodanie i usunięcie przedmiotu z przywróceniem",
+        "en": "Give and remove an item with restore"
+      },
+      "goal": {
+        "pl": "Ledger test_setup rejestruje zmianę; restore przywraca stan.",
+        "en": "The test_setup ledger records the change; restore returns the state."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_test_setup:true."
+        ],
+        "en": [
+          "allow_test_setup:true."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V065-03",
+        "RT-C-11"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g12-give-remove-item.json",
+      "manual_checks": {
+        "pl": [
+          "Porównaj liczbę sztuk złota w ekwipunku przed i po (raport kroków before/after_give)."
+        ],
+        "en": [
+          "Compare the gold count before and after (steps before/after_give)."
+        ]
+      }
+    },
+    {
+      "id": "RTL-12-03",
+      "group": 12,
+      "kind": "manual",
+      "title": {
+        "pl": "Ekwipunek: użycie, założenie, upuszczenie (ręcznie)",
+        "en": "Inventory: use, equip, drop (manual)"
+      },
+      "goal": {
+        "pl": "inventory_use/equip/unequip/item_drop/item_pickup na przedmiocie testowym.",
+        "en": "inventory_use/equip/unequip/item_drop/item_pickup on a test item."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_world_interactions:true; przedmiot testowy w ekwipunku."
+        ],
+        "en": [
+          "allow_world_interactions:true; a test item in the inventory."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-13-01",
+      "group": 13,
+      "kind": "sequence",
+      "title": {
+        "pl": "Inspekcja obiektu interaktywnego i zamka",
+        "en": "Interactive object and lock inspection"
+      },
+      "goal": {
+        "pl": "mob_inspect i lock_state opisują stan; nie otwierają obiektu.",
+        "en": "mob_inspect and lock_state describe the state; they do not open the object."
+      },
+      "prerequisites": {
+        "pl": [
+          "Nazwa istniejącej skrzyni/drzwi (parametr mob_name)."
+        ],
+        "en": [
+          "Name of an existing chest/door (parameter mob_name)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g13-mob-lock-inspect.json",
+      "required_parameters": [
+        "mob_name"
+      ]
+    },
+    {
+      "id": "RTL-13-02",
+      "group": 13,
+      "kind": "manual",
+      "title": {
+        "pl": "Interakcja z obiektem: drzwi lub skrzynia (ręcznie)",
+        "en": "Object interaction: door or chest (manual)"
+      },
+      "goal": {
+        "pl": "vob_focus + vob_interact na drzwiach; kontrola stanu przed i po.",
+        "en": "vob_focus + vob_interact on a door; state before and after."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_world_interactions:true; drzwi w zasięgu."
+        ],
+        "en": [
+          "allow_world_interactions:true; a door in reach."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-37"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-14-01",
+      "group": 14,
+      "kind": "sequence",
+      "title": {
+        "pl": "Inspekcja wyzwalaczy i mover",
+        "en": "Trigger and mover inspection"
+      },
+      "goal": {
+        "pl": "trigger_search/inspect działają; mover_inspect dla zadanej nazwy.",
+        "en": "trigger_search/inspect work; mover_inspect for the given name."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat z triggerami; opcjonalnie nazwa mover."
+        ],
+        "en": [
+          "A world with triggers; optionally a mover name."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g14-triggers-movers.json",
+      "required_parameters": [
+        "mover_name"
+      ]
+    },
+    {
+      "id": "RTL-15-01",
+      "group": 15,
+      "kind": "sequence",
+      "title": {
+        "pl": "Diagnostyka wizualna: inspekcja i skan",
+        "en": "Visual diagnostics: inspect and scan"
+      },
+      "goal": {
+        "pl": "Skan trzyma budżet czasu (partial/next_cursor), inspekcja zwraca fakty o wizualu.",
+        "en": "The scan honours the time budget (partial/next_cursor); inspect returns visual facts."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat załadowany."
+        ],
+        "en": [
+          "World loaded."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-V070-01",
+        "RT-V070-03",
+        "RT-C-23"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g15-visual-inspect-scan.json",
+      "manual_checks": {
+        "pl": [
+          "Skan nie powoduje widocznego zacięcia obrazu."
+        ],
+        "en": [
+          "The scan causes no visible hitching."
+        ]
+      }
+    },
+    {
+      "id": "RTL-15-02",
+      "group": 15,
+      "kind": "sequence",
+      "title": {
+        "pl": "Światła i dźwięki w diagnostyce wizualnej",
+        "en": "Lights and sounds in visual diagnostics"
+      },
+      "goal": {
+        "pl": "effect.kind zgodne z obrazem (light/sound).",
+        "en": "effect.kind matches the picture (light/sound)."
+      },
+      "prerequisites": {
+        "pl": [
+          "Nazwa VOB światła lub dźwięku (parametr effect_vob)."
+        ],
+        "en": [
+          "Name of a light or sound VOb (parameter effect_vob)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-21",
+        "RT-C-22",
+        "RT-V070-02",
+        "RT-V070-04",
+        "RT-V070-05"
+      ],
+      "manual": false,
+      "experimental": true,
+      "sequence": "tests/runtime/scenarios/g15-visual-effects.json",
+      "required_parameters": [
+        "effect_vob"
+      ]
+    },
+    {
+      "id": "RTL-16-01",
+      "group": 16,
+      "kind": "sequence",
+      "title": {
+        "pl": "test_setup odrzucony bez uprawnienia",
+        "en": "test_setup refused without permission"
+      },
+      "goal": {
+        "pl": "allow_test_setup:false: status działa, zmiana daje capability_disabled.",
+        "en": "allow_test_setup:false: status works, a change returns capability_disabled."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_test_setup:false (domyślnie)."
+        ],
+        "en": [
+          "allow_test_setup:false (default)."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V065-01"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g16-test-setup-disabled.json",
+      "requires_disabled": [
+        "test_setup"
+      ]
+    },
+    {
+      "id": "RTL-16-02",
+      "group": 16,
+      "kind": "sequence",
+      "title": {
+        "pl": "Czas i atrybut z przywróceniem",
+        "en": "Time and attribute with restore"
+      },
+      "goal": {
+        "pl": "Ledger rejestruje zmiany, restore je cofa; natural_gameplay_confirmed jest false w trakcie.",
+        "en": "The ledger records changes, restore reverts them; natural_gameplay_confirmed is false meanwhile."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_test_setup:true."
+        ],
+        "en": [
+          "allow_test_setup:true."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V065-02",
+        "RT-C-10"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g16-test-setup-time-attribute.json"
+    },
+    {
+      "id": "RTL-16-03",
+      "group": 16,
+      "kind": "sequence",
+      "title": {
+        "pl": "Zabezpieczenia test_setup",
+        "en": "test_setup guards"
+      },
+      "goal": {
+        "pl": "Nie-przedmiot i symbol spoza listy są odrzucone bez zmiany stanu.",
+        "en": "A non-item and a symbol outside the allowlist are rejected with no state change."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_test_setup:true; KAPITEL poza test_setup_symbols."
+        ],
+        "en": [
+          "allow_test_setup:true; KAPITEL not listed in test_setup_symbols."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V065-04",
+        "RT-C-09"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g16-test-setup-guards.json"
+    },
+    {
+      "id": "RTL-17-01",
+      "group": 17,
+      "kind": "sequence",
+      "title": {
+        "pl": "Monitor wydajności w spokojnej scenie",
+        "en": "Performance monitor in a quiet scene"
+      },
+      "goal": {
+        "pl": "Zbiera frame time/FPS/RAM; wartości zapisz jako pomiar, bez progów.",
+        "en": "Collects frame time/FPS/RAM; record the values as a measurement, no thresholds."
+      },
+      "prerequisites": {
+        "pl": [
+          "Spokojna scena; ta sama dla porównań."
+        ],
+        "en": [
+          "A quiet scene; the same one for comparisons."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-C-02"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g17-performance-monitor.json"
+    },
+    {
+      "id": "RTL-17-02",
+      "group": 17,
+      "kind": "script",
+      "title": {
+        "pl": "Opóźnienie IPC (Measure-DevBridgeLatency)",
+        "en": "IPC latency (Measure-DevBridgeLatency)"
+      },
+      "goal": {
+        "pl": "Pomiar opóźnienia ping; 0 błędów.",
+        "en": "Ping latency measurement; 0 failures."
+      },
+      "prerequisites": {
+        "pl": [
+          "Gra uruchomiona."
+        ],
+        "en": [
+          "Game running."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-32"
+      ],
+      "manual": false,
+      "experimental": false,
+      "script": "client/powershell/Measure-DevBridgeLatency.ps1",
+      "script_args": [
+        "-GameRoot",
+        "{GameRoot}",
+        "-Count",
+        "50"
+      ]
+    },
+    {
+      "id": "RTL-17-03",
+      "group": 17,
+      "kind": "manual",
+      "title": {
+        "pl": "Porównanie narzutu: z i bez DevBridge (ręcznie)",
+        "en": "Overhead comparison: with and without DevBridge (manual)"
+      },
+      "goal": {
+        "pl": "Procedura w docs/PERFORMANCE-PLAN: te same sceny, monitor wydajności; wynik jako pomiary.",
+        "en": "Procedure in docs/PERFORMANCE-PLAN: same scenes, performance monitor; results as measurements."
+      },
+      "prerequisites": {
+        "pl": [
+          "Dwie instalacje (z wtyczką i bez) lub przełącznik."
+        ],
+        "en": [
+          "Two installs (with and without the plugin) or a switch."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-03"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-18-01",
+      "group": 18,
+      "kind": "sequence",
+      "title": {
+        "pl": "Powtarzana diagnostyka (3 razy)",
+        "en": "Repeated diagnostics (3 times)"
+      },
+      "goal": {
+        "pl": "aggregate.pass_rate = 1.0, brak kroków niestabilnych.",
+        "en": "aggregate.pass_rate = 1.0 and no flaky steps."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat załadowany."
+        ],
+        "en": [
+          "World loaded."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [
+        "RT-C-24"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g18-repeat-diagnostics.json"
+    },
+    {
+      "id": "RTL-18-02",
+      "group": 18,
+      "kind": "sequence",
+      "title": {
+        "pl": "Sekwencja v2 z parametrami",
+        "en": "Parameterized v2 sequence"
+      },
+      "goal": {
+        "pl": "Parametr nadpisany z linii poleceń trafia do payloadu.",
+        "en": "A parameter overridden from the command line reaches the payload."
+      },
+      "prerequisites": {
+        "pl": [
+          "NPC o nazwie z parametru istnieje."
+        ],
+        "en": [
+          "An NPC with the parameter name exists."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "full"
+      ],
+      "covers": [
+        "RT-C-24"
+      ],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/sequences/v2-parameterized-npc-inspect.json"
+    },
+    {
+      "id": "RTL-18-03",
+      "group": 18,
+      "kind": "manual",
+      "title": {
+        "pl": "Wznowienie z checkpointu (ręcznie)",
+        "en": "Checkpoint resume (manual)"
+      },
+      "goal": {
+        "pl": "Przerwij sekwencję w połowie i wznów -Resume: kontynuacja po ostatnim PASS.",
+        "en": "Interrupt a sequence halfway and resume with -Resume: continues after the last PASS."
+      },
+      "prerequisites": {
+        "pl": [
+          "Checkpoint zapisany przez -CheckpointPath."
+        ],
+        "en": [
+          "A checkpoint written through -CheckpointPath."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-25"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-18-04",
+      "group": 18,
+      "kind": "manual",
+      "title": {
+        "pl": "Porównanie dwóch buildów (ręcznie)",
+        "en": "Comparing two builds (manual)"
+      },
+      "goal": {
+        "pl": "Ta sama sekwencja na dwóch buildach, potem Compare-DevBridgeSequenceResults.ps1.",
+        "en": "The same sequence on two builds, then Compare-DevBridgeSequenceResults.ps1."
+      },
+      "prerequisites": {
+        "pl": [
+          "Dwa raporty z -ResultPath."
+        ],
+        "en": [
+          "Two reports from -ResultPath."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-V080-01"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-19-01",
+      "group": 19,
+      "kind": "manual",
+      "title": {
+        "pl": "Wygasłe żądanie, obcięty plik, zbyt duże żądanie (ręcznie)",
+        "en": "Expired, truncated and oversized requests (manual)"
+      },
+      "goal": {
+        "pl": "Plugin odpowiada timeout / loguje malformed_request / request_too_large i obsługuje następne żądanie.",
+        "en": "The plugin answers timeout / logs malformed_request / request_too_large and serves the next request."
+      },
+      "prerequisites": {
+        "pl": [
+          "Ręczne podmiany plików w folderze wymiany (instrukcja w LOCAL-VALIDATION-PLAN)."
+        ],
+        "en": [
+          "Manual file edits in the exchange folder (see LOCAL-VALIDATION-PLAN)."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-27",
+        "RT-C-28",
+        "RT-C-29"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-19-02",
+      "group": 19,
+      "kind": "manual",
+      "title": {
+        "pl": "Anulowanie przez marker i awaryjne uwolnienie wejścia (ręcznie)",
+        "en": "Cancel marker and emergency input release (manual)"
+      },
+      "goal": {
+        "pl": "cancel.<id> kończy ruch/walkę; klawisze (także GAME_SLOW) wracają do stanu sprzed.",
+        "en": "cancel.<id> ends movement/combat; keys (including GAME_SLOW) return to the earlier state."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_player_control:true; trwa player_walk_to z follow."
+        ],
+        "en": [
+          "allow_player_control:true; a player_walk_to with follow is running."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-04"
+      ],
+      "manual": true,
+      "experimental": false,
+      "manual_checks": {
+        "pl": [
+          "Po anulowaniu postać nie powinna dalej iść wolnym krokiem (GAME_SLOW)."
+        ],
+        "en": [
+          "After cancelling the character must not keep walking slowly (GAME_SLOW)."
+        ]
+      }
+    },
+    {
+      "id": "RTL-20-01",
+      "group": 20,
+      "kind": "sequence",
+      "title": {
+        "pl": "Lista zapisów i stan zapisu",
+        "en": "Save list and save status"
+      },
+      "goal": {
+        "pl": "save_list i save_status odpowiadają.",
+        "en": "save_list and save_status answer."
+      },
+      "prerequisites": {
+        "pl": [
+          "Świat załadowany."
+        ],
+        "en": [
+          "World loaded."
+        ]
+      },
+      "risk": "read_only",
+      "profiles": [
+        "readonly",
+        "standard"
+      ],
+      "covers": [],
+      "manual": false,
+      "experimental": false,
+      "sequence": "tests/runtime/scenarios/g20-save-list-status.json"
+    },
+    {
+      "id": "RTL-20-02",
+      "group": 20,
+      "kind": "manual",
+      "title": {
+        "pl": "Zmiana świata podczas monitora (ręcznie)",
+        "en": "World change during a monitor (manual)"
+      },
+      "goal": {
+        "pl": "Wczytanie zapisu w trakcie monitora daje world_changed, bez awarii.",
+        "en": "Loading a save during a monitor gives world_changed with no crash."
+      },
+      "prerequisites": {
+        "pl": [
+          "allow_save_operations:true; slot testowy."
+        ],
+        "en": [
+          "allow_save_operations:true; a test slot."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-30"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-20-03",
+      "group": 20,
+      "kind": "manual",
+      "title": {
+        "pl": "Zamknięcie gry w trakcie żądania (ręcznie)",
+        "en": "Closing the game during a request (manual)"
+      },
+      "goal": {
+        "pl": "Po restarcie brak nieaktualnej odpowiedzi dla nowego id.",
+        "en": "After restart there is no stale response for the new id."
+      },
+      "prerequisites": {
+        "pl": [
+          "Folder wymiany zachowany między uruchomieniami."
+        ],
+        "en": [
+          "Exchange folder kept between runs."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-31"
+      ],
+      "manual": true,
+      "experimental": false
+    },
+    {
+      "id": "RTL-06-90",
+      "group": 6,
+      "kind": "manual",
+      "title": {
+        "pl": "Magia: ReadySpell i rzucanie (zablokowane)",
+        "en": "Magic: ReadySpell and casting (blocked)"
+      },
+      "goal": {
+        "pl": "Nie zaimplementowane: znaczenie drugiego argumentu ReadySpell nieznane. Procedura w docs/research.",
+        "en": "Not implemented: the second ReadySpell argument is unknown. Procedure in docs/research."
+      },
+      "prerequisites": {
+        "pl": [
+          "Postać z runami; patrz docs/research/D1-MAGIC."
+        ],
+        "en": [
+          "A character with runes; see docs/research/D1-MAGIC."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-16"
+      ],
+      "manual": true,
+      "experimental": false,
+      "blocked_reason": "NOT_IMPLEMENTED: oCNpc::ReadySpell semantics unverified (research D1)"
+    },
+    {
+      "id": "RTL-06-91",
+      "group": 6,
+      "kind": "manual",
+      "title": {
+        "pl": "Łuk i kusza (zablokowane)",
+        "en": "Bow and crossbow (blocked)"
+      },
+      "goal": {
+        "pl": "Nie zaimplementowane: tryby strzału i wykrywanie trafienia wymagają eksperymentu.",
+        "en": "Not implemented: draw modes and hit detection need an experiment."
+      },
+      "prerequisites": {
+        "pl": [
+          "Łuk i strzały; docs/research/D2-RANGED."
+        ],
+        "en": [
+          "A bow and arrows; docs/research/D2-RANGED."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [
+        "RT-C-17"
+      ],
+      "manual": true,
+      "experimental": false,
+      "blocked_reason": "NOT_IMPLEMENTED: ranged combat control (research D2)"
+    },
+    {
+      "id": "RTL-16-90",
+      "group": 16,
+      "kind": "manual",
+      "title": {
+        "pl": "Tworzenie obiektów testowych (zablokowane)",
+        "en": "Creating test objects (blocked)"
+      },
+      "goal": {
+        "pl": "Nie zaimplementowane: bezpieczne tworzenie/usuwanie NPC i obiektów wymaga potwierdzenia własności i licznika referencji.",
+        "en": "Not implemented: safe creation/removal of NPCs and objects needs ownership and refcount confirmation."
+      },
+      "prerequisites": {
+        "pl": [
+          "docs/research/D3-OBJECT-CREATION."
+        ],
+        "en": [
+          "docs/research/D3-OBJECT-CREATION."
+        ]
+      },
+      "risk": "mutating",
+      "profiles": [
+        "full"
+      ],
+      "covers": [],
+      "manual": true,
+      "experimental": false,
+      "blocked_reason": "NOT_IMPLEMENTED: object creation (research D3)"
+    }
+  ]
+}

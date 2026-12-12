@@ -1,0 +1,49 @@
+{
+  "sequence_version": 2,
+  "name": "Repeated diagnostics run",
+  "description": "Runs a short diagnostics sequence 3 times and reports the pass rate.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "ping",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "npcs",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "limit": 2
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ],
+  "repeat": {
+    "count": 3,
+    "stop_on_failure": true
+  }
+}

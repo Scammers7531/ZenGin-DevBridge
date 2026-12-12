@@ -1,0 +1,108 @@
+{
+  "sequence_version": 2,
+  "name": "Start a dialogue with a nearby NPC",
+  "description": "Starts a conversation and reads the choices; ends it with the first choice only when asked.",
+  "max_duration_seconds": 90,
+  "requires_mutations": true,
+  "parameters": {
+    "npc_name": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_npc",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "name_contains": "${npc_name}",
+        "center_vob": "PC_HERO",
+        "radius": 800,
+        "limit": 1
+      },
+      "assertions": [
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "interact",
+      "command": "npc_interact",
+      "timeout_seconds": 30,
+      "payload": {
+        "vob_id": {
+          "$ref": "pre_npc.results[0].vob_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "command": "dialogue_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ],
+      "wait_for": {
+        "command": "dialogue_state",
+        "assertions": [
+          {
+            "path": "active",
+            "equals": true
+          }
+        ],
+        "timeout_seconds": 15,
+        "interval_ms": 500
+      }
+    },
+    {
+      "id": "choices",
+      "command": "dialogue_choices",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

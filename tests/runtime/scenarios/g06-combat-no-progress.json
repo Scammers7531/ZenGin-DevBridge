@@ -1,0 +1,115 @@
+{
+  "sequence_version": 2,
+  "name": "Combat controller no-progress ending",
+  "description": "Engages a target that should be out of reach and expects the no-progress ending.",
+  "max_duration_seconds": 120,
+  "requires_mutations": true,
+  "parameters": {
+    "target_instance": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "${target_instance}",
+        "limit": 1,
+        "scan_limit": 50000
+      },
+      "assertions": [
+        {
+          "path": "results[0].health",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "engage",
+      "command": "combat_engage",
+      "timeout_seconds": 10,
+      "payload": {
+        "target_vob_id": {
+          "$ref": "pre_target.results[0].vob_id"
+        },
+        "max_duration_seconds": 30,
+        "no_progress_seconds": 3,
+        "minimum_player_health": 10
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "running"
+        }
+      ]
+    },
+    {
+      "id": "wait_end",
+      "command": "combat_status",
+      "timeout_seconds": 10,
+      "payload": {
+        "combat_id": {
+          "$ref": "engage.combat_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "exists": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_status",
+        "payload": {
+          "combat_id": {
+            "$ref": "engage.combat_id"
+          }
+        },
+        "assertions": [
+          {
+            "path": "status",
+            "not_equals": "running"
+          }
+        ],
+        "timeout_seconds": 40,
+        "interval_ms": 1000
+      }
+    },
+    {
+      "id": "cancel_safety",
+      "command": "combat_cancel",
+      "timeout_seconds": 10,
+      "continue_on_failure": true
+    }
+  ]
+}

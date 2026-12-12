@@ -1,0 +1,128 @@
+{
+  "sequence_version": 2,
+  "name": "Combat against a weak monster (legacy controller)",
+  "description": "Finds a living low-level monster near the hero and engages it with the legacy controller.",
+  "max_duration_seconds": 180,
+  "requires_mutations": true,
+  "parameters": {
+    "target_instance": "YGOBBO_GREEN"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_target",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "instance_contains": "${target_instance}",
+        "center_vob": "PC_HERO",
+        "radius": 2000,
+        "limit": 1,
+        "scan_limit": 50000
+      },
+      "assertions": [
+        {
+          "path": "results[0].health",
+          "greater_than": 0
+        },
+        {
+          "path": "results[0].dead",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "engage",
+      "command": "combat_engage",
+      "timeout_seconds": 10,
+      "payload": {
+        "target_vob_id": {
+          "$ref": "pre_target.results[0].vob_id"
+        },
+        "max_duration_seconds": 60,
+        "max_attack_attempts": 40,
+        "minimum_player_health": 10,
+        "no_progress_seconds": 20,
+        "stop_condition": "target_neutralized"
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "running"
+        }
+      ]
+    },
+    {
+      "id": "wait_end",
+      "command": "combat_status",
+      "timeout_seconds": 10,
+      "payload": {
+        "combat_id": {
+          "$ref": "engage.combat_id"
+        }
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "exists": true
+        }
+      ],
+      "wait_for": {
+        "command": "combat_status",
+        "payload": {
+          "combat_id": {
+            "$ref": "engage.combat_id"
+          }
+        },
+        "assertions": [
+          {
+            "path": "status",
+            "not_equals": "running"
+          }
+        ],
+        "timeout_seconds": 70,
+        "interval_ms": 1000
+      }
+    },
+    {
+      "id": "player_after",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    }
+  ]
+}

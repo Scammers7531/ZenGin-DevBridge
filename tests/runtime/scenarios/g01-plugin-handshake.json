@@ -1,0 +1,50 @@
+{
+  "sequence_version": 2,
+  "name": "Plugin handshake and build identity",
+  "description": "Confirms the plugin answers, reports protocol 1, a development plugin_version and a capability table without changing anything.",
+  "max_duration_seconds": 30,
+  "requires_mutations": false,
+  "parameters": {
+    "expected_version_contains": "rc"
+  },
+  "steps": [
+    {
+      "id": "ping",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "protocol_version",
+          "equals": 1
+        },
+        {
+          "path": "plugin_version",
+          "contains": "${expected_version_contains}"
+        },
+        {
+          "path": "capabilities.mutating",
+          "exists": true
+        },
+        {
+          "path": "capabilities.read_only",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "game_state",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

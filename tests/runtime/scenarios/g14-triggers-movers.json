@@ -1,0 +1,76 @@
+{
+  "sequence_version": 2,
+  "name": "Trigger and mover inspection",
+  "description": "Searches triggers and inspects one (read-only).",
+  "max_duration_seconds": 60,
+  "requires_mutations": false,
+  "parameters": {
+    "mover_name": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "triggers",
+      "command": "trigger_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "limit": 5
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "total_triggers",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "trigger",
+      "command": "trigger_inspect",
+      "timeout_seconds": 10,
+      "payload": {
+        "name": {
+          "$ref": "triggers.results[0].name"
+        }
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "mover",
+      "command": "mover_inspect",
+      "timeout_seconds": 10,
+      "payload": {
+        "name": "${mover_name}"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ],
+      "continue_on_failure": true
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "sequence_version": 2,
+  "name": "Escort analysis by monitoring an NPC",
+  "description": "Observes an NPC relative to the hero for 20 s (read-only).",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "parameters": {
+    "npc_name": "@CONFIGURE",
+    "npc_vob_name": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_npc",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "name_contains": "${npc_name}",
+        "limit": 1
+      },
+      "assertions": [
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "command": "monitor",
+      "timeout_seconds": 40,
+      "payload": {
+        "target_type": "npc",
+        "target": "${npc_vob_name}",
+        "reference_vob": "PC_HERO",
+        "duration_ms": 20000,
+        "interval_ms": 500,
+        "max_samples": 60
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "escort_analysis.verdict",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

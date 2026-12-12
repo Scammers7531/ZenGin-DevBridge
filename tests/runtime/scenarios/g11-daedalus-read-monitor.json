@@ -1,0 +1,75 @@
+{
+  "sequence_version": 2,
+  "name": "Daedalus symbol read and monitor",
+  "description": "Reads global symbols and monitors them for changes.",
+  "max_duration_seconds": 60,
+  "requires_mutations": false,
+  "parameters": {
+    "symbol": "KAPITEL"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "command": "daedalus_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "name_contains": "${symbol}",
+        "limit": 3
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "command": "daedalus_read",
+      "timeout_seconds": 10,
+      "payload": {
+        "symbol": "${symbol}"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "command": "monitor",
+      "timeout_seconds": 15,
+      "payload": {
+        "target_type": "daedalus",
+        "symbols": [
+          "${symbol}"
+        ],
+        "duration_ms": 3000,
+        "interval_ms": 500
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

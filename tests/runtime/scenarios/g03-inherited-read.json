@@ -1,0 +1,182 @@
+{
+  "sequence_version": 2,
+  "name": "Inherited read-only commands (v0.4.0 shapes)",
+  "description": "Uses only v0.4.0 request fields on inherited commands and asserts v0.4.0 response fields.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "vob",
+      "command": "vob",
+      "timeout_seconds": 10,
+      "payload": {
+        "name": "PC_HERO"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "raycast",
+      "command": "raycast",
+      "timeout_seconds": 10,
+      "payload": {
+        "start": [
+          0,
+          10000,
+          0
+        ],
+        "direction": [
+          0,
+          -20000,
+          0
+        ],
+        "flags": 1058
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "npc_search",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "limit": 2
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "results",
+          "exists": true
+        },
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "player_state",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "player_collision",
+      "command": "player_collision",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "waypoint_search",
+      "command": "waypoint_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 2
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "daedalus_read",
+      "command": "daedalus_read",
+      "timeout_seconds": 10,
+      "payload": {
+        "symbol": "KAPITEL"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "combat_state",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "available",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "damage_history",
+      "command": "damage_history",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "inventory_list",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 5
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "total",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

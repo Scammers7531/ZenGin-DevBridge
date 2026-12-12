@@ -1,0 +1,103 @@
+{
+  "sequence_version": 2,
+  "name": "Turn and short forward move",
+  "description": "Turns the hero toward a point ahead, moves forward for one second and checks input release.",
+  "max_duration_seconds": 90,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "before",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "move_forward",
+      "command": "player_move",
+      "timeout_seconds": 15,
+      "payload": {
+        "direction": "forward",
+        "duration_ms": 1000
+      },
+      "assertions": [
+        {
+          "path": "input_released",
+          "equals": true
+        },
+        {
+          "path": "world_matched",
+          "equals": true
+        },
+        {
+          "path": "control_ai_frames",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "move_backward",
+      "command": "player_move",
+      "timeout_seconds": 15,
+      "payload": {
+        "direction": "backward",
+        "duration_ms": 500
+      },
+      "assertions": [
+        {
+          "path": "input_released",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    }
+  ]
+}

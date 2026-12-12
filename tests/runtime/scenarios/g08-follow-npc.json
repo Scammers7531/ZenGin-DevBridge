@@ -1,0 +1,80 @@
+{
+  "sequence_version": 2,
+  "name": "Follow a walking NPC",
+  "description": "Follows an NPC for 15 s and checks the follow report.",
+  "max_duration_seconds": 90,
+  "requires_mutations": true,
+  "parameters": {
+    "npc_name": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_npc",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "name_contains": "${npc_name}",
+        "limit": 1
+      },
+      "assertions": [
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "follow",
+      "command": "player_walk_to",
+      "timeout_seconds": 40,
+      "payload": {
+        "follow": {
+          "target_vob_id": {
+            "$ref": "pre_npc.results[0].vob_id"
+          },
+          "min_distance": 250,
+          "max_distance": 600,
+          "lost_after_ms": 3000
+        },
+        "duration_ms": 15000
+      },
+      "assertions": [
+        {
+          "path": "input_released",
+          "equals": true
+        }
+      ],
+      "continue_on_failure": true
+    }
+  ]
+}

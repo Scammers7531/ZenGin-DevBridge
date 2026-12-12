@@ -1,0 +1,47 @@
+{
+  "sequence_version": 2,
+  "name": "Capability table matches the permission model",
+  "description": "Reads ping twice and checks that every flag-gated command group is reported as a boolean. Compare the table with docs/api-commands.json manually or with Invoke-DevBridgeLocalValidation -CompareCatalog.",
+  "max_duration_seconds": 30,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "ping",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "capabilities.mutating.player_teleport",
+          "exists": true
+        },
+        {
+          "path": "capabilities.mutating.combat_engage",
+          "exists": true
+        },
+        {
+          "path": "capabilities.mutating.test_setup",
+          "exists": true
+        },
+        {
+          "path": "capabilities.mutating.script_trace",
+          "exists": true
+        },
+        {
+          "path": "capabilities.read_only.player_state",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "ping_again",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

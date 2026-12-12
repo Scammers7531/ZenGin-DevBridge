@@ -1,0 +1,106 @@
+{
+  "sequence_version": 2,
+  "name": "Route walk with re-planning",
+  "description": "Walks a route with replan enabled; passes whether it arrives or ends with a documented reason.",
+  "max_duration_seconds": 200,
+  "requires_mutations": true,
+  "parameters": {
+    "from_waypoint": "@CONFIGURE",
+    "to_waypoint": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "command": "waynet_route",
+      "timeout_seconds": 20,
+      "payload": {
+        "start": "${from_waypoint}",
+        "target": "${to_waypoint}",
+        "include_passages": true
+      },
+      "assertions": [
+        {
+          "path": "found",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "teleport",
+      "command": "player_teleport",
+      "timeout_seconds": 10,
+      "payload": {
+        "waypoint": "${from_waypoint}"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "walk",
+      "command": "player_walk_to",
+      "timeout_seconds": 130,
+      "payload": {
+        "route": {
+          "$ref": "plan.steps"
+        },
+        "replan": {
+          "max_replans": 2,
+          "passage_policy": "report"
+        },
+        "duration_ms": 90000,
+        "tolerance": 150,
+        "off_route_distance": 400,
+        "stagnation_ms": 3000
+      },
+      "assertions": [
+        {
+          "path": "input_released",
+          "equals": true
+        },
+        {
+          "path": "route.teleported",
+          "equals": false
+        },
+        {
+          "path": "route.replans",
+          "exists": true
+        }
+      ],
+      "continue_on_failure": true
+    }
+  ]
+}

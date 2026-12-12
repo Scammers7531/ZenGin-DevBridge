@@ -1,0 +1,114 @@
+{
+  "sequence_version": 2,
+  "name": "Give and remove an item with restore",
+  "description": "Adds gold with test_setup, checks the inventory, removes it, restores.",
+  "max_duration_seconds": 60,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_setup",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "status"
+      },
+      "assertions": [
+        {
+          "path": "test_setup_enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "before",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 200
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "give",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "give_item",
+        "instance": "ITMI_GOLD",
+        "amount": 7
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "after_give",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 200
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "remove",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "remove_item",
+        "instance": "ITMI_GOLD",
+        "amount": 7
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ],
+  "cleanup_steps": [
+    {
+      "id": "restore",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "restore"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

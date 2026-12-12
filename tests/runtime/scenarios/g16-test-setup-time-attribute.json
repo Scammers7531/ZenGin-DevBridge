@@ -1,0 +1,109 @@
+{
+  "sequence_version": 2,
+  "name": "Set time and attribute with restore",
+  "description": "Changes the clock and an attribute, verifies the readback and restores.",
+  "max_duration_seconds": 60,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "pre_enabled",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "status"
+      },
+      "assertions": [
+        {
+          "path": "test_setup_enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "set_time",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "set_time",
+        "day": 0,
+        "hour": 8,
+        "minute": 30
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "set_attribute",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "set_attribute",
+        "attribute": "strength",
+        "value": 50
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "status"
+      },
+      "assertions": [
+        {
+          "path": "ledger_size",
+          "greater_than": 1
+        },
+        {
+          "path": "natural_gameplay_confirmed",
+          "equals": false
+        }
+      ]
+    }
+  ],
+  "cleanup_steps": [
+    {
+      "id": "restore",
+      "command": "test_setup",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "restore"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "restored_setup_ids",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

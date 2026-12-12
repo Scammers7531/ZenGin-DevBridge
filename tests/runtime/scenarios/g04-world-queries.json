@@ -1,0 +1,111 @@
+{
+  "sequence_version": 2,
+  "name": "World queries around the hero",
+  "description": "Searches objects, NPCs and the WayNet near the hero using documented filters.",
+  "max_duration_seconds": 120,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "command": "player_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "nearest_vobs",
+      "command": "vob_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "center_vob": "PC_HERO",
+        "radius": 1000,
+        "limit": 10
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "count",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "nearby_npcs",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "center_vob": "PC_HERO",
+        "radius": 3000,
+        "limit": 10
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "wp_nearest",
+      "command": "waynet_nearest",
+      "timeout_seconds": 10,
+      "payload": {
+        "vob": "PC_HERO"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "waynet_check",
+      "command": "waynet_check",
+      "timeout_seconds": 20,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "daedalus_ai",
+      "command": "daedalus_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "name_contains": "AI_",
+        "limit": 5
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

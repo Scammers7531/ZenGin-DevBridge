@@ -1,0 +1,77 @@
+{
+  "sequence_version": 2,
+  "name": "NPC inspection with dialogue infos",
+  "description": "Inspects an NPC and compares the dialogue infos with Daedalus symbols.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "parameters": {
+    "npc_name": "@CONFIGURE",
+    "npc_vob_name": "@CONFIGURE"
+  },
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "pre_npc",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "name_contains": "${npc_name}",
+        "limit": 1
+      },
+      "assertions": [
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "inspect_plain",
+      "command": "npc_inspect",
+      "timeout_seconds": 15,
+      "payload": {
+        "name": "${npc_vob_name}"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "inspect_infos",
+      "command": "npc_inspect",
+      "timeout_seconds": 15,
+      "payload": {
+        "name": "${npc_vob_name}",
+        "include_dialogue_infos": true,
+        "dialogue_info_limit": 20
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "dialogue_infos",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

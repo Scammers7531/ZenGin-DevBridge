@@ -1,0 +1,62 @@
+{
+  "sequence_version": 2,
+  "name": "Inventory reading",
+  "description": "Lists the hero inventory with paging.",
+  "max_duration_seconds": 40,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_player",
+      "command": "player_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "player",
+          "equals": true
+        },
+        {
+          "path": "health.current",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "page1",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 5,
+        "offset": 0
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "available",
+          "equals": true
+        },
+        {
+          "path": "total",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "page2",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 5,
+        "offset": 5
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

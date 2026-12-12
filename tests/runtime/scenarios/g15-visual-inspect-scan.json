@@ -1,0 +1,81 @@
+{
+  "sequence_version": 2,
+  "name": "Visual diagnostics: inspect and bounded scan",
+  "description": "Inspects the hero and runs a time-bounded scan.",
+  "max_duration_seconds": 90,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "inspect_hero",
+      "command": "visual_diagnostics",
+      "timeout_seconds": 15,
+      "payload": {
+        "mode": "inspect",
+        "name": "PC_HERO"
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "scan",
+      "command": "visual_diagnostics",
+      "timeout_seconds": 15,
+      "payload": {
+        "mode": "scan",
+        "class_contains": "oCNpc",
+        "budget_ms": 5,
+        "limit": 20
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "finding_counts",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "id": "scan_all",
+      "command": "visual_diagnostics",
+      "timeout_seconds": 15,
+      "payload": {
+        "mode": "scan",
+        "budget_ms": 5,
+        "max_scanned": 3000,
+        "limit": 20
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "partial",
+          "exists": true
+        }
+      ]
+    }
+  ]
+}

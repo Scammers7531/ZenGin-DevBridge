@@ -1,0 +1,195 @@
+{
+  "sequence_version": 2,
+  "name": "Read-only command sweep",
+  "description": "Calls one cheap read-only command from every read-only category with small limits.",
+  "max_duration_seconds": 120,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "pre_world",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        },
+        {
+          "path": "game_running",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "vob_search",
+      "command": "vob_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "center_vob": "PC_HERO",
+        "radius": 1500,
+        "limit": 5,
+        "scan_limit": 20000
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "npc_search",
+      "command": "npc_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "limit": 3,
+        "scan_limit": 20000
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "total_npcs",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "waypoint_search",
+      "command": "waypoint_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 3
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "daedalus_search",
+      "command": "daedalus_search",
+      "timeout_seconds": 10,
+      "payload": {
+        "name_contains": "ZS_",
+        "limit": 3,
+        "scan_limit": 20000
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "trigger_search",
+      "command": "trigger_search",
+      "timeout_seconds": 15,
+      "payload": {
+        "limit": 3
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "inventory_list",
+      "command": "inventory_list",
+      "timeout_seconds": 10,
+      "payload": {
+        "limit": 5
+      },
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "journal_read",
+      "command": "journal_read",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "save_list",
+      "command": "save_list",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "menu_state",
+      "command": "menu_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "dialogue_state",
+      "command": "dialogue_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "combat_state",
+      "command": "combat_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "trade_state",
+      "command": "trade_state",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "camera_get",
+      "command": "camera_get",
+      "timeout_seconds": 10,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}

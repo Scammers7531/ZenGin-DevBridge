@@ -1,0 +1,33 @@
+{
+  "sequence_version": 2,
+  "name": "script_trace is refused when disabled",
+  "description": "Expects capability_disabled when allow_script_tracing is false.",
+  "max_duration_seconds": 30,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "pre_ping",
+      "command": "ping",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "ok",
+          "equals": true
+        },
+        {
+          "path": "protocol_version",
+          "equals": 1
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "command": "script_trace",
+      "timeout_seconds": 10,
+      "payload": {
+        "action": "start"
+      },
+      "expect_error_code": "capability_disabled"
+    }
+  ]
+}
