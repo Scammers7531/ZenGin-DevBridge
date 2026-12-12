@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <set>
 #include <vector>
@@ -61,14 +62,14 @@ public:
 
     const std::map<int, FunctionStats>& functions() const { return functions_; }
     const std::vector<TraceHit>& hits() const { return hits_; }
-    const std::vector<CallRecord>& recent() const { return recent_; }
+    const std::deque<CallRecord>& recent() const { return recent_; }
     std::vector<int> currentStack() const;
     std::uint64_t totalCalls() const { return totalCalls_; }
     std::uint64_t droppedFunctions() const { return droppedFunctions_; }
     std::uint64_t droppedHits() const { return droppedHits_; }
     std::uint64_t unbalancedExits() const { return unbalancedExits_; }
     int maxDepth() const { return maxDepthSeen_; }
-    std::size_t depth() const { return frames_.size(); }
+    std::size_t depth() const { return frames_.size() + overflow_; }
 
     // Najczęściej wywoływane/najdłuższe funkcje (stabilna kolejność: przy remisie rosnąca pozycja).
     std::vector<std::pair<int, FunctionStats>> top(std::size_t count, SortBy by) const;
@@ -81,8 +82,9 @@ private:
     std::map<int, FunctionStats> functions_;
     std::vector<Frame> frames_;
     std::vector<TraceHit> hits_;
-    std::vector<CallRecord> recent_;
+    std::deque<CallRecord> recent_;
     std::uint64_t totalCalls_ = 0, droppedFunctions_ = 0, droppedHits_ = 0, unbalancedExits_ = 0;
+    std::size_t overflow_ = 0;   // calls deeper than maxStackDepth (counted, not stored)
     int maxDepthSeen_ = 0;
 };
 

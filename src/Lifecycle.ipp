@@ -1128,7 +1128,7 @@ void finishCombatController(bool success, const std::string& reason) {
         {"player_health_start", finished.initialPlayerHealth}, {"player_health_end", playerHealth},
         {"target_health_start", finished.initialTargetHealth}, {"target_health_end", targetHealth},
         {"target_hp_loss", finished.initialTargetHealth >= 0 && targetHealth >= 0 ?
-            json(std::max(0, finished.initialTargetHealth - targetHealth)) : json(nullptr)},
+            json(finished.previousTargetsHpLoss + std::max(0, finished.initialTargetHealth - targetHealth)) : json(nullptr)},
         {"confirmed_player_hits", finished.targetHits}, {"attack_attempts", finished.attackAttempts},
         {"block_attempts", finished.blockAttempts}, {"block_message_submissions", finished.blockMessageSubmissions},
         {"parry_effects", finished.blockParryEffects},
@@ -1965,7 +1965,10 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     combat.target = next;
     combat.lastTargetSwitchAtMs = now;
     ++combat.targetSwitches;
+    if (combat.initialTargetHealth >= 0 && combat.lastTargetHealth >= 0)
+        combat.previousTargetsHpLoss += std::max(0, combat.initialTargetHealth - combat.lastTargetHealth);
     combat.lastTargetHealth = next->GetAttribute(NPC_ATR_HITPOINTS);
+    combat.initialTargetHealth = combat.lastTargetHealth;
     combat.lastDistance = player->GetDistanceToVob(*next);
     combat.lastProgressAtMs = now;
     combat.targetAiSampleValid = false;
@@ -2027,8 +2030,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
         observation.targetMove = input.targetMove;
         observation.playerHealth = playerHealth;
         observation.confirmedHits = combat.targetHits;
-        for (const dc::Outcome& outcome : combat.telemetry.observe(observation))
-            appendRuntimeEvent("combat.action_outcome", [&] { json e = combatOutcomeJson(outcome); e["combat_id"] = combat.combatId; e["status"] = "experimental_unverified"; return e; }());
+        // observe() runs every frame in processPendingCombatController (audit A1: action ticks alone missed phases).
         combat.telemetry.recordDecision(now, decision.action, reason, observation);
     }
     if (action != combat.lastDecision || reason != combat.lastDecisionReason) {
@@ -2252,6 +2254,17 @@ void processPendingCombatController() {
                 std::string(devbridge::combat::toReasonString(terminalReason)));
             return;
         }
+    }
+    if (combat.adaptive) {
+        namespace dc = devbridge::combat;
+        dc::Observation observation;
+        observation.nowMs = now;
+        observation.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
+        observation.targetMove = combatFightMoveKind(target->GetCurrentFightMove(), true);
+        observation.playerHealth = playerHealth;
+        observation.confirmedHits = combat.targetHits;
+        for (const dc::Outcome& outcome : combat.telemetry.observe(observation))
+            appendRuntimeEvent("combat.action_outcome", [&] { json e = combatOutcomeJson(outcome); e["combat_id"] = combat.combatId; e["status"] = "experimental_unverified"; return e; }());
     }
     if (combat.postAttackGuardAtMs != 0 && now >= combat.postAttackGuardAtMs) {
         const int guardRange = std::max(100, player->GetFightRange());
@@ -4376,8 +4389,13 @@ zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
     const int index = parser->GetIndex(zSTRING(instance.c_str()));
     zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
     if (!symbol) fail("configured_symbol_missing", "item instance was not found");
-    const zSTRING parentName = symbol->parent ? symbol->parent->name : zSTRING("");
-    if (symbol->type != zPAR_TYPE_INSTANCE || _stricmp(parentName.ToChar(), "C_ITEM") != 0)
+    // An instance may derive from a prototype that derives from C_ITEM: walk the parent chain (bounded).
+    bool derivesFromItem = false;
+    int depth = 0;
+    for (zCPar_Symbol* parent = symbol->parent; parent && depth < 8; parent = parent->parent, ++depth) {
+        if (_stricmp(parent->name.ToChar(), "C_ITEM") == 0) { derivesFromItem = true; break; }
+    }
+    if (symbol->type != zPAR_TYPE_INSTANCE || !derivesFromItem)
         fail("invalid_request", "instance is not a C_ITEM instance");
     return symbol;
 }
@@ -4389,22 +4407,31 @@ zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const st
     const int index = parser->GetIndex(zSTRING(name.c_str()));
     zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
     if (!symbol) fail("configured_symbol_missing", "symbol was not found");
-    if (symbol->type != zPAR_TYPE_INT || symbol->ele != 1)
-        fail("invalid_request", "only scalar integer Daedalus variables can be set");
+    if (symbol->type != zPAR_TYPE_INT || symbol->ele != 1 ||
+        (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
+        fail("invalid_request", "only scalar, non-const, non-class integer Daedalus variables can be set");
     return symbol;
 }
 
 json testSetupRestore(oCNpc* player) {
-    json restored = json::array(), irreversible = json::array();
+    json restored = json::array(), irreversible = json::array(), stale = json::array();
     for (auto it = testSetupLedger.rbegin(); it != testSetupLedger.rend(); ++it) {
         json& row = *it;
         if (row.value("restored", false) || !row.contains("undo")) {
             if (!row.contains("undo") && !row.value("restored", false)) irreversible.push_back(row["setup_id"]);
             continue;
         }
+        // Rows from another world / loaded save must never be applied to the current one (audit A1 P2).
+        if (row.value("world_generation", std::uint64_t{0}) != vobHandleRegistry.worldGeneration) {
+            row["restored"] = false;
+            row["restore_skipped"] = "world_changed";
+            stale.push_back(row["setup_id"]);
+            continue;
+        }
         const json& undo = row["undo"];
         const std::string kind = undo.value("kind", std::string{});
         bool ok = false;
+        try {
         if (kind == "time") {
             oCWorldTimer* timer = ogame ? ogame->GetWorldTimer() : nullptr;
             if (timer) {
@@ -4432,10 +4459,19 @@ json testSetupRestore(oCNpc* player) {
             int now = 0; symbol->GetValue(now, 0);
             ok = now == undo.value("value", 0);
         }
+        } catch (const std::exception& error) {
+            // One failing row (e.g. symbol no longer allowed) must not abandon the remaining undo steps.
+            row["restore_error"] = safeErrorText(error.what());
+            ok = false;
+        } catch (...) {
+            row["restore_error"] = "unknown";
+            ok = false;
+        }
         row["restored"] = ok;
         (ok ? restored : irreversible).push_back(row["setup_id"]);
     }
-    return json{{"restored_setup_ids", restored}, {"not_restored_setup_ids", irreversible}};
+    return json{{"restored_setup_ids", restored}, {"not_restored_setup_ids", irreversible},
+                {"skipped_world_changed_setup_ids", stale}};
 }
 
 json testSetupResponse(const json& request, zCWorld* world) {
@@ -4544,6 +4580,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
     } else {
         fail("invalid_request", "test_setup action must be status, set_time, set_attribute, give_item, remove_item, set_daedalus_int, or restore");
     }
+    record["world_generation"] = vobHandleRegistry.worldGeneration;
     testSetupLedger.push_back(record);
     while (testSetupLedger.size() > 128) testSetupLedger.pop_front();
     ++nextTestSetupId;
@@ -4563,6 +4600,8 @@ devbridge::script::ScriptTrace scriptTraceData;
 bool scriptTraceActive = false;
 std::map<int, std::string> scriptTraceNames;   // pozycja -> nazwa funkcji
 std::uint64_t scriptTraceStartedMs = 0;
+std::uint64_t scriptTraceDeadlineMs = 0;   // auto-stop (max_duration_ms)
+bool scriptTraceAutoStopped = false;
 
 std::uint64_t scriptTraceMicros() {
     return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
@@ -4580,13 +4619,32 @@ void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position) {
     }
     bool entered = false;
     try {
-        scriptTraceData.enter(position, unixTimeMs(), scriptTraceMicros());
+        const std::uint64_t nowMs = unixTimeMs();
+        if (scriptTraceDeadlineMs != 0 && nowMs >= scriptTraceDeadlineMs) {
+            scriptTraceActive = false;
+            scriptTraceAutoStopped = true;
+            ParserDoStackHook(self, edx, position);
+            return;
+        }
+        scriptTraceData.enter(position, nowMs, scriptTraceMicros());
         entered = true;
     } catch (...) {}
     ParserDoStackHook(self, edx, position);
     if (entered) {
         try { scriptTraceData.exit(position, scriptTraceMicros()); } catch (...) {}
     }
+}
+
+// DoStack receives the bytecode ("stack") position of the callee, not zCPar_Symbol::offset
+// (that field holds the return type / class offset). UNVERIFIED in game: RUNTIME REQUIRED (RT-C script_trace position check).
+bool scriptTraceSymbolPosition(zCPar_Symbol* symbol, int& position) {
+    position = 0;
+    if (!symbol) return false;
+    const bool callable = symbol->type == zPAR_TYPE_FUNC || symbol->type == zPAR_TYPE_INSTANCE ||
+        symbol->type == zPAR_TYPE_PROTOTYPE;
+    if (!callable || (symbol->flags & zPAR_FLAG_EXTERNAL) != 0) return false;
+    symbol->GetStackPos(position, 0);
+    return position > 0;
 }
 
 json scriptTraceName(int position) {
@@ -4606,7 +4664,7 @@ json scriptTraceResponse(const json& request) {
     const std::string action = request.value("action", std::string("status"));
     json base = {{"ok", true}, {"enabled", settings.configValid && settings.allowScriptTracing},
         {"active", scriptTraceActive}, {"source", "engine hook zCParser::DoStack"},
-        {"position_semantics", "assumed equal to the function symbol offset (unverified)"},
+        {"position_semantics", "zCPar_Symbol::GetStackPos of the callee (unverified in game)"},
         {"verified_in_game", false}};
     if (action == "status") {
         base["total_calls"] = scriptTraceData.totalCalls();
@@ -4616,6 +4674,7 @@ json scriptTraceResponse(const json& request) {
         base["unbalanced_exits"] = scriptTraceData.unbalancedExits();
         base["tracepoint_hits"] = scriptTraceData.hits().size();
         base["started_unix_ms"] = scriptTraceStartedMs;
+        base["auto_stopped"] = scriptTraceAutoStopped;
         return base;
     }
     if (!settings.configValid || !settings.allowScriptTracing)
@@ -4623,6 +4682,7 @@ json scriptTraceResponse(const json& request) {
     if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
     if (action == "stop") {
         scriptTraceActive = false;
+        scriptTraceDeadlineMs = 0;
         base["active"] = false;
         base["total_calls"] = scriptTraceData.totalCalls();
         return base;
@@ -4641,25 +4701,41 @@ json scriptTraceResponse(const json& request) {
                 zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
                 if (!symbol) fail("configured_symbol_missing", "tracepoint function was not found: " + name);
                 if (symbol->type != zPAR_TYPE_FUNC) fail("invalid_request", "tracepoint is not a function: " + name);
-                tracepoints.insert(symbol->GetOffset());
+                int position = 0;
+                if (!scriptTraceSymbolPosition(symbol, position))
+                    fail("invalid_request", "tracepoint has no script position (external function?): " + name);
+                tracepoints.insert(position);
                 tracepointNames.push_back(name);
             }
         }
+        // All request parameters are validated BEFORE any state is changed (audit A4).
+        bool recordRecent = false;
+        if (request.contains("record_recent")) {
+            if (!request["record_recent"].is_boolean()) fail("invalid_request", "record_recent must be a boolean");
+            recordRecent = request["record_recent"].get<bool>();
+        }
+        const int maxDurationMs = boundedRequestInt(request, "max_duration_ms", 60000, 1000, 600000);
+        if (request.contains("reset") && !request["reset"].is_boolean()) fail("invalid_request", "reset must be a boolean");
         // Names are resolved once per trace: a bounded scan of the symbol table for function symbols.
         scriptTraceNames.clear();
         int scanned = 0;
         for (zCPar_Symbol* symbol = parser->symtab.firstsym; symbol && scanned < 200000; symbol = symbol->next, ++scanned) {
-            if (symbol->type != zPAR_TYPE_FUNC) continue;
+            int position = 0;
+            if (!scriptTraceSymbolPosition(symbol, position)) continue;
             if (scriptTraceNames.size() >= 60000) break;
-            scriptTraceNames.emplace(symbol->GetOffset(), transcode(symbol->name.ToChar(), 1250, CP_UTF8));
+            scriptTraceNames.emplace(position, transcode(symbol->name.ToChar(), 1250, CP_UTF8));
         }
-        if (request.value("reset", true)) scriptTraceData.reset();
         if (!scriptTraceData.setTracepoints(tracepoints)) fail("invalid_request", "too many tracepoints");
-        scriptTraceData.setRecordRecent(request.value("record_recent", false));
+        if (request.value("reset", true)) scriptTraceData.reset();
+        scriptTraceData.setTracepoints(tracepoints);
+        scriptTraceData.setRecordRecent(recordRecent);
+        scriptTraceAutoStopped = false;
         scriptTraceActive = true;
         scriptTraceStartedMs = unixTimeMs();
+        scriptTraceDeadlineMs = scriptTraceStartedMs + static_cast<std::uint64_t>(maxDurationMs);
         base["active"] = true;
         base["tracepoints"] = tracepointNames;
+        base["max_duration_ms"] = maxDurationMs;
         base["function_symbols_resolved"] = scriptTraceNames.size();
         return base;
     }

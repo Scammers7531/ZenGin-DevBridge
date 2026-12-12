@@ -62,8 +62,12 @@ target_include_directories(ZenGinDevBridge PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
+# Development candidates must be distinguishable from the official v0.4.0 release in `ping`.
+# Release builds can override: -DDEVBRIDGE_VERSION_STRING=0.4.0
+set(DEVBRIDGE_VERSION_STRING "1.0.0-rc.cloud.1" CACHE STRING "plugin_version reported by ping")
+
 target_compile_definitions(ZenGinDevBridge PRIVATE
-    DEVBRIDGE_VERSION="${PROJECT_VERSION}"
+    DEVBRIDGE_VERSION="${DEVBRIDGE_VERSION_STRING}"
     DEVBRIDGE_PROTOCOL_VERSION=1
 )
 

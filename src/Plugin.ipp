@@ -317,6 +317,9 @@ struct RequestState {
     json response;
 };
 RequestState requestState;
+// Set when response.json was published but request.json could not be deleted (e.g. a client holds it open).
+// While set, a request file with the same id is NOT executed again; only the removal is retried (audit A4).
+std::string removalPendingId;
 
 struct CameraControl {
     bool overrideActive = false;
@@ -362,6 +365,11 @@ bool isIntegerScalarSymbol(const zCPar_Symbol* symbol) {
 std::string safeErrorText(const std::string& text) {
     constexpr size_t kMaximumErrorLength = 256;
     std::string safe = text.substr(0, kMaximumErrorLength);
+    // Do not cut a UTF-8 sequence in half (strict dump() would otherwise reject the response).
+    if (text.size() > kMaximumErrorLength) {
+        while (!safe.empty() && (static_cast<unsigned char>(safe.back()) & 0xC0) == 0x80) safe.pop_back();
+        if (!safe.empty() && static_cast<unsigned char>(safe.back()) >= 0xC0) safe.pop_back();
+    }
     for (char& c : safe) {
         if (static_cast<unsigned char>(c) < 0x20) c = ' ';
     }
@@ -528,15 +536,19 @@ bool writeBridgeResponse(const json& response, const std::string& expectedId,
         const auto dst = dir / L"response.json";
         {
             std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            out << response.dump();
+            out << response.dump(-1, ' ', false, json::error_handler_t::replace);
             out.close();
             if (!out) return false;
         }
         if (!MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             return false;
         if (requestFileMatches(requestPath, expectedId)) {
-            std::error_code ec;
-            std::filesystem::remove(requestPath, ec);
+            std::error_code removeEc;
+            std::filesystem::remove(requestPath, removeEc);
+            if (removeEc && requestFileMatches(requestPath, expectedId)) {
+                removalPendingId = expectedId;
+                writeDiagnostic("request_removal_pending", expectedId, command);
+            }
         }
         std::error_code ec;
         const auto markerName = std::wstring(L"cancel.") + std::filesystem::path(expectedId).wstring();
@@ -908,7 +920,10 @@ void processRequest() {
     const auto path = dir / L"request.json";
     std::error_code ec;
     const auto size = std::filesystem::file_size(path, ec);
-    if (ec == std::errc::no_such_file_or_directory) return;
+    if (ec == std::errc::no_such_file_or_directory) {
+        removalPendingId.clear();
+        return;
+    }
     if (ec) {
         writeDiagnostic("request_file_unavailable");
         return;
@@ -951,6 +966,14 @@ void processRequest() {
     }
     const std::string id = envelope.envelope.id;
     const std::string command = envelope.envelope.command;
+
+    if (!removalPendingId.empty()) {
+        if (id == removalPendingId) {
+            std::filesystem::remove(path, ec);  // retry only the removal, never re-execute
+            return;
+        }
+        removalPendingId.clear();
+    }
 
     requestState = RequestState{};
     requestState.active = true;
@@ -1366,30 +1389,51 @@ void pumpBridgeRuntime() {
     } pumpExitGuard{inBridgeRuntimePump};
 
     writeHookHeartbeat();
-    try {
-        observeWorldChange();
-        sampleLifecycleEvents();
-        processPendingDialogueAdvance();
-        processPendingNpcInteraction();
-        processPendingVobInteraction();
-        processPendingCombatAction();
-        processPendingCombatDodgeObservation();
-        processPendingCombatController();
-        if (pendingScan.active) {
-            processPendingScan();
-        } else if (pendingPlayerControl.active) {
-            processPendingPlayerControl();
-        } else if (pendingMonitor.active) {
-            processPendingMonitor();
-        } else {
-            const DWORD now = GetTickCount();
-            if (!pendingScreenshot.active && static_cast<DWORD>(now - lastRequestPoll) >= 200) {
-                lastRequestPoll = now;
-                processRequest();
-            }
+    // Each processor has its own guard: one throwing stage must not starve the others,
+    // and above all must not keep processRequest (e.g. combat_cancel) unreachable (audit A1/A2/A4).
+    auto guarded = [](const char* stage, auto&& body, auto&& onFailure) {
+        try {
+            body();
+        } catch (...) {
+            try { writeDiagnostic(std::string("runtime_hook_processing_error:") + stage); } catch (...) {}
+            try { onFailure(); } catch (...) {}
         }
-    } catch (...) {
-        writeDiagnostic("runtime_hook_processing_error");
+    };
+    const auto noRecovery = [] {};
+    guarded("world_change", [] { observeWorldChange(); }, noRecovery);
+    guarded("lifecycle_events", [] { sampleLifecycleEvents(); }, noRecovery);
+    guarded("dialogue_advance", [] { processPendingDialogueAdvance(); },
+            [] { pendingDialogueAdvance = PendingDialogueAdvance{}; });
+    guarded("npc_interaction", [] { processPendingNpcInteraction(); },
+            [] { pendingNpcInteraction = PendingNpcInteraction{}; });
+    guarded("vob_interaction", [] { processPendingVobInteraction(); },
+            [] { pendingVobInteraction = PendingVobInteraction{}; });
+    guarded("combat_action", [] { processPendingCombatAction(); },
+            [] { pendingCombatAction = PendingCombatAction{}; });
+    guarded("combat_dodge_observation", [] { processPendingCombatDodgeObservation(); }, noRecovery);
+    guarded("combat_controller", [] { processPendingCombatController(); }, [] {
+        if (pendingCombatController.active) {
+            try { finishCombatController(false, "internal_error"); }
+            catch (...) { pendingCombatController = PendingCombatController{}; }
+        }
+    });
+    if (pendingScan.active) {
+        guarded("scan", [] { processPendingScan(); }, [] { pendingScan = PendingScan{}; });
+    } else if (pendingPlayerControl.active) {
+        guarded("player_control", [] { processPendingPlayerControl(); }, [] {
+            if (pendingPlayerControl.active) {
+                try { finishPlayerControl(false, "internal_error"); }
+                catch (...) { pendingPlayerControl = PendingPlayerControl{}; }
+            }
+        });
+    } else if (pendingMonitor.active) {
+        guarded("monitor", [] { processPendingMonitor(); }, noRecovery);
+    } else {
+        const DWORD now = GetTickCount();
+        if (!pendingScreenshot.active && static_cast<DWORD>(now - lastRequestPoll) >= 200) {
+            lastRequestPoll = now;
+            guarded("request", [] { processRequest(); }, noRecovery);
+        }
     }
 }
 

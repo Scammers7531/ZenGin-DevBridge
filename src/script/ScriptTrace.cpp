@@ -35,11 +35,15 @@ bool ScriptTrace::enter(int position, std::uint64_t nowMs, std::uint64_t nowUs) 
         ++it->second.calls;
         it->second.lastSeenMs = nowMs;
     }
-    const int newDepth = static_cast<int>(frames_.size()) + 1;
+    const int newDepth = static_cast<int>(depth()) + 1;
     maxDepthSeen_ = std::max(maxDepthSeen_, newDepth);
     if (counted) it->second.maxDepth = std::max(it->second.maxDepth, newDepth);
-    if (frames_.size() < limits_.maxStackDepth) frames_.push_back({position, nowUs, nowMs, counted});
-    else frames_.push_back({position, nowUs, nowMs, false});  // zachowujemy równowagę enter/exit
+    if (frames_.size() < limits_.maxStackDepth) {
+        frames_.push_back({position, nowUs, nowMs, counted});
+    } else {
+        // Beyond the limit only count (memory stays bounded); exit() balances through overflow_.
+        ++overflow_;
+    }
     if (tracepoints_.count(position) != 0) {
         if (hits_.size() >= limits_.maxHits) {
             ++droppedHits_;
@@ -55,6 +59,11 @@ bool ScriptTrace::enter(int position, std::uint64_t nowMs, std::uint64_t nowUs) 
 }
 
 void ScriptTrace::exit(int position, std::uint64_t nowUs) {
+    // Calls deeper than maxStackDepth are not stored; the innermost exits belong to them.
+    if (overflow_ > 0) {
+        --overflow_;
+        return;
+    }
     // Wyjątek lub przerwanie interpretera mogą zostawić ramki; szukamy odpowiadającej od góry.
     std::size_t index = frames_.size();
     while (index > 0 && frames_[index - 1].position != position) --index;
@@ -72,7 +81,7 @@ void ScriptTrace::exit(int position, std::uint64_t nowUs) {
         stats.maxUs = std::max(stats.maxUs, duration);
     }
     if (recordRecent_) {
-        if (recent_.size() >= limits_.maxRecent) recent_.erase(recent_.begin());
+        if (recent_.size() >= limits_.maxRecent) recent_.pop_front();
         recent_.push_back({position, static_cast<int>(frames_.size()) + 1, frame.atMs, duration});
     }
 }

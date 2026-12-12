@@ -1474,6 +1474,12 @@
     "action": {
      "type": "string"
     },
+    "max_duration_ms": {
+     "type": "integer",
+     "default": 60000,
+     "minimum": 1000,
+     "maximum": 600000
+    },
     "record_recent": {
      "type": "boolean"
     },

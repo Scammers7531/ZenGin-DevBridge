@@ -40,6 +40,9 @@ struct PendingPlayerControl {
     // reports off-route / stuck; the client decides on re-planning. No teleporting, ever.
     std::shared_ptr<devbridge::navigation::RouteTracker> routeTracker;
     std::vector<zVEC3> routePoints;
+    bool routePassageScanTruncated = false;
+    const void* routeWayNet = nullptr;          // identity of the WayNet the cached waypoint pointers belong to
+    std::uint64_t routeWorldGeneration = 0;
     int routeNextIndex = 1;
     float routeOffRouteDistance = 0.0f;
     std::string routeStatus;
@@ -89,6 +92,7 @@ struct PendingPlayerControl {
     oCNpc* player = nullptr;
     unsigned short inputKey = 0;
     int savedInputState = 0;
+    int savedSecondaryInputState = 0;
     int initialPlayerHealth = -1;
     std::uint64_t controlAiFrames = 0;
     std::uint64_t inputStateFrames = 0;
@@ -249,6 +253,7 @@ struct PendingCombatController {
     int initialPlayerHealth = -1;
     int lastPlayerHealth = -1;
     int initialTargetHealth = -1;
+    int previousTargetsHpLoss = 0;   // HP removed from earlier targets before a retarget
     int lastTargetHealth = -1;
     int maxAttackAttempts = 0;
     int attackAttempts = 0;
@@ -522,9 +527,15 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     if (injectMovement && pendingPlayerControl.walkTo) {
         const zVEC3 currentPosition = vobPosition(player);
         zVEC3 targetHeading;
+        // In route mode the aim point is the next route point, not the final target (audit A1 P1).
+        zVEC3 aimPoint = pendingPlayerControl.targetPosition;
+        if (!pendingPlayerControl.routePoints.empty()) {
+            const int last = static_cast<int>(pendingPlayerControl.routePoints.size()) - 1;
+            aimPoint = pendingPlayerControl.routePoints[std::clamp(pendingPlayerControl.routeNextIndex, 0, last)];
+        }
         if (unitHorizontalDirection(
-                zVEC3(pendingPlayerControl.targetPosition.n[0] - currentPosition.n[0], 0.0f,
-                      pendingPlayerControl.targetPosition.n[2] - currentPosition.n[2]), targetHeading)) {
+                zVEC3(aimPoint.n[0] - currentPosition.n[0], 0.0f,
+                      aimPoint.n[2] - currentPosition.n[2]), targetHeading)) {
             player->SetHeadingAtWorld(targetHeading);
         }
     }
@@ -732,16 +743,49 @@ std::string vobHandle(zCVob* vob) {
     return id;
 }
 
+// Snapshot of live vob pointers, reused only inside one engine frame (same world, same game time) and at most
+// 50 ms of wall time. A full-world enumeration per resolve was up to 9x per frame in adaptive combat (audit A1/A3).
+struct LiveVobSnapshot {
+    zCWorld* world = nullptr;
+    unsigned long totalTime = 0;
+    DWORD tick = 0;
+    std::uint64_t generation = 0;
+    bool valid = false;
+    std::unordered_set<zCVob*> pointers;
+};
+LiveVobSnapshot liveVobSnapshot;
+
+const std::unordered_set<zCVob*>& liveVobPointers(zCWorld* world) {
+    const DWORD tick = GetTickCount();
+    const unsigned long totalTime = ztimer ? ztimer->totalTime : 0;
+    LiveVobSnapshot& snap = liveVobSnapshot;
+    if (snap.valid && snap.world == world && snap.totalTime == totalTime &&
+        snap.generation == vobHandleRegistry.worldGeneration &&
+        static_cast<DWORD>(tick - snap.tick) <= 50)
+        return snap.pointers;
+    snap.pointers.clear();
+    snap.valid = false;
+    zCArray<zCVob*> liveVobs;
+    if (zCVob::classDef) {
+        world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
+        snap.pointers.reserve(static_cast<size_t>(std::max(0, liveVobs.numInArray)));
+        for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i) snap.pointers.insert(liveVobs[i]);
+    }
+    snap.world = world;
+    snap.totalTime = totalTime;
+    snap.generation = vobHandleRegistry.worldGeneration;
+    snap.tick = tick;
+    snap.valid = true;
+    return snap.pointers;
+}
+
 zCVob* resolveVobHandle(const std::string& id, zCWorld* world) {
     if (!world || id.size() > 64) return nullptr;
     const auto found = vobHandleRegistry.byId.find(id);
     if (found == vobHandleRegistry.byId.end()) return nullptr;
     zCVob* candidate = found->second;
-    zCArray<zCVob*> liveVobs;
     if (!zCVob::classDef) return nullptr;
-    world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
-    for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
-        if (liveVobs[i] == candidate) return candidate;
+    if (liveVobPointers(world).count(candidate) != 0) return candidate;
     vobHandleRegistry.byId.erase(found);
     vobHandleRegistry.byPointer.erase(candidate);
     return nullptr;
@@ -1606,15 +1650,18 @@ json visualDiagnostics(const json& request, zCWorld* world) {
     json rows = json::array();
     std::map<std::string, int> codeCounts;
     int scanned = 0;
+    int iterated = 0;   // every examined vob, including those rejected by class_contains (audit A1/A4)
     int next = std::min(cursor, total);
     bool budgetExhausted = false;
     const auto started = std::chrono::steady_clock::now();
     for (; next < total && scanned < scanLimit; ++next) {
         // Budżet czasowy chroni główny wątek gry; wynik częściowy wznawia się przez next_cursor.
-        if (scanned > 0 && std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(budgetMs)) {
+        if (iterated > 0 && (scanned > 0 || (iterated & 63) == 0) &&
+            std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(budgetMs)) {
             budgetExhausted = true;
             break;
         }
+        ++iterated;
         zCVob* vob = vobs[next];
         if (!vob) continue;
         if (!classContains.empty() && className(vob).find(classContains) == std::string::npos) continue;
@@ -1968,7 +2015,8 @@ json playerProgressionJson(oCNpc* player) {
     static const TalentName talentNames[] = {
         {oCNpcTalent::NPC_TAL_1H, "one_handed"}, {oCNpcTalent::NPC_TAL_2H, "two_handed"},
         {oCNpcTalent::NPC_TAL_BOW, "bow"}, {oCNpcTalent::NPC_TAL_CROSSBOW, "crossbow"},
-        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {oCNpcTalent::NPC_TAL_PICKPOCKET, "pickpocket"},
+        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {oCNpcTalent::NPC_TALENT_PICKPOCKET, "pickpocket"},
+        {oCNpcTalent::NPC_TAL_PICKPOCKET, "pickpocket_legacy_slot"},
         {oCNpcTalent::NPC_TAL_MAGE, "mage"}, {oCNpcTalent::NPC_TAL_SNEAK, "sneak"},
         {oCNpcTalent::NPC_TAL_REGENERATE, "regenerate"}, {oCNpcTalent::NPC_TAL_FIREMASTER, "firemaster"},
         {oCNpcTalent::NPC_TAL_ACROBAT, "acrobat"}, {oCNpcTalent::NPC_TAL_SMITH, "smith"},
@@ -2097,7 +2145,11 @@ json playerCollision(zCWorld* world) {
 
 void restorePlayerInput() {
     if (pendingPlayerControl.inputStateSaved && zinput)
+    {
         zinput->SetState(pendingPlayerControl.inputKey, pendingPlayerControl.savedInputState);
+        if (pendingPlayerControl.secondaryInputKey)
+            zinput->SetState(pendingPlayerControl.secondaryInputKey, pendingPlayerControl.savedSecondaryInputState);
+    }
     pendingPlayerControl.inputStateSaved = false;
 }
 
@@ -2173,7 +2225,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         }
         if (finished.routeTracker) {
             response["route"] = json{{"mode", "tracker"}, {"points", finished.routePoints.size()},
-                {"replans", finished.routeReplans}, {"replan_enabled", finished.routeSupervisor != nullptr},
+                {"replans", finished.routeReplans}, {"passage_scan_truncated", finished.routePassageScanTruncated}, {"replan_enabled", finished.routeSupervisor != nullptr},
                 {"blocked_passage", finished.routeBlockedPassage},
                 {"next_index", finished.routeNextIndex},
                 {"status", (success && finished.routeStatus == "advancing") ? std::string("reached") : finished.routeStatus},
@@ -2532,6 +2584,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     }
     checkRequestControl(id, requestState.deadlineMs);
     operation.savedInputState = zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
+    operation.savedSecondaryInputState = operation.secondaryInputKey &&
+        zinput->GetState(operation.secondaryInputKey) > 0.0f ? 1 : 0;
     operation.inputStateSaved = true;
     pendingPlayerControl = operation;
     if (operation.headingBasedStrafe) player->SetHeadingAtWorld(operation.movementHeading);
@@ -2598,7 +2652,7 @@ void processPendingPlayerControl() {
             if (hold != pendingPlayerControl.followHold) {
                 pendingPlayerControl.followHold = hold;
                 zinput->SetState(pendingPlayerControl.inputKey, hold ? 0 : 1);
-                if (pendingPlayerControl.secondaryInputKey) zinput->SetState(pendingPlayerControl.secondaryInputKey, hold ? 0 : 1);
+                // The secondary key is driven only inside the DoAI hook (RAII-restored every frame).
             }
             if (now >= pendingPlayerControl.endMs) {
                 finishPlayerControl(true, "follow_completed");
@@ -2805,7 +2859,7 @@ void capturePendingScreenshot() {
     }
 }
 
-void finishMonitor(bool success, const std::string& reason = {}) {
+void finishMonitorImpl(bool success, const std::string& reason) {
     const PendingMonitor finished = pendingMonitor;
     pendingMonitor = PendingMonitor{};
     if (!success) {
@@ -2971,6 +3025,18 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     pendingMonitor = std::move(monitor);
 }
 
+// Wrapper: an exception while building the response must still answer the original request id
+// (pendingMonitor is reset inside the implementation; audit A1 P3).
+void finishMonitor(bool success, const std::string& reason = {}) {
+    const std::string requestId = pendingMonitor.id;
+    try {
+        finishMonitorImpl(success, reason);
+    } catch (...) {
+        pendingMonitor = PendingMonitor{};
+        try { queueError(requestId, "monitor", "monitor_failed", "monitor result could not be built"); } catch (...) {}
+    }
+}
+
 void processPendingMonitor() {
     if (!pendingMonitor.active) return;
     const std::string id = pendingMonitor.id;
@@ -3014,14 +3080,18 @@ void processPendingMonitor() {
                 pendingMonitor.perfWorkingSet.push_back(static_cast<double>(memory.WorkingSetSize));
             }
             const std::uint64_t cpu = processCpuTime100ns();
-            if (now > pendingMonitor.perfLastWallMs && cpu >= pendingMonitor.perfLastCpu100ns) {
+            // cpu == 0 means GetProcessTimes failed: do not update the baseline (no spurious spike).
+            if (cpu != 0 && pendingMonitor.perfLastCpu100ns != 0 && now > pendingMonitor.perfLastWallMs &&
+                cpu >= pendingMonitor.perfLastCpu100ns) {
                 const double percent = static_cast<double>(cpu - pendingMonitor.perfLastCpu100ns) /
                     (static_cast<double>(now - pendingMonitor.perfLastWallMs) * 10000.0) * 100.0;
                 sample["cpu_percent_of_one_core"] = percent;
                 pendingMonitor.perfCpuPercent.push_back(percent);
             }
-            pendingMonitor.perfLastCpu100ns = cpu;
-            pendingMonitor.perfLastWallMs = now;
+            if (cpu != 0) {
+                pendingMonitor.perfLastCpu100ns = cpu;
+                pendingMonitor.perfLastWallMs = now;
+            }
             pendingMonitor.samples.push_back(std::move(sample));
             pendingMonitor.nextSampleMs = now + static_cast<std::uint64_t>(pendingMonitor.intervalMs);
             const bool sampleLimit = pendingMonitor.samples.size() >= static_cast<size_t>(pendingMonitor.maxSamples);
@@ -3424,10 +3494,19 @@ PassageScan scanPassages(zCWorld* world, const devbridge::navigation::Graph& gra
         std::vector<std::pair<double, std::pair<int, int>>> closeEdges;
         for (int a = 0; a < graph.nodeCount(); ++a)
             for (const nav::Edge& edge : graph.adjacency[static_cast<std::size_t>(a)]) {
-                if (edge.to <= a) continue;   // undirected pairs once (a < b); directed-only edges are matched below
-                const double d = nav::distanceToSegment(p, graph.positions[static_cast<std::size_t>(a)],
-                                                        graph.positions[static_cast<std::size_t>(edge.to)]);
-                if (d <= radius) closeEdges.push_back({d, {a, edge.to}});
+                if (edge.to < 0 || edge.to >= graph.nodeCount() || edge.to == a) continue;
+                if (edge.to < a) {
+                    // Pair seen from the higher node: skip it when the reverse edge exists (it is handled when
+                    // iterating the lower node); keep it when this direction is the only one.
+                    bool reverseExists = false;
+                    for (const nav::Edge& back : graph.adjacency[static_cast<std::size_t>(edge.to)])
+                        if (back.to == a) { reverseExists = true; break; }
+                    if (reverseExists) continue;
+                }
+                const int lo = std::min(a, edge.to), hi = std::max(a, edge.to);
+                const double d = nav::distanceToSegment(p, graph.positions[static_cast<std::size_t>(lo)],
+                                                        graph.positions[static_cast<std::size_t>(hi)]);
+                if (d <= radius) closeEdges.push_back({d, {lo, hi}});
             }
         std::sort(closeEdges.begin(), closeEdges.end());
         if (closeEdges.size() > 3) closeEdges.resize(3);
@@ -3571,9 +3650,12 @@ void setupRouteReplan(PendingPlayerControl& operation, const json& request, zCWo
     PassageScan scan = scanPassages(world, data.graph, boundedRequestFloat(replan, "passage_radius", 150.0f, 50.0f, 500.0f));
     operation.routeSupervisor = std::make_shared<nav::RouteSupervisor>(
         std::move(data.graph), nodes.back(), scan.passages, options);
+    operation.routePassageScanTruncated = scan.truncated;
     operation.routePassages = std::move(scan.passages);
     operation.routePassageVobIds = std::move(scan.vobIds);
     operation.routeGraphWaypoints = waypoints;
+    operation.routeWayNet = world->wayNet;
+    operation.routeWorldGeneration = vobHandleRegistry.worldGeneration;
     operation.routeNodes = std::move(nodes);
 }
 
@@ -3581,6 +3663,13 @@ bool handleRouteFailure(const devbridge::navigation::ProgressUpdate& update, zCV
                         std::uint64_t now, std::string& endReason) {
     namespace nav = devbridge::navigation;
     PendingPlayerControl& op = pendingPlayerControl;
+    // The cached zCWaypoint* are only valid for the WayNet they were taken from (audit A1 P2).
+    zCWorld* liveWorld = currentWorld();
+    if (!liveWorld || !liveWorld->wayNet || static_cast<const void*>(liveWorld->wayNet) != op.routeWayNet ||
+        op.routeWorldGeneration != vobHandleRegistry.worldGeneration || op.routeGraphWaypoints.empty()) {
+        endReason = "world_changed";
+        return false;
+    }
     const int count = static_cast<int>(op.routeNodes.size());
     const int fromIndex = std::clamp(update.segmentFrom, 0, count - 1);
     const int toIndex = std::clamp(update.segmentTo, 0, count - 1);
@@ -3594,7 +3683,7 @@ bool handleRouteFailure(const devbridge::navigation::ProgressUpdate& update, zCV
     }
     const int segmentFrom = op.routeNodes[static_cast<std::size_t>(fromIndex)];
     const int segmentTo = op.routeNodes[static_cast<std::size_t>(toIndex)];
-    const nav::SupervisorDecision decision = op.routeSupervisor->onFailure(segmentFrom, segmentTo, current);
+    nav::SupervisorDecision decision = op.routeSupervisor->onFailure(segmentFrom, segmentTo, current);
     const auto nameOf = [&op](int node) {
         return waypointSummary(op.routeGraphWaypoints[static_cast<std::size_t>(node)])["name"];
     };
@@ -3619,6 +3708,15 @@ bool handleRouteFailure(const devbridge::navigation::ProgressUpdate& update, zCV
             const zVEC3 position = op.routeGraphWaypoints[static_cast<std::size_t>(node)]->GetPositionWorld();
             op.routePoints.push_back(position);
             points.push_back({position.n[0], position.n[1], position.n[2]});
+        }
+        if (points.size() == 1) {
+            // The nearest node already is the goal node: walk the last metres from here to it.
+            const zVEC3 goal = op.routePoints.front();
+            op.routePoints.clear();
+            op.routePoints.push_back(here);
+            op.routePoints.push_back(goal);
+            points = {{here.n[0], here.n[1], here.n[2]}, {goal.n[0], goal.n[1], goal.n[2]}};
+            decision.route.nodes.push_back(decision.route.nodes.front());
         }
         if (points.size() < 2) { endReason = "route_no_alternative"; return false; }
         op.routeNodes = decision.route.nodes;

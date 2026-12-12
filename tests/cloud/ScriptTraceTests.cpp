@@ -60,6 +60,25 @@ int main() {
         for (int i = 9; i >= 0; --i) t.exit(i, 100);
         check(t.depth() == 0, "deep stack unwinds");
     }
+    {   // memory bound: stored frames never exceed maxStackDepth; hit stacks are bounded too
+        TraceLimits limits; limits.maxStackDepth = 8;
+        ScriptTrace t(limits);
+        t.setTracepoints({999});
+        for (int i = 0; i < 100000; ++i) t.enter(i % 50, 0, i);
+        t.enter(999, 1, 1);
+        check(t.currentStack().size() <= 8, "stored frames are bounded by maxStackDepth");
+        check(t.depth() == 100001, "logical depth is still counted");
+        check(t.hits().size() == 1 && t.hits()[0].stack.size() <= 8, "deep tracepoint hit is recorded with a bounded stack");
+        for (int i = 0; i < 100001; ++i) t.exit(i == 0 ? 999 : (100000 - i) % 50, 10);
+        check(t.depth() == 0 && t.unbalancedExits() == 0, "overflow frames unwind without unbalanced exits");
+    }
+    {   // recent ring buffer keeps the newest records only
+        TraceLimits limits; limits.maxRecent = 4;
+        ScriptTrace t(limits);
+        t.setRecordRecent(true);
+        for (int i = 0; i < 10; ++i) { t.enter(i, 0, 0); t.exit(i, 5); }
+        check(t.recent().size() == 4 && t.recent().front().position == 6 && t.recent().back().position == 9, "recent keeps newest 4");
+    }
     {   // top
         ScriptTrace t;
         for (int i = 0; i < 3; ++i) { t.enter(7, 0, 0); t.exit(7, 10); }

@@ -56,6 +56,8 @@ int main() {
     check(status(R"({"id":"a\\b","command":"ping"})") == EnvelopeStatus::InvalidIdentity, "backslash in id");
     check(status(R"({"id":"..","command":"ping"})") == EnvelopeStatus::InvalidIdentity, "dot-dot id");
     check(status(R"({"id":".","command":"ping"})") == EnvelopeStatus::InvalidIdentity, "dot id");
+    check(status(R"({"id":"abc.","command":"ping"})") == EnvelopeStatus::InvalidIdentity, "trailing dot id (cancel marker collision on Windows)");
+    check(status(R"({"id":"a.b","command":"ping"})") == EnvelopeStatus::Ok, "inner dot id is valid");
     check(status(R"({"id":"","command":"ping"})") == EnvelopeStatus::InvalidIdentity, "empty id");
     check(status("{\"id\":\"" + std::string(81, 'a') + "\",\"command\":\"ping\"}") == EnvelopeStatus::InvalidIdentity, "81-character id");
     check(status("{\"id\":\"" + std::string(80, 'a') + "\",\"command\":\"ping\"}") == EnvelopeStatus::Ok, "80-character id");
