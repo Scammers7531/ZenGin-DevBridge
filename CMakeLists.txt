@@ -50,6 +50,8 @@ add_library(ZenGinDevBridge SHARED
     src/gameplay/BodyState.cpp
     src/gameplay/NpcBehavior.cpp
     src/navigation/RoutePlanner.cpp
+    src/navigation/RouteSupervisor.cpp
+    src/navigation/Follow.cpp
     src/visual/VisualFindings.cpp
     src/protocol/RequestEnvelope.cpp
     src/protocol/ConfigCheck.cpp

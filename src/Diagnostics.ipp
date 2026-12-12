@@ -44,6 +44,27 @@ struct PendingPlayerControl {
     float routeOffRouteDistance = 0.0f;
     std::string routeStatus;
     json routeProbe = nullptr;
+    // Optional plugin-side re-planning for route mode (player_walk_to "route" + "replan"): a portable
+    // RouteSupervisor blocks the failed edge and plans from the nearest graph node. The graph is built
+    // once per request; waypoint pointers are only valid while `world` is unchanged (checked every tick).
+    std::shared_ptr<devbridge::navigation::RouteSupervisor> routeSupervisor;
+    std::vector<zCWaypoint*> routeGraphWaypoints;
+    std::vector<int> routeNodes;
+    std::vector<std::string> routePassageVobIds;
+    std::vector<devbridge::navigation::Passage> routePassages;
+    json routeReplans = json::array();
+    json routeBlockedPassage = nullptr;
+    // Optional follow mode (player_walk_to "follow"): walks after a moving NPC with hysteresis.
+    bool followActive = false;
+    bool followHold = false;
+    std::string followTargetId;
+    zCVob* followTarget = nullptr;
+    zVEC3 followLastPosition;
+    bool followTargetPresent = true;
+    std::uint64_t followNextCheckMs = 0;
+    float followMinDistance = 250.0f;
+    float followMaxDistance = 600.0f;
+    std::shared_ptr<devbridge::navigation::FollowController> followController;
     // Experimental modifier directions (jump_forward, sneak_forward): the movement is only
     // reported as successful when the expected body state was actually observed.
     unsigned short secondaryInputKey = 0;
@@ -383,6 +404,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
     const bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
+        !pendingPlayerControl.followHold &&
         !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
@@ -2139,8 +2161,20 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["player_health_start"] = finished.initialPlayerHealth;
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
+        if (finished.followActive && finished.followController) {
+            response["follow"] = json{{"target_vob_id", finished.followTargetId},
+                {"min_distance", finished.followMinDistance}, {"max_distance", finished.followMaxDistance},
+                {"final_distance", distanceBetween(finalPosition, finished.followLastPosition)},
+                {"max_distance_seen", finished.followController->maxDistanceSeen()},
+                {"walk_ms", finished.followController->walkMs()}, {"hold_ms", finished.followController->holdMs()},
+                {"transitions", finished.followController->transitions()},
+                {"target_present_at_end", finished.followTargetPresent},
+                {"note", "follow mode walks toward the NPC with a hold band; success means the duration elapsed without losing the target"}};
+        }
         if (finished.routeTracker) {
             response["route"] = json{{"mode", "tracker"}, {"points", finished.routePoints.size()},
+                {"replans", finished.routeReplans}, {"replan_enabled", finished.routeSupervisor != nullptr},
+                {"blocked_passage", finished.routeBlockedPassage},
                 {"next_index", finished.routeNextIndex},
                 {"status", (success && finished.routeStatus == "advancing") ? std::string("reached") : finished.routeStatus},
                 {"off_route_distance", finished.routeOffRouteDistance}, {"teleported", false},
@@ -2162,6 +2196,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
             finalReason == "route_stuck" ? "player stopped making progress along the route" :
             finalReason == "route_off_route" ? "player left the route corridor" :
+            finalReason == "route_blocked_by_passage" ? "a door or ladder on the route blocked progress; use vob_interact or re-plan with passage_policy avoid" :
+            finalReason == "route_no_alternative" ? "no alternative route exists after blocking the failed segment" :
+            finalReason == "route_replan_limit" ? "the maximum number of re-plans was used" :
+            finalReason == "follow_target_lost" ? "the followed NPC disappeared or died" :
             finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
@@ -2305,6 +2343,12 @@ json terrainProbeAhead(zCWorld* world, oCNpc* player, float horizontal) {
     return probe;
 }
 
+void setupRouteReplan(PendingPlayerControl& operation, const json& request, zCWorld* world);
+// Returns true when the route continues on a new path; false when the operation must end
+// (reason in `endReason`).
+bool handleRouteFailure(const devbridge::navigation::ProgressUpdate& update, zCVob* player,
+                        std::uint64_t now, std::string& endReason);
+
 void beginPlayerControl(const json& request, const std::string& id, const char* command,
                         zCWorld* world, bool walkTo) {
     const BridgeSettings& settings = bridgeSettings();
@@ -2337,8 +2381,36 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
 
     if (walkTo) {
         operation.direction = "walk_to";
+        if (request.contains("follow") && (request.contains("route") || request.contains("target") || request.contains("waypoint")))
+            fail("invalid_request", "follow cannot be combined with route, target, or waypoint");
+        if (request.contains("replan") && !request.contains("route"))
+            fail("invalid_request", "replan requires route");
         if (request.contains("route") && (request.contains("target") || request.contains("waypoint")))
             fail("invalid_request", "provide route, target, or waypoint, not a combination");
+        if (request.contains("follow")) {
+            const json& follow = request.at("follow");
+            if (!follow.is_object() || !follow.contains("target_vob_id") || !follow["target_vob_id"].is_string())
+                fail("invalid_request", "follow requires an object with target_vob_id");
+            operation.followTargetId = follow["target_vob_id"].get<std::string>();
+            zCVob* followVob = resolveVobHandle(operation.followTargetId, world);
+            if (!followVob || !classIsOrDerives(followVob, oCNpc::classDef) || followVob == player)
+                fail("invalid_target", "follow target must be a live NPC other than the player");
+            operation.followTarget = followVob;
+            operation.followMinDistance = boundedRequestFloat(follow, "min_distance", 250.0f, 100.0f, 2000.0f);
+            operation.followMaxDistance = boundedRequestFloat(follow, "max_distance", 600.0f, 150.0f, 4000.0f);
+            if (operation.followMaxDistance < operation.followMinDistance + 50.0f)
+                fail("invalid_request", "max_distance must exceed min_distance by at least 50");
+            devbridge::navigation::FollowConfig config;
+            config.minDistance = operation.followMinDistance;
+            config.maxDistance = operation.followMaxDistance;
+            config.lostAfterMs = static_cast<std::uint64_t>(boundedRequestInt(follow, "lost_after_ms", 5000, 500, 30000));
+            operation.followController = std::make_shared<devbridge::navigation::FollowController>(config);
+            operation.followActive = true;
+            operation.followLastPosition = vobPosition(followVob);
+            operation.targetPosition = operation.followLastPosition;
+            operation.followNextCheckMs = operation.startMs + 200;
+            operation.followHold = false;
+        }
         if (request.contains("target") && request.contains("waypoint"))
             fail("invalid_request", "provide target or waypoint, not both");
         if (request.contains("route")) {
@@ -2358,7 +2430,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             zCWaypoint* waypoint = world->wayNet->GetWaypoint(zSTRING(encoded.c_str()));
             if (!waypoint) fail("waypoint_not_found", "walk target waypoint was not found");
             operation.targetPosition = waypoint->GetPositionWorld();
-        } else fail("invalid_request", "player_walk_to requires target coordinates or waypoint");
+        } else if (!operation.followActive) fail("invalid_request", "player_walk_to requires target coordinates, waypoint, route, or follow");
         operation.tolerance = boundedRequestFloat(request, "tolerance", 100.0f, 20.0f, 1000.0f);
         operation.stallLimitMs = static_cast<std::uint64_t>(boundedRequestInt(request, "stagnation_ms", 2500, 500, 10000));
         operation.lastDistance = distanceBetween(operation.startPosition, operation.targetPosition);
@@ -2370,6 +2442,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             operation.routeTracker = std::make_shared<devbridge::navigation::RouteTracker>(
                 std::move(points), operation.tolerance, operation.routeOffRouteDistance, operation.stallLimitMs);
             operation.routeStatus = "advancing";
+            if (request.contains("replan")) setupRouteReplan(operation, request, world);
         }
         checkRequestControl(id, requestState.deadlineMs);
         zVEC3 unitHeading;
@@ -2503,7 +2576,35 @@ void processPendingPlayerControl() {
             if (devbridge::gameplay::bodyStateMatchesExpectation(bodyState, pendingPlayerControl.expectedBodyState))
                 pendingPlayerControl.modifierEffectObserved = true;
         }
-        if (pendingPlayerControl.walkTo) {
+        if (pendingPlayerControl.walkTo && pendingPlayerControl.followActive) {
+            // Follow mode: the target position is refreshed from a handle-verified lookup every 200 ms;
+            // between lookups the cached position is used and the pointer is not dereferenced.
+            if (now >= pendingPlayerControl.followNextCheckMs) {
+                zCVob* live = resolveVobHandle(pendingPlayerControl.followTargetId, pendingPlayerControl.world);
+                pendingPlayerControl.followTargetPresent = live && live == pendingPlayerControl.followTarget &&
+                    !static_cast<oCNpc*>(live)->IsDead();
+                if (pendingPlayerControl.followTargetPresent) pendingPlayerControl.followLastPosition = vobPosition(live);
+                pendingPlayerControl.followNextCheckMs = now + 200;
+            }
+            pendingPlayerControl.targetPosition = pendingPlayerControl.followLastPosition;
+            const float followDistance = distanceBetween(vobPosition(player), pendingPlayerControl.followLastPosition);
+            const auto action = pendingPlayerControl.followController->decide(
+                now, pendingPlayerControl.followTargetPresent, followDistance);
+            if (action == devbridge::navigation::FollowAction::Lost) {
+                finishPlayerControl(false, "follow_target_lost");
+                return;
+            }
+            const bool hold = action == devbridge::navigation::FollowAction::Hold;
+            if (hold != pendingPlayerControl.followHold) {
+                pendingPlayerControl.followHold = hold;
+                zinput->SetState(pendingPlayerControl.inputKey, hold ? 0 : 1);
+                if (pendingPlayerControl.secondaryInputKey) zinput->SetState(pendingPlayerControl.secondaryInputKey, hold ? 0 : 1);
+            }
+            if (now >= pendingPlayerControl.endMs) {
+                finishPlayerControl(true, "follow_completed");
+                return;
+            }
+        } else if (pendingPlayerControl.walkTo) {
             const float distance = distanceBetween(vobPosition(player), pendingPlayerControl.targetPosition);
             if (distance <= pendingPlayerControl.tolerance) {
                 finishPlayerControl(true, "target_reached");
@@ -2518,6 +2619,12 @@ void processPendingPlayerControl() {
                     const bool stuck = update.status == devbridge::navigation::ProgressStatus::Stuck;
                     pendingPlayerControl.routeStatus = stuck ? "stuck" : "off_route";
                     pendingPlayerControl.routeProbe = terrainProbeAhead(pendingPlayerControl.world, player, 120.0f);
+                    if (pendingPlayerControl.routeSupervisor) {
+                        std::string endReason;
+                        if (handleRouteFailure(update, player, now, endReason)) return;   // continuing on a new route
+                        finishPlayerControl(false, endReason);
+                        return;
+                    }
                     finishPlayerControl(false, stuck ? "route_stuck" : "route_off_route");
                     return;
                 }
@@ -2732,6 +2839,26 @@ void finishMonitor(bool success, const std::string& reason = {}) {
                 "memory and CPU are for the whole Gothic process, not for the bridge alone",
                 "the monitor itself adds a small per-frame cost; compare against a run without it for overhead"})}};
         response["performance"] = std::move(performance);
+    }
+    if (finished.targetType == "npc" && !finished.referenceName.empty()) {
+        // Escort observation: the NPC is the escorted one, reference_vob the player (or another VOb).
+        std::vector<devbridge::navigation::EscortSample> escortSamples;
+        for (const json& entry : finished.samples) {
+            if (!entry.is_object() || !entry.contains("reference_distance")) continue;
+            devbridge::navigation::EscortSample sample;
+            sample.elapsedMs = entry.value("elapsed_ms", static_cast<std::uint64_t>(0));
+            sample.npcPresent = !entry.value("dead", false);
+            sample.distance = entry["reference_distance"].get<double>();
+            escortSamples.push_back(sample);
+        }
+        const auto escort = devbridge::navigation::analyzeEscort(escortSamples);
+        response["escort_analysis"] = {{"verdict", escort.verdict}, {"sample_count", escort.sampleCount},
+            {"max_distance", escort.maxDistance}, {"mean_distance", escort.meanDistance},
+            {"time_beyond_close_ms", escort.timeBeyondCloseMs},
+            {"longest_beyond_left_behind_ms", escort.longestBeyondLeftBehindMs},
+            {"missing_samples", escort.missingSamples},
+            {"thresholds", {{"close_distance", 600}, {"left_behind_distance", 2000}, {"left_behind_ms", 5000}}},
+            {"note", "observation of distance samples only; the bridge does not command the NPC to follow"}};
     }
     if (finished.targetType == "npc" || finished.targetType == "player") {
         // Heuristic summary over the collected samples (portable analyzer, no engine access).
@@ -3237,28 +3364,96 @@ json waynetCheck(const json& request, zCWorld* world) {
 
 // v0.5.5: planner mode of waynet_route (alternatives, avoid_waypoints). The legacy Dijkstra
 // below stays the default so existing clients keep byte-compatible behaviour.
-json waynetPlannedRoute(const json& request, zCWorld* world, zCWaypoint* start, zCWaypoint* target,
-                        const std::vector<zCWaypoint*>& waypoints, int limit) {
-    namespace nav = devbridge::navigation;
-    nav::Graph graph;
+struct WaynetGraphData {
+    devbridge::navigation::Graph graph;
     std::unordered_map<zCWaypoint*, int> indexOf;
-    indexOf.reserve(waypoints.size());
+};
+
+WaynetGraphData buildWaynetGraph(const std::vector<zCWaypoint*>& waypoints) {
+    namespace nav = devbridge::navigation;
+    WaynetGraphData data;
+    data.indexOf.reserve(waypoints.size());
     for (zCWaypoint* waypoint : waypoints) {
         const zVEC3 position = waypoint->GetPositionWorld();
-        indexOf[waypoint] = graph.addNode(nav::Vec3{position.n[0], position.n[1], position.n[2]});
+        data.indexOf[waypoint] = data.graph.addNode(nav::Vec3{position.n[0], position.n[1], position.n[2]});
     }
     for (zCWaypoint* waypoint : waypoints) {
         for (zCList<zCWay>* item = waypoint->wayList.next; item; item = item->next) {
             zCWay* way = item->data;
             if (!way) continue;
             zCWaypoint* next = way->GetGoalWaypoint(waypoint);
-            const auto to = next ? indexOf.find(next) : indexOf.end();
-            if (to == indexOf.end()) continue;
+            const auto to = next ? data.indexOf.find(next) : data.indexOf.end();
+            if (to == data.indexOf.end()) continue;
             const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
                 static_cast<double>(distanceBetween(waypoint->GetPositionWorld(), next->GetPositionWorld()));
-            graph.addEdge(indexOf[waypoint], to->second, weight);
+            data.graph.addEdge(data.indexOf[waypoint], to->second, weight);
         }
     }
+    return data;
+}
+
+// Doors and ladders (oCMobDoor / oCMobLadder) near a graph edge. The association is geometric
+// (distance from the mob to the edge segment) and therefore a heuristic: the WayNet itself carries
+// no passage information.
+struct PassageScan {
+    std::vector<devbridge::navigation::Passage> passages;
+    std::vector<std::string> vobIds;
+    bool truncated = false;
+};
+
+PassageScan scanPassages(zCWorld* world, const devbridge::navigation::Graph& graph, float radius) {
+    namespace nav = devbridge::navigation;
+    PassageScan scan;
+    if (!world || !oCMobInter::classDef) return scan;
+    zCArray<zCVob*> vobs;
+    world->SearchVobListByBaseClass(oCMobInter::classDef, vobs, &world->globalVobTree);
+    const auto started = std::chrono::steady_clock::now();
+    for (int i = 0; i < std::max(0, vobs.numInArray); ++i) {
+        zCVob* vob = vobs[i];
+        const std::string cls = vob ? className(vob) : std::string{};
+        const bool door = cls == "oCMobDoor";
+        const bool ladder = cls == "oCMobLadder";
+        if (!door && !ladder) continue;
+        if (scan.passages.size() >= 512 ||
+            std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(60)) {
+            scan.truncated = true;
+            break;
+        }
+        const zVEC3 position = vobPosition(vob);
+        const nav::Vec3 p{position.n[0], position.n[1], position.n[2]};
+        std::vector<std::pair<double, std::pair<int, int>>> near;
+        for (int a = 0; a < graph.nodeCount(); ++a)
+            for (const nav::Edge& edge : graph.adjacency[static_cast<std::size_t>(a)]) {
+                if (edge.to <= a) continue;   // undirected pairs once (a < b); directed-only edges are matched below
+                const double d = nav::distanceToSegment(p, graph.positions[static_cast<std::size_t>(a)],
+                                                        graph.positions[static_cast<std::size_t>(edge.to)]);
+                if (d <= radius) near.push_back({d, {a, edge.to}});
+            }
+        std::sort(near.begin(), near.end());
+        if (near.size() > 3) near.resize(3);
+        for (const auto& entry : near) {
+            scan.passages.push_back({entry.second.first, entry.second.second,
+                door ? nav::PassageKind::Door : nav::PassageKind::Ladder, vobNameUtf8(vob)});
+            scan.vobIds.push_back(vobHandle(vob));
+        }
+    }
+    return scan;
+}
+
+json passageJson(const devbridge::navigation::Passage& passage, const std::vector<zCWaypoint*>& waypoints,
+                 const std::string& vobId) {
+    return json{{"from", waypointSummary(waypoints[static_cast<std::size_t>(passage.from)])["name"]},
+                {"to", waypointSummary(waypoints[static_cast<std::size_t>(passage.to)])["name"]},
+                {"kind", devbridge::navigation::toString(passage.kind)}, {"vob_id", vobId}, {"vob_name", passage.vobName},
+                {"suggested_command", "vob_interact"}, {"association", "geometric_heuristic"}};
+}
+
+json waynetPlannedRoute(const json& request, zCWorld* world, zCWaypoint* start, zCWaypoint* target,
+                        const std::vector<zCWaypoint*>& waypoints, int limit) {
+    namespace nav = devbridge::navigation;
+    WaynetGraphData data = buildWaynetGraph(waypoints);
+    const nav::Graph& graph = data.graph;
+    std::unordered_map<zCWaypoint*, int>& indexOf = data.indexOf;
     nav::PlanOptions options;
     options.maxExpanded = limit;
     json avoided = json::array();
@@ -3277,27 +3472,166 @@ json waynetPlannedRoute(const json& request, zCWorld* world, zCWaypoint* start, 
             avoided.push_back(name);
         }
     }
+    // avoid_edges: [["WP_A","WP_B"], ...] blocks the edge in both directions (client-side re-planning
+    // after a stuck segment: pass the segment that failed).
+    json avoidedEdges = json::array();
+    if (request.contains("avoid_edges")) {
+        if (!request["avoid_edges"].is_array() || request["avoid_edges"].size() > 64)
+            fail("invalid_request", "avoid_edges must be an array of at most 64 waypoint name pairs");
+        for (const json& entry : request["avoid_edges"]) {
+            if (!entry.is_array() || entry.size() != 2 || !entry[0].is_string() || !entry[1].is_string())
+                fail("invalid_request", "avoid_edges entries must be [from, to] waypoint names");
+            int nodes[2] = {-1, -1};
+            for (int k = 0; k < 2; ++k) {
+                const std::string name = entry[static_cast<std::size_t>(k)].get<std::string>();
+                if (name.empty() || name.size() > 128) fail("invalid_request", "waypoint names must contain 1..128 characters");
+                zCWaypoint* waypoint = world->wayNet->GetWaypoint(zSTRING(transcode(name, CP_UTF8, 1250).c_str()));
+                const auto found = waypoint ? indexOf.find(waypoint) : indexOf.end();
+                if (found == indexOf.end()) fail("waypoint_not_found", "avoid_edges entry is not in the current WayNet");
+                nodes[k] = found->second;
+            }
+            options.blockedEdges.insert({nodes[0], nodes[1]});
+            options.blockedEdges.insert({nodes[1], nodes[0]});
+            avoidedEdges.push_back(entry);
+        }
+    }
     const int alternatives = boundedRequestInt(request, "alternatives", 1, 1, 5);
     const std::vector<nav::Route> routes = nav::planAlternatives(graph, indexOf[start], indexOf[target], alternatives, options);
     if (routes.empty())
         return json{{"ok", true}, {"found", false}, {"algorithm", "Dijkstra over WayNet edges (portable planner)"},
-            {"avoided_waypoints", avoided}, {"physical_walkability_verified", false}};
+            {"avoided_waypoints", avoided}, {"avoided_edges", avoidedEdges}, {"physical_walkability_verified", false}};
     const auto stepsOf = [&waypoints](const nav::Route& route) {
         json steps = json::array();
         for (const int node : route.nodes) steps.push_back(waypointSummary(waypoints[static_cast<std::size_t>(node)]));
         return steps;
     };
+    PassageScan passages;
+    const bool includePassages = request.value("include_passages", false);
+    if (includePassages)
+        passages = scanPassages(world, graph, boundedRequestFloat(request, "passage_radius", 150.0f, 50.0f, 500.0f));
+    const auto passagesOf = [&](const nav::Route& route) {
+        json rows = json::array();
+        for (std::size_t i = 0; i + 1 < route.nodes.size(); ++i)
+            for (std::size_t k = 0; k < passages.passages.size(); ++k) {
+                const nav::Passage& passage = passages.passages[k];
+                const bool match = (passage.from == route.nodes[i] && passage.to == route.nodes[i + 1]) ||
+                                   (passage.to == route.nodes[i] && passage.from == route.nodes[i + 1]);
+                if (!match) continue;
+                json row = passageJson(passage, waypoints, passages.vobIds[k]);
+                row["step_index"] = i;
+                rows.push_back(std::move(row));
+            }
+        return rows;
+    };
     json result = {{"ok", true}, {"found", true}, {"cost", routes[0].cost}, {"steps", stepsOf(routes[0])},
         {"expanded", routes[0].expanded}, {"truncated", false},
         {"algorithm", "Dijkstra over WayNet edges (portable planner)"}, {"avoided_waypoints", avoided},
-        {"physical_walkability_verified", false}};
+        {"avoided_edges", avoidedEdges}, {"physical_walkability_verified", false}};
+    if (includePassages) {
+        result["passages"] = passagesOf(routes[0]);
+        result["passage_scan"] = {{"mobs_matched_edges", passages.passages.size()}, {"truncated", passages.truncated},
+            {"note", "doors and ladders are associated with edges by distance; the graph has no passage data"}};
+    }
     json alternativeRows = json::array();
-    for (std::size_t i = 0; i < routes.size(); ++i)
-        alternativeRows.push_back({{"index", i}, {"cost", routes[i].cost}, {"step_count", routes[i].nodes.size()},
+    for (std::size_t i = 0; i < routes.size(); ++i) {
+        json row = {{"index", i}, {"cost", routes[i].cost}, {"step_count", routes[i].nodes.size()},
             {"overlap_with_primary", i == 0 ? 1.0 : nav::routeOverlap(routes[0], routes[i])},
-            {"steps", stepsOf(routes[i])}});
+            {"steps", stepsOf(routes[i])}};
+        if (includePassages) row["passages"] = passagesOf(routes[i]);
+        alternativeRows.push_back(std::move(row));
+    }
     result["alternatives"] = alternativeRows;
     return result;
+}
+
+void setupRouteReplan(PendingPlayerControl& operation, const json& request, zCWorld* world) {
+    namespace nav = devbridge::navigation;
+    const json& replan = request.at("replan");
+    if (!replan.is_object()) fail("invalid_request", "replan must be an object");
+    if (!world->wayNet) fail("waynet_unavailable", "WayNet is unavailable");
+    const json& route = request.at("route");
+    nav::SupervisorOptions options;
+    options.maxReplans = boundedRequestInt(replan, "max_replans", 2, 1, 5);
+    const std::string policy = replan.value("passage_policy", std::string("report"));
+    if (policy != "report" && policy != "avoid") fail("invalid_request", "passage_policy must be report or avoid");
+    options.passagePolicy = policy == "avoid" ? nav::PassagePolicy::Avoid : nav::PassagePolicy::Report;
+    const std::vector<zCWaypoint*> waypoints = waypointsInWorld(world->wayNet);
+    WaynetGraphData data = buildWaynetGraph(waypoints);
+    std::vector<int> nodes;
+    for (const json& entry : route) {
+        if (!entry.is_object() || !entry.contains("name") || !entry["name"].is_string())
+            fail("invalid_request", "replan requires route entries with waypoint names (use waynet_route steps)");
+        const std::string name = entry["name"].get<std::string>();
+        zCWaypoint* waypoint = name.empty() || name.size() > 128 ? nullptr :
+            world->wayNet->GetWaypoint(zSTRING(transcode(name, CP_UTF8, 1250).c_str()));
+        const auto found = waypoint ? data.indexOf.find(waypoint) : data.indexOf.end();
+        if (found == data.indexOf.end()) fail("waypoint_not_found", "route entry is not in the current WayNet");
+        nodes.push_back(found->second);
+    }
+    PassageScan scan = scanPassages(world, data.graph, boundedRequestFloat(replan, "passage_radius", 150.0f, 50.0f, 500.0f));
+    operation.routeSupervisor = std::make_shared<nav::RouteSupervisor>(
+        std::move(data.graph), nodes.back(), scan.passages, options);
+    operation.routePassages = std::move(scan.passages);
+    operation.routePassageVobIds = std::move(scan.vobIds);
+    operation.routeGraphWaypoints = waypoints;
+    operation.routeNodes = std::move(nodes);
+}
+
+bool handleRouteFailure(const devbridge::navigation::ProgressUpdate& update, zCVob* player,
+                        std::uint64_t now, std::string& endReason) {
+    namespace nav = devbridge::navigation;
+    PendingPlayerControl& op = pendingPlayerControl;
+    const int count = static_cast<int>(op.routeNodes.size());
+    const int fromIndex = std::clamp(update.segmentFrom, 0, count - 1);
+    const int toIndex = std::clamp(update.segmentTo, 0, count - 1);
+    // Nearest graph node to the player is where the new route starts.
+    const zVEC3 here = vobPosition(player);
+    int current = op.routeNodes[static_cast<std::size_t>(fromIndex)];
+    float best = 1e30f;
+    for (std::size_t i = 0; i < op.routeGraphWaypoints.size(); ++i) {
+        const float d = distanceBetween(here, op.routeGraphWaypoints[i]->GetPositionWorld());
+        if (d < best) { best = d; current = static_cast<int>(i); }
+    }
+    const int segmentFrom = op.routeNodes[static_cast<std::size_t>(fromIndex)];
+    const int segmentTo = op.routeNodes[static_cast<std::size_t>(toIndex)];
+    const nav::SupervisorDecision decision = op.routeSupervisor->onFailure(segmentFrom, segmentTo, current);
+    const auto nameOf = [&op](int node) {
+        return waypointSummary(op.routeGraphWaypoints[static_cast<std::size_t>(node)])["name"];
+    };
+    json entry = {{"at_ms", now}, {"action", nav::toString(decision.action)}, {"failed_status", op.routeStatus},
+                  {"segment_from", nameOf(segmentFrom)}, {"segment_to", nameOf(segmentTo)},
+                  {"restart_node", nameOf(current)}};
+    if (decision.hasPassage) {
+        std::string vobId;
+        for (std::size_t k = 0; k < op.routePassages.size(); ++k)
+            if (op.routePassages[k].vobName == decision.passage.vobName &&
+                op.routePassages[k].from == decision.passage.from && op.routePassages[k].to == decision.passage.to)
+                vobId = op.routePassageVobIds[k];
+        entry["passage"] = passageJson(decision.passage, op.routeGraphWaypoints, vobId);
+        if (decision.action == nav::SupervisorAction::PassageBlocked) op.routeBlockedPassage = entry["passage"];
+    }
+    if (decision.action == nav::SupervisorAction::Replanned) entry["new_route_nodes"] = decision.route.nodes.size();
+    op.routeReplans.push_back(std::move(entry));
+    if (decision.action == nav::SupervisorAction::Replanned) {
+        std::vector<nav::Vec3> points;
+        op.routePoints.clear();
+        for (const int node : decision.route.nodes) {
+            const zVEC3 position = op.routeGraphWaypoints[static_cast<std::size_t>(node)]->GetPositionWorld();
+            op.routePoints.push_back(position);
+            points.push_back({position.n[0], position.n[1], position.n[2]});
+        }
+        if (points.size() < 2) { endReason = "route_no_alternative"; return false; }
+        op.routeNodes = decision.route.nodes;
+        op.routeTracker = std::make_shared<nav::RouteTracker>(std::move(points), op.tolerance,
+                                                              op.routeOffRouteDistance, op.stallLimitMs);
+        op.routeNextIndex = 1;
+        op.routeStatus = "advancing";
+        op.lastProgressMs = now;
+        return true;
+    }
+    endReason = decision.action == nav::SupervisorAction::PassageBlocked ? "route_blocked_by_passage" :
+        decision.action == nav::SupervisorAction::ReplanLimit ? "route_replan_limit" : "route_no_alternative";
+    return false;
 }
 
 json waynetRoute(const json& request, zCWorld* world) {
@@ -3320,7 +3654,8 @@ json waynetRoute(const json& request, zCWorld* world) {
                                          1, 100000);
     std::unordered_set<zCWaypoint*> members(waypoints.begin(), waypoints.end());
     if (!members.count(start) || !members.count(target)) fail("waypoint_not_found", "waypoint is not in the current WayNet");
-    if (request.contains("alternatives") || request.contains("avoid_waypoints"))
+    if (request.contains("alternatives") || request.contains("avoid_waypoints") ||
+        request.contains("avoid_edges") || request.value("include_passages", false))
         return waynetPlannedRoute(request, world, start, target, waypoints, limit);
     struct Entry { double cost; zCWaypoint* waypoint; bool operator>(const Entry& rhs) const { return cost > rhs.cost; } };
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;

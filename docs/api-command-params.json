@@ -1121,9 +1121,11 @@
     "expect_body_state": {
      "type": "string"
     },
+    "follow": {},
     "keys": {
      "type": "array"
     },
+    "replan": {},
     "route": {},
     "stagnation_ms": {
      "type": "integer",
@@ -1141,9 +1143,11 @@
     "combat_started",
     "input_unavailable",
     "invalid_request",
+    "invalid_target",
     "movement_unavailable",
     "operation_busy",
     "player_unavailable",
+    "waynet_unavailable",
     "waypoint_not_found",
     "world_not_ready"
    ],
@@ -1223,9 +1227,11 @@
     "expect_body_state": {
      "type": "string"
     },
+    "follow": {},
     "keys": {
      "type": "array"
     },
+    "replan": {},
     "route": {},
     "stagnation_ms": {
      "type": "integer",
@@ -1243,9 +1249,11 @@
     "combat_started",
     "input_unavailable",
     "invalid_request",
+    "invalid_target",
     "movement_unavailable",
     "operation_busy",
     "player_unavailable",
+    "waynet_unavailable",
     "waypoint_not_found",
     "world_not_ready"
    ],
@@ -2058,7 +2066,11 @@
    "requires_config": [],
    "parameters": {
     "alternatives": {},
+    "avoid_edges": {},
     "avoid_waypoints": {},
+    "include_passages": {
+     "type": "boolean"
+    },
     "start": {
      "type": "string"
     },
