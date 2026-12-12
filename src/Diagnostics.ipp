@@ -36,6 +36,14 @@ json bodyStateJson(int rawId) {
 }
 
 struct PendingPlayerControl {
+    // Opt-in route mode (player_walk_to with "route"): a RouteTracker follows the points and
+    // reports off-route / stuck; the client decides on re-planning. No teleporting, ever.
+    std::shared_ptr<devbridge::navigation::RouteTracker> routeTracker;
+    std::vector<zVEC3> routePoints;
+    int routeNextIndex = 1;
+    float routeOffRouteDistance = 0.0f;
+    std::string routeStatus;
+    json routeProbe = nullptr;
     // Experimental modifier directions (jump_forward, sneak_forward): the movement is only
     // reported as successful when the expected body state was actually observed.
     unsigned short secondaryInputKey = 0;
@@ -2068,6 +2076,14 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["player_health_start"] = finished.initialPlayerHealth;
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
+        if (finished.routeTracker) {
+            response["route"] = json{{"mode", "tracker"}, {"points", finished.routePoints.size()},
+                {"next_index", finished.routeNextIndex},
+                {"status", (success && finished.routeStatus == "advancing") ? std::string("reached") : finished.routeStatus},
+                {"off_route_distance", finished.routeOffRouteDistance}, {"teleported", false},
+                {"terrain_probe", finished.routeProbe},
+                {"note", "route progress is observed player movement; it is not a navigation proof of the graph"}};
+        }
     }
     if (success) queueResponse(std::move(response), finished.id, finished.command);
     else {
@@ -2081,6 +2097,8 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "world_changed" ? "loaded world changed during player control" :
             finalReason == "player_unavailable" ? "player became unavailable or dead" :
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
+            finalReason == "route_stuck" ? "player stopped making progress along the route" :
+            finalReason == "route_off_route" ? "player left the route corridor" :
             finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
@@ -2189,6 +2207,41 @@ void processPlayerControlSettlement() {
     completePlayerControl(success, finalReason, positionSettled, now - pendingPlayerControl.settleStartedMs);
 }
 
+// Read-only terrain/obstacle probe in front of the player (raycasts only). It is a heuristic
+// from sampled geometry and is never proof that a place can or cannot be walked through.
+json terrainProbeAhead(zCWorld* world, oCNpc* player, float horizontal) {
+    json probe = {{"horizontal_distance", horizontal}, {"heuristic", true}};
+    zVEC3 heading;
+    if (!world || !player || !unitHorizontalDirection(player->GetAtVectorWorld(), heading)) return probe;
+    const zVEC3 position = vobPosition(player);
+    constexpr int kFlags = 1058;
+    const zVEC3 chest(position.n[0], position.n[1] + 100.0f, position.n[2]);
+    const zVEC3 forward(heading.n[0] * 200.0f, 0.0f, heading.n[2] * 200.0f);
+    probe["obstacle"] = rayResult(world, chest, forward, kFlags);
+    auto groundAt = [&](float dist, bool& found) {
+        const zVEC3 start(position.n[0] + heading.n[0] * dist, position.n[1] + 150.0f, position.n[2] + heading.n[2] * dist);
+        const zVEC3 down(0.0f, -600.0f, 0.0f);
+        const json hit = rayResult(world, start, down, kFlags);
+        found = hit.value("hit", false);
+        return found ? hit.value("height", 0.0f) : 0.0f;
+    };
+    bool hereFound = false, aheadFound = false;
+    const float here = groundAt(0.0f, hereFound);
+    const float ahead = groundAt(horizontal, aheadFound);
+    probe["ground_here_found"] = hereFound;
+    probe["ground_ahead_found"] = aheadFound;
+    if (hereFound) probe["ground_here_y"] = here;
+    if (aheadFound) probe["ground_ahead_y"] = ahead;
+    if (hereFound) {
+        const double delta = aheadFound ? ahead - here : 0.0;
+        probe["height_delta"] = delta;
+        probe["slope_degrees"] = devbridge::navigation::slopeDegrees(horizontal, delta);
+        probe["terrain"] = devbridge::navigation::toString(
+            devbridge::navigation::classifyTerrain(horizontal, delta, aheadFound));
+    }
+    return probe;
+}
+
 void beginPlayerControl(const json& request, const std::string& id, const char* command,
                         zCWorld* world, bool walkTo) {
     const BridgeSettings& settings = bridgeSettings();
@@ -2221,9 +2274,17 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
 
     if (walkTo) {
         operation.direction = "walk_to";
+        if (request.contains("route") && (request.contains("target") || request.contains("waypoint")))
+            fail("invalid_request", "provide route, target, or waypoint, not a combination");
         if (request.contains("target") && request.contains("waypoint"))
             fail("invalid_request", "provide target or waypoint, not both");
-        if (request.contains("target")) operation.targetPosition = readVec(request.at("target"));
+        if (request.contains("route")) {
+            const json& route = request.at("route");
+            if (!route.is_array() || route.size() < 2 || route.size() > 64)
+                fail("invalid_request", "route must contain 2 to 64 positions");
+            for (const json& point : route) operation.routePoints.push_back(readVec(point));
+            operation.targetPosition = operation.routePoints.back();
+        } else if (request.contains("target")) operation.targetPosition = readVec(request.at("target"));
         else if (request.contains("waypoint") && request["waypoint"].is_string() && world->wayNet) {
             const std::string waypointName = request["waypoint"].get<std::string>();
             if (waypointName.empty() || waypointName.size() > 128 || waypointName.find('\0') != std::string::npos)
@@ -2236,11 +2297,21 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
         operation.tolerance = boundedRequestFloat(request, "tolerance", 100.0f, 20.0f, 1000.0f);
         operation.stallLimitMs = static_cast<std::uint64_t>(boundedRequestInt(request, "stagnation_ms", 2500, 500, 10000));
         operation.lastDistance = distanceBetween(operation.startPosition, operation.targetPosition);
+        if (!operation.routePoints.empty()) {
+            operation.routeOffRouteDistance = boundedRequestFloat(request, "off_route_distance", 300.0f, 50.0f, 3000.0f);
+            std::vector<devbridge::navigation::Vec3> points;
+            for (const zVEC3& point : operation.routePoints)
+                points.push_back({point.n[0], point.n[1], point.n[2]});
+            operation.routeTracker = std::make_shared<devbridge::navigation::RouteTracker>(
+                std::move(points), operation.tolerance, operation.routeOffRouteDistance, operation.stallLimitMs);
+            operation.routeStatus = "advancing";
+        }
         checkRequestControl(id, requestState.deadlineMs);
         zVEC3 unitHeading;
+        const zVEC3& firstAim = operation.routePoints.empty() ? operation.targetPosition : operation.routePoints[1];
         if (unitHorizontalDirection(
-                zVEC3(operation.targetPosition.n[0] - operation.startPosition.n[0], 0.0f,
-                      operation.targetPosition.n[2] - operation.startPosition.n[2]), unitHeading)) {
+                zVEC3(firstAim.n[0] - operation.startPosition.n[0], 0.0f,
+                      firstAim.n[2] - operation.startPosition.n[2]), unitHeading)) {
             player->SetHeadingAtWorld(unitHeading);
         }
         operation.inputKey = GAME_UP;
@@ -2334,7 +2405,28 @@ void processPendingPlayerControl() {
                 finishPlayerControl(true, "target_reached");
                 return;
             }
-            if (pendingPlayerControl.lastDistance - distance >= 10.0f) {
+            if (pendingPlayerControl.routeTracker) {
+                const devbridge::navigation::Vec3 here{vobPosition(player).n[0], vobPosition(player).n[1], vobPosition(player).n[2]};
+                const auto update = pendingPlayerControl.routeTracker->observe(now, here);
+                pendingPlayerControl.routeNextIndex = update.nextIndex;
+                if (update.status == devbridge::navigation::ProgressStatus::OffRoute ||
+                    update.status == devbridge::navigation::ProgressStatus::Stuck) {
+                    const bool stuck = update.status == devbridge::navigation::ProgressStatus::Stuck;
+                    pendingPlayerControl.routeStatus = stuck ? "stuck" : "off_route";
+                    pendingPlayerControl.routeProbe = terrainProbeAhead(pendingPlayerControl.world, player, 120.0f);
+                    finishPlayerControl(false, stuck ? "route_stuck" : "route_off_route");
+                    return;
+                }
+                if (update.status == devbridge::navigation::ProgressStatus::Advancing) {
+                    const std::size_t next = static_cast<std::size_t>(std::min<int>(update.nextIndex,
+                        static_cast<int>(pendingPlayerControl.routePoints.size()) - 1));
+                    const zVEC3& aim = pendingPlayerControl.routePoints[next];
+                    zVEC3 unitHeading;
+                    const zVEC3 pos = vobPosition(player);
+                    if (unitHorizontalDirection(zVEC3(aim.n[0] - pos.n[0], 0.0f, aim.n[2] - pos.n[2]), unitHeading))
+                        player->SetHeadingAtWorld(unitHeading);
+                }
+            } else if (pendingPlayerControl.lastDistance - distance >= 10.0f) {
                 pendingPlayerControl.lastDistance = distance;
                 pendingPlayerControl.lastProgressMs = now;
             } else if (now - pendingPlayerControl.lastProgressMs >= pendingPlayerControl.stallLimitMs) {

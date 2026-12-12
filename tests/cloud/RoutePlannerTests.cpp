@@ -1,6 +1,7 @@
 #include "navigation/RoutePlanner.hpp"
 
 #include <cmath>
+#include <string>
 #include <cstdio>
 
 using namespace devbridge::navigation;
@@ -121,6 +122,19 @@ void testTracker() {
 
 int main() {
     testShortest(); testBlocking(); testDirected(); testTruncation(); testAlternatives(); testTracker();
+    // Teren przed postacią.
+    check(classifyTerrain(120, 5, true) == TerrainClass::Flat, "terrain: flat");
+    check(classifyTerrain(120, -10, true) == TerrainClass::Flat, "terrain: slightly down is flat");
+    check(classifyTerrain(50, 40, true) == TerrainClass::Step, "terrain: short climb is a step");
+    check(classifyTerrain(200, 80, true) == TerrainClass::GentleSlope, "terrain: 22 degrees is gentle");
+    check(classifyTerrain(100, 140, true) == TerrainClass::SteepSlope, "terrain: 54 degrees is steep");
+    check(classifyTerrain(120, -300, true) == TerrainClass::Drop, "terrain: large fall is a drop");
+    check(classifyTerrain(120, 0, false) == TerrainClass::Drop, "terrain: no ground in range is a drop");
+    check(classifyTerrain(0, 10, true) == TerrainClass::Unknown, "terrain: zero horizontal distance is unknown");
+    check(classifyTerrain(100, std::nan(""), true) == TerrainClass::Unknown, "terrain: NaN is unknown");
+    check(std::fabs(slopeDegrees(100, 100) - 45.0) < 1e-6, "slope: 45 degrees");
+    check(slopeDegrees(0, 10) == 0.0, "slope: guards zero horizontal");
+    check(std::string(toString(TerrainClass::SteepSlope)) == "steep_slope", "terrain names");
     std::printf("RoutePlanner tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

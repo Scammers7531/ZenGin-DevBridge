@@ -96,4 +96,20 @@ private:
     std::uint64_t lastProgressMs_ = 0;
 };
 
+// Ocena terenu przed postacią z dwóch pomiarów wysokości podłoża (obecna pozycja i punkt
+// `horizontal` jednostek dalej). To heurystyka na podstawie raycastów, nie dowód przechodniości.
+enum class TerrainClass { Unknown, Flat, GentleSlope, Step, SteepSlope, Drop };
+
+struct TerrainThresholds {
+    double flatDelta = 15.0;        // |różnica| poniżej: płasko
+    double stepDelta = 60.0;        // do tej różnicy, przy krótkim dystansie, to stopień/schodek
+    double maxWalkableSlopeDeg = 45.0;
+    double dropDelta = 150.0;       // spadek większy niż to: przepaść/zeskok
+};
+
+TerrainClass classifyTerrain(double horizontal, double heightDelta, bool groundAheadFound,
+                             const TerrainThresholds& thresholds = {});
+double slopeDegrees(double horizontal, double heightDelta);
+const char* toString(TerrainClass terrain);
+
 }  // namespace devbridge::navigation

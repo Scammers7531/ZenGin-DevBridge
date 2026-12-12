@@ -197,4 +197,33 @@ ProgressUpdate RouteTracker::observe(std::uint64_t nowMs, const Vec3& position) 
     return update;
 }
 
+double slopeDegrees(double horizontal, double heightDelta) {
+    if (!(horizontal > 0.0) || !std::isfinite(horizontal) || !std::isfinite(heightDelta)) return 0.0;
+    return std::atan2(heightDelta, horizontal) * 180.0 / 3.14159265358979323846;
+}
+
+TerrainClass classifyTerrain(double horizontal, double heightDelta, bool groundAheadFound,
+                             const TerrainThresholds& t) {
+    if (!groundAheadFound) return TerrainClass::Drop;  // brak podłoża w zasięgu pomiaru
+    if (!(horizontal > 0.0) || !std::isfinite(horizontal) || !std::isfinite(heightDelta)) return TerrainClass::Unknown;
+    if (heightDelta <= -t.dropDelta) return TerrainClass::Drop;
+    const double magnitude = std::fabs(heightDelta);
+    if (magnitude <= t.flatDelta) return TerrainClass::Flat;
+    const double slope = std::fabs(slopeDegrees(horizontal, heightDelta));
+    if (slope > t.maxWalkableSlopeDeg) return heightDelta > 0.0 ? TerrainClass::SteepSlope : TerrainClass::Drop;
+    if (magnitude <= t.stepDelta && horizontal <= 60.0) return TerrainClass::Step;
+    return TerrainClass::GentleSlope;
+}
+
+const char* toString(TerrainClass terrain) {
+    switch (terrain) {
+        case TerrainClass::Flat: return "flat";
+        case TerrainClass::GentleSlope: return "gentle_slope";
+        case TerrainClass::Step: return "step";
+        case TerrainClass::SteepSlope: return "steep_slope";
+        case TerrainClass::Drop: return "drop";
+        default: return "unknown";
+    }
+}
+
 }  // namespace devbridge::navigation
