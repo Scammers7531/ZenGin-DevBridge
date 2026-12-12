@@ -98,7 +98,7 @@ jobs:
         shell: pwsh
         run: |
           $zip = Get-ChildItem build/dev-package -Filter 'ZenGinDevBridge-dev-*-win32.zip' | Select-Object -First 1
-          ./scripts/Test-DevPackage.ps1 -PackagePath $zip.FullName -CheckDllBytes
+          pwsh -NoProfile -File ./scripts/Test-DevPackage.ps1 -PackagePath $zip.FullName -CheckDllBytes
           if ($LASTEXITCODE -ne 0) { throw 'package verification failed' }
           $extract = Join-Path $env:RUNNER_TEMP 'pkg-extract'
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath $extract
