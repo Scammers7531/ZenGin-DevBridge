@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zengin-devbridge/request-envelope",
+  "title": "DevBridge request envelope (protocol 1)",
+  "description": "Mirrors src/protocol/RequestEnvelope.cpp. Command-specific parameters are listed in docs/api-command-params.json; unknown extra fields are ignored by the plugin unless the handler validates them.",
+  "type": "object",
+  "required": ["id", "command"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[A-Za-z0-9._-]+$", "not": {"enum": [".", ".."]},
+            "description": "Request id; also the response file name. The exact allowed character set is defined by validRequestId()."},
+    "command": {"type": "string", "minLength": 1, "maxLength": 64, "description": "One of docs/api-commands.json."},
+    "protocol_version": {"type": "integer", "const": 1, "description": "Optional; any other value yields protocol_version_unsupported."},
+    "expires_at_unix_ms": {"type": "integer", "exclusiveMinimum": 0,
+      "description": "Optional deadline (ms since Unix epoch). Past deadline: timeout error. Further than 180000 ms ahead: invalid_request."}
+  },
+  "additionalProperties": true
+}

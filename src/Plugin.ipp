@@ -67,6 +67,7 @@ struct BridgeSettings {
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
+    json configWarnings = json::array();   // non-fatal (unknown keys with typo suggestion)
     std::string scenarioRequestSymbol;
     json scenarios = json::object();
     json statusSymbols = json::object();
@@ -157,6 +158,13 @@ void loadBridgeSettings() {
             settings.exchangeDir = settings.gameRoot / std::filesystem::path(name);
         }
 
+        {
+            std::vector<std::string> presentKeys;
+            for (auto it = config.begin(); it != config.end(); ++it) presentKeys.push_back(it.key());
+            for (const auto& warning : devbridge::protocol::checkConfigKeys(presentKeys))
+                settings.configWarnings.push_back({{"code", warning.code}, {"key", warning.key},
+                    {"suggestion", warning.suggestion.empty() ? json(nullptr) : json(warning.suggestion)}});
+        }
         settings.allowCameraControl = config.value("allow_camera_control", false);
         settings.allowScenarioStart = config.value("allow_scenario_start", false);
         settings.allowPlayerControl = config.value("allow_player_control", false);
@@ -839,6 +847,7 @@ json bridgeCapabilities() {
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
+    if (!settings.configWarnings.empty()) result["config_warnings"] = settings.configWarnings;
     return result;
 }
 

@@ -46,11 +46,13 @@ add_library(ZenGinDevBridge SHARED
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
     src/combat/CombatTelemetry.cpp
+    src/diagnostics/SampleStats.cpp
     src/gameplay/BodyState.cpp
     src/gameplay/NpcBehavior.cpp
     src/navigation/RoutePlanner.cpp
     src/visual/VisualFindings.cpp
     src/protocol/RequestEnvelope.cpp
+    src/protocol/ConfigCheck.cpp
     src/script/ScriptTrace.cpp
 )
 
@@ -73,6 +75,7 @@ target_compile_options(ZenGinDevBridge PRIVATE
 target_link_libraries(ZenGinDevBridge PRIVATE
     union_api_lib
     gothic_api
+    psapi
 )
 
 set_target_properties(ZenGinDevBridge PROPERTIES

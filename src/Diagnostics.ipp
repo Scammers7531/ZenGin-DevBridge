@@ -645,8 +645,27 @@ struct PendingMonitor {
     bool hasPosition = false;
     bool stalled = false;
     std::vector<json> samples;
+    // target_type "performance": every distinct engine frame seen while the monitor runs.
+    std::vector<double> perfFrameMs;
+    unsigned long perfLastTotalTime = 0;
+    bool perfSeenFrame = false;
+    std::uint64_t perfLastCpu100ns = 0;
+    std::uint64_t perfLastWallMs = 0;
+    std::uint64_t perfWindowFrames = 0;
+    double perfWindowMaxFrameMs = 0.0;
+    std::vector<double> perfWorkingSet;
+    std::vector<double> perfCpuPercent;
 };
 PendingMonitor pendingMonitor;
+
+std::uint64_t processCpuTime100ns() {
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0;
+    const auto toU64 = [](const FILETIME& t) {
+        return (static_cast<std::uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+    };
+    return toU64(kernel) + toU64(user);
+}
 
 std::string vobNameUtf8(zCVob* vob) {
     return vob ? transcode(vob->GetObjectName().ToChar(), 1250, CP_UTF8) : std::string{};
@@ -2675,6 +2694,24 @@ void finishMonitor(bool success, const std::string& reason = {}) {
         {"duration_ms", unixTimeMs() - finished.startMs}, {"sample_count", finished.samples.size()},
         {"stalled", finished.stalled}, {"no_progress_detected", finished.stalled},
         {"samples", finished.samples}};
+    if (finished.targetType == "performance") {
+        const auto summaryJson = [](const devbridge::diagnostics::SampleSummary& v) {
+            return json{{"count", v.count}, {"min", v.min}, {"max", v.max}, {"mean", v.mean},
+                        {"stddev", v.stddev}, {"p50", v.p50}, {"p95", v.p95}, {"p99", v.p99}};
+        };
+        const auto frames = devbridge::diagnostics::summarize(finished.perfFrameMs);
+        json performance = {
+            {"frames_observed", frames.count}, {"frame_time_ms", summaryJson(frames)},
+            {"fps_from_mean_frame_time", devbridge::diagnostics::fpsFromFrameMs(frames.mean)},
+            {"fps_from_p95_frame_time", devbridge::diagnostics::fpsFromFrameMs(frames.p95)},
+            {"working_set_bytes", summaryJson(devbridge::diagnostics::summarize(finished.perfWorkingSet))},
+            {"cpu_percent_of_one_core", summaryJson(devbridge::diagnostics::summarize(finished.perfCpuPercent))},
+            {"notes", json::array({
+                "frame times are engine timer values per distinct frame while the monitor ran",
+                "memory and CPU are for the whole Gothic process, not for the bridge alone",
+                "the monitor itself adds a small per-frame cost; compare against a run without it for overhead"})}};
+        response["performance"] = std::move(performance);
+    }
     if (finished.targetType == "npc" || finished.targetType == "player") {
         // Heuristic summary over the collected samples (portable analyzer, no engine access).
         std::vector<devbridge::gameplay::NpcSample> npcSamples;
@@ -2711,8 +2748,9 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (pendingMonitor.active) fail("operation_busy", "a monitor request is already active");
     const std::string targetType = request.value("target_type", std::string{});
-    if (targetType != "player" && targetType != "npc" && targetType != "mover" && targetType != "daedalus")
-        fail("invalid_request", "target_type must be player, npc, mover, or daedalus");
+    if (targetType != "player" && targetType != "npc" && targetType != "mover" && targetType != "daedalus" &&
+        targetType != "performance")
+        fail("invalid_request", "target_type must be player, npc, mover, daedalus, or performance");
     PendingMonitor monitor;
     monitor.active = true;
     monitor.id = id;
@@ -2725,6 +2763,15 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     monitor.stallLimitMs = static_cast<std::uint64_t>(boundedRequestInt(request, "stagnation_ms", 0, 0, 10000));
     monitor.requestDeadlineMs = requestState.deadlineMs;
     monitor.nextSampleMs = monitor.startMs;
+    if (targetType == "performance") {
+        if (!ztimer) fail("timer_unavailable", "engine timer is unavailable");
+        monitor.perfLastCpu100ns = processCpuTime100ns();
+        monitor.perfLastWallMs = monitor.startMs;
+        monitor.samples.reserve(static_cast<size_t>(monitor.maxSamples));
+        monitor.perfFrameMs.reserve(4096);
+        pendingMonitor = std::move(monitor);
+        return;
+    }
     if (targetType == "daedalus") {
         if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
         if (!request.contains("symbols") || !request["symbols"].is_array() || request["symbols"].empty() ||
@@ -2787,6 +2834,53 @@ void processPendingMonitor() {
             return;
         }
         const std::uint64_t now = unixTimeMs();
+        if (pendingMonitor.targetType == "performance") {
+            if (!ztimer) {
+                finishMonitor(false, "timer_unavailable");
+                return;
+            }
+            // Record each distinct engine frame (totalTime advances once per frame).
+            if (!pendingMonitor.perfSeenFrame || ztimer->totalTime != pendingMonitor.perfLastTotalTime) {
+                pendingMonitor.perfSeenFrame = true;
+                pendingMonitor.perfLastTotalTime = ztimer->totalTime;
+                const double frameMs = static_cast<double>(ztimer->frameTimeFloat);
+                if (pendingMonitor.perfFrameMs.size() < 60000) pendingMonitor.perfFrameMs.push_back(frameMs);
+                ++pendingMonitor.perfWindowFrames;
+                pendingMonitor.perfWindowMaxFrameMs = (std::max)(pendingMonitor.perfWindowMaxFrameMs, frameMs);
+            }
+            if (now < pendingMonitor.nextSampleMs) return;
+            json sample = {{"index", pendingMonitor.samples.size()}, {"elapsed_ms", now - pendingMonitor.startMs}};
+            const double frameMs = static_cast<double>(ztimer->frameTimeFloat);
+            sample["frame_time_ms"] = frameMs;
+            sample["fps"] = devbridge::diagnostics::fpsFromFrameMs(frameMs);
+            sample["motion_factor"] = ztimer->factorMotion;
+            sample["window_frames"] = pendingMonitor.perfWindowFrames;
+            sample["window_max_frame_ms"] = pendingMonitor.perfWindowMaxFrameMs;
+            pendingMonitor.perfWindowFrames = 0;
+            pendingMonitor.perfWindowMaxFrameMs = 0.0;
+            PROCESS_MEMORY_COUNTERS_EX memory{};
+            memory.cb = sizeof(memory);
+            if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory))) {
+                sample["working_set_bytes"] = static_cast<std::uint64_t>(memory.WorkingSetSize);
+                sample["private_bytes"] = static_cast<std::uint64_t>(memory.PrivateUsage);
+                pendingMonitor.perfWorkingSet.push_back(static_cast<double>(memory.WorkingSetSize));
+            }
+            const std::uint64_t cpu = processCpuTime100ns();
+            if (now > pendingMonitor.perfLastWallMs && cpu >= pendingMonitor.perfLastCpu100ns) {
+                const double percent = static_cast<double>(cpu - pendingMonitor.perfLastCpu100ns) /
+                    (static_cast<double>(now - pendingMonitor.perfLastWallMs) * 10000.0) * 100.0;
+                sample["cpu_percent_of_one_core"] = percent;
+                pendingMonitor.perfCpuPercent.push_back(percent);
+            }
+            pendingMonitor.perfLastCpu100ns = cpu;
+            pendingMonitor.perfLastWallMs = now;
+            pendingMonitor.samples.push_back(std::move(sample));
+            pendingMonitor.nextSampleMs = now + static_cast<std::uint64_t>(pendingMonitor.intervalMs);
+            const bool sampleLimit = pendingMonitor.samples.size() >= static_cast<size_t>(pendingMonitor.maxSamples);
+            if (now >= pendingMonitor.endMs || sampleLimit)
+                finishMonitor(true, sampleLimit ? "sample_limit" : "completed");
+            return;
+        }
         if (now < pendingMonitor.nextSampleMs) return;
 
         if (pendingMonitor.targetType == "daedalus") {

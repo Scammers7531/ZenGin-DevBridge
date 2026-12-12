@@ -65,6 +65,33 @@ for n in sorted(cat_set - client_names):
 for n in sorted(client_names - cat_set):
     fail(f"Query-DevBridge.ps1 lists unknown command {n}")
 
+# every config key read by the loader must be in the portable known-key list (typo warnings)
+known_cfg = set(re.findall(r'"([a-z_]+)"', read("src/protocol/ConfigCheck.cpp").split("const std::vector<std::string>& knownConfigKeys()")[1].split("return keys;")[0]))
+loader = plugin[plugin.index("void loadBridgeSettings()"):plugin.index("std::filesystem::path exchangeDirectory()")]
+read_keys = set(re.findall(r'config\.value\("([a-z_]+)"', loader)) | set(re.findall(r'config\.contains\("([a-z_]+)"', loader)) | \
+    {"config_version"}
+for k in sorted(read_keys - known_cfg):
+    fail(f"config key read by the loader is missing from ConfigCheck known keys: {k}")
+for k in sorted(known_cfg - read_keys):
+    fail(f"ConfigCheck knows key the loader does not read: {k}")
+
+# per-command parameter file must be current (regenerate with tools/gen_command_params.py)
+import subprocess
+check = subprocess.run([sys.executable, str(ROOT / "tools" / "gen_command_params.py"), "--check"],
+                       capture_output=True, text=True)
+if check.returncode != 0:
+    fail("docs/api-command-params.json is stale; run tools/gen_command_params.py")
+params_doc = json.loads(read("docs/api-command-params.json"))
+if [c["name"] for c in params_doc["commands"]] != names:
+    fail("api-command-params.json command list differs from api-commands.json")
+for rel in ("docs/schemas/request-envelope.schema.json", "docs/schemas/response-envelope.schema.json"):
+    try:
+        schema = json.loads(read(rel))
+        if "$schema" not in schema or schema.get("type") != "object":
+            fail(f"{rel}: missing $schema or object type")
+    except ValueError as exc:
+        fail(f"{rel}: invalid JSON ({exc})")
+
 if errors:
     print("\n".join("FAIL: " + e for e in errors))
     sys.exit(1)

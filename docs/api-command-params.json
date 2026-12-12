@@ -1,0 +1,2215 @@
+{
+ "schema_version": 1,
+ "generated_by": "tools/gen_command_params.py",
+ "description": "Per-command request parameters extracted by static scan of the plugin sources. bounded_int bounds are exact; types of other parameters are heuristic; parameters read only in deeper helpers may be missing (scan_depth 2). The request envelope itself is described by docs/schemas/request-envelope.schema.json.",
+ "common_error_codes": [
+  "invalid_request",
+  "unknown_command",
+  "timeout",
+  "protocol_version_unsupported",
+  "request_cancelled",
+  "operation_busy"
+ ],
+ "commands": [
+  {
+   "name": "camera_get",
+   "access": "read_only",
+   "category": "camera",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [
+    "camera_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "camera_restore",
+   "access": "mutating",
+   "category": "camera",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "camera_set",
+   "access": "mutating",
+   "category": "camera",
+   "handlers": [
+    "readVec"
+   ],
+   "requires_config": [
+    "allow_camera_control"
+   ],
+   "parameters": {
+    "look_at": {},
+    "position": {},
+    "target_vob": {}
+   },
+   "error_codes": [
+    "camera_unavailable",
+    "capability_disabled",
+    "invalid_request",
+    "target_vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_attack",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatActionResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "wait_for_attack": {
+     "type": "boolean"
+    },
+    "wait_for_attack_timeout_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 10000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_not_focused",
+    "combat_target_unavailable",
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "input_unavailable",
+    "invalid_request",
+    "operation_busy",
+    "unknown_command",
+    "weapon_action_unavailable",
+    "weapon_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_block",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatActionResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "wait_for_attack": {
+     "type": "boolean"
+    },
+    "wait_for_attack_timeout_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 10000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_not_focused",
+    "combat_target_unavailable",
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "input_unavailable",
+    "invalid_request",
+    "operation_busy",
+    "unknown_command",
+    "weapon_action_unavailable",
+    "weapon_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_cancel",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatCancelResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "combat_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "combat_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_dodge",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatActionResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "wait_for_attack": {
+     "type": "boolean"
+    },
+    "wait_for_attack_timeout_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 10000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_not_focused",
+    "combat_target_unavailable",
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "input_unavailable",
+    "invalid_request",
+    "operation_busy",
+    "unknown_command",
+    "weapon_action_unavailable",
+    "weapon_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_engage",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatEngageResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "attack_style": {
+     "type": "string"
+    },
+    "combo_max_steps": {
+     "type": "integer",
+     "default": 2,
+     "minimum": 1,
+     "maximum": 4
+    },
+    "max_attack_attempts": {
+     "type": "integer",
+     "default": 20,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "max_duration_seconds": {
+     "type": "integer",
+     "default": 45,
+     "minimum": 5,
+     "maximum": 120
+    },
+    "minimum_player_health": {
+     "type": "integer",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 100000
+    },
+    "no_progress_seconds": {
+     "type": "integer",
+     "default": 12,
+     "minimum": 3,
+     "maximum": 30
+    },
+    "required_hits": {
+     "type": "integer",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 50
+    },
+    "stop_condition": {
+     "type": "string"
+    },
+    "tactics": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "target_vob_ids": {
+     "type": "array"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_unavailable",
+    "game_state_blocked",
+    "invalid_request",
+    "operation_busy"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_state",
+   "access": "read_only",
+   "category": "combat",
+   "handlers": [
+    "combatStateResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "target_vob_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "combat_target_unavailable",
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "combat_status",
+   "access": "read_only",
+   "category": "combat",
+   "handlers": [
+    "combatStatusResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "combat_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "combat_not_found",
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "daedalus_read",
+   "access": "read_only",
+   "category": "script",
+   "handlers": [
+    "daedalusRead"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "count": {
+     "type": "integer",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "start_index": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 4095
+    },
+    "symbol": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "configured_symbol_missing",
+    "configured_symbol_unavailable",
+    "invalid_request",
+    "parser_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "daedalus_search",
+   "access": "read_only",
+   "category": "script",
+   "handlers": [
+    "daedalusSearch"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "name_contains": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "scan_limit": {
+     "type": "integer",
+     "default": 20000,
+     "minimum": 1,
+     "maximum": 100000
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "parser_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "damage_history",
+   "access": "read_only",
+   "category": "combat",
+   "handlers": [
+    "damageHistoryResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 128
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "dialogue_advance",
+   "access": "mutating",
+   "category": "dialogue",
+   "handlers": [],
+   "requires_config": [
+    "allow_dialogue_control"
+   ],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "dialogue_choices",
+   "access": "read_only",
+   "category": "dialogue",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "dialogue_history",
+   "access": "read_only",
+   "category": "dialogue",
+   "handlers": [
+    "dialogueHistoryResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "after_id": {},
+    "limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 128
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "dialogue_select",
+   "access": "mutating",
+   "category": "dialogue",
+   "handlers": [
+    "dialogueSelectResponse"
+   ],
+   "requires_config": [
+    "allow_dialogue_control"
+   ],
+   "parameters": {
+    "choice_id": {
+     "type": "string"
+    },
+    "topic": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "dialogue_not_active",
+    "dialogue_not_waiting_for_choice",
+    "dialogue_selection_failed",
+    "invalid_request",
+    "operation_busy",
+    "stale_dialogue_choice"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "dialogue_state",
+   "access": "read_only",
+   "category": "dialogue",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "events_read",
+   "access": "read_only",
+   "category": "events",
+   "handlers": [
+    "eventsReadResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "after_id": {},
+    "limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 128
+    },
+    "type": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "events_start",
+   "access": "mutating",
+   "category": "events",
+   "handlers": [
+    "eventsStartResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "capacity": {}
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "events_stop",
+   "access": "mutating",
+   "category": "events",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "game_state",
+   "access": "read_only",
+   "category": "state",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "inventory_equip",
+   "access": "mutating",
+   "category": "inventory",
+   "handlers": [
+    "inventoryActionResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "instance_id": {
+     "type": "integer"
+    },
+    "name_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "invalid_request",
+    "inventory_item_not_equipped",
+    "inventory_item_not_found",
+    "unknown_command"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "inventory_list",
+   "access": "read_only",
+   "category": "inventory",
+   "handlers": [
+    "inventoryListResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "inventory_unequip",
+   "access": "mutating",
+   "category": "inventory",
+   "handlers": [
+    "inventoryActionResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "instance_id": {
+     "type": "integer"
+    },
+    "name_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "invalid_request",
+    "inventory_item_not_equipped",
+    "inventory_item_not_found",
+    "unknown_command"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "inventory_use",
+   "access": "mutating",
+   "category": "inventory",
+   "handlers": [
+    "inventoryUseResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "instance_id": {
+     "type": "integer"
+    },
+    "name_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "inventory_item_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "item_drop",
+   "access": "mutating",
+   "category": "inventory",
+   "handlers": [
+    "inventoryActionResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "instance_id": {
+     "type": "integer"
+    },
+    "name_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "invalid_request",
+    "inventory_item_not_equipped",
+    "inventory_item_not_found",
+    "unknown_command"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "item_pickup",
+   "access": "mutating",
+   "category": "inventory",
+   "handlers": [
+    "itemPickupResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "vob_id": {}
+   },
+   "error_codes": [
+    "event_manager_unavailable",
+    "interaction_unavailable",
+    "invalid_request",
+    "invalid_target",
+    "stale_vob_id",
+    "target_too_far",
+    "world_changed"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "journal_read",
+   "access": "read_only",
+   "category": "journal",
+   "handlers": [
+    "journalReadResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 25,
+     "minimum": 1,
+     "maximum": 64
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "section": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "lock_state",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "mobInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "name": {
+     "type": "string"
+    },
+    "vob_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "object_not_lockable",
+    "object_not_mob",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "menu_back",
+   "access": "mutating",
+   "category": "menu",
+   "handlers": [],
+   "requires_config": [
+    "allow_menu_control"
+   ],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "menu_list",
+   "access": "read_only",
+   "category": "menu",
+   "handlers": [
+    "menuListResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 100
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "menu_open",
+   "access": "mutating",
+   "category": "menu",
+   "handlers": [
+    "menuOpenResponse"
+   ],
+   "requires_config": [
+    "allow_menu_control"
+   ],
+   "parameters": {
+    "confirm_destructive": {
+     "type": "boolean"
+    },
+    "confirm_item_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "destructive_confirmation_required",
+    "menu_action_confirmation_required",
+    "menu_item_unavailable",
+    "menu_unavailable",
+    "stale_menu"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "menu_select",
+   "access": "mutating",
+   "category": "menu",
+   "handlers": [
+    "menuSelectResponse"
+   ],
+   "requires_config": [
+    "allow_menu_control"
+   ],
+   "parameters": {
+    "item_id": {
+     "type": "string"
+    },
+    "menu_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "ambiguous_menu_item",
+    "invalid_request",
+    "menu_item_not_found",
+    "menu_item_unavailable",
+    "menu_selection_failed",
+    "menu_unavailable",
+    "stale_menu"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "menu_state",
+   "access": "read_only",
+   "category": "menu",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "mob_inspect",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "mobInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "name": {
+     "type": "string"
+    },
+    "vob_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "object_not_lockable",
+    "object_not_mob",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "monitor",
+   "access": "read_only",
+   "category": "diagnostics",
+   "handlers": [
+    "beginMonitor"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "duration_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 30000
+    },
+    "interval_ms": {
+     "type": "integer",
+     "default": 250,
+     "minimum": 50,
+     "maximum": 5000
+    },
+    "max_samples": {
+     "type": "integer",
+     "default": 100,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "reference_vob": {
+     "type": "string"
+    },
+    "stagnation_ms": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 10000
+    },
+    "stop_on_change": {
+     "type": "boolean"
+    },
+    "symbols": {
+     "type": "array"
+    },
+    "target": {
+     "type": "string"
+    },
+    "target_type": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "configured_symbol_missing",
+    "invalid_request",
+    "object_not_mover",
+    "object_not_npc",
+    "operation_busy",
+    "parser_unavailable",
+    "player_unavailable",
+    "target_not_found",
+    "timer_unavailable",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "mover_inspect",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "moverInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "name": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "object_not_mover",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "npc_inspect",
+   "access": "read_only",
+   "category": "npc",
+   "handlers": [
+    "npcInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "dialogue_info_limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "include_dialogue_infos": {
+     "type": "boolean"
+    },
+    "inventory_limit": {
+     "type": "integer",
+     "default": 8,
+     "minimum": 0,
+     "maximum": 16
+    },
+    "name": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "object_not_npc",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "npc_interact",
+   "access": "mutating",
+   "category": "npc",
+   "handlers": [
+    "npcInteractResponse"
+   ],
+   "requires_config": [
+    "allow_dialogue_control",
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "vob_id": {}
+   },
+   "error_codes": [
+    "input_unavailable",
+    "interaction_unavailable",
+    "invalid_request",
+    "invalid_target",
+    "operation_busy",
+    "stale_vob_id",
+    "target_too_far",
+    "world_changed"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "npc_search",
+   "access": "read_only",
+   "category": "npc",
+   "handlers": [
+    "npcSearch"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "center": {},
+    "center_vob": {
+     "type": "string"
+    },
+    "guild_contains": {
+     "type": "string"
+    },
+    "instance_contains": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "integer",
+     "default": 25,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "name_contains": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "radius": {},
+    "scan_limit": {
+     "type": "integer",
+     "default": 20000,
+     "minimum": 1,
+     "maximum": 200000
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "npc_search_unavailable",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "ping",
+   "access": "read_only",
+   "category": "state",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_collision",
+   "access": "read_only",
+   "category": "player",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_move",
+   "access": "mutating",
+   "category": "player",
+   "handlers": [
+    "beginPlayerControl"
+   ],
+   "requires_config": [
+    "allow_player_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "expect_body_state": {
+     "type": "string"
+    },
+    "keys": {
+     "type": "array"
+    },
+    "route": {},
+    "stagnation_ms": {
+     "type": "integer",
+     "default": 2500,
+     "minimum": 500,
+     "maximum": 10000
+    },
+    "target": {},
+    "waypoint": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_started",
+    "input_unavailable",
+    "invalid_request",
+    "movement_unavailable",
+    "operation_busy",
+    "player_unavailable",
+    "waypoint_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_state",
+   "access": "read_only",
+   "category": "player",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_teleport",
+   "access": "mutating",
+   "category": "player",
+   "handlers": [
+    "playerTeleport"
+   ],
+   "requires_config": [
+    "allow_player_control"
+   ],
+   "parameters": {
+    "look_at": {},
+    "position": {},
+    "waypoint": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "invalid_request",
+    "player_unavailable",
+    "waypoint_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_turn",
+   "access": "mutating",
+   "category": "player",
+   "handlers": [
+    "playerTurn"
+   ],
+   "requires_config": [
+    "allow_player_control"
+   ],
+   "parameters": {
+    "look_at": {}
+   },
+   "error_codes": [
+    "capability_disabled",
+    "invalid_request",
+    "player_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "player_walk_to",
+   "access": "mutating",
+   "category": "player",
+   "handlers": [
+    "beginPlayerControl"
+   ],
+   "requires_config": [
+    "allow_player_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "expect_body_state": {
+     "type": "string"
+    },
+    "keys": {
+     "type": "array"
+    },
+    "route": {},
+    "stagnation_ms": {
+     "type": "integer",
+     "default": 2500,
+     "minimum": 500,
+     "maximum": 10000
+    },
+    "target": {},
+    "waypoint": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_started",
+    "input_unavailable",
+    "invalid_request",
+    "movement_unavailable",
+    "operation_busy",
+    "player_unavailable",
+    "waypoint_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "raycast",
+   "access": "read_only",
+   "category": "diagnostics",
+   "handlers": [
+    "readVec"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "direction": {},
+    "flags": {},
+    "start": {}
+   },
+   "error_codes": [
+    "invalid_request",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "raycast_batch",
+   "access": "read_only",
+   "category": "diagnostics",
+   "handlers": [
+    "startRayBatch",
+    "startSurfaceGrid"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "center": {},
+    "default_flags": {
+     "type": "integer"
+    },
+    "down_range": {},
+    "include_bbox": {
+     "type": "boolean"
+    },
+    "probes": {},
+    "radius_x": {},
+    "radius_z": {},
+    "spacing": {}
+   },
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "save_create",
+   "access": "mutating",
+   "category": "save",
+   "handlers": [
+    "saveCreateResponse"
+   ],
+   "requires_config": [
+    "allow_save_operations"
+   ],
+   "parameters": {
+    "confirm_overwrite_slot": {},
+    "name": {
+     "type": "string"
+    },
+    "operation_id": {
+     "type": "string"
+    },
+    "overwrite": {
+     "type": "boolean"
+    },
+    "slot": {
+     "type": "integer"
+    }
+   },
+   "error_codes": [
+    "game_state_blocked",
+    "invalid_request",
+    "overwrite_confirmation_required",
+    "save_manager_unavailable",
+    "save_slot_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "save_inspect",
+   "access": "read_only",
+   "category": "save",
+   "handlers": [
+    "saveInspectResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "slot": {
+     "type": "integer"
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "save_list",
+   "access": "read_only",
+   "category": "save",
+   "handlers": [
+    "saveListResponse"
+   ],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "save_load",
+   "access": "mutating",
+   "category": "save",
+   "handlers": [
+    "saveLoadResponse"
+   ],
+   "requires_config": [
+    "allow_save_operations"
+   ],
+   "parameters": {
+    "confirm_load_slot": {},
+    "operation_id": {
+     "type": "string"
+    },
+    "slot": {
+     "type": "integer"
+    }
+   },
+   "error_codes": [
+    "ambiguous_menu_item",
+    "game_state_blocked",
+    "invalid_request",
+    "load_confirmation_required",
+    "operation_in_progress",
+    "save_incompatible",
+    "save_manager_unavailable",
+    "save_not_found",
+    "save_selection_failed",
+    "save_slot_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "save_status",
+   "access": "read_only",
+   "category": "save",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "scenario_start",
+   "access": "mutating",
+   "category": "scenario",
+   "handlers": [],
+   "requires_config": [
+    "allow_scenario_start"
+   ],
+   "parameters": {
+    "scenario": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "invalid_request",
+    "unsupported_scenario",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "scenario_status",
+   "access": "read_only",
+   "category": "scenario",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [
+    "capability_disabled",
+    "configured_symbol_missing",
+    "configured_symbol_type_mismatch",
+    "configured_symbol_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "screenshot",
+   "access": "read_only",
+   "category": "diagnostics",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "script_trace",
+   "access": "mutating",
+   "category": "script",
+   "handlers": [
+    "scriptTraceResponse"
+   ],
+   "requires_config": [
+    "allow_script_tracing"
+   ],
+   "parameters": {
+    "action": {
+     "type": "string"
+    },
+    "record_recent": {
+     "type": "boolean"
+    },
+    "reset": {
+     "type": "boolean"
+    },
+    "sort_by": {
+     "type": "string"
+    },
+    "top": {
+     "type": "integer",
+     "default": 20,
+     "minimum": 1,
+     "maximum": 64
+    },
+    "tracepoints": {
+     "type": "array"
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "configured_symbol_missing",
+    "invalid_request",
+    "parser_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "surface_grid",
+   "access": "read_only",
+   "category": "diagnostics",
+   "handlers": [
+    "startRayBatch",
+    "startSurfaceGrid"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "center": {},
+    "default_flags": {
+     "type": "integer"
+    },
+    "down_range": {},
+    "include_bbox": {
+     "type": "boolean"
+    },
+    "probes": {},
+    "radius_x": {},
+    "radius_z": {},
+    "spacing": {}
+   },
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "test_setup",
+   "access": "mutating",
+   "category": "test_setup",
+   "handlers": [
+    "testSetupResponse"
+   ],
+   "requires_config": [
+    "allow_test_setup"
+   ],
+   "parameters": {
+    "action": {
+     "type": "string"
+    },
+    "amount": {
+     "type": "integer",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "attribute": {
+     "type": "string"
+    },
+    "day": {
+     "type": "integer",
+     "default": -1,
+     "minimum": -1,
+     "maximum": 100000
+    },
+    "hour": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 23
+    },
+    "instance": {
+     "type": "string"
+    },
+    "minute": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 59
+    },
+    "symbol": {
+     "type": "string"
+    },
+    "value": {
+     "type": "integer",
+     "default": 0,
+     "minimum": -1000000000,
+     "maximum": 1000000000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "insufficient_items",
+    "invalid_request",
+    "item_creation_failed",
+    "item_removal_unconfirmed",
+    "player_unavailable",
+    "symbol_write_unconfirmed",
+    "timer_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "trade_cancel",
+   "access": "mutating",
+   "category": "trade",
+   "handlers": [],
+   "requires_config": [
+    "allow_dialogue_control",
+    "allow_world_interactions"
+   ],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "trade_commit",
+   "access": "mutating",
+   "category": "trade",
+   "handlers": [],
+   "requires_config": [
+    "allow_dialogue_control",
+    "allow_world_interactions"
+   ],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "trade_items",
+   "access": "read_only",
+   "category": "trade",
+   "handlers": [
+    "tradeItemsResponse"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 4095
+    },
+    "side": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "trade_state",
+   "access": "read_only",
+   "category": "trade",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {},
+   "error_codes": [],
+   "scan_depth": 2
+  },
+  {
+   "name": "trade_transfer",
+   "access": "mutating",
+   "category": "trade",
+   "handlers": [
+    "tradeTransferResponse"
+   ],
+   "requires_config": [
+    "allow_dialogue_control",
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "amount": {
+     "type": "integer",
+     "default": 1,
+     "minimum": 1,
+     "maximum": 32767
+    },
+    "instance_id": {
+     "type": "integer"
+    },
+    "name_id": {
+     "type": "string"
+    },
+    "row_index": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 4095
+    },
+    "side": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "stale_trade_item",
+    "trade_confirmation_required",
+    "trade_currency_not_transferable",
+    "trade_participants_unavailable",
+    "trade_selection_failed",
+    "trade_side_unavailable",
+    "trade_transfer_rejected"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "trigger_inspect",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "triggerInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "name": {
+     "type": "string"
+    },
+    "vob_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "trigger_search",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "triggerSearch"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "class_contains": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "integer",
+     "default": 25,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "name_contains": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "scan_limit": {
+     "type": "integer",
+     "default": 20000,
+     "minimum": 1,
+     "maximum": 200000
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "trigger_search_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "visual_diagnostics",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "visualDiagnostics"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "budget_ms": {
+     "type": "integer",
+     "default": 10,
+     "minimum": 1,
+     "maximum": 50
+    },
+    "class_contains": {
+     "type": "string"
+    },
+    "cursor": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 1000000
+    },
+    "finding_code": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "integer",
+     "default": 50,
+     "minimum": 1,
+     "maximum": 200
+    },
+    "max_scanned": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 1,
+     "maximum": 20000
+    },
+    "mode": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "only_warnings": {
+     "type": "boolean"
+    },
+    "vob_id": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "vob",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [],
+   "requires_config": [],
+   "parameters": {
+    "name": {}
+   },
+   "error_codes": [
+    "invalid_request",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "vob_focus",
+   "access": "mutating",
+   "category": "world",
+   "handlers": [
+    "vobFocusResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "vob_id": {}
+   },
+   "error_codes": [
+    "interaction_unavailable",
+    "invalid_request",
+    "stale_vob_id",
+    "target_too_far",
+    "world_changed"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "vob_hierarchy",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "vobHierarchy"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "children_depth": {
+     "type": "integer",
+     "default": 2,
+     "minimum": 0,
+     "maximum": 8
+    },
+    "max_nodes": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "name": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "vob_hierarchy_unavailable",
+    "vob_not_found",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "vob_interact",
+   "access": "mutating",
+   "category": "world",
+   "handlers": [
+    "vobInteractResponse"
+   ],
+   "requires_config": [
+    "allow_world_interactions"
+   ],
+   "parameters": {
+    "vob_id": {}
+   },
+   "error_codes": [
+    "input_unavailable",
+    "interaction_unavailable",
+    "invalid_request",
+    "invalid_target",
+    "operation_busy",
+    "stale_vob_id",
+    "target_too_far",
+    "world_changed"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "vob_search",
+   "access": "read_only",
+   "category": "world",
+   "handlers": [
+    "vobSearch"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "center": {},
+    "center_vob": {
+     "type": "string"
+    },
+    "class_contains": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "integer",
+     "default": 25,
+     "minimum": 1,
+     "maximum": 100
+    },
+    "name_contains": {
+     "type": "string"
+    },
+    "name_exact": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "radius": {},
+    "scan_limit": {
+     "type": "integer",
+     "default": 20000,
+     "minimum": 1,
+     "maximum": 200000
+    },
+    "sort_by": {
+     "type": "string"
+    },
+    "visual_contains": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "vob_not_found",
+    "vob_search_unavailable",
+    "world_not_ready"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waynet_check",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waynetCheck"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "component_scan_limit": {
+     "type": "integer",
+     "default": 100000,
+     "minimum": 1,
+     "maximum": 100000
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "waynet_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waynet_local_graph",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waynetLocalGraph"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "center": {
+     "type": "string"
+    },
+    "depth": {
+     "type": "integer",
+     "default": 2,
+     "minimum": 0,
+     "maximum": 8
+    },
+    "max_nodes": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 256
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "waynet_unavailable",
+    "waypoint_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waynet_nearest",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waynetNearest"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "position": {},
+    "vob": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "vob_not_found",
+    "waynet_unavailable",
+    "waypoint_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waynet_route",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waynetRoute"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "alternatives": {},
+    "avoid_waypoints": {},
+    "start": {
+     "type": "string"
+    },
+    "target": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "waynet_unavailable",
+    "waypoint_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waypoint_inspect",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waypointInspect"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "name": {
+     "type": "string"
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "waynet_unavailable",
+    "waypoint_not_found"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "waypoint_search",
+   "access": "read_only",
+   "category": "navigation",
+   "handlers": [
+    "waypointSearch"
+   ],
+   "requires_config": [],
+   "parameters": {
+    "limit": {
+     "type": "integer",
+     "default": 64,
+     "minimum": 1,
+     "maximum": 256
+    },
+    "name": {
+     "type": "string"
+    },
+    "name_contains": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "integer",
+     "default": 0,
+     "minimum": 0,
+     "maximum": 100000
+    }
+   },
+   "error_codes": [
+    "invalid_request",
+    "waynet_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "weapon_draw",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatActionResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "wait_for_attack": {
+     "type": "boolean"
+    },
+    "wait_for_attack_timeout_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 10000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_not_focused",
+    "combat_target_unavailable",
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "input_unavailable",
+    "invalid_request",
+    "operation_busy",
+    "unknown_command",
+    "weapon_action_unavailable",
+    "weapon_unavailable"
+   ],
+   "scan_depth": 2
+  },
+  {
+   "name": "weapon_sheath",
+   "access": "mutating",
+   "category": "combat",
+   "handlers": [
+    "combatActionResponse"
+   ],
+   "requires_config": [
+    "allow_combat_control"
+   ],
+   "parameters": {
+    "direction": {
+     "type": "string"
+    },
+    "target_vob_id": {
+     "type": "string"
+    },
+    "wait_for_attack": {
+     "type": "boolean"
+    },
+    "wait_for_attack_timeout_ms": {
+     "type": "integer",
+     "default": 5000,
+     "minimum": 100,
+     "maximum": 10000
+    }
+   },
+   "error_codes": [
+    "capability_disabled",
+    "combat_target_not_focused",
+    "combat_target_unavailable",
+    "event_manager_unavailable",
+    "game_state_blocked",
+    "input_unavailable",
+    "invalid_request",
+    "operation_busy",
+    "unknown_command",
+    "weapon_action_unavailable",
+    "weapon_unavailable"
+   ],
+   "scan_depth": 2
+  }
+ ]
+}

@@ -3,12 +3,16 @@
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
 #include "combat/CombatTelemetry.hpp"
+#include "diagnostics/SampleStats.hpp"
 #include "gameplay/BodyState.hpp"
 #include "gameplay/NpcBehavior.hpp"
+#include "protocol/ConfigCheck.hpp"
 #include "navigation/RoutePlanner.hpp"
 #include "protocol/RequestEnvelope.hpp"
 #include "script/ScriptTrace.hpp"
 #include "visual/VisualFindings.hpp"
+#include <windows.h>
+#include <psapi.h>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
 

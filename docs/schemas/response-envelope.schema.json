@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zengin-devbridge/response-envelope",
+  "title": "DevBridge response envelope (protocol 1)",
+  "description": "Fields added by queueResponse()/queueError() in src/Plugin.ipp. Command-specific result fields are documented in docs/API.md.",
+  "type": "object",
+  "required": ["id", "command", "ok", "protocol_version", "plugin_version"],
+  "properties": {
+    "id": {"type": "string"},
+    "command": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "protocol_version": {"type": "integer", "const": 1},
+    "plugin_version": {"type": "string"},
+    "error_code": {"type": "string", "description": "Present when ok is false; see common_error_codes and per-command error_codes in docs/api-command-params.json."},
+    "error": {"type": "string", "description": "Human-readable message; sanitized by safeErrorText()."}
+  },
+  "if": {"properties": {"ok": {"const": false}}},
+  "then": {"required": ["error_code", "error"]},
+  "additionalProperties": true
+}
