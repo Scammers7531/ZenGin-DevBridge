@@ -1,0 +1,68 @@
+#include "visual/VisualFindings.hpp"
+
+#include <cstdio>
+#include <limits>
+
+using namespace devbridge::visual;
+
+namespace {
+int g_failures = 0, g_checks = 0;
+void check(bool ok, const char* name) {
+    ++g_checks;
+    if (!ok) { ++g_failures; std::fprintf(stderr, "FAIL: %s\n", name); }
+}
+bool has(const std::vector<Finding>& v, const char* code) {
+    for (const Finding& f : v) if (f.code == code) return true;
+    return false;
+}
+VisualFacts healthy() {
+    VisualFacts f;
+    f.hasVisual = true; f.visualName = "ITMW_001.3DS"; f.visualClass = "zCProgMeshProto";
+    f.bboxSize[0] = f.bboxSize[1] = f.bboxSize[2] = 10.0f; f.collisionStatic = true;
+    return f;
+}
+}  // namespace
+
+int main() {
+    check(visualExtension("orc.mdl") == "MDL", "extension upper-cased");
+    check(visualExtension("noext").empty() && visualExtension("trail.").empty(), "no extension");
+    check(visualKind("A.3DS") == "mesh" && visualKind("A.MRM") == "progmesh", "mesh kinds");
+    check(visualKind("A.MDL") == "model" && visualKind("A.asc") == "model", "model kinds");
+    check(visualKind("A.PFX") == "particle" && visualKind("A.TGA") == "decal", "particle and decal kinds");
+    check(visualKind("A.XYZ") == "other" && visualKind("") == "none", "other and none");
+
+    check(analyzeVisual(healthy()).empty(), "healthy visual has no findings");
+    VisualFacts none;
+    const auto noVisual = analyzeVisual(none);
+    check(noVisual.size() == 1 && noVisual[0].code == "no_visual", "no visual is single info finding");
+
+    VisualFacts f = healthy(); f.visualName.clear();
+    check(has(analyzeVisual(f), "visual_name_empty"), "empty name");
+    f = healthy(); f.showVisual = false;
+    check(has(analyzeVisual(f), "visual_hidden"), "hidden");
+    f = healthy(); f.alphaEnabled = true; f.alpha = 0.0f;
+    check(has(analyzeVisual(f), "alpha_zero"), "alpha zero");
+    f = healthy(); f.alphaEnabled = false; f.alpha = 0.0f;
+    check(!has(analyzeVisual(f), "alpha_zero"), "alpha ignored when blending disabled");
+    f = healthy(); f.bboxSize[0] = f.bboxSize[1] = f.bboxSize[2] = 0.0f;
+    check(has(analyzeVisual(f), "bbox_empty"), "empty bbox");
+    f = healthy(); f.bboxSize[1] = std::numeric_limits<float>::quiet_NaN();
+    const auto nan = analyzeVisual(f);
+    check(has(nan, "bbox_not_finite") && !has(nan, "bbox_empty"), "NaN bbox reported once");
+    f = healthy(); f.isModel = true; f.activeAnimations = 1;
+    check(has(analyzeVisual(f), "model_without_resources"), "model without resources");
+    f.modelPrototypes = 1;
+    check(has(analyzeVisual(f), "model_without_mesh") && !has(analyzeVisual(f), "model_without_resources"), "model without mesh");
+    f.meshLibraries = 1;
+    check(analyzeVisual(f).empty(), "complete model is clean");
+    f.activeAnimations = 0;
+    check(has(analyzeVisual(f), "model_no_active_animation"), "idle model");
+    f = healthy(); f.collisionStatic = false;
+    check(has(analyzeVisual(f), "no_collision_detection"), "no collision");
+    f = healthy(); f.showVisual = false; f.alphaEnabled = true; f.alpha = 0;
+    const auto order = analyzeVisual(f);
+    check(order.size() == 2 && order[0].code == "visual_hidden" && order[1].code == "alpha_zero", "stable order");
+    check(std::string(toString(Severity::Warning)) == "warning" && std::string(toString(Severity::Info)) == "info", "severity names");
+    std::printf("VisualFindings tests: %d checks, %d failures\n", g_checks, g_failures);
+    return g_failures == 0 ? 0 : 1;
+}

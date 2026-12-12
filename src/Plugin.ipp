@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
 #include <queue>
 #include <stdexcept>
@@ -759,7 +760,7 @@ json bridgeCapabilities() {
         {"dialogue_choices", true}, {"dialogue_history", true}, {"inventory_list", true},
         {"journal_read", true}, {"events_read", true},
         {"vob_search", true},
-        {"vob_hierarchy", true}, {"npc_search", true}, {"npc_inspect", true},
+        {"vob_hierarchy", true}, {"visual_diagnostics", true}, {"npc_search", true}, {"npc_inspect", true},
         {"player_state", true}, {"player_collision", true}, {"waypoint_search", true},
         {"waypoint_inspect", true}, {"waynet_local_graph", true}, {"waynet_nearest", true},
         {"waynet_check", true}, {"waynet_route", true}, {"daedalus_search", true},
@@ -936,7 +937,7 @@ void processRequest() {
                 "ping", "combat_state", "damage_history", "combat_status", "combat_cancel",
                 "game_state", "menu_state", "menu_list", "save_list", "save_inspect", "save_status",
                 "dialogue_state", "dialogue_choices", "dialogue_history", "inventory_list", "journal_read",
-                "vob", "vob_search", "vob_hierarchy", "npc_search", "npc_inspect", "player_state",
+                "vob", "vob_search", "vob_hierarchy", "visual_diagnostics", "npc_search", "npc_inspect", "player_state",
                 "player_collision", "waypoint_search", "waypoint_inspect", "waynet_nearest",
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
                 "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
@@ -1058,6 +1059,8 @@ void processRequest() {
                 result = vobSearch(request, world);
             } else if (command == "vob_hierarchy") {
                 result = vobHierarchy(request, world);
+            } else if (command == "visual_diagnostics") {
+                result = visualDiagnostics(request, world);
             } else if (command == "npc_search") {
                 result = npcSearch(request, world);
             } else if (command == "npc_inspect") {

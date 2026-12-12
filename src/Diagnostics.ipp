@@ -1395,6 +1395,126 @@ json vobSearch(const json& request, zCWorld* world) {
                 {"sort_by", sortBy.empty() ? "tree_order" : sortBy}};
 }
 
+// v0.7.0: tylko odczyt. Zbiera fakty o wizualizacji VOb-a i przekazuje je do przenośnej analizy.
+// Nie renderuje, nie ładuje zasobów i nie zmienia stanu świata.
+devbridge::visual::VisualFacts collectVisualFacts(zCVob* vob, json* details) {
+    devbridge::visual::VisualFacts facts;
+    facts.showVisual = vob->showVisual != 0;
+    facts.alphaEnabled = vob->visualAlphaEnabled != 0;
+    facts.alpha = vob->visualAlpha;
+    facts.bboxSize[0] = vob->bbox3D.maxs.n[0] - vob->bbox3D.mins.n[0];
+    facts.bboxSize[1] = vob->bbox3D.maxs.n[1] - vob->bbox3D.mins.n[1];
+    facts.bboxSize[2] = vob->bbox3D.maxs.n[2] - vob->bbox3D.mins.n[2];
+    facts.collisionStatic = vob->collDetectionStatic != 0;
+    facts.collisionDynamic = vob->collDetectionDynamic != 0;
+    zCVisual* visual = vob->visual;
+    facts.hasVisual = visual != nullptr;
+    if (details) (*details)["model"] = nullptr;
+    if (!visual) return facts;
+    facts.visualName = transcode(visual->GetVisualName().ToChar(), 1250, CP_UTF8);
+    zCClassDef* def = visual->_GetClassDef();
+    facts.visualClass = def ? transcode(def->className.ToChar(), 1250, CP_UTF8) : std::string{};
+    if (facts.visualClass == "zCModel") {
+        zCModel* model = static_cast<zCModel*>(visual);
+        facts.isModel = true;
+        facts.activeAnimations = std::clamp(model->numActiveAnis, 0, static_cast<int>(zMDL_MAX_ANIS_PARALLEL));
+        facts.meshLibraries = std::max(0, model->meshLibList.numInArray);
+        facts.modelPrototypes = std::max(0, model->modelProtoList.numInArray);
+        if (details) {
+            json animations = json::array(), prototypes = json::array();
+            for (int i = 0; i < facts.activeAnimations && animations.size() < 8; ++i) {
+                zCModelAniActive* active = model->aniChannels[i];
+                if (active && active->protoAni)
+                    animations.push_back(transcode(active->protoAni->aniName.ToChar(), 1250, CP_UTF8));
+            }
+            for (int i = 0; i < facts.modelPrototypes && prototypes.size() < 8; ++i) {
+                zCModelPrototype* proto = model->modelProtoList[i];
+                if (proto) prototypes.push_back(transcode(proto->modelProtoName.ToChar(), 1250, CP_UTF8));
+            }
+            (*details)["model"] = json{{"active_animation_count", facts.activeAnimations},
+                                        {"active_animations", animations},
+                                        {"mesh_library_count", facts.meshLibraries},
+                                        {"prototype_count", facts.modelPrototypes},
+                                        {"prototypes", prototypes}};
+        }
+    }
+    return facts;
+}
+
+json visualFindingsJson(const std::vector<devbridge::visual::Finding>& findings) {
+    json rows = json::array();
+    for (const auto& finding : findings)
+        rows.push_back(json{{"code", finding.code}, {"severity", devbridge::visual::toString(finding.severity)},
+                             {"message", finding.message}});
+    return rows;
+}
+
+json visualDiagnostics(const json& request, zCWorld* world) {
+    if (!world) fail("world_not_ready", "no world is currently loaded");
+    const std::string mode = request.value("mode", std::string("inspect"));
+    if (mode != "inspect" && mode != "scan")
+        fail("invalid_request", "mode must be inspect or scan");
+    if (mode == "inspect") {
+        zCVob* target = nullptr;
+        if (request.contains("vob_id")) {
+            if (!request["vob_id"].is_string()) fail("invalid_request", "vob_id must be a string");
+            target = resolveVobHandle(request["vob_id"].get<std::string>(), world);
+        } else if (request.contains("name") && request["name"].is_string()) {
+            target = findVobByName(world, request["name"].get<std::string>());
+        } else {
+            fail("invalid_request", "visual_diagnostics inspect requires vob_id or name");
+        }
+        if (!target) fail("vob_not_found", "VOb was not found");
+        json details = json::object();
+        const auto facts = collectVisualFacts(target, &details);
+        return json{{"ok", true}, {"mode", "inspect"}, {"vob", vobSummary(target)},
+                    {"visual", json{{"present", facts.hasVisual}, {"name", facts.visualName},
+                                    {"class", facts.visualClass},
+                                    {"kind", devbridge::visual::visualKind(facts.visualName)},
+                                    {"extension", devbridge::visual::visualExtension(facts.visualName)},
+                                    {"show_visual", facts.showVisual},
+                                    {"alpha_enabled", facts.alphaEnabled}, {"alpha", facts.alpha},
+                                    {"last_time_drawn_raw", target->lastTimeDrawn}}},
+                    {"model", details["model"]},
+                    {"findings", visualFindingsJson(devbridge::visual::analyzeVisual(facts))},
+                    {"verified_in_game", false}};
+    }
+    const int limit = boundedRequestInt(request, "limit", 50, 1, 200);
+    const int scanLimit = boundedRequestInt(request, "max_scanned", 5000, 1, 20000);
+    const std::string classContains = request.value("class_contains", std::string{});
+    const bool onlyWarnings = request.value("only_warnings", true);
+    if (classContains.size() > 64) fail("invalid_request", "class_contains is too long");
+    zCArray<zCVob*> vobs;
+    if (!zCVob::classDef) fail("world_not_ready", "VOb class is unavailable");
+    world->SearchVobListByBaseClass(zCVob::classDef, vobs, &world->globalVobTree);
+    const int total = std::max(0, vobs.numInArray);
+    json rows = json::array();
+    std::map<std::string, int> codeCounts;
+    int scanned = 0;
+    for (int i = 0; i < total && scanned < scanLimit; ++i) {
+        zCVob* vob = vobs[i];
+        if (!vob) continue;
+        if (!classContains.empty() && className(vob).find(classContains) == std::string::npos) continue;
+        ++scanned;
+        const auto facts = collectVisualFacts(vob, nullptr);
+        const auto findings = devbridge::visual::analyzeVisual(facts);
+        bool warning = false;
+        for (const auto& finding : findings) {
+            if (finding.severity == devbridge::visual::Severity::Warning) warning = true;
+            ++codeCounts[finding.code];
+        }
+        if (onlyWarnings && !warning) continue;
+        if (static_cast<int>(rows.size()) < limit)
+            rows.push_back(json{{"vob_id", vobHandle(vob)}, {"name", vobNameUtf8(vob)}, {"class", className(vob)},
+                                 {"visual_name", facts.visualName}, {"findings", visualFindingsJson(findings)}});
+    }
+    json counts = json::object();
+    for (const auto& entry : codeCounts) counts[entry.first] = entry.second;
+    return json{{"ok", true}, {"mode", "scan"}, {"vobs_total", total}, {"scanned", scanned},
+                {"finding_counts", counts}, {"returned", rows.size()}, {"vobs", rows},
+                {"truncated", scanned >= scanLimit && scanned < total}, {"verified_in_game", false}};
+}
+
 json vobHierarchy(const json& request, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (!request.contains("name") || !request["name"].is_string())
