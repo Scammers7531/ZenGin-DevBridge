@@ -2599,9 +2599,14 @@ void processPendingNpcInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingNpcInteraction.world &&
+    bool sameContext = world == pendingNpcInteraction.world &&
         activePlayer == pendingNpcInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
+    // Lifetime audit: the target pointer is only dereferenced while its handle still resolves to it
+    // (the NPC could be removed by a script during the observation window).
+    if (sameContext && pendingNpcInteraction.target &&
+        resolveVobHandle(pendingNpcInteraction.targetVobId, world) != pendingNpcInteraction.target)
+        sameContext = false;
 
     if (sameContext) {
         oCInformationManager* manager = activeInformationManager();
@@ -2724,9 +2729,13 @@ void processPendingVobInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingVobInteraction.world &&
+    bool sameContext = world == pendingVobInteraction.world &&
         activePlayer == pendingVobInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
+    // Lifetime audit: dereference the mob only while its handle still resolves to the same object.
+    if (sameContext && pendingVobInteraction.target &&
+        resolveVobHandle(pendingVobInteraction.targetVobId, world) != static_cast<zCVob*>(pendingVobInteraction.target))
+        sameContext = false;
 
     if (sameContext && pendingVobInteraction.target) {
         oCMobInter* target = pendingVobInteraction.target;
