@@ -72,7 +72,7 @@
     {
       "id": "walk",
       "command": "player_walk_to",
-      "timeout_seconds": 130,
+      "timeout_seconds": 120,
       "payload": {
         "route": {
           "$ref": "plan.steps"

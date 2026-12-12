@@ -1,0 +1,15 @@
+{
+  "config_version": 1,
+  "exchange_directory": "ZenGinDevBridge",
+  "allow_camera_control": true,
+  "allow_scenario_start": false,
+  "allow_player_control": true,
+  "allow_menu_control": true,
+  "allow_save_operations": true,
+  "allow_dialogue_control": true,
+  "allow_world_interactions": true,
+  "allow_combat_control": true,
+  "allow_test_setup": true,
+  "allow_script_tracing": true,
+  "test_setup_symbols": []
+}

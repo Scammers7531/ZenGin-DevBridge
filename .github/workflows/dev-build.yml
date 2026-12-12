@@ -64,10 +64,50 @@ jobs:
           $hash = (Get-FileHash $dll.FullName -Algorithm SHA256).Hash
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item $dll.FullName dist/ZenGinDevBridge.dll
-          "$hash  ZenGinDevBridge.dll`nsource=$env:GITHUB_SHA" | Set-Content dist/BUILD-INFO.txt
+          $compiler = (& cl 2>&1 | Select-Object -First 1 | Out-String).Trim()
+          "$hash  ZenGinDevBridge.dll`nsource=$env:GITHUB_SHA`ncompiler=$compiler`nvctools=$env:VCToolsVersion" | Set-Content dist/BUILD-INFO.txt
           Write-Host "SHA-256 $hash"
       - uses: actions/upload-artifact@v4
         with:
           name: ZenGinDevBridge-dev-${{ github.sha }}
           path: dist/
           retention-days: 14
+
+  dev-package:
+    # Development candidate package: DLL + tools + scenarios + docs + manifest + checksums, verified inside the workflow.
+    runs-on: windows-2022
+    needs: [portable-tests, powershell-tests, windows-x86-dll]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZenGinDevBridge-dev-${{ github.sha }}
+          path: dist
+      - name: Build the package
+        shell: pwsh
+        run: |
+          $info = Get-Content dist/BUILD-INFO.txt
+          $compiler = (($info | Where-Object { $_ -like 'compiler=*' }) -replace '^compiler=', '')
+          $tests = "portable-tests, powershell-tests and windows-x86-dll succeeded in workflow run $env:GITHUB_RUN_ID (portable layers also under ASan/UBSan and static checks)"
+          ./scripts/New-DevPackage.ps1 -DllPath dist/ZenGinDevBridge.dll -OutputDirectory build/dev-package `
+            -CommitSha $env:GITHUB_SHA -Branch $env:GITHUB_REF_NAME -WorkflowRunId $env:GITHUB_RUN_ID `
+            -CompilerVersion $compiler -TestSummary $tests -SourceArchive
+      - name: Verify the package (content, manifest, checksums, x86 DLL, version string)
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem build/dev-package -Filter 'ZenGinDevBridge-dev-*-win32.zip' | Select-Object -First 1
+          ./scripts/Test-DevPackage.ps1 -PackagePath $zip.FullName -CheckDllBytes
+          if ($LASTEXITCODE -ne 0) { throw 'package verification failed' }
+          $extract = Join-Path $env:RUNNER_TEMP 'pkg-extract'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $extract
+          $root = (Get-ChildItem $extract -Directory | Select-Object -First 1).FullName
+          pwsh -NoProfile -File "$root/client/powershell/Invoke-DevBridgeLocalValidation.ps1" -ValidateCatalogOnly
+          if ($LASTEXITCODE -ne 0) { throw 'catalog from the unpacked package is invalid' }
+          Get-Content "$root/SHA256SUMS.txt" | Select-String 'ZenGinDevBridge.dll'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZenGinDevBridge-dev-package-${{ github.sha }}
+          path: build/dev-package/
+          retention-days: 30
