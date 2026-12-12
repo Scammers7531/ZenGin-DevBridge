@@ -28,8 +28,9 @@ jobs:
           $failed = @()
           foreach ($t in 'Invoke-MockProtocolTests','Invoke-SequenceRunnerValidationTests','Invoke-RouteRunnerValidationTests','Invoke-ClientLockTests','Invoke-SnapshotComparisonTests','Invoke-SequenceComparisonTests','Invoke-SessionWatcherTests') {
             Write-Host "=== $t"
-            try { & "./tests/$t.ps1"; if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { $failed += $t } }
-            catch { Write-Host "FAILED: $($_.Exception.Message)"; $failed += $t }
+            # Separate process: its exit code is the script's own, not a stale $LASTEXITCODE.
+            pwsh -NoProfile -File "./tests/$t.ps1"
+            if ($LASTEXITCODE -ne 0) { $failed += $t }
           }
           if ($failed.Count) { Write-Host "Failed: $($failed -join ', ')"; exit 1 }
 
