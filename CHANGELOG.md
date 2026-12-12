@@ -14,6 +14,8 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 
 - Kolejna poprawka lokalna zakolejkowuje wejście uniku/odwrotu bezpośrednio podczas obserwacji fazy ataku AI celu i nie resetuje aktywnego wejścia w kolejnych klatkach tej samej fazy. Build x86 Release wykonano istniejącym toolchainem MSVC 14.44 i Windows SDK 10.0.26100.0; SHA-256 DLL: `215D48ACACC0847299F55579CBD19C2369999BFBA85D09DBCD833D677103E4E0`. Runtime tej poprawki pozostaje do sprawdzenia. Nie zmieniono API (79 komend) ani protokołu 1.
 
+- Dziennik kolejnej próby wykazał, że hook szybkiej obrony był ograniczony zasięgiem bloku bohatera, podczas gdy adaptacyjny decydent reaguje w większym zasięgu zagrożenia. Warunek hooka rozszerzono do maksimum zasięgu walki obu NPC plus istniejący margines; warunek rozpoczęcia bloku pozostaje bez zmian. Build x86 Release: SHA-256 `472FDD8FB7C5A16439A07DF865B7269E7C1FF82DF645F795D26D32DA977AA8DE`; weryfikacja runtime tej poprawki oczekuje na test w Gothicu. API i protokół bez zmian.
+
 - Przenośne moduły `src/combat/CombatControllerCore` i `src/combat/CombatTactics` (testy jednostkowe: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - Kontroler walki używa rdzenia do liczenia trafień, postępu i warunków zakończenia (te same `reason` co wcześniej).
 - `combat_engage` z `tactics:"adaptive"`: unik, odwrót, ruch boczny, kombinacje, kontratak po skutecznym bloku, style ataku, wiele celów, eskalacja przy zakleszczeniu; domyślnie `legacy`.

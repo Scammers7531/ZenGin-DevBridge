@@ -14,6 +14,8 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 - A local follow-up now queues dodge/retreat input directly from the target-AI attack-phase observer and avoids resetting an active input on subsequent frames of the same phase. An x86 Release build used the existing MSVC 14.44 and Windows SDK 10.0.26100.0 toolchain; DLL SHA-256: `215D48ACACC0847299F55579CBD19C2369999BFBA85D09DBCD833D677103E4E0`. Runtime validation of this change remains pending. The API (79 commands) and protocol 1 are unchanged.
 
+- The next run's event log showed that the fast-defense hook still used the player's guard range, while the adaptive decision uses a wider threat range. The hook condition now uses the greater of both NPCs' fight ranges plus the existing margin; the block trigger condition is unchanged. x86 Release build SHA-256: `472FDD8FB7C5A16439A07DF865B7269E7C1FF82DF645F795D26D32DA977AA8DE`; runtime verification is pending in Gothic. The API and protocol are unchanged.
+
 - Portable modules `src/combat/CombatControllerCore` and `src/combat/CombatTactics` (unit tests: `tests/cloud/Invoke-CombatCoreTests.sh`).
 - The combat controller uses the core for hit counting, progress, and stop conditions (same `reason` values as before).
 - `combat_engage` with `tactics:"adaptive"`: dodge, retreat, strafing, combos, counterattack after an effective block, attack styles, multiple targets, deadlock escalation; `legacy` by default.

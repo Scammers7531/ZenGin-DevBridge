@@ -1709,11 +1709,16 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     const bool weaponReady = meleeWeaponAvailable && playerWeaponMode == WMODE_STAND;
     const float distance = playerMatches ? player->GetDistanceToVob(*target) : 0.0f;
     const int guardRange = playerMatches ? std::max(100, player->GetFightRange()) : 0;
+    const int targetFightRange = playerMatches ? std::max(100, target->GetFightRange()) : 0;
     const bool inGuardRange = playerMatches && std::isfinite(distance) &&
         distance <= static_cast<float>(guardRange + 50);
     const float blockTriggerRangeLimit = static_cast<float>(guardRange) + kCombatEarlyGuardRangeMargin;
+    const float adaptiveDefenseRangeLimit = static_cast<float>(std::max(guardRange, targetFightRange)) +
+        kCombatEarlyGuardRangeMargin;
     const bool inBlockTriggerRange = playerMatches && std::isfinite(distance) &&
         distance <= blockTriggerRangeLimit;
+    const bool inAdaptiveDefenseRange = playerMatches && std::isfinite(distance) &&
+        distance <= adaptiveDefenseRangeLimit;
     if (combat.blockAttemptPending && playerDefending && incomingAttackMove) {
         ++combat.blockIncomingAttackFramesWhileDefending;
         if (inGuardRange) ++combat.blockIncomingAttackFramesInGuardRange;
@@ -1739,7 +1744,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"guard_range_limit", playerMatches ? json(guardRange + 50) : json(nullptr)},
         {"in_guard_range", inGuardRange},
         {"block_trigger_range_limit", playerMatches ? json(blockTriggerRangeLimit) : json(nullptr)},
-        {"in_block_trigger_range", inBlockTriggerRange}});
+        {"in_block_trigger_range", inBlockTriggerRange},
+        {"adaptive_defense_range_limit", playerMatches ? json(adaptiveDefenseRangeLimit) : json(nullptr)},
+        {"in_adaptive_defense_range", inAdaptiveDefenseRange}});
     combat.targetAiSampleValid = true;
     combat.targetAiFightMoveLast = targetFightMove;
     combat.targetAiSelfMatchesLast = aiMatches;
@@ -1750,7 +1757,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     // Keep the same-frame guard for legacy. Adaptive must first route un-parryable moves to its
     // dodge/retreat policy; otherwise this hook locks the controller into a long EV_PARADE window.
     if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
-        enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inBlockTriggerRange) {
+        enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         const bool canParade = !animationController || animationController->CanParade(target) != 0;
         const auto profile = devbridge::combat::profileFor(
@@ -1807,6 +1814,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
                 {"target_fight_move_id", targetFightMove}, {"distance", distance},
+                {"adaptive_defense_range_limit", adaptiveDefenseRangeLimit},
                 {"target_can_be_parried", canParade}, {"choice", choice},
                 {"decision_reason", decisionReason}, {"input_queued", !defensiveInputAlreadyActive},
                 {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
