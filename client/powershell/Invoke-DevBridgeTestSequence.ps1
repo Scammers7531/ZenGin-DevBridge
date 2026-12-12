@@ -416,7 +416,7 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
                     return [pscustomobject]@{ status='CANCELLED'; response=$null; error='sequence cancellation requested'; attempt=$attempt }
                 }
                 if ($attempt -lt $attemptLimit) { Start-Sleep -Milliseconds 150; continue }
-                return [pscustomobject]@{ status='ERROR'; response=$null; error=(if ($errText) {$errText.Trim()} else {$outText.Trim()}); attempt=$attempt }
+                return [pscustomobject]@{ status='ERROR'; response=$null; error=$(if ($errText) {$errText.Trim()} else {$outText.Trim()}); attempt=$attempt }
             }
             return [pscustomobject]@{ status='RESPONSE'; response=$response; error=$null; attempt=$attempt; exit_code=$process.ExitCode }
         } finally { $process.Dispose() }
