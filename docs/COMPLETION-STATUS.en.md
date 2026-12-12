@@ -4,7 +4,7 @@
 
 Working document, updated after each major step. Labels: IMPLEMENTED, INTEGRATED, BUILD PASS (MSVC x86 in Actions), UNIT PASS, CI PASS, RUNTIME REQUIRED (Gothic II), PARTIAL, BLOCKED, NOT IMPLEMENTED. A successful build does not prove in-game behaviour.
 
-Base: `development/v1.0.0-cloud` contains every branch from v0.4.5 to v0.9.0 (checked with `git merge-base --is-ancestor`). API commands: 81 (v0.4.0: 79).
+Base: `development/v1.0.0-cloud` contains every branch from v0.4.5 to v0.9.0 (checked with `git merge-base --is-ancestor`). API commands: 82 (v0.4.0: 79).
 
 ## Initial audit (by stage)
 
@@ -20,6 +20,42 @@ Base: `development/v1.0.0-cloud` contains every branch from v0.4.5 to v0.9.0 (ch
 | H API | name catalog and consistency check | | JSON schemas, side effects, IPC robustness, benchmarks | |
 | I candidate | | | audit, artifact, local-agent guide | |
 
-## Progress
+## Progress (state: see branch history; all items are BUILD PASS and CI PASS for the last code commit unless noted)
 
-Section extended below after each checkpoint.
+Labels: I = IMPLEMENTED/INTEGRATED, B = BUILD PASS (MSVC x86 in Actions), U = UNIT PASS (portable tests in CI), R = RUNTIME REQUIRED. No feature has been verified in Gothic II.
+
+| Stage | Feature | Status | Where |
+|-------|---------|--------|-------|
+| A | Combat decision and outcome telemetry (`combat.telemetry`, event `combat.action_outcome`, results `hit_confirmed`, `animation_no_hit`, `block_*`, `hit_despite_evasion`, `interrupted`), each with an `inference` field | I, B, U (25), R | `src/combat/CombatTelemetry` |
+| B | `player_state`: guild, spell book, ammunition/weapon mode; `player_move` `direction:"keys"` and `expect_body_state` | I, B, U (BodyState), R | `Diagnostics.ipp` |
+| C | `player_walk_to` with `route` (RouteTracker, no teleport, `route_off_route`/`route_stuck`, terrain probe), terrain and slope classification | I, B, U (46), R | `src/navigation/RoutePlanner` |
+| D | `script_trace` (`zCParser::DoStack` hook: counters, time, tracepoints, stack), NPC behaviour analyzer in `monitor` (standing still, oscillation, state cycling), journal: `journal_read` plus observation events (pre-existing) | I, B, U (23 + 25), R | `src/script/ScriptTrace`, `src/gameplay/NpcBehavior` |
+| E | `test_setup`: `remove_item`, `set_daedalus_int` (allowlist), `restore` (undo ledger) | I, B, R | `Lifecycle.ipp` |
+| F | `visual_diagnostics`: lights, sounds, particles, camera distance, materials and textures of static meshes, scan time budget with cursor | I, B, U (33), R | `src/visual/VisualFindings` |
+| G | Sequences v2: parameters, repeats, checkpoints and resume, `cleanup_steps`, `AMBIGUOUS`, `failure_kind`, Markdown report, 4 examples | I, CI (PowerShell tests), R | `Invoke-DevBridgeTestSequence.ps1` |
+| H | Request envelope validation (IPC), generated parameter catalog (`docs/api-command-params.json`) and envelope schemas, config warnings, `monitor` `performance` (frame/RAM/CPU), latency tool | I, B, U (56 + 13 + 14), CI, R | `src/protocol`, `src/diagnostics`, `tools/` |
+| I | Code audit (below), extended RT matrix (34 scenarios), local agent guide | I (documentation) | `docs/RUNTIME-MATRIX-COMPLETION.en.md`, `docs/LOCAL-AGENT-GUIDE.en.md` |
+
+### Audit results (stage I)
+
+- Portable layer: every public function is used by the plugin or within its own unit; no dead code. `.ipp` files: no function is defined and unused.
+- Pointer lifetimes: `PendingNpcInteraction` and `PendingVobInteraction` dereferenced the target pointer without re-checking that the object still exists in the world; fixed (the handle must still resolve to the same object). The other pending operations (`PendingCombatController`, `PendingCombatAction`) already checked the handle; the monitor looks the target up by name every step; trade dialog pointers are only compared.
+- Backward compatibility: the 79 v0.4.0 commands remain in the catalog; new fields are optional; `check_command_catalog.py` guards consistency of catalog, dispatcher, capabilities, docs and client.
+- Mutations: all new state-changing operations have separate config flags (`allow_test_setup`, `allow_script_tracing`, `allow_player_control`, `allow_combat_control`), off by default.
+- The candidate is NOT a stable v1.0.0.
+
+## Blocked or not done (with reason and experiment for the local agent)
+
+| Item | Status | Technical reason | Experiment |
+|------|--------|------------------|------------|
+| Spell casting, magic readiness (`ReadySpell`) | BLOCKED | `oCNpc::ReadySpell(int,int)` exists in the headers, but the meaning of the second argument and its effect on the book are undocumented; spell slot keys are plain keyboard keys absent from zinput `GAME_*`; guessing could leave the book inconsistent | On a test copy: a temporary developer command calls `ReadySpell(nr,0)` and `ReadySpell(nr,1)` for a known rune; read `GetSelectedSpellNr`, `GetWeaponMode`, `book_active`; `UnreadySpell()`; then inject `GAME_ACTION` for N frames and observe `Spell_InCast`, `manaInvested`. Only a consistent result justifies `magic_ready`/`magic_cast` |
+| Bow and crossbow: draw and shoot | BLOCKED | Existing `weapon_draw` uses `EV_DRAWWEAPON` for the equipped weapon; it is unconfirmed that it selects ranged mode; shooting needs `GAME_ACTION` held in aiming mode | Equip bow and arrows, `weapon_draw`, read `ranged.weapon_mode`; inject `GAME_ACTION` for 1 frame and read the change in arrow count and `combat.damage_resolved` |
+| Swim, dive, climb, ladders as dedicated actions | PARTIAL | Body state observation and key control exist (`player_move` `keys` with `expect_body_state`); dedicated actions would add nothing, and ladders are `oCMobLadder` handled by `vob_interact` | RT-V05-03 and RT-C-14 in water and on a ladder |
+| Doors, chests, keys, lockpicks, levers, beds, alchemy tables | PARTIAL | Calling `PickLock`/`Unlock` directly would bypass game mechanics (deliberate decision); the normal path is `lock_state`, `vob_interact`, dialogues | Sequence: `lock_state` → `vob_interact` → `lock_state`, compare state |
+| Creating and removing test NPCs/objects | BLOCKED | Needs a confirmed way to insert objects into the world (object factory, `AddVob`, external `Wld_InsertNpc`); a mistake corrupts the world; cannot be checked in the cloud | On an empty test world: insert an NPC through a Daedalus external via `parser->CallFunc`, read `npc_search`, remove it; check the save game |
+| Breakpoints and variable watchpoints (debugger) | NOT IMPLEMENTED (justified) | Pausing the interpreter would block the main game thread; instead `script_trace` (statistics, tracepoints with stack) and Daedalus `monitor` | RT-C-06: verify the assumption that the `DoStack` argument is the symbol offset |
+| VDFS resource availability | NOT IMPLEMENTED | The resource APIs were not examined for safe read-only access; mesh materials and textures are read without loading anything | Check `zCResourceManager`/VDFS in the headers and add once confirmed |
+| Client-side route replanning | PARTIAL | The plugin ends with `route_off_route`/`route_stuck`; replanning with `avoid_waypoints` in the client script is not implemented | A loop in `Invoke-DevBridgeRoute.ps1` with `-MaximumReplans` |
+| Follow/escort NPC, doors and ladders in navigation | NOT IMPLEMENTED | Needs confirmed handling of mob passages while walking | Walk through a door using `vob_interact` mid-route |
+
+## API commands: 82 (v0.4.0: 79); latest: `script_trace`.
