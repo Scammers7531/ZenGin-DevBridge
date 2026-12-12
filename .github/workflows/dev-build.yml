@@ -16,6 +16,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Portable combat core unit tests (no Gothic, no Union API)
         run: bash tests/cloud/Invoke-CombatCoreTests.sh
+      - name: Portable tests again with AddressSanitizer + UndefinedBehaviorSanitizer
+        run: SANITIZE=1 bash tests/cloud/Invoke-CombatCoreTests.sh
+      - name: Static checks (strict warnings, clang-tidy bugprone/analyzer) of portable code
+        run: bash tests/cloud/Invoke-StaticChecks.sh
       - name: Command catalog, plugin dispatch, docs and client consistency
         run: python3 tests/cloud/check_command_catalog.py
 

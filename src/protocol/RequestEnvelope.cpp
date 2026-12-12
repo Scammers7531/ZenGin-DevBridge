@@ -8,7 +8,8 @@ using json = nlohmann::json;
 
 bool validRequestId(const std::string& id) {
     if (id.empty() || id.size() > 80 || id == "." || id == ".." || id.back() == '.') return false;
-    for (unsigned char c : id) {
+    for (const char ch : id) {
+        const unsigned char c = static_cast<unsigned char>(ch);
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
               c == '.'))
             return false;

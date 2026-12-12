@@ -27,8 +27,10 @@ if(-not $ExchangeDirectory){
         $config=Get-Content -LiteralPath $configPath -Raw -Encoding UTF8|ConvertFrom-Json
         if($config.exchange_directory){$exchangeName=[string]$config.exchange_directory}
     }
-    if([string]::IsNullOrWhiteSpace($exchangeName) -or $exchangeName -in @('.','..') -or $exchangeName -match '[/\\:]'){
-        throw 'exchange_directory in local configuration must be one folder name.'
+    # Same rule as the plugin (validDirectoryName): otherwise the plugin rejects the config and uses another folder.
+    if([string]::IsNullOrWhiteSpace($exchangeName) -or $exchangeName.Length -gt 64 -or $exchangeName -in @('.','..') -or
+       $exchangeName.EndsWith('.') -or $exchangeName -notmatch '^[A-Za-z0-9._-]+$'){
+        throw 'exchange_directory in local configuration must be one folder name of 1-64 characters from A-Z a-z 0-9 . _ - (not ending with a dot).'
     }
     $ExchangeDirectory=Join-Path $GameRoot $exchangeName
 }
@@ -82,6 +84,7 @@ try{
     }
     $json=$request|ConvertTo-Json -Compress -Depth 16
     $encoding=[Text.UTF8Encoding]::new($false)
+    if($encoding.GetByteCount($json) -gt 65536){throw 'Request is larger than the 65536 byte protocol limit; the plugin would discard it without a response.'}
     [IO.File]::WriteAllText($tempPath,$json,$encoding)
     [IO.File]::Move($tempPath,$requestPath)
     $cancelPath=Join-Path $ExchangeDirectory "cancel.$id"
