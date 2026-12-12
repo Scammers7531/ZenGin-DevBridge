@@ -13,6 +13,7 @@ param(
     [ValidateRange(0,30000)][int]$ObservationWindowMs=5000,
     [ValidateRange(100,2000)][int]$ObservationPollMs=500,
     [ValidateRange(1,900)][int]$MaximumDurationSeconds=180,
+    [ValidateRange(0,5)][int]$MaximumReplans=0,
     [string]$ReportPath,
     [string]$ClientScript=(Join-Path $PSScriptRoot 'Query-DevBridge.ps1')
 )
@@ -105,11 +106,17 @@ if ($steps.Count -gt $MaximumWaypoints) { throw "The route contains $($steps.Cou
 
 $segments=[Collections.Generic.List[object]]::new()
 $status=if($PlanOnly){'PLANNED'}else{'COMPLETED'}
+$replanCount=0
+$replans=[Collections.Generic.List[object]]::new()
 $started=[DateTime]::UtcNow
 if ($Execute) {
     $executionTargets=[Collections.Generic.List[object]]::new()
     if ($startDistance -gt $Tolerance) { $executionTargets.Add([pscustomobject]@{name=$Start;kind='approach_start'}) }
     for ($index=1; $index -lt $steps.Count; $index++) { $executionTargets.Add([pscustomobject]@{name=[string]$steps[$index].name;kind='route_waypoint'}) }
+    $replanCount=0
+    $avoidEdges=[Collections.Generic.List[object]]::new()
+    $replans=[Collections.Generic.List[object]]::new()
+    $previousName=$Start
     for ($index=0; $index -lt $executionTargets.Count; $index++) {
         if (([DateTime]::UtcNow-$started).TotalSeconds -ge $MaximumDurationSeconds) { $status='TIMEOUT'; break }
         $waypoint=[string]$executionTargets[$index].name
@@ -200,6 +207,35 @@ if ($Execute) {
             post_observation=$postObservation
             error_code=$response.error_code;error=$response.error
         })
+        if ($segmentStatus -eq 'REACHED' -and $executionTargets[$index].kind -eq 'route_waypoint') { $previousName=$waypoint }
+        # Client-side re-planning: a stalled or timed-out route segment blocks that edge and a new route is
+        # planned from the nearest waypoint. Never for combat, damage, death or observation failures.
+        if ($segmentStatus -eq 'FAILED' -and -not $observationReason -and $executionTargets[$index].kind -eq 'route_waypoint' -and
+            $replanCount -lt $MaximumReplans -and $response.error_code -in @('movement_stalled','movement_timeout') -and
+            $response.input_released -eq $true -and $response.end_position) {
+            $avoidEdges.Add([string[]]@($previousName,$waypoint))
+            $nearest=Invoke-DevBridgeClient 'waynet_nearest' ([ordered]@{position=@($response.end_position | ForEach-Object { [double]$_ })}) 10
+            $newRoute=$null
+            if ($nearest.ok -and $nearest.name) {
+                $newRoute=Invoke-DevBridgeClient 'waynet_route' ([ordered]@{start=[string]$nearest.name;target=$Target;max_nodes=20000;avoid_edges=$avoidEdges.ToArray()}) 20
+            }
+            $newSteps=if($newRoute -and $newRoute.ok -and $newRoute.found){@($newRoute.steps)}else{@()}
+            $accepted=($newSteps.Count -ge 1 -and $newSteps.Count -le $MaximumWaypoints)
+            $replans.Add([pscustomobject]@{
+                attempt=$replanCount+1;failed_segment=@($previousName,$waypoint);restart_waypoint=$(if($nearest.ok){[string]$nearest.name}else{$null})
+                found=($newSteps.Count -gt 0);accepted=$accepted;planned_waypoints=@($newSteps | ForEach-Object { $_.name })
+            })
+            if ($accepted) {
+                $replanCount++
+                $steps=$newSteps
+                $executionTargets.Clear()
+                $executionTargets.Add([pscustomobject]@{name=[string]$steps[0].name;kind='approach_start'})
+                for ($k=1; $k -lt $steps.Count; $k++) { $executionTargets.Add([pscustomobject]@{name=[string]$steps[$k].name;kind='route_waypoint'}) }
+                $previousName=[string]$steps[0].name
+                $index=-1
+                continue
+            }
+        }
         if ($segmentStatus -ne 'REACHED' -or $response.input_released -ne $true) {
             if ($status -ne 'TIMEOUT') { $status='FAILED' }
             break
@@ -220,7 +256,8 @@ $result=[pscustomobject]@{
     player_health_start=$healthStart;player_health_end=$healthEnd;combat_interrupted=$combatInterrupted;player_died=$playerDied;player_unconscious=$playerUnconscious
     planned_waypoints=@($steps | ForEach-Object { $_.name })
     executed_segments=$segments.ToArray();segments_reached=@($segments | Where-Object status -eq 'REACHED').Count
-    all_waypoints_reached=($status -eq 'COMPLETED' -and ($segments.Count -eq ([Math]::Max(0,$steps.Count-1)+[int]($startDistance -gt $Tolerance))))
+    all_waypoints_reached=$(if($replanCount -gt 0){($status -eq 'COMPLETED' -and $segments.Count -gt 0 -and $segments[$segments.Count-1].status -eq 'REACHED' -and $segments[$segments.Count-1].waypoint -eq $Target)}else{($status -eq 'COMPLETED' -and ($segments.Count -eq ([Math]::Max(0,$steps.Count-1)+[int]($startDistance -gt $Tolerance))))})
+    replan_count=$replanCount;maximum_replans=$MaximumReplans;replans=$replans.ToArray()
     elapsed_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
     control_enabled=[bool]$Execute;maximum_waypoints=$MaximumWaypoints
     observation_window_ms=$ObservationWindowMs;observation_poll_ms=$ObservationPollMs
