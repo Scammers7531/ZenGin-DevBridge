@@ -23,7 +23,7 @@ $script:SupportedCommands = @(
     'dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list',
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
-    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup'
+    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics'
 )
 $script:MutatingCommands = @(
     'scenario_start','camera_set','player_teleport','player_turn','player_move','player_walk_to',

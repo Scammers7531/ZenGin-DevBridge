@@ -2,6 +2,13 @@
 
 # Changelog
 
+## v0.7.0 — development version (unreleased)
+
+Branch `development/v0.7.0-cloud`, created from the v0.6.5 checkpoint (`3023241`). 81 commands (one new), protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.7.0-CLOUD-PLAN.en.md).
+
+- New read-only command `visual_diagnostics`: `inspect` and `scan` of VOb visuals, including `zCModel` animations and mesh libraries.
+- Portable analyzer `src/visual/VisualFindings` (21 unit tests) turns visual facts into diagnostic observations.
+
 ## v0.6.5 — development version (unreleased)
 
 Branch `development/v0.6.5-cloud`, created from the v0.6.0 checkpoint (`59218c9`). 80 commands (one new), protocol 1; builds with MSVC x86; behaviour in Gothic II has not been verified. Plan and status: [plan](docs/V0.6.5-CLOUD-PLAN.en.md).

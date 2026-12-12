@@ -2,6 +2,13 @@
 
 # Dziennik zmian
 
+## v0.7.0 — wersja rozwojowa (nie wydana)
+
+Gałąź `development/v0.7.0-cloud`, utworzona z checkpointu v0.6.5 (`3023241`). 81 komend (jedna nowa), protokół 1; buduje się MSVC x86; zachowanie w Gothicu II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.7.0-CLOUD-PLAN.md).
+
+- Nowa komenda `visual_diagnostics` (tylko odczyt): `inspect` i `scan` wizualizacji VOb-ów, w tym animacje i biblioteki siatek `zCModel`.
+- Przenośny analizator `src/visual/VisualFindings` (21 testów jednostkowych) zamienia fakty o wizualizacji na obserwacje diagnostyczne.
+
 ## v0.6.5 — wersja rozwojowa (nie wydana)
 
 Gałąź `development/v0.6.5-cloud`, utworzona z punktu kontrolnego v0.6.0 (`59218c9`). 80 komend (jedna nowa), protokół 1; kompiluje się pod MSVC x86; zachowanie w Gothic II nie zostało zweryfikowane. Plan i status: [plan](docs/V0.6.5-CLOUD-PLAN.md).
