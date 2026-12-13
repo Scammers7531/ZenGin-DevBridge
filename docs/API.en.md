@@ -460,6 +460,12 @@ During v0.3.0 release testing, a real bed interaction was confirmed through a pl
 
 `events_start` optionally accepts `combat_trace:true` to record manually controlled player combat as `combat.human_trace`; both `events_start` and `events_read` return `combat_trace_enabled`. The `oCAIHuman::DoAI` hook samples nine mapped `zCInput` actions (`GAME_ACTION`, directions, strafe, `GAME_PARADE`, and `GAME_SLOW`) before engine AI runs; an event is emitted when input or observed combat state changes, or otherwise at most every 100 ms. Details include positions, distance, health, fight move, defense, weapon mode, and body state for the player and selected enemy. The recorder skips frames with an active DevBridge control request, runs only during explicit event recording, uses the bounded event buffer, and does not write files. It observes logical game-action states, not physical key identity or raw device input; brief states between AI callbacks may be missed. A failure while creating a trace event disables combat tracing only; `combat_trace_enabled` reports the current state. For a longer duel, set `capacity` to 2048 and read the events after combat with the exact filter `type:"combat.human_trace"`.
 
+Trace samples also include `forward_world` (the facing vector) and the raw engine `fight_range` for both characters. Their interpretation as actual hit range requires runtime verification.
+
+The experimental `client/powershell/Record-HumanCombat.ps1` client starts recording, periodically saves all events to a new JSONL file and stops after Enter in its window. It requires `-GameRoot` and `-OutputPath`; it warns about overflow. The client still needs verification with the game.
+
+Each sample also contains the active animation channels of both models: name, frame number, frame count and fade-out state. These fields are experimental and require in-game verification; an animation frame is not an automatically identified attack phase.
+
 ### v0.3.0 permissions and error codes
 
 Permissions added in v0.3.0 are disabled by default: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control`, and `allow_world_interactions`. They are separate from v0.2.0 permissions. Configuration is cached after game startup; restart the game after changing it.

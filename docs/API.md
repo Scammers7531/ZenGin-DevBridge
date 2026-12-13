@@ -460,6 +460,12 @@ W testach wydania v0.3.0 rzeczywistą interakcję z łóżkiem potwierdzono prze
 
 `events_start` opcjonalnie przyjmuje `combat_trace:true`, aby rejestrować ręcznie sterowaną walkę gracza jako `combat.human_trace`; odpowiedź `events_start` i `events_read` zawiera `combat_trace_enabled`. Hook `oCAIHuman::DoAI` próbuje odczytać dziewięć zmapowanych stanów wejść `zCInput` (`GAME_ACTION`, kierunki, strafe, `GAME_PARADE` i `GAME_SLOW`) przed wykonaniem AI silnika; wpis powstaje przy zmianie wejścia lub obserwowanego stanu, a w pozostałych przypadkach co najwyżej co 100 ms. Szczegóły zawierają pozycje, dystans, HP, fight move, obronę, tryb broni i body state gracza oraz wybranego wroga. Rejestrator pomija klatki z aktywnym żądaniem sterującym DevBridge, działa tylko podczas jawnego rejestrowania, korzysta z ograniczonego bufora zdarzeń i nie zapisuje plików. Odczyt dotyczy logicznych stanów akcji silnika, nie fizycznych klawiszy ani surowego wejścia urządzenia; krótkie stany pomiędzy wywołaniami AI mogą zostać pominięte. Błąd tworzenia wpisu wyłącza tylko śledzenie walki; `combat_trace_enabled` pokazuje aktualny stan. Dla dłuższego pojedynku ustaw `capacity` na 2048 i po walce odczytaj zdarzenia filtrem `type:"combat.human_trace"`.
 
+Próbki śladu zawierają także `forward_world` (wektor kierunku) i surowy `fight_range` z silnika dla obu postaci. Ich interpretacja jako rzeczywistego zasięgu trafienia wymaga weryfikacji runtime.
+
+Eksperymentalny klient `client/powershell/Record-HumanCombat.ps1` uruchamia rejestrację, okresowo zapisuje wszystkie zdarzenia do nowego pliku JSONL i kończy ją po Enter w swoim oknie. Wymaga `-GameRoot` i `-OutputPath`; ostrzega o przepełnieniu. Klient wymaga jeszcze weryfikacji z grą.
+
+Każda próbka zawiera również aktywne kanały animacji obu modeli: nazwę, numer klatki, liczbę klatek i stan zanikania. Dane są eksperymentalne i wymagają weryfikacji w grze; klatka animacji nie jest automatycznie rozpoznaną fazą ataku.
+
 ### Uprawnienia i kody błędów v0.3.0
 
 Uprawnienia dodane w v0.3.0 są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Są odrębne od uprawnień v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.

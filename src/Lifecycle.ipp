@@ -517,6 +517,23 @@ void resetHumanCombatTraceBaseline() {
     humanCombatTraceBaseline = HumanCombatTraceBaseline{};
 }
 
+json humanCombatAnimations(oCNpc* npc) {
+    json animations = json::array();
+    zCModel* model = npc ? npc->GetModel() : nullptr;
+    if (!model) return animations;
+    for (int channel = 0; channel < zMDL_MAX_ANIS_PARALLEL; ++channel) {
+        zCModelAniActive* active = model->aniChannels[channel];
+        if (!active || !active->protoAni) continue;
+        const zSTRING& name = active->protoAni->GetAniName();
+        animations.push_back({{"channel", channel},
+            {"name", transcode(name.ToChar(), 1250, CP_UTF8)},
+            {"frame", std::isfinite(active->actFrame) ? json(active->actFrame) : json(nullptr)},
+            {"frame_count", static_cast<int>(active->protoAni->numFrames)},
+            {"fading_out", active->isFadingOut != 0}});
+    }
+    return animations;
+}
+
 void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask) {
     try {
         if (!runtimeEventRecording || !runtimeHumanCombatTraceEnabled || inputMask < 0 || !player ||
@@ -584,18 +601,21 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask) {
                 {"GAME_STRAFERIGHT", held(kHumanCombatTraceStrafeRight)},
                 {"GAME_PARADE", held(kHumanCombatTraceParade)}, {"GAME_SLOW", held(kHumanCombatTraceSlow)}}},
             {"player", {{"vob_id", vobHandle(player)}, {"position", vec(vobPosition(player))},
+                {"forward_world", vec(player->GetAtVectorWorld())}, {"fight_range", player->GetFightRange()},
                 {"health", playerHealth}, {"dead_or_unconscious", playerDead},
                 {"fight_move_id", playerFightMove}, {"defending", playerDefending},
                 {"weapon_mode_raw", playerWeaponMode},
                 {"animation_weapon_mode_raw", playerAnimation ? json(playerAnimation->wmode) : json(nullptr)},
                 {"body_state", transcode(playerBodyState.ToChar(), 1250, CP_UTF8)},
-                {"movement_locked", player->IsMovLock() != 0}}},
+                {"movement_locked", player->IsMovLock() != 0}, {"animations", humanCombatAnimations(player)}}},
             {"target", {{"vob_id", vobHandle(target)}, {"name", vobNameUtf8(target)},
-                {"position", vec(vobPosition(target))}, {"health", targetHealth},
+                {"position", vec(vobPosition(target))}, {"forward_world", vec(target->GetAtVectorWorld())},
+                {"fight_range", target->GetFightRange()}, {"health", targetHealth},
                 {"dead_or_unconscious", targetDead}, {"fight_move_id", targetFightMove},
                 {"defending", targetDefending}, {"weapon_mode_raw", targetWeaponMode},
                 {"animation_weapon_mode_raw", targetAnimation ? json(targetAnimation->wmode) : json(nullptr)},
-                {"body_state", transcode(targetBodyState.ToChar(), 1250, CP_UTF8)}}},
+                {"body_state", transcode(targetBodyState.ToChar(), 1250, CP_UTF8)},
+                {"animations", humanCombatAnimations(target)}}},
             {"distance", std::isfinite(distance) ? json(distance) : json(nullptr)},
             {"sample_interval_ms", 100}});
 
