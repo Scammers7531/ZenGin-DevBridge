@@ -51,7 +51,7 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 - The adaptive-approach 16/100 ms experiment (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) ended the Wolf trial with the hero at 20 HP dead after 3,789 ms: 0 attacks, Wolf remained at 20 HP, two 10 HP hits landed from 237.5 and 277.3 units. The variant showed no improvement and was reverted; source returns to 8/150 ms.
 
-- Adaptive temporarily narrows the defense-reaction envelope from `max(GetFightRange)+100` to `+50` units (Wolf 300→250); the legacy guard margin is unchanged. Runtime result is pending.
+- Adaptive temporarily narrows the defense-reaction envelope from `max(GetFightRange)+100` to `+50` units (Wolf 300→250); the legacy guard margin is unchanged. DLL `82066E93` in the Wolf fight (hero 30 HP, start distance 170.7) issued one lateral step at 201.2; the hero took 10 HP damage at 232.5, made 0 attacks, and ended after 15,825 ms as `no_progress` with 20 HP. Different start conditions prevent a comparison with the previous envelope; no dodge was confirmed.
 
 ## v0.4.0 — public release
 

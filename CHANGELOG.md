@@ -51,7 +51,7 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 
 - Eksperyment adaptive approach 16/100 ms (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) zakończył test z wilkiem przy 20 HP bohatera śmiercią po 3,789 ms: 0 ataków, wilk pozostał przy 20 HP, dwa ciosy po 10 HP trafiły z dystansu 237,5 i 277,3. Ze względu na brak poprawy wariant wycofano; źródło wraca do 8/150 ms.
 
-- Adaptive zawęża testowo zasięg reakcji obronnej z `max(GetFightRange)+100` do `+50` jednostek (dla wilka z 300 do 250); margines guarda legacy pozostaje bez zmian. Wynik runtime oczekuje na próbę.
+- Adaptive zawęża testowo zasięg reakcji obronnej z `max(GetFightRange)+100` do `+50` jednostek (dla wilka z 300 do 250); margines guarda legacy pozostaje bez zmian. DLL `82066E93` w walce z wilkiem (30 HP bohatera, dystans startowy 170,7) uruchomiła jeden krok boczny przy 201,2; bohater otrzymał 10 HP obrażeń przy 232,5, zadał 0 ataków i zakończył po 15,825 ms przez `no_progress` przy 20 HP. Próba nie dowodzi poprawy względem poprzedniej obwiedni z powodu różnego startu; unik ciosu nie został potwierdzony.
 
 ## v0.4.0 — wydanie publiczne
 
