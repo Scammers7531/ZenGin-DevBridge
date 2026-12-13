@@ -51,6 +51,8 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 - The adaptive-approach 16/100 ms experiment (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) ended the Wolf trial with the hero at 20 HP dead after 3,789 ms: 0 attacks, Wolf remained at 20 HP, two 10 HP hits landed from 237.5 and 277.3 units. The variant showed no improvement and was reverted; source returns to 8/150 ms.
 
+- Adaptive temporarily narrows the defense-reaction envelope from `max(GetFightRange)+100` to `+50` units (Wolf 300→250); the legacy guard margin is unchanged. Runtime result is pending.
+
 ## v0.4.0 — public release
 
 The release retains the 57 v0.3.0 commands, adds 22 (79 total), and keeps protocol 1. Runtime on the exact `897E0102` DLL confirmed, among other cases, combat defeat, trade and cancelled-transaction rollback, inventory, drop/pickup, physical routes, a touchplate and mover, sampled NPC diagnostics, event filtering/overflow, and watcher behavior during loading. The matrix records separate runtime evidence for 51 commands; mock routing 79/79 does not prove that every command works in Gothic.

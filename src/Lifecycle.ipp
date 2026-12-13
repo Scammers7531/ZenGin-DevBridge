@@ -1040,6 +1040,7 @@ constexpr std::uint64_t kCombatGuardRecoveryQuietMs = 3000;
 constexpr std::uint64_t kCombatPostGuardActionDelayMs = 50;
 constexpr int kCombatOpeningObservationMs = 1500;
 constexpr float kCombatEarlyGuardRangeMargin = 100.0f;
+constexpr float kAdaptiveThreatRangeMargin = 50.0f;
 
 std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
     if (!combat.blockAttemptTriggerPhase.empty()) return combat.blockAttemptTriggerPhase;
@@ -1754,7 +1755,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         distance <= static_cast<float>(guardRange + 50);
     const float blockTriggerRangeLimit = static_cast<float>(guardRange) + kCombatEarlyGuardRangeMargin;
     const float adaptiveDefenseRangeLimit = static_cast<float>(std::max(guardRange, targetFightRange)) +
-        kCombatEarlyGuardRangeMargin;
+        kAdaptiveThreatRangeMargin;
     const bool inBlockTriggerRange = playerMatches && std::isfinite(distance) &&
         distance <= blockTriggerRangeLimit;
     const bool inAdaptiveDefenseRange = playerMatches && std::isfinite(distance) &&
@@ -2114,7 +2115,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     if (!isIncomingAttackFightMove(targetFightMove)) combat.adaptiveDefenseActiveForAttackCycle = false;
     const int targetFightRange = std::max(100, target->GetFightRange());
     input.threatRange = static_cast<float>(std::max(fightRange, targetFightRange) +
-        static_cast<int>(kCombatEarlyGuardRangeMargin));
+        static_cast<int>(kAdaptiveThreatRangeMargin));
     input.weaponReady = player->GetWeaponMode() == WMODE_STAND;
     input.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
     input.targetMove = combatFightMoveKind(targetFightMove, true);

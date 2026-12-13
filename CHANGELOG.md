@@ -51,6 +51,8 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 
 - Eksperyment adaptive approach 16/100 ms (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) zakończył test z wilkiem przy 20 HP bohatera śmiercią po 3,789 ms: 0 ataków, wilk pozostał przy 20 HP, dwa ciosy po 10 HP trafiły z dystansu 237,5 i 277,3. Ze względu na brak poprawy wariant wycofano; źródło wraca do 8/150 ms.
 
+- Adaptive zawęża testowo zasięg reakcji obronnej z `max(GetFightRange)+100` do `+50` jednostek (dla wilka z 300 do 250); margines guarda legacy pozostaje bez zmian. Wynik runtime oczekuje na próbę.
+
 ## v0.4.0 — wydanie publiczne
 
 Wydanie zachowuje 57 komend v0.3.0, dodaje 22 komendy (łącznie 79) i utrzymuje protokół 1. Na dokładnej DLL `897E0102` runtime potwierdził między innymi walkę z pokonaniem przeciwnika, handel i rollback anulowanej transakcji, ekwipunek, drop/pickup, fizyczne trasy, touchplate i mover, próbkowaną diagnostykę NPC, filtrowanie/przepełnienie zdarzeń oraz watcher podczas ładowania. Macierz odnotowuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie jest dowodem działania wszystkich komend w Gothicu.
