@@ -4,6 +4,8 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- The trace stores a separate QPC timestamp after input sampling and before AI, distinguishing sampling time from the later observation. Runtime verification remains outstanding.
+
 - Events during the experimental trace include QPC ticks and frequency for comparing intervals; runtime verification is required.
 
 - The combat trace experimentally records active animation channels, names and frames for both characters. The x86 build succeeded; data correctness and runtime overhead remain unverified.

@@ -163,7 +163,7 @@ constexpr int kHumanCombatTraceStrafeLeft = 1 << 5;
 constexpr int kHumanCombatTraceStrafeRight = 1 << 6;
 constexpr int kHumanCombatTraceParade = 1 << 7;
 constexpr int kHumanCombatTraceSlow = 1 << 8;
-void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask);
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std::uint64_t inputCounter);
 
 struct PendingCombatController {
     bool active = false;
@@ -435,6 +435,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatController.world && zinput;
     int humanCombatTraceInputMask = -1;
+    std::uint64_t humanCombatTraceInputCounter = 0;
     if (runtimeEventRecording && runtimeHumanCombatTraceEnabled && self && vob && player &&
         player == oCNpc::player && vob == player && self == player->human_ai &&
         currentWorld() && !player->IsDead() && !player->IsUnconscious() && zinput &&
@@ -451,6 +452,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             (pressed(GAME_STRAFERIGHT) ? kHumanCombatTraceStrafeRight : 0) |
             (pressed(GAME_PARADE) ? kHumanCombatTraceParade : 0) |
             (pressed(GAME_SLOW) ? kHumanCombatTraceSlow : 0);
+        humanCombatTraceInputCounter = runtimePerfCounter();
     }
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
@@ -460,7 +462,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
         if (humanCombatTraceInputMask >= 0)
-            recordHumanCombatTrace(player, vob, humanCombatTraceInputMask);
+            recordHumanCombatTrace(player, vob, humanCombatTraceInputMask, humanCombatTraceInputCounter);
         return;
     }
 
@@ -542,7 +544,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         alignPlayerForCombatGuard(pendingCombatController);
     observeCombatTargetAiFrame(self, vob, "after_engine_ai");
     if (humanCombatTraceInputMask >= 0)
-        recordHumanCombatTrace(player, vob, humanCombatTraceInputMask);
+        recordHumanCombatTrace(player, vob, humanCombatTraceInputMask, humanCombatTraceInputCounter);
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)

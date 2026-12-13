@@ -4,6 +4,8 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Ślad przechowuje osobny znacznik QPC po odczycie wejść, przed AI, aby odróżnić czas próbkowania od późniejszej obserwacji. Weryfikacja runtime pozostaje do wykonania.
+
 - Zdarzenia podczas eksperymentalnego śladu otrzymują licznik i częstotliwość QPC do porównywania odstępów; wymagana jest weryfikacja w runtime.
 
 - Ślad walki rejestruje eksperymentalnie aktywne kanały animacji, ich nazwy i klatki dla obu postaci. Kompilacja x86 przeszła; poprawność danych i narzut w grze pozostają niezweryfikowane.

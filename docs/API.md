@@ -468,6 +468,8 @@ Każda próbka zawiera również aktywne kanały animacji obu modeli: nazwę, nu
 
 Podczas włączonego śladu wszystkie zdarzenia bufora zawierają `qpc_ticks` i `qpc_frequency` zegara QueryPerformanceCounter, co umożliwia porównywanie odstępów między wejściem, obserwacją i obrażeniami w ramach jednego uruchomienia gry. Zera oznaczają niedostępny pomiar.
 
+Pole `details.input_qpc_ticks` oznacza chwilę zakończenia odczytu zmapowanych wejść przed wywołaniem AI; `qpc_ticks` zdarzenia jest pobierany po AI. Oba używają `qpc_frequency` i nie wskazują dokładnego czasu fizycznego naciśnięcia klawisza.
+
 ### Uprawnienia i kody błędów v0.3.0
 
 Uprawnienia dodane w v0.3.0 są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Są odrębne od uprawnień v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.

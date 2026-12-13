@@ -538,7 +538,7 @@ json humanCombatAnimations(oCNpc* npc) {
     return animations;
 }
 
-void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask) {
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std::uint64_t inputCounter) {
     try {
         if (!runtimeEventRecording || !runtimeHumanCombatTraceEnabled || inputMask < 0 || !player ||
             playerVob != player || player != oCNpc::player || !currentWorld() ||
@@ -595,6 +595,7 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask) {
         const float distance = player->GetDistanceToVob(*target);
         appendRuntimeEvent("combat.human_trace", {
             {"source", "oCAIHuman::DoAI"},
+            {"input_qpc_ticks", inputCounter},
             {"sample_reasons", std::move(reasons)},
             {"input_mask", inputMask},
             {"input_source", "zCInput::GetState mapped game actions; physical key identity is not available"},
