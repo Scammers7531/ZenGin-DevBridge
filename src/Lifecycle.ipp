@@ -2407,7 +2407,18 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                 combat.nextActionAtMs = now + 50;
                 return true;
             }
-            return false;
+            if (reason == "waiting_for_player_recovery")
+                combat.actionState = "waiting_for_player_recovery";
+            else if (reason == "waiting_for_target_recovery" || reason == "block_disabled_waiting")
+                combat.actionState = "waiting_for_target_recovery";
+            else if (reason == "weapon_not_ready")
+                combat.actionState = "waiting_for_weapon_ready";
+            else
+                combat.actionState = "adaptive_waiting";
+            // Adaptive owns its Wait decisions. Falling through to the legacy branch could start
+            // the 8-second opening windup wait before checking whether the player was recovering.
+            combat.nextActionAtMs = now + 50;
+            return true;
         case dc::Action::StrafeLeft:
         case dc::Action::StrafeRight:
             combat.inputKey = decision.action == dc::Action::StrafeLeft ? GAME_STRAFELEFT : GAME_STRAFERIGHT;

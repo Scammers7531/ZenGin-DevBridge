@@ -21,6 +21,7 @@
 - Ślad przechowuje osobny znacznik QPC po odczycie wejść, przed AI, aby odróżnić czas próbkowania od późniejszej obserwacji. Weryfikacja runtime pozostaje do wykonania.
 
 - Zdarzenia podczas eksperymentalnego śladu otrzymują licznik i częstotliwość QPC do porównywania odstępów; wymagana jest weryfikacja w runtime.
+- Poprawiono obsługę decyzji `Wait` w kontrolerze adaptive: nie może już przechodzić do dalszej gałęzi legacy i uruchamiać jej oczekiwania na początkowy windup. Status zachowuje powód oczekiwania adaptive. Zmiana została skompilowana lokalnie, ale jej zachowanie w Gothic II nie zostało jeszcze sprawdzone.
 
 - Ślad walki rejestruje eksperymentalnie aktywne kanały animacji, ich nazwy i klatki dla obu postaci. Kompilacja x86 przeszła; poprawność danych i narzut w grze pozostają niezweryfikowane.
 

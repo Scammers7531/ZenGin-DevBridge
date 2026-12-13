@@ -21,6 +21,7 @@
 - The trace stores a separate QPC timestamp after input sampling and before AI, distinguishing sampling time from the later observation. Runtime verification remains outstanding.
 
 - Events during the experimental trace include QPC ticks and frequency for comparing intervals; runtime verification is required.
+- Fixed adaptive `Wait` handling: it can no longer fall through into the legacy branch and start its initial windup wait. Status preserves the adaptive wait reason. The change was built locally, but its behavior has not yet been checked in Gothic II.
 
 - The combat trace experimentally records active animation channels, names and frames for both characters. The x86 build succeeded; data correctness and runtime overhead remain unverified.
 
