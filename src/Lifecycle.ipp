@@ -4,7 +4,7 @@ constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
 constexpr int kWaitForAttackDodgeAiFrames = 32;
-constexpr int kAdaptiveDodgeAiFrames = 8;
+constexpr int kAdaptiveDodgeAiFrames = 16;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
