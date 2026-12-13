@@ -1240,7 +1240,9 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.requiredHits = hitCount;
     controller.minimumPlayerHealth = healthFloor;
     controller.noProgressLimitMs = noProgress * 1000;
-    const int openingObservationMs = std::min(kCombatOpeningObservationMs, noProgress * 500);
+    // Adaptive must start weapon handling on its first controller tick. Waiting through the
+    // legacy observation delay left an equipped but sheathed hero exposed before drawing.
+    const int openingObservationMs = adaptive ? 0 : std::min(kCombatOpeningObservationMs, noProgress * 500);
     controller.nextActionAtMs = controller.startedAtMs + static_cast<std::uint64_t>(openingObservationMs);
     controller.lastDistance = player->GetDistanceToVob(*target);
     controller.lastPlayerPosition = vobPosition(player);
