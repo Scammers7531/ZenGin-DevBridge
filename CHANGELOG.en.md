@@ -4,6 +4,8 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- The combat recording client reports the sample count and warns when none were saved; the counter was checked with simulated responses.
+
 - The trace stores a separate QPC timestamp after input sampling and before AI, distinguishing sampling time from the later observation. Runtime verification remains outstanding.
 
 - Events during the experimental trace include QPC ticks and frequency for comparing intervals; runtime verification is required.

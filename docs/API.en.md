@@ -470,6 +470,8 @@ While tracing is enabled, all buffered events include `qpc_ticks` and `qpc_frequ
 
 The `details.input_qpc_ticks` field marks completion of mapped input sampling before the AI call; the event `qpc_ticks` is captured after AI. Both use `qpc_frequency` and do not indicate the exact physical key-press time.
 
+The client summary includes `combat_trace_samples`; zero means no combat samples were saved and the session cannot be used to analyze those samples.
+
 ### v0.3.0 permissions and error codes
 
 Permissions added in v0.3.0 are disabled by default: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control`, and `allow_world_interactions`. They are separate from v0.2.0 permissions. Configuration is cached after game startup; restart the game after changing it.

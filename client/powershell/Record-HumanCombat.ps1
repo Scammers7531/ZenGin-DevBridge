@@ -34,6 +34,7 @@ $writer = $null
 $started = $false
 $cursor = [long]0
 $lost = $false
+$traceSamples = 0
 try {
     $existing = Request 'events_read' '{"after_id":0,"limit":1}'
     if ($existing.recording) { throw 'Another event recording is active; stop it before starting this session.' }
@@ -67,12 +68,15 @@ try {
             if ($page.overflow) { $lost = $true; Write-Warning 'Event buffer overflow: earlier data was lost.' }
             foreach ($event in $page.events) {
                 $writer.WriteLine((@{record='event'; event=$event} | ConvertTo-Json -Compress -Depth 30))
+                if ($event.type -eq 'combat.human_trace') { $traceSamples++ }
                 $cursor = [long]$event.event_id
             }
         } while (@($page.events).Count -eq 128)
     }
-    $writer.WriteLine((@{record='summary'; overflow_detected=$lost; last_saved_id=$cursor} | ConvertTo-Json -Compress))
+    $writer.WriteLine((@{record='summary'; overflow_detected=$lost; last_saved_id=$cursor; combat_trace_samples=$traceSamples} | ConvertTo-Json -Compress))
     if ($lost) { Write-Warning 'Recording is incomplete due to buffer overflow.' }
+    if ($traceSamples -eq 0) { Write-Warning 'Nie zapisano próbek walki; sprawdź, czy gracz miał wybrany cel podczas nagrywania.' }
+    else { Write-Host "Zapisane próbki walki: $traceSamples" }
 } finally {
     if ($started) {
         try {

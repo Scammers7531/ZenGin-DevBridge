@@ -4,6 +4,8 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Klient zapisu walki pokazuje liczbę próbek i ostrzega, gdy nie zapisał żadnej; licznik sprawdzono na symulowanych odpowiedziach.
+
 - Ślad przechowuje osobny znacznik QPC po odczycie wejść, przed AI, aby odróżnić czas próbkowania od późniejszej obserwacji. Weryfikacja runtime pozostaje do wykonania.
 
 - Zdarzenia podczas eksperymentalnego śladu otrzymują licznik i częstotliwość QPC do porównywania odstępów; wymagana jest weryfikacja w runtime.
