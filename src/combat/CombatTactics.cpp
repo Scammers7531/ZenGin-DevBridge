@@ -61,7 +61,7 @@ DistanceBand classifyDistance(float distance, int fightRange, float closeFractio
     return DistanceBand::InRange;
 }
 
-TacticalProfile profileFor(WeaponClass weapon, EnemyClass enemy) {
+TacticalProfile profileFor(WeaponClass weapon, EnemyClass /* enemy */) {
     TacticalProfile profile;
     switch (weapon) {
         case WeaponClass::OneHanded: profile.attackDelayMs = 750; profile.maxComboSteps = 2; break;
@@ -70,8 +70,8 @@ TacticalProfile profileFor(WeaponClass weapon, EnemyClass enemy) {
         case WeaponClass::Ranged: profile.attackDelayMs = 900; profile.maxComboSteps = 1; profile.strafeUseful = false; break;
         case WeaponClass::None: profile.attackDelayMs = 750; profile.maxComboSteps = 1; break;
     }
-    // Założenie do weryfikacji: ataki zwierząt i potworów zwykle nie są parowalne.
-    if (enemy == EnemyClass::Beast) profile.preferDodge = true;
+    // Let the live engine CanParade result choose between block and dodge. Do not force
+    // every monster attack into dodge based only on the enemy class.
     return profile;
 }
 
