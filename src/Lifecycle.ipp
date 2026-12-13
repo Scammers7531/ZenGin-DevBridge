@@ -4,6 +4,7 @@ constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
 constexpr int kWaitForAttackDodgeAiFrames = 32;
+constexpr int kAdaptiveDodgeAiFrames = 16;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
     return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
@@ -1805,7 +1806,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                     ++combat.tacticalRetreats;
                 } else {
                     combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-                    combat.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
+                    combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
                     combat.actionState = "adaptive_dodge";
                     combat.nextActionAtMs = now + 900;
                     combat.strafeSide = -combat.strafeSide;
@@ -2131,7 +2132,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
         case dc::Action::Dodge:
             combat.inputKey = GAME_DOWN;
             combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-            combat.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
+            combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
             combat.actionState = "adaptive_dodge";
             combat.nextActionAtMs = now + 900;
             combat.strafeSide = -combat.strafeSide;
