@@ -1800,12 +1800,13 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             const char* decisionReason = retreat ? "low_health_under_threat" :
                 (canParade ? "target_attack_prefer_dodge" : "target_attack_not_parryable");
             int queuedInputFrames = 0;
+            const char* movementMethod = "";
             const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?
                 "already_defended" : combat.actionState.c_str();
             if (queueDefenseNow) {
                 combat.postAttackGuardAtMs = 0;
-                combat.inputKey = GAME_DOWN;
                 if (retreat) {
+                    combat.inputKey = GAME_DOWN;
                     combat.secondaryInputKey = 0;
                     combat.inputFramesRemaining = 10;
                     combat.actionState = "adaptive_retreat";
@@ -1813,12 +1814,14 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                     combat.lastLowHealthRetreatAtMs = now;
                     ++combat.tacticalRetreats;
                 } else {
-                    combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                    combat.inputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                    combat.secondaryInputKey = 0;
                     combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
                     combat.actionState = "adaptive_dodge";
                     combat.nextActionAtMs = now + 900;
                     combat.strafeSide = -combat.strafeSide;
                     ++combat.tacticalDodges;
+                    movementMethod = "lateral_strafe_input";
                 }
                 combat.lastAdaptiveDefenseFightMove = targetFightMove;
                 queuedInputFrames = combat.inputFramesRemaining;
@@ -1839,6 +1842,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 {"low_health_retreat_cooldown_active", lowHealthRetreatCoolingDown},
                 {"input_suppressed_reason", attackMoveAlreadyHandled ? "attack_move_already_defended" :
                     defensiveInputAlreadyActive ? "defensive_input_active" : ""},
+                {"movement_method", movementMethod},
                 {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
                 {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)}});
             return;
@@ -2144,8 +2148,8 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                  playerHealth, targetHealth, now);
             return true;
         case dc::Action::Dodge:
-            combat.inputKey = GAME_DOWN;
-            combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+            combat.inputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+            combat.secondaryInputKey = 0;
             combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
             combat.actionState = "adaptive_dodge";
             combat.nextActionAtMs = now + 900;
