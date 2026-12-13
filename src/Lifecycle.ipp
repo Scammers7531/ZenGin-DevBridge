@@ -1688,6 +1688,40 @@ void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player,
     combat.blockQueuedMessageSource.clear();
 }
 
+void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
+    const bool left = combat.strafeSide < 0;
+    oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
+    const int playerFightMoveBefore = player ? player->GetCurrentFightMove() : -1;
+    const bool canStrafe = player && animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
+    const bool usedEngineStrafe = canStrafe;
+    if (usedEngineStrafe) {
+        if (left) animationController->StrafeLeft();
+        else animationController->StrafeRight();
+        combat.inputKey = 0;
+        combat.secondaryInputKey = 0;
+        combat.inputFramesRemaining = 0;
+        combat.actionState = "adaptive_dodge_engine_strafe";
+    } else {
+        // Keep the previously tested fallback when the engine reports an unsafe side step or
+        // the human animation controller is unavailable.
+        combat.inputKey = GAME_DOWN;
+        combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+        combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
+        combat.actionState = "adaptive_dodge";
+    }
+    combat.nextActionAtMs = now + 900;
+    combat.strafeSide = -combat.strafeSide;
+    ++combat.tacticalDodges;
+    appendRuntimeEvent("combat.adaptive_dodge_dispatched", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"direction", left ? "left" : "right"},
+        {"movement_method", usedEngineStrafe ? "engine_strafe_animation" : "diagonal_backward_strafe_input"},
+        {"can_strafe", canStrafe}, {"player_fight_move_before", playerFightMoveBefore},
+        {"player_fight_move_after", player ? player->GetCurrentFightMove() : -1},
+        {"input_frames", combat.inputFramesRemaining},
+        {"player_position", player ? vec(vobPosition(player)) : json(nullptr)}});
+}
+
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
     if (!pendingCombatController.active || !self || !vob) return;
     PendingCombatController& combat = pendingCombatController;
@@ -1731,6 +1765,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     }
     const bool stateChanged = !combat.targetAiSampleValid ||
         targetFightMove != combat.targetAiFightMoveLast ||
+        playerFightMove != combat.playerAiFightMoveLast ||
         aiMatches != combat.targetAiSelfMatchesLast ||
         enemyIsPlayer != combat.targetEnemyIsPlayerLast ||
         hostileToPlayer != combat.targetHostileLast;
@@ -1743,6 +1778,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"incoming_attack_move", incomingAttackMove}, {"block_attempt_pending", combat.blockAttemptPending},
         {"player_alive", playerAlive}, {"player_defending", playerDefending},
         {"player_fight_move_id", playerMatches ? json(playerFightMove) : json(nullptr)},
+        {"player_position", playerMatches ? vec(vobPosition(player)) : json(nullptr)},
         {"player_health", playerMatches ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr)},
         {"melee_weapon_available", meleeWeaponAvailable},
         {"player_weapon_mode_raw", playerWeaponMode}, {"weapon_ready", weaponReady},
@@ -1755,6 +1791,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"in_adaptive_defense_range", inAdaptiveDefenseRange}});
     combat.targetAiSampleValid = true;
     combat.targetAiFightMoveLast = targetFightMove;
+    combat.playerAiFightMoveLast = playerFightMove;
     combat.targetAiSelfMatchesLast = aiMatches;
     combat.targetEnemyIsPlayerLast = enemyIsPlayer;
     combat.targetHostileLast = hostileToPlayer;
@@ -1813,12 +1850,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                     combat.lastLowHealthRetreatAtMs = now;
                     ++combat.tacticalRetreats;
                 } else {
-                    combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-                    combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
-                    combat.actionState = "adaptive_dodge";
-                    combat.nextActionAtMs = now + 900;
-                    combat.strafeSide = -combat.strafeSide;
-                    ++combat.tacticalDodges;
+                    startAdaptiveDodge(combat, player, now);
                 }
                 combat.lastAdaptiveDefenseFightMove = targetFightMove;
                 queuedInputFrames = combat.inputFramesRemaining;
@@ -2144,14 +2176,8 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                  playerHealth, targetHealth, now);
             return true;
         case dc::Action::Dodge:
-            combat.inputKey = GAME_DOWN;
-            combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-            combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
-            combat.actionState = "adaptive_dodge";
-            combat.nextActionAtMs = now + 900;
-            combat.strafeSide = -combat.strafeSide;
+            startAdaptiveDodge(combat, player, now);
             combat.lastAdaptiveDefenseFightMove = targetFightMove;
-            ++combat.tacticalDodges;
             return true;
         case dc::Action::Retreat:
             combat.inputKey = GAME_DOWN;

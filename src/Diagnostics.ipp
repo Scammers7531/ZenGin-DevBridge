@@ -230,6 +230,7 @@ struct PendingCombatController {
     std::string blockAttemptMessageSource;
     bool targetAiSampleValid = false;
     int targetAiFightMoveLast = -1;
+    int playerAiFightMoveLast = -1;
     int lastAdaptiveDefenseFightMove = -1;
     std::uint64_t lastLowHealthRetreatAtMs = 0;
     bool targetAiSelfMatchesLast = false;

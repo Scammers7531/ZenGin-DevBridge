@@ -4,6 +4,8 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Eksperymentalna ścieżka adaptive dodge używa `oCNpc::CanStrafe` i animacji `oCAniCtrl_Human::StrafeLeft/Right`, gdy silnik uzna ruch boczny za bezpieczny; zachowuje dotychczasowe diagonalne wejście jako fallback. Dodano zdarzenie `combat.adaptive_dodge_dispatched` i próbki pozycji przy zmianie ruchu bojowego gracza. Mechanizm wymaga weryfikacji fizycznego ruchu i skuteczności uniku w Gothicu.
+
 Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Oprócz wcześniejszych testów binarium z commita `3522e922`, lokalna kompilacja `397969EB4B0323EB025FDCC991274232CD875886C8BA6DF97622C2C9CE4E7D6B` otrzymała ograniczoną walidację runtime: jeden pojedynek z Goblinem, dwa adaptive z wilkiem (jeden wygrany, jeden zakończony `no_progress`) i jeden legacy z wilkiem (bohater zginął). Warunki przy starcie kontrolera różniły się wskutek obrażeń podczas podejścia, więc te próby nie dowodzą przewagi ani niezawodności. Adaptive pozostaje eksperymentalny. Anulowanie, timeout i zwalnianie sterowania sprawdzono oddzielnie. Pomiaru FPS nie wykonano.
 
 - Próba skrócenia automatycznego uniku adaptive z 16 do 8 klatek AI została skompilowana i sprawdzona w Gothicu przeciw wilkowi oraz Goblinowi. Wyniki nie wykazały powtarzalnej poprawy: Goblin został pokonany, lecz próba z wilkiem zakończyła się śmiercią bohatera, a warunki rozpoczęcia walk nie były jednakowe. Zmianę wycofano; bieżący kod wraca do 16 klatek. Samo przemieszczenie podczas uniku nie potwierdza uniknięcia ciosu.

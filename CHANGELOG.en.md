@@ -4,6 +4,8 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- The experimental adaptive-dodge path uses `oCNpc::CanStrafe` and `oCAniCtrl_Human::StrafeLeft/Right` when the engine considers a lateral move safe; it retains the existing diagonal input as a fallback. Added `combat.adaptive_dodge_dispatched` and position samples when the player's fight move changes. Physical movement and dodge effectiveness still require runtime verification in Gothic.
+
 Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. In addition to earlier tests on the binary from commit `3522e922`, local build `397969EB4B0323EB025FDCC991274232CD875886C8BA6DF97622C2C9CE4E7D6B` received limited runtime validation: one Goblin duel, two adaptive Wolf duels (one win, one `no_progress`), and one legacy Wolf duel (hero died). Controller-start conditions differed because of damage during approach, so these trials establish neither superiority nor reliability. Adaptive remains experimental. Cancellation, timeout and control release were checked separately. No FPS benchmark was run.
 
 - The experiment shortening automated adaptive dodge input from 16 to 8 AI frames was compiled and tested in Gothic against a Wolf and a Goblin. Results did not show a repeatable improvement: the Goblin was defeated, but the Wolf trial ended with the hero dead, and fight-start conditions were not identical. The change was reverted; current code uses 16 frames again. Movement during a dodge does not by itself confirm that an attack was avoided.
