@@ -13,7 +13,7 @@ const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
 bool submitAdaptiveNativeDodge(PendingCombatController& combat, oCNpc* player, oCNpc* target,
-                               int targetFightMove, float distance, std::uint64_t now);
+                               int targetFightMove, float distance, bool jumpBackSafe, std::uint64_t now);
 devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player);
 devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target);
 
@@ -1801,6 +1801,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?
                 "already_defended" : combat.actionState.c_str();
             bool nativeDodgeMessageSubmitted = false;
+            bool jumpBackSafe = false;
             if (queueDefenseNow) {
                 combat.postAttackGuardAtMs = 0;
                 if (retreat) {
@@ -1811,8 +1812,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                     combat.nextActionAtMs = now + 500;
                     ++combat.tacticalRetreats;
                 } else {
+                    jumpBackSafe = player->CanJumpBack(-1) != 0;
                     nativeDodgeMessageSubmitted = submitAdaptiveNativeDodge(
-                        combat, player, target, targetFightMove, distance, now);
+                        combat, player, target, targetFightMove, distance, jumpBackSafe, now);
                     if (nativeDodgeMessageSubmitted) {
                         queuedAction = "native_dodge_message";
                     } else {
@@ -1841,7 +1843,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 {"adaptive_defense_range_limit", adaptiveDefenseRangeLimit},
                 {"target_can_be_parried", canParade}, {"choice", choice},
                 {"decision_reason", decisionReason}, {"input_queued", queueDefenseNow && !nativeDodgeMessageSubmitted},
-                {"message_submitted", nativeDodgeMessageSubmitted},
+                {"message_submitted", nativeDodgeMessageSubmitted}, {"jump_back_safe", jumpBackSafe},
                 {"input_suppressed_reason", attackMoveAlreadyHandled ? "attack_move_already_defended" :
                     defensiveInputAlreadyActive ? "defensive_input_active" : ""},
                 {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
@@ -2072,7 +2074,8 @@ void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc*
 }
 
 bool submitAdaptiveNativeDodge(PendingCombatController& combat, oCNpc* player, oCNpc* target,
-                               int targetFightMove, float distance, std::uint64_t now) {
+                               int targetFightMove, float distance, bool jumpBackSafe, std::uint64_t now) {
+    if (!jumpBackSafe) return false;
     zCEventManager* eventManager = player->GetEM();
     if (!eventManager) return false;
     auto* message = zNEW(oCMsgMovement(oCMsgMovement::EV_DODGE, 0));
@@ -2165,7 +2168,8 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                  playerHealth, targetHealth, now);
             return true;
         case dc::Action::Dodge:
-            if (submitAdaptiveNativeDodge(combat, player, target, targetFightMove, distance, now))
+            if (submitAdaptiveNativeDodge(combat, player, target, targetFightMove, distance,
+                                          player->CanJumpBack(-1) != 0, now))
                 return true;
             combat.inputKey = GAME_DOWN;
             combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
