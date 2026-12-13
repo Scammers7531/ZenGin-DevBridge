@@ -14,6 +14,9 @@ $root = [IO.Path]::GetFullPath($GameRoot)
 if (-not (Test-Path -LiteralPath (Join-Path $root 'System\Gothic2.exe') -PathType Leaf)) {
     throw 'GameRoot does not contain System\Gothic2.exe.'
 }
+if ([Console]::IsInputRedirected) {
+    throw 'Run this recorder from an interactive PowerShell console so Enter can stop the session safely.'
+}
 function Request([string]$command, [string]$payload) {
     $safeClient = $client.Replace("'", "''")
     $safeRoot = $root.Replace("'", "''")
@@ -36,6 +39,32 @@ $cursor = [long]0
 $lost = $false
 $traceSamples = 0
 try {
+    $gameState = Request 'game_state' ''
+    if (-not $gameState.game_running -or -not $gameState.player_ready -or
+        -not $gameState.normal_control_likely_available) {
+        $blockers = @($gameState.control_blockers) -join ', '
+        if ([string]::IsNullOrWhiteSpace($blockers)) { $blockers = 'game or player state is not controllable' }
+        $stateDetails = @("player_movement_locked=$($gameState.player_movement_locked)")
+        if (@($gameState.control_blockers) -contains 'dialogue') {
+            try {
+                $dialogueState = Request 'dialogue_state' ''
+                if ($dialogueState.available) {
+                    $stateDetails += @(
+                        "dialogue_manager_active=$($dialogueState.manager_active)",
+                        "dialogue_view_visible=$($dialogueState.conversation_view_visible)",
+                        "dialogue_waiting_for_end=$($dialogueState.waiting_for_end)",
+                        "dialogue_waiting_for_script=$($dialogueState.waiting_for_script)",
+                        "dialogue_waiting_for_selection=$($dialogueState.waiting_for_selection)",
+                        "dialogue_status_view_active=$($dialogueState.status_view_active)",
+                        "dialogue_choice_view_active=$($dialogueState.choice_view_active)"
+                    )
+                }
+            } catch {
+                $stateDetails += 'dialogue_state_query=unavailable'
+            }
+        }
+        throw "Load a controllable in-game save before recording. Current blockers: $blockers. State: $($stateDetails -join '; ')"
+    }
     $existing = Request 'events_read' '{"after_id":0,"limit":1}'
     if ($existing.recording) { throw 'Another event recording is active; stop it before starting this session.' }
     $writer = [IO.StreamWriter]::new([IO.FileStream]::new($output,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read),[Text.UTF8Encoding]::new($false))

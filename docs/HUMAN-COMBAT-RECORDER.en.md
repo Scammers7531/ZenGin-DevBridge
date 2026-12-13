@@ -1,0 +1,44 @@
+[🇵🇱 Polski](HUMAN-COMBAT-RECORDER.md) | 🇬🇧 English
+
+# Human combat recorder
+
+The recorder captures combat observations while the player controls the game normally. The trace can help compare input timing, animations, and engine responses while tuning a controller. It does not control the character or change game state.
+
+## Requirements and limits
+
+- Gothic II must be running with the DevBridge plugin, and local configuration must point to the correct IPC exchange directory.
+- Recording is explicit and starts through `events_start` with `combat_trace:true`. The event buffer is bounded; overflow means earlier samples were lost.
+- The hook reads logical `zCInput` action states in `oCAIHuman::DoAI`. It does not record physical key identity or raw device input.
+- Samples are produced while the hero has an enemy or a hostile focused target. Only one current target is sampled.
+- The recorder skips frames where DevBridge is applying its own controls. Each sample pairs input read before engine AI with character state read after it runs.
+- Events contain positions, facing, distance, health, fight and defense states, weapon mode, active animations, and logical input. Short input states between AI callbacks may be missed.
+- Tracing is experimental and needs verification on a DLL running in the testbed. Event capture alone does not prove that every state was read correctly or that a later tactic will work.
+
+## Record a duel
+
+Run Gothic II in the isolated testbed, load a controllable save, and position the hero and opponent safely. Before starting, the script checks `game_running`, `player_ready`, and `normal_control_likely_available`; it rejects the main menu, loading screens, and other states without normal control. `world_ready=true` alone is not sufficient. If `game_state` still reports `dialogue` or `player_movement_locked` even when no dialogue text is visible, do not bypass the check—finish the conversation or load another controllable save and retry. On refusal, the script includes detailed `dialogue_state` flags when that query is available. The script requires an interactive PowerShell window because Enter stops the session. From the project directory, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\client\powershell\Record-HumanCombat.ps1 -GameRoot '.\build\testbed' -OutputPath '.\build\testbed\human-combat-01.jsonl'
+```
+
+When the recorder reports that it has started, return to the game and fight normally. Return to PowerShell and press Enter to stop. The script stops event recording, drains the remaining buffer, and closes the JSONL file. Do not run a second event recorder at the same time.
+
+After recording, export the samples to CSV:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\client\powershell\Analyze-HumanCombatTrace.ps1 -TracePath '.\build\testbed\human-combat-01.jsonl' -CsvPath '.\build\testbed\human-combat-01.csv'
+```
+
+The main CSV contains QPC timestamps, the interval between input sampling and event capture, logical inputs, positions and facing, raw fight-move IDs, active animation names, distance, fight states, and HP changes between samples. When present, the analyzer also creates a neighboring `*.combat-events.csv` with exact timestamps for `combat.damage_resolved`, parry, block, and hero damage or death events. For each event it matches the nearest preceding trace sample within 250 ms and includes its input, fight moves, health, and distance. This is temporal alignment only; it does not prove that the matched input caused the hit or defense. A missing final summary or `overflow_detected=true` means the capture is incomplete.
+
+## Check the recording
+
+The file is JSON Lines: each line is a `start`, `event`, `stop`, or `summary` record. Before analysis, check that:
+
+1. `start.response.combat_trace_enabled` is `true`.
+2. `summary.combat_trace_samples` is greater than zero and `summary.overflow_detected` is `false`.
+3. `combat.human_trace` samples cover the duel, include input and engine-state transitions, and retain stable hero and target IDs.
+4. Health and position changes match what was visible in the game. Do not treat a recorded input by itself as proof that the engine performed that action.
+
+Keep recordings and screenshots only in the local testbed or research folder. Before using a trace to design a controller, align samples with visible animations and damage events; mark ambiguous segments instead of deriving rules from them.
