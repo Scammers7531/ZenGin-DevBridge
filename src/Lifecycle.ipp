@@ -78,6 +78,10 @@ struct HumanCombatTraceBaseline {
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
     oCNpc* target = nullptr;
+    std::string targetSelectionSource;
+    bool playerEnemyMatchesTarget = false;
+    bool targetEnemyMatchesPlayer = false;
+    int targetHostileToPlayer = -1;
     int inputMask = -1;
     int playerFightMove = -1;
     int targetFightMove = -1;
@@ -545,12 +549,26 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
             player->IsDead() || player->IsUnconscious()) return;
 
         oCNpc* target = player->enemy;
+        const char* targetSelectionSource = "player_enemy";
         if (!target || target == player) {
+            target = nullptr;
             zCVob* focus = player->GetFocusVob();
             target = focus && classIsOrDerives(focus, oCNpc::classDef) ? static_cast<oCNpc*>(focus) : nullptr;
+            targetSelectionSource = "focus_vob";
         }
-        if (!target || target == player ||
-            (player->enemy != target && target->enemy != player && target->IsHostile(player) == 0)) {
+        if (!target || target == player) {
+            resetHumanCombatTraceBaseline();
+            return;
+        }
+        const bool targetDead = target->IsDead() != 0 || target->IsUnconscious() != 0;
+        const HumanCombatTraceBaseline& priorBaseline = humanCombatTraceBaseline;
+        if (targetDead && priorBaseline.valid && priorBaseline.world == currentWorld() &&
+            priorBaseline.player == player && priorBaseline.target == target && priorBaseline.targetDead)
+            return;
+        const bool playerEnemyMatchesTarget = player->enemy == target;
+        const bool targetEnemyMatchesPlayer = target->enemy == player;
+        const int targetHostileToPlayer = target->IsHostile(player);
+        if (!playerEnemyMatchesTarget && !targetEnemyMatchesPlayer && targetHostileToPlayer == 0) {
             resetHumanCombatTraceBaseline();
             return;
         }
@@ -564,13 +582,16 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
         const bool playerDefending = player->isDefending != 0;
         const bool targetDefending = target->isDefending != 0;
         const bool playerDead = player->IsDead() != 0 || player->IsUnconscious() != 0;
-        const bool targetDead = target->IsDead() != 0 || target->IsUnconscious() != 0;
         zCWorld* world = currentWorld();
         HumanCombatTraceBaseline& baseline = humanCombatTraceBaseline;
         const bool firstSample = !baseline.valid || baseline.world != world || baseline.player != player ||
             baseline.target != target;
         const bool inputChanged = firstSample || baseline.inputMask != inputMask;
-        const bool stateChanged = firstSample || baseline.playerFightMove != playerFightMove ||
+        const bool targetRelationChanged = firstSample || baseline.targetSelectionSource != targetSelectionSource ||
+            baseline.playerEnemyMatchesTarget != playerEnemyMatchesTarget ||
+            baseline.targetEnemyMatchesPlayer != targetEnemyMatchesPlayer ||
+            baseline.targetHostileToPlayer != targetHostileToPlayer;
+        const bool stateChanged = firstSample || targetRelationChanged || baseline.playerFightMove != playerFightMove ||
             baseline.targetFightMove != targetFightMove || baseline.playerHealth != playerHealth ||
             baseline.targetHealth != targetHealth || baseline.playerWeaponMode != playerWeaponMode ||
             baseline.targetWeaponMode != targetWeaponMode || baseline.playerDefending != playerDefending ||
@@ -613,6 +634,11 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
                 {"animation_weapon_mode_raw", playerAnimation ? json(playerAnimation->wmode) : json(nullptr)},
                 {"body_state", transcode(playerBodyState.ToChar(), 1250, CP_UTF8)},
                 {"movement_locked", player->IsMovLock() != 0}, {"animations", humanCombatAnimations(player)}}},
+            {"target_selection", {{"source", targetSelectionSource},
+                {"player_enemy_matches_target", playerEnemyMatchesTarget},
+                {"target_enemy_matches_player", targetEnemyMatchesPlayer},
+                {"target_is_hostile_to_player", targetHostileToPlayer != 0},
+                {"target_is_hostile_to_player_raw", targetHostileToPlayer}}},
             {"target", {{"vob_id", vobHandle(target)}, {"name", vobNameUtf8(target)},
                 {"position", vec(vobPosition(target))}, {"forward_world", vec(target->GetAtVectorWorld())},
                 {"fight_range", target->GetFightRange()}, {"health", targetHealth},
@@ -628,6 +654,10 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
         baseline.world = world;
         baseline.player = player;
         baseline.target = target;
+        baseline.targetSelectionSource = targetSelectionSource;
+        baseline.playerEnemyMatchesTarget = playerEnemyMatchesTarget;
+        baseline.targetEnemyMatchesPlayer = targetEnemyMatchesPlayer;
+        baseline.targetHostileToPlayer = targetHostileToPlayer;
         baseline.inputMask = inputMask;
         baseline.playerFightMove = playerFightMove;
         baseline.targetFightMove = targetFightMove;

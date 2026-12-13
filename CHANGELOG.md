@@ -4,6 +4,11 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Eksport analizatora śladów zapisuje liczby w formacie niezmiennym kulturowo (kropka dziesiętna), dzięki czemu polskie ustawienia regionalne nie uszkadzają separatora CSV.
+- Ślad walki zawiera źródło celu (`player_enemy` albo `focus_vob`), relacje `enemy` i wynik `IsHostile`; nowy kandydat wygenerował 507 próbek bez przepełnienia w izolowanym Gothicu. Dane pokazały, że martwy NPC pozostaje fokusem i jest próbkowany dalej, dlatego rejestrator zapisuje teraz przejście do śmierci raz, a następnie pomija ten cel. Kandydat `73A64CE2` potwierdził poprawkę w krótkim teście: 63 próbki bez przepełnienia, jedna próbka Goblina w stanie martwym, bez dalszych powtórzeń. Eksport CSV rozbija źródło i relacje na cele oraz pokazuje liczbę próbek martwych/nieprzytomnych.
+
+- Analizator śladu walki podaje teraz liczniki próbek wejścia ataku, parowania i strafingu, zaobserwowanych zmian HP, celów i różnych fight move. Tabela rozbija pokrycie na każdy cel i odróżnia czas obserwacji od czasu pojedynku. Ostrzeżenia pomagają wykryć niepełne lub bezczynne nagranie; nie oceniają skuteczności gracza.
+
 - Skrypt kompilacji odczytuje ścieżkę MSVC z lokalnej konfiguracji ignorowanej przez Git. Testy runtime wywołują wspólny checkpoint zapisów przed uruchomieniem; identyczne zestawy są pomijane, zmienione pozostają zachowane.
 - Dodano dwujęzyczny poradnik lokalnego środowiska, konfiguracji i bezpiecznego przenoszenia projektu.
 

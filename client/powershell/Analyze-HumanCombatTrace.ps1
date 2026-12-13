@@ -37,6 +37,25 @@ function AnimationNames($animations) {
         if ($_.name) { '{0}@{1}' -f $_.name, $_.frame }
     }) -join ';')
 }
+function Export-InvariantCsv([object[]]$InputRows, [string]$Path) {
+    $thread = [Threading.Thread]::CurrentThread
+    $originalCulture = $thread.CurrentCulture
+    $originalUiCulture = $thread.CurrentUICulture
+    try {
+        # Export-Csv formats numeric values with the current culture. Under cultures that
+        # use a decimal comma this can produce unquoted commas inside comma-delimited fields.
+        $thread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
+        $thread.CurrentUICulture = [Globalization.CultureInfo]::InvariantCulture
+        if ($PSVersionTable.PSVersion.Major -lt 6) {
+            $InputRows | Export-Csv -LiteralPath $Path -NoTypeInformation -Encoding UTF8
+        } else {
+            $InputRows | Export-Csv -LiteralPath $Path -Encoding UTF8
+        }
+    } finally {
+        $thread.CurrentCulture = $originalCulture
+        $thread.CurrentUICulture = $originalUiCulture
+    }
+}
 
 $rows = [Collections.Generic.List[object]]::new()
 $previous = $null
@@ -47,6 +66,7 @@ foreach ($record in $samples) {
     if (@($d.sample_reasons) -contains 'input_transition') { $inputTransitions++ }
     $p = $d.player
     $t = $d.target
+    $targetSelection = $d.target_selection
     $playerHpLoss = $null
     $targetHpLoss = $null
     $inputToCaptureMs = $null
@@ -94,6 +114,11 @@ foreach ($record in $samples) {
         player_animations = AnimationNames $p.animations
         target_vob_id = $t.vob_id
         target_name = $t.name
+        target_selection_source = if ($targetSelection) { $targetSelection.source } else { $null }
+        player_enemy_matches_target = if ($targetSelection) { $targetSelection.player_enemy_matches_target } else { $null }
+        target_enemy_matches_player = if ($targetSelection) { $targetSelection.target_enemy_matches_player } else { $null }
+        target_is_hostile_to_player = if ($targetSelection) { $targetSelection.target_is_hostile_to_player } else { $null }
+        target_is_hostile_to_player_raw = if ($targetSelection) { $targetSelection.target_is_hostile_to_player_raw } else { $null }
         target_x = VectorPart $t.position 0
         target_y = VectorPart $t.position 1
         target_z = VectorPart $t.position 2
@@ -116,11 +141,7 @@ foreach ($record in $samples) {
     $rows.Add($row)
     $previous = $row
 }
-if ($PSVersionTable.PSVersion.Major -lt 6) {
-    $rows | Export-Csv -LiteralPath $csv -NoTypeInformation -Encoding UTF8
-} else {
-    $rows | Export-Csv -LiteralPath $csv -Encoding UTF8
-}
+Export-InvariantCsv -InputRows @($rows) -Path $csv
 $combatEventTypes = @('combat.damage_resolved','combat.parry_effect','combat.block_observed',
     'combat.block_unconfirmed','player.damaged','player.died')
 $combatEventRecords = @($records | Where-Object {
@@ -164,17 +185,76 @@ foreach ($record in $combatEventRecords) {
     })
 }
 if ($combatEventRows.Count -gt 0) {
-    if ($PSVersionTable.PSVersion.Major -lt 6) {
-        $combatEventRows | Export-Csv -LiteralPath $combatEventsCsv -NoTypeInformation -Encoding UTF8
-    } else {
-        $combatEventRows | Export-Csv -LiteralPath $combatEventsCsv -Encoding UTF8
-    }
+    Export-InvariantCsv -InputRows @($combatEventRows) -Path $combatEventsCsv
 }
 $firstTime = [long]$samples[0].event.time_unix_ms
 $lastTime = [long]$samples[-1].event.time_unix_ms
+$playerAttackInputSamples = @($samples | Where-Object { $_.event.details.input.GAME_ACTION }).Count
+$paradeInputSamples = @($samples | Where-Object { $_.event.details.input.GAME_PARADE }).Count
+$strafeInputSamples = @($samples | Where-Object {
+    $_.event.details.input.GAME_STRAFELEFT -or $_.event.details.input.GAME_STRAFERIGHT
+}).Count
+$playerHpLossSamples = @($rows | Where-Object { $null -ne $_.player_hp_loss_since_sample -and $_.player_hp_loss_since_sample -gt 0 }).Count
+$targetHpLossSamples = @($rows | Where-Object { $null -ne $_.target_hp_loss_since_sample -and $_.target_hp_loss_since_sample -gt 0 }).Count
+$distinctTargets = @($samples | ForEach-Object { $_.event.details.target.vob_id } | Where-Object { $_ } | Sort-Object -Unique).Count
+$playerMoveIds = @($samples | ForEach-Object { $_.event.details.player.fight_move_id } | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count
+$targetMoveIds = @($samples | ForEach-Object { $_.event.details.target.fight_move_id } | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count
+$perTargetSummary = @($samples | Group-Object { $_.event.details.target.vob_id } | ForEach-Object {
+    $targetSamples = @($_.Group)
+    $target = $targetSamples[0].event.details.target
+    $targetId = [string]$target.vob_id
+    $targetRows = @($rows | Where-Object { $_.target_vob_id -eq $targetId })
+    $targetFirstTime = [long]$targetSamples[0].event.time_unix_ms
+    $targetLastTime = [long]$targetSamples[-1].event.time_unix_ms
+    [pscustomobject][ordered]@{
+        target_name = $target.name
+        target_vob_id = $targetId
+        samples = $targetSamples.Count
+        observed_span_seconds = [math]::Round([math]::Max(0, ($targetLastTime - $targetFirstTime) / 1000.0), 2)
+        initial_hp = $target.health
+        final_sampled_hp = $targetSamples[-1].event.details.target.health
+        dead_or_unconscious_samples = @($targetSamples | Where-Object {
+            $_.event.details.target.dead_or_unconscious -eq $true
+        }).Count
+        player_enemy_selected_samples = @($targetSamples | Where-Object {
+            $_.event.details.target_selection.source -eq 'player_enemy'
+        }).Count
+        focus_selected_samples = @($targetSamples | Where-Object {
+            $_.event.details.target_selection.source -eq 'focus_vob'
+        }).Count
+        target_enemy_relation_samples = @($targetSamples | Where-Object {
+            $_.event.details.target_selection.target_enemy_matches_player -eq $true
+        }).Count
+        hostile_to_player_samples = @($targetSamples | Where-Object {
+            $_.event.details.target_selection.target_is_hostile_to_player -eq $true
+        }).Count
+        attack_input_samples = @($targetSamples | Where-Object { $_.event.details.input.GAME_ACTION }).Count
+        parade_input_samples = @($targetSamples | Where-Object { $_.event.details.input.GAME_PARADE }).Count
+        strafe_input_samples = @($targetSamples | Where-Object {
+            $_.event.details.input.GAME_STRAFELEFT -or $_.event.details.input.GAME_STRAFERIGHT
+        }).Count
+        hp_loss_samples = @($targetRows | Where-Object {
+            $null -ne $_.target_hp_loss_since_sample -and $_.target_hp_loss_since_sample -gt 0
+        }).Count
+        distinct_player_fight_moves = @($targetSamples | ForEach-Object {
+            $_.event.details.player.fight_move_id
+        } | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count
+        distinct_target_fight_moves = @($targetSamples | ForEach-Object {
+            $_.event.details.target.fight_move_id
+        } | Where-Object { $null -ne $_ } | Sort-Object -Unique).Count
+    }
+})
 [pscustomobject]@{
     samples = $samples.Count
     input_transitions = $inputTransitions
+    player_attack_input_samples = $playerAttackInputSamples
+    parade_input_samples = $paradeInputSamples
+    strafe_input_samples = $strafeInputSamples
+    player_hp_loss_samples = $playerHpLossSamples
+    target_hp_loss_samples = $targetHpLossSamples
+    distinct_targets = $distinctTargets
+    distinct_player_fight_moves = $playerMoveIds
+    distinct_target_fight_moves = $targetMoveIds
     combat_event_rows = $combatEventRows.Count
     duration_seconds = [math]::Round([math]::Max(0, ($lastTime - $firstTime) / 1000.0), 2)
     overflow_detected = [bool]($end -and $end.overflow_detected)
@@ -182,5 +262,11 @@ $lastTime = [long]$samples[-1].event.time_unix_ms
     csv_path = $csv
     combat_events_csv_path = if ($combatEventRows.Count -gt 0) { $combatEventsCsv } else { $null }
 } | Format-List
+Write-Host 'Per-target trace coverage (sampled values; observed span is not fight duration):'
+$perTargetSummary | Format-Table -AutoSize
 if (-not $end) { Write-Warning 'No summary record: the capture may have been interrupted.' }
 if ($end -and $end.overflow_detected) { Write-Warning 'The event buffer overflowed; the exported capture is incomplete.' }
+if ($playerAttackInputSamples -eq 0) { Write-Warning 'No GAME_ACTION input was sampled; verify that an attack input was included in the recording.' }
+if ($targetHpLossSamples -eq 0 -and $playerHpLossSamples -eq 0) {
+    Write-Warning 'No HP loss was observed between trace samples; this can describe misses or a non-combat capture. Check combat events and the game recording.'
+}

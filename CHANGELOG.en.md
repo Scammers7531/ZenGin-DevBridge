@@ -4,6 +4,11 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- Combat-trace CSV exports now use invariant numeric formatting (decimal point), so Polish regional settings do not corrupt comma-delimited columns.
+- The combat trace now records target source (`player_enemy` or `focus_vob`), both `enemy` relations, and the `IsHostile` result; the new candidate produced 507 samples without overflow in isolated Gothic. The data showed a dead NPC remaining focused and being sampled repeatedly, so the recorder now captures the transition to death once and skips that target afterward. Candidate `73A64CE2` confirmed the fix in a short test: 63 samples without overflow, one Goblin sample in the dead state, and no repeated dead-target samples. CSV export breaks down target source and relations and reports dead/unconscious sample counts.
+
+- The combat-trace analyzer now reports counts for attack, parade, and strafe input samples, observed HP changes, targets, and distinct fight moves. A table breaks coverage down by target and distinguishes observation span from duel duration. Warnings help identify incomplete or idle captures; they do not score player effectiveness.
+
 - The build script reads the MSVC path from a Git-ignored local configuration. Runtime tests invoke a shared save checkpoint before starting; identical sets are skipped and changed sets are preserved.
 - Added a bilingual guide to the local environment, configuration and safe project relocation.
 
