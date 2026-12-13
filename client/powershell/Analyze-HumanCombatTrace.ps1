@@ -136,6 +136,8 @@ foreach ($record in $samples) {
         target_body_state = $t.body_state
         target_animations = AnimationNames $t.animations
         distance = $d.distance
+        player_can_parade_target = if ($null -ne $d.player_can_parade_target) { $d.player_can_parade_target } else { $null }
+        player_can_parade_target_raw = $d.player_can_parade_target_raw
         sample_interval_ms = $d.sample_interval_ms
     }
     $rows.Add($row)
@@ -232,6 +234,15 @@ $perTargetSummary = @($samples | Group-Object { $_.event.details.target.vob_id }
         parade_input_samples = @($targetSamples | Where-Object { $_.event.details.input.GAME_PARADE }).Count
         strafe_input_samples = @($targetSamples | Where-Object {
             $_.event.details.input.GAME_STRAFELEFT -or $_.event.details.input.GAME_STRAFERIGHT
+        }).Count
+        can_parade_available_samples = @($targetSamples | Where-Object {
+            $_.event.details.player_can_parade_target -eq $true
+        }).Count
+        can_parade_unavailable_samples = @($targetSamples | Where-Object {
+            $_.event.details.player_can_parade_target -eq $false
+        }).Count
+        can_parade_unknown_samples = @($targetSamples | Where-Object {
+            $null -eq $_.event.details.player_can_parade_target
         }).Count
         hp_loss_samples = @($targetRows | Where-Object {
             $null -ne $_.target_hp_loss_since_sample -and $_.target_hp_loss_since_sample -gt 0

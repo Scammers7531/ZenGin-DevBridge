@@ -613,6 +613,8 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
         const zSTRING targetBodyState = target->GetBodyStateName();
         oCAniCtrl_Human* playerAnimation = player->GetAnictrl();
         oCAniCtrl_Human* targetAnimation = target->GetAnictrl();
+        const int playerCanParadeTargetRaw = !targetDead && playerAnimation ?
+            playerAnimation->CanParade(target) : -1;
         const float distance = player->GetDistanceToVob(*target);
         appendRuntimeEvent("combat.human_trace", {
             {"source", "oCAIHuman::DoAI"},
@@ -648,6 +650,10 @@ void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std:
                 {"body_state", transcode(targetBodyState.ToChar(), 1250, CP_UTF8)},
                 {"animations", humanCombatAnimations(target)}}},
             {"distance", std::isfinite(distance) ? json(distance) : json(nullptr)},
+            {"player_can_parade_target", playerCanParadeTargetRaw >= 0 ?
+                json(playerCanParadeTargetRaw != 0) : json(nullptr)},
+            {"player_can_parade_target_raw", playerCanParadeTargetRaw >= 0 ?
+                json(playerCanParadeTargetRaw) : json(nullptr)},
             {"sample_interval_ms", 100}});
 
         baseline.valid = true;
