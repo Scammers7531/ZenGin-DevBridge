@@ -1737,7 +1737,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         targetFightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
         targetFightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
     if (combat.adaptive && !isIncomingAttackFightMove(targetFightMove))
-        combat.lastAdaptiveDefenseFightMove = -1;
+        combat.adaptiveDefenseActiveForAttackCycle = false;
     const bool playerAlive = playerMatches && !player->IsDead() && !player->IsUnconscious();
     const int playerFightMove = playerMatches ? player->GetCurrentFightMove() : -1;
     const bool playerDefending = playerMatches &&
@@ -1828,9 +1828,11 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             // next controller-pump tick can miss the remaining PREHIT/COMBOZONE window. Do not
             // restart an already queued defensive input on every AI frame while that move persists.
             const bool defensiveInputAlreadyActive =
-                (combat.actionState == "adaptive_dodge" || combat.actionState == "adaptive_retreat") &&
+                (combat.actionState == "adaptive_dodge" ||
+                    combat.actionState == "adaptive_dodge_engine_strafe" ||
+                    combat.actionState == "adaptive_retreat") &&
                 (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs);
-            const bool attackMoveAlreadyHandled = combat.lastAdaptiveDefenseFightMove == targetFightMove;
+            const bool attackMoveAlreadyHandled = combat.adaptiveDefenseActiveForAttackCycle;
             const bool queueDefenseNow = !defensiveInputAlreadyActive && !attackMoveAlreadyHandled;
             const bool retreat = selectRetreat;
             const char* choice = retreat ? "retreat" : "dodge";
@@ -1852,7 +1854,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 } else {
                     startAdaptiveDodge(combat, player, now);
                 }
-                combat.lastAdaptiveDefenseFightMove = targetFightMove;
+                combat.adaptiveDefenseActiveForAttackCycle = true;
                 queuedInputFrames = combat.inputFramesRemaining;
                 combat.lastDecision = choice;
                 combat.lastDecisionReason = decisionReason;
@@ -1860,7 +1862,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             } else if (!attackMoveAlreadyHandled) {
                 // The active dodge/retreat covers the newly observed phase. Remember it so the
                 // controller tick cannot issue a second defensive input after this one expires.
-                combat.lastAdaptiveDefenseFightMove = targetFightMove;
+                combat.adaptiveDefenseActiveForAttackCycle = true;
             }
             if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
@@ -2073,7 +2075,7 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     combat.lastDistance = player->GetDistanceToVob(*next);
     combat.lastProgressAtMs = now;
     combat.targetAiSampleValid = false;
-    combat.lastAdaptiveDefenseFightMove = -1;
+    combat.adaptiveDefenseActiveForAttackCycle = false;
     player->SetEnemy(next);
     player->SetFocusVob(next);
     return true;
@@ -2109,7 +2111,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     input.distance = distance;
     input.fightRange = fightRange;
     const int targetFightMove = target->GetCurrentFightMove();
-    if (!isIncomingAttackFightMove(targetFightMove)) combat.lastAdaptiveDefenseFightMove = -1;
+    if (!isIncomingAttackFightMove(targetFightMove)) combat.adaptiveDefenseActiveForAttackCycle = false;
     const int targetFightRange = std::max(100, target->GetFightRange());
     input.threatRange = static_cast<float>(std::max(fightRange, targetFightRange) +
         static_cast<int>(kCombatEarlyGuardRangeMargin));
@@ -2135,7 +2137,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     input.options = combat.tacticalOptions;
     dc::Decision decision = dc::decide(input);
     if ((decision.action == dc::Action::Dodge || decision.action == dc::Action::Retreat) &&
-        combat.lastAdaptiveDefenseFightMove == targetFightMove)
+        combat.adaptiveDefenseActiveForAttackCycle)
         decision = {dc::Action::Wait, "target_attack_move_already_defended"};
     const std::string action(dc::toString(decision.action));
     const std::string reason(decision.reason);
@@ -2177,7 +2179,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
             return true;
         case dc::Action::Dodge:
             startAdaptiveDodge(combat, player, now);
-            combat.lastAdaptiveDefenseFightMove = targetFightMove;
+            combat.adaptiveDefenseActiveForAttackCycle = true;
             return true;
         case dc::Action::Retreat:
             combat.inputKey = GAME_DOWN;
@@ -2186,7 +2188,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
             combat.actionState = "adaptive_retreat";
             combat.nextActionAtMs = now + 500;
             if (reason == "low_health_under_threat") combat.lastLowHealthRetreatAtMs = now;
-            combat.lastAdaptiveDefenseFightMove = targetFightMove;
+            combat.adaptiveDefenseActiveForAttackCycle = true;
             ++combat.tacticalRetreats;
             return true;
         case dc::Action::Wait:
