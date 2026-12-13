@@ -49,6 +49,8 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 - Nowe zdarzenia: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
 - Workflow `.github/workflows/dev-build.yml` buduje wyłącznie artefakt deweloperski.
 
+- Adaptive approach test: extend movement input to 16 AI frames and reduce delay to 100 ms (from 8/150 ms) to investigate failure to close distance against a mobile Wolf. Runtime result pending.
+
 ## v0.4.0 — wydanie publiczne
 
 Wydanie zachowuje 57 komend v0.3.0, dodaje 22 komendy (łącznie 79) i utrzymuje protokół 1. Na dokładnej DLL `897E0102` runtime potwierdził między innymi walkę z pokonaniem przeciwnika, handel i rollback anulowanej transakcji, ekwipunek, drop/pickup, fizyczne trasy, touchplate i mover, próbkowaną diagnostykę NPC, filtrowanie/przepełnienie zdarzeń oraz watcher podczas ładowania. Macierz odnotowuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie jest dowodem działania wszystkich komend w Gothicu.

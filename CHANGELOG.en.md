@@ -49,6 +49,8 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 - New events: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
 - The `.github/workflows/dev-build.yml` workflow builds a development artifact only.
 
+- Adaptive approach experiment: extend movement input to 16 AI frames and reduce delay to 100 ms (from 8/150 ms) to investigate failure to close distance against a mobile Wolf. Runtime result pending.
+
 ## v0.4.0 — public release
 
 The release retains the 57 v0.3.0 commands, adds 22 (79 total), and keeps protocol 1. Runtime on the exact `897E0102` DLL confirmed, among other cases, combat defeat, trade and cancelled-transaction rollback, inventory, drop/pickup, physical routes, a touchplate and mover, sampled NPC diagnostics, event filtering/overflow, and watcher behavior during loading. The matrix records separate runtime evidence for 51 commands; mock routing 79/79 does not prove that every command works in Gothic.
