@@ -52,8 +52,13 @@ enum class RuntimePerfMetric : std::size_t {
     MenuEngine,
     ScreenshotCapture,
     CombatController,
+    ConfigurationReadParse,
+    IpcRequestReadParse,
+    IpcCancelCheckQueue,
     IpcRequestDispatch,
     IpcResponseWrite,
+    DiagnosticWrite,
+    HeartbeatWrite,
     LifecycleDiagnostics,
     TargetAiObserver,
     PlayerAiHookTotal,
@@ -76,6 +81,16 @@ struct RuntimePerfAggregate {
     std::uint64_t over16Ms = 0;
 };
 
+struct RuntimePerfAtomicAggregate {
+    std::atomic<std::uint64_t> samples{0};
+    std::atomic<std::uint64_t> totalTicks{0};
+    std::atomic<std::uint64_t> maximumTicks{0};
+    std::atomic<std::uint64_t> over1Ms{0};
+    std::atomic<std::uint64_t> over5Ms{0};
+    std::atomic<std::uint64_t> over16Ms{0};
+    std::atomic<std::uint64_t> failures{0};
+};
+
 struct RuntimePerfDataset {
     std::array<RuntimePerfAggregate, kRuntimePerfMetricCount> hooks{};
     std::array<std::uint64_t, 8> frameHistogram{};
@@ -92,6 +107,9 @@ struct RuntimePerfDataset {
 
 RuntimePerfDataset runtimePerfLifetime;
 RuntimePerfDataset runtimePerfLastFight;
+RuntimePerfAtomicAggregate runtimePerfBackgroundDiagnostics;
+RuntimePerfAtomicAggregate runtimePerfBackgroundHeartbeats;
+RuntimePerfAtomicAggregate runtimePerfBackgroundCancelChecks;
 bool runtimePerfCombatActive = false;
 std::uint64_t runtimePerfPreviousFrameCounter = 0;
 
@@ -211,6 +229,35 @@ json runtimePerfAggregateJson(const RuntimePerfAggregate& value) {
         {"over_1ms", value.over1Ms}, {"over_5ms", value.over5Ms}, {"over_16ms", value.over16Ms}};
 }
 
+void recordRuntimePerfAsync(RuntimePerfAtomicAggregate& aggregate, std::uint64_t elapsedTicks,
+                            bool succeeded) noexcept {
+    if (!succeeded) aggregate.failures.fetch_add(1, std::memory_order_relaxed);
+    if (elapsedTicks == 0) return;
+    const std::uint64_t frequency = runtimePerfFrequency();
+    if (frequency == 0) return;
+    aggregate.samples.fetch_add(1, std::memory_order_relaxed);
+    aggregate.totalTicks.fetch_add(elapsedTicks, std::memory_order_relaxed);
+    std::uint64_t maximum = aggregate.maximumTicks.load(std::memory_order_relaxed);
+    while (maximum < elapsedTicks && !aggregate.maximumTicks.compare_exchange_weak(
+        maximum, elapsedTicks, std::memory_order_relaxed, std::memory_order_relaxed)) {}
+    if (elapsedTicks >= frequency / 1000) aggregate.over1Ms.fetch_add(1, std::memory_order_relaxed);
+    if (elapsedTicks >= frequency / 200) aggregate.over5Ms.fetch_add(1, std::memory_order_relaxed);
+    if (elapsedTicks >= frequency / 62) aggregate.over16Ms.fetch_add(1, std::memory_order_relaxed);
+}
+
+json runtimePerfAsyncAggregateJson(const RuntimePerfAtomicAggregate& value) {
+    RuntimePerfAggregate aggregate;
+    aggregate.samples = value.samples.load(std::memory_order_relaxed);
+    aggregate.totalTicks = value.totalTicks.load(std::memory_order_relaxed);
+    aggregate.maximumTicks = value.maximumTicks.load(std::memory_order_relaxed);
+    aggregate.over1Ms = value.over1Ms.load(std::memory_order_relaxed);
+    aggregate.over5Ms = value.over5Ms.load(std::memory_order_relaxed);
+    aggregate.over16Ms = value.over16Ms.load(std::memory_order_relaxed);
+    json result = runtimePerfAggregateJson(aggregate);
+    result["failures"] = value.failures.load(std::memory_order_relaxed);
+    return result;
+}
+
 json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
     const double frequency = static_cast<double>(runtimePerfFrequency());
     const double averageFrameMs = value.frameSamples && frequency > 0.0 ?
@@ -234,9 +281,12 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
     json hooks = json::object();
     const char* names[] = {"render_hook_total", "render_runtime_pump", "render_engine_original",
         "menu_hook_total", "menu_runtime_pump", "menu_engine_original", "screenshot_capture",
-        "combat_controller_tick", "ipc_request_dispatch", "ipc_response_write", "lifecycle_diagnostics",
-        "target_ai_observer", "player_ai_hook_total", "player_ai_engine_original",
-        "npc_damage_hook_total", "npc_damage_engine_original", "parade_hook_total", "parade_engine_original"};
+        "combat_controller_tick", "configuration_read_parse", "ipc_request_read_parse",
+        "ipc_cancel_check_queue",
+        "ipc_request_dispatch", "ipc_response_write",
+        "diagnostic_write", "heartbeat_write", "lifecycle_diagnostics", "target_ai_observer",
+        "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
+        "npc_damage_engine_original", "parade_hook_total", "parade_engine_original"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
     json histogram = json::object();
@@ -259,7 +309,10 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
 json runtimePerformanceSnapshot() {
     return {{"clock", "QueryPerformanceCounter"}, {"combat_active", runtimePerfCombatActive},
         {"current_or_last_fight", runtimePerfDatasetJson(runtimePerfLastFight)},
-        {"process_lifetime", runtimePerfDatasetJson(runtimePerfLifetime)}};
+        {"process_lifetime", runtimePerfDatasetJson(runtimePerfLifetime)},
+        {"background_file_io", {{"diagnostic_write", runtimePerfAsyncAggregateJson(runtimePerfBackgroundDiagnostics)},
+            {"heartbeat_write", runtimePerfAsyncAggregateJson(runtimePerfBackgroundHeartbeats)},
+            {"cancel_marker_check", runtimePerfAsyncAggregateJson(runtimePerfBackgroundCancelChecks)}}}};
 }
 
 constexpr int kProtocolVersion = DEVBRIDGE_PROTOCOL_VERSION;
@@ -286,6 +339,15 @@ struct BridgeSettings {
     json scenarios = json::object();
     json statusSymbols = json::object();
 };
+
+struct BridgeSettingsLoadJob {
+    BridgeSettings settings;
+    std::uint64_t elapsedTicks = 0;
+    bool combatSample = false;
+};
+
+BridgeSettingsLoadJob* pendingBridgeSettingsLoad = nullptr;
+std::atomic<bool> bridgeSettingsLoadFinished{false};
 
 BridgeSettings& bridgeSettings() {
     static BridgeSettings value;
@@ -326,9 +388,8 @@ bool validDirectoryName(const std::string& value) {
     return true;
 }
 
-void loadBridgeSettings() {
-    BridgeSettings& settings = bridgeSettings();
-    if (settings.loaded) return;
+BridgeSettings readBridgeSettingsFromDisk() {
+    BridgeSettings settings;
     settings.loaded = true;
 
     wchar_t exe[32768]{};
@@ -336,7 +397,7 @@ void loadBridgeSettings() {
     if (length == 0 || length >= std::size(exe)) {
         settings.configValid = false;
         settings.configError = "cannot_resolve_game_root";
-        return;
+        return settings;
     }
 
     settings.gameRoot = std::filesystem::path(exe).parent_path().parent_path();
@@ -344,16 +405,16 @@ void loadBridgeSettings() {
     const auto configPath = settings.gameRoot / kConfigurationFile;
     std::error_code ec;
     const auto configSize = std::filesystem::file_size(configPath, ec);
-    if (ec == std::errc::no_such_file_or_directory) return;
+    if (ec == std::errc::no_such_file_or_directory) return settings;
     if (ec) {
         settings.configValid = false;
         settings.configError = "cannot_read_configuration";
-        return;
+        return settings;
     }
     if (configSize > 16384) {
         settings.configValid = false;
         settings.configError = "configuration_too_large";
-        return;
+        return settings;
     }
 
     try {
@@ -423,11 +484,64 @@ void loadBridgeSettings() {
         settings.allowCombatControl = false;
         settings.configError = error.what();
     }
+    return settings;
+}
+
+DWORD WINAPI bridgeSettingsLoadWorker(void* parameter) {
+    auto* job = static_cast<BridgeSettingsLoadJob*>(parameter);
+    if (!job) return 0;
+    const std::uint64_t started = runtimePerfCounter();
+    try {
+        job->settings = readBridgeSettingsFromDisk();
+    } catch (...) {
+        job->settings.loaded = true;
+        job->settings.configValid = false;
+        job->settings.configError = "configuration_load_failed";
+    }
+    const std::uint64_t completed = runtimePerfCounter();
+    if (started != 0 && completed > started) job->elapsedTicks = completed - started;
+    bridgeSettingsLoadFinished.store(true, std::memory_order_release);
+    return 0;
+}
+
+void loadBridgeSettings() {
+    BridgeSettings& settings = bridgeSettings();
+    if (settings.loaded) return;
+    if (pendingBridgeSettingsLoad) {
+        if (!bridgeSettingsLoadFinished.load(std::memory_order_acquire)) return;
+        bridgeSettingsLoadFinished.store(false, std::memory_order_relaxed);
+        BridgeSettingsLoadJob* completed = pendingBridgeSettingsLoad;
+        pendingBridgeSettingsLoad = nullptr;
+        recordRuntimePerfDuration(RuntimePerfMetric::ConfigurationReadParse,
+                                  completed->elapsedTicks, completed->combatSample);
+        settings = std::move(completed->settings);
+        delete completed;
+        return;
+    }
+
+    std::unique_ptr<BridgeSettingsLoadJob> job(new (std::nothrow) BridgeSettingsLoadJob());
+    if (!job) {
+        settings.loaded = true;
+        settings.configValid = false;
+        settings.configError = "configuration_reader_unavailable";
+        return;
+    }
+    job->combatSample = runtimePerfCombatActive;
+    pendingBridgeSettingsLoad = job.get();
+    bridgeSettingsLoadFinished.store(false, std::memory_order_relaxed);
+    if (!QueueUserWorkItem(&bridgeSettingsLoadWorker, job.get(), WT_EXECUTEDEFAULT)) {
+        pendingBridgeSettingsLoad = nullptr;
+        settings.loaded = true;
+        settings.configValid = false;
+        settings.configError = "configuration_reader_unavailable";
+        return;
+    }
+    job.release();
 }
 
 std::filesystem::path exchangeDirectory() {
     loadBridgeSettings();
-    return bridgeSettings().exchangeDir;
+    return bridgeSettings().loaded ? bridgeSettings().exchangeDir : std::filesystem::path{};
 }
 
 std::string transcode(const std::string& text, UINT from, UINT to) {
@@ -509,6 +623,45 @@ struct RequestState {
 };
 RequestState requestState;
 
+enum class RequestReadResult : LONG {
+    Ready = 0,
+    Missing,
+    Unavailable,
+    TooLarge,
+    OpenFailed,
+    Malformed,
+    InvalidIdentity
+};
+
+struct RequestReadJob {
+    std::filesystem::path path;
+    json request;
+    std::uint64_t elapsedTicks = 0;
+    std::uint64_t legacyDeadlineMs = 0;
+    bool combatSample = false;
+    bool legacyTimestampValid = true;
+    RequestReadResult result = RequestReadResult::Unavailable;
+};
+
+RequestReadJob* pendingRequestRead = nullptr;
+std::atomic<bool> requestReadFinished{false};
+DWORD requestReadRetryAt = 0;
+
+struct CancelMarkerCheckJob {
+    std::filesystem::path path;
+    std::string id;
+    std::uint64_t elapsedTicks = 0;
+    bool combatSample = false;
+    bool found = false;
+};
+
+CancelMarkerCheckJob* pendingCancelMarkerCheck = nullptr;
+std::atomic<bool> cancelMarkerCheckFinished{false};
+std::string cachedCancelMarkerId;
+bool cachedCancelMarkerFound = false;
+DWORD cancelMarkerCheckRetryAt = 0;
+DWORD cancelMarkerCheckLastQueuedAt = 0;
+
 enum class ResponseWriteResult : LONG {
     Published = 0,
     RequestMismatch,
@@ -525,6 +678,22 @@ struct ResponseWriteJob {
     bool combatSample = false;
     ResponseWriteResult result = ResponseWriteResult::Failed;
 };
+
+enum class BackgroundFileWriteKind {
+    Diagnostic,
+    Heartbeat
+};
+
+struct BackgroundFileWriteJob {
+    BackgroundFileWriteKind kind = BackgroundFileWriteKind::Diagnostic;
+    std::filesystem::path directory;
+    std::string payload;
+    bool combatSample = false;
+};
+
+SRWLOCK diagnosticWriteLock = SRWLOCK_INIT;
+DWORD WINAPI bridgeBackgroundFileWriteWorker(void* parameter);
+DWORD WINAPI bridgeCancelMarkerCheckWorker(void* parameter);
 
 ResponseWriteJob* pendingResponseWrite = nullptr;
 std::atomic<bool> responseWriteFinished{false};
@@ -679,6 +848,7 @@ json matrixJson(const zMAT4& m) {
 }
 void writeDiagnostic(const std::string& code, const std::string& id = {},
                      const std::string& command = {}) noexcept {
+    RuntimePerfScope timing(RuntimePerfMetric::DiagnosticWrite);
     try {
         static DWORD lastWriteTick = 0;
         static std::string lastWriteKey;
@@ -689,25 +859,22 @@ void writeDiagnostic(const std::string& code, const std::string& id = {},
         lastWriteTick = now;
         const auto dir = exchangeDirectory();
         if (dir.empty()) return;
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        if (ec) return;
         json entry = {{"time_unix_ms", unixTimeMs()}, {"pid", GetCurrentProcessId()},
                       {"code", code}};
         if (!id.empty()) entry["id"] = id;
         if (!command.empty()) entry["command"] = command;
-        const auto logPath = dir / L"diagnostics.jsonl";
-        const auto oldPath = dir / L"diagnostics.previous.jsonl";
-        const auto logSize = std::filesystem::file_size(logPath, ec);
-        if (!ec && logSize > 1024 * 1024) {
-            std::filesystem::remove(oldPath, ec);
-            ec.clear();
-            std::filesystem::rename(logPath, oldPath, ec);
-            if (ec) ec.clear();
+        std::unique_ptr<BackgroundFileWriteJob> job(new (std::nothrow) BackgroundFileWriteJob());
+        if (!job) return;
+        job->kind = BackgroundFileWriteKind::Diagnostic;
+        job->directory = dir;
+        job->payload = entry.dump();
+        job->payload.push_back('\n');
+        job->combatSample = runtimePerfCombatActive;
+        if (QueueUserWorkItem(&bridgeBackgroundFileWriteWorker, job.get(), WT_EXECUTEDEFAULT)) {
+            job.release();
+        } else {
+            runtimePerfBackgroundDiagnostics.failures.fetch_add(1, std::memory_order_relaxed);
         }
-        ec.clear();
-        std::ofstream out(logPath, std::ios::binary | std::ios::app);
-        out << entry.dump() << "\n";
     } catch (...) {
     }
 }
@@ -860,14 +1027,57 @@ void queueError(const std::string& id, const std::string& command,
     writeDiagnostic(code, id, command);
 }
 
+void processPendingCancelMarkerCheck() noexcept {
+    if (!pendingCancelMarkerCheck ||
+        !cancelMarkerCheckFinished.load(std::memory_order_acquire)) return;
+    cancelMarkerCheckFinished.store(false, std::memory_order_relaxed);
+    CancelMarkerCheckJob* completed = pendingCancelMarkerCheck;
+    pendingCancelMarkerCheck = nullptr;
+    if (completed->id == cachedCancelMarkerId && completed->found)
+        cachedCancelMarkerFound = true;
+    delete completed;
+}
+
 bool requestCancelled(const std::string& id) {
+    RuntimePerfScope timing(RuntimePerfMetric::IpcCancelCheckQueue);
     if (id.empty()) return false;
-    const auto markerName = std::wstring(L"cancel.") + std::filesystem::path(id).wstring();
-    const auto marker = exchangeDirectory() / markerName;
-    std::error_code ec;
-    if (!std::filesystem::exists(marker, ec) || ec) return false;
-    std::filesystem::remove(marker, ec);
-    return true;
+    processPendingCancelMarkerCheck();
+    if (cachedCancelMarkerId != id) {
+        cachedCancelMarkerId = id;
+        cachedCancelMarkerFound = false;
+        cancelMarkerCheckLastQueuedAt = 0;
+        cancelMarkerCheckRetryAt = 0;
+    }
+    if (cachedCancelMarkerFound) return true;
+    if (pendingCancelMarkerCheck) return false;
+
+    const DWORD now = GetTickCount();
+    if (cancelMarkerCheckRetryAt != 0 && static_cast<LONG>(now - cancelMarkerCheckRetryAt) < 0)
+        return false;
+    if (cancelMarkerCheckLastQueuedAt != 0 &&
+        static_cast<DWORD>(now - cancelMarkerCheckLastQueuedAt) < 100) return false;
+    auto directory = exchangeDirectory();
+    if (directory.empty()) return false;
+    std::unique_ptr<CancelMarkerCheckJob> job(new (std::nothrow) CancelMarkerCheckJob());
+    if (!job) {
+        cancelMarkerCheckRetryAt = now + 1000;
+        return false;
+    }
+    job->path = directory / (std::wstring(L"cancel.") + std::filesystem::path(id).wstring());
+    job->id = id;
+    job->combatSample = runtimePerfCombatActive;
+    pendingCancelMarkerCheck = job.get();
+    cancelMarkerCheckFinished.store(false, std::memory_order_relaxed);
+    if (!QueueUserWorkItem(&bridgeCancelMarkerCheckWorker, job.get(), WT_EXECUTEDEFAULT)) {
+        pendingCancelMarkerCheck = nullptr;
+        cancelMarkerCheckRetryAt = now + 1000;
+        runtimePerfBackgroundCancelChecks.failures.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    job.release();
+    cancelMarkerCheckLastQueuedAt = now;
+    cancelMarkerCheckRetryAt = 0;
+    return false;
 }
 
 void checkRequestControl(const std::string& id, std::uint64_t deadlineMs) {
@@ -876,7 +1086,8 @@ void checkRequestControl(const std::string& id, std::uint64_t deadlineMs) {
         fail("timeout", "request deadline expired before completion");
 }
 
-std::uint64_t requestDeadline(const json& request, const std::filesystem::path& requestPath) {
+std::uint64_t requestDeadline(const json& request, std::uint64_t legacyDeadlineMs,
+                              bool legacyTimestampValid) {
     const std::uint64_t now = unixTimeMs();
     if (request.contains("expires_at_unix_ms")) {
         const json& value = request["expires_at_unix_ms"];
@@ -887,15 +1098,8 @@ std::uint64_t requestDeadline(const json& request, const std::filesystem::path& 
             fail("invalid_request", "request deadline exceeds the 180 second limit");
         return deadline;
     }
-
-    std::error_code ec;
-    const auto modified = std::filesystem::last_write_time(requestPath, ec);
-    if (ec) fail("request_file_error", "cannot read request timestamp");
-    const auto age = std::filesystem::file_time_type::clock::now() - modified;
-    const auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
-    if (ageMs < 0 || static_cast<std::uint64_t>(ageMs) >= kLegacyRequestLifetimeMs)
-        return now;
-    return now + kLegacyRequestLifetimeMs - static_cast<std::uint64_t>(ageMs);
+    if (!legacyTimestampValid) fail("request_file_error", "cannot read request timestamp");
+    return legacyDeadlineMs;
 }
 void startRayBatch(const json& request,const std::string& id) {
     const auto& list=request.at("probes");
@@ -1151,94 +1355,247 @@ bool validRequestId(const std::string& id) {
     return true;
 }
 
-void writeHookHeartbeat() {
-    static std::atomic_flag written = ATOMIC_FLAG_INIT;
-    if (written.test_and_set()) return;
+DWORD WINAPI bridgeRequestReadWorker(void* parameter) {
+    // This worker receives only a local IPC path. It must never inspect or call
+    // ZenGin objects; parsed request data is handed back to the game thread.
+    auto* job = static_cast<RequestReadJob*>(parameter);
+    if (!job) return 0;
+    const std::uint64_t started = runtimePerfCounter();
     try {
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(job->path, ec);
+        if (ec == std::errc::no_such_file_or_directory) {
+            job->result = RequestReadResult::Missing;
+        } else if (ec) {
+            job->result = RequestReadResult::Unavailable;
+        } else if (size > kRequestLimit) {
+            job->result = RequestReadResult::TooLarge;
+            std::filesystem::remove(job->path, ec);
+        } else {
+            std::ifstream input(job->path, std::ios::binary);
+            if (!input) {
+                job->result = RequestReadResult::OpenFailed;
+            } else {
+                try {
+                    job->request = json::parse(input);
+                    input.close();
+                    if (!job->request.is_object() || !job->request.contains("id") ||
+                        !job->request["id"].is_string() || !job->request.contains("command") ||
+                        !job->request["command"].is_string()) {
+                        job->result = RequestReadResult::Malformed;
+                    } else {
+                        const std::string id = job->request.at("id").get<std::string>();
+                        const std::string command = job->request.at("command").get<std::string>();
+                        if (!validRequestId(id) || command.empty() || command.size() > 64 ||
+                            command.find('\0') != std::string::npos) {
+                            job->result = RequestReadResult::InvalidIdentity;
+                        } else {
+                            job->result = RequestReadResult::Ready;
+                            if (!job->request.contains("expires_at_unix_ms")) {
+                                const auto modified = std::filesystem::last_write_time(job->path, ec);
+                                if (ec) {
+                                    job->legacyTimestampValid = false;
+                                } else {
+                                    const auto age = std::filesystem::file_time_type::clock::now() - modified;
+                                    const auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
+                                    const std::uint64_t now = unixTimeMs();
+                                    job->legacyDeadlineMs = ageMs < 0 ||
+                                        static_cast<std::uint64_t>(ageMs) >= kLegacyRequestLifetimeMs ? now :
+                                        now + kLegacyRequestLifetimeMs - static_cast<std::uint64_t>(ageMs);
+                                }
+                            }
+                        }
+                    }
+                } catch (...) {
+                    input.close();
+                    job->result = RequestReadResult::Malformed;
+                }
+                if (job->result == RequestReadResult::Malformed ||
+                    job->result == RequestReadResult::InvalidIdentity) {
+                    std::filesystem::remove(job->path, ec);
+                }
+            }
+        }
+    } catch (...) {
+        job->result = RequestReadResult::Unavailable;
+    }
+    const std::uint64_t completed = runtimePerfCounter();
+    if (started != 0 && completed > started) job->elapsedTicks = completed - started;
+    requestReadFinished.store(true, std::memory_order_release);
+    return 0;
+}
+
+DWORD WINAPI bridgeCancelMarkerCheckWorker(void* parameter) {
+    // Cancellation polling is filesystem-only and deliberately runs outside
+    // the render hook. It may add up to 100 ms of cancellation observation.
+    auto* job = static_cast<CancelMarkerCheckJob*>(parameter);
+    if (!job) return 0;
+    const std::uint64_t started = runtimePerfCounter();
+    try {
+        std::error_code ec;
+        job->found = std::filesystem::exists(job->path, ec) && !ec;
+        if (job->found) std::filesystem::remove(job->path, ec);
+    } catch (...) {
+        job->found = false;
+    }
+    const std::uint64_t completed = runtimePerfCounter();
+    if (started != 0 && completed > started) job->elapsedTicks = completed - started;
+    recordRuntimePerfAsync(runtimePerfBackgroundCancelChecks, job->elapsedTicks, true);
+    cancelMarkerCheckFinished.store(true, std::memory_order_release);
+    return 0;
+}
+
+DWORD WINAPI bridgeBackgroundFileWriteWorker(void* parameter) {
+    // Diagnostic/heartbeat jobs contain serialized text and a local path only.
+    // They never dereference game state or call ZenGin from this worker.
+    std::unique_ptr<BackgroundFileWriteJob> job(
+        static_cast<BackgroundFileWriteJob*>(parameter));
+    if (!job) return 0;
+    const std::uint64_t started = runtimePerfCounter();
+    bool succeeded = false;
+    try {
+        std::error_code ec;
+        std::filesystem::create_directories(job->directory, ec);
+        if (!ec && job->kind == BackgroundFileWriteKind::Diagnostic) {
+            AcquireSRWLockExclusive(&diagnosticWriteLock);
+            struct LockRelease {
+                SRWLOCK* lock;
+                ~LockRelease() { ReleaseSRWLockExclusive(lock); }
+            } lockRelease{&diagnosticWriteLock};
+
+            const auto logPath = job->directory / L"diagnostics.jsonl";
+            const auto oldPath = job->directory / L"diagnostics.previous.jsonl";
+            const auto logSize = std::filesystem::file_size(logPath, ec);
+            if (!ec && logSize > 1024 * 1024) {
+                std::filesystem::remove(oldPath, ec);
+                ec.clear();
+                std::filesystem::rename(logPath, oldPath, ec);
+                if (ec) ec.clear();
+            }
+            ec.clear();
+            std::ofstream out(logPath, std::ios::binary | std::ios::app);
+            out.write(job->payload.data(), static_cast<std::streamsize>(job->payload.size()));
+            out.close();
+            succeeded = static_cast<bool>(out);
+        } else if (!ec && job->kind == BackgroundFileWriteKind::Heartbeat) {
+            const auto tmp = job->directory / L"plugin-heartbeat.tmp";
+            const auto target = job->directory / L"plugin-heartbeat.json";
+            {
+                std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+                out.write(job->payload.data(), static_cast<std::streamsize>(job->payload.size()));
+                out.close();
+                succeeded = static_cast<bool>(out);
+            }
+            if (succeeded)
+                succeeded = MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+        }
+    } catch (...) {
+        succeeded = false;
+    }
+    const std::uint64_t completed = runtimePerfCounter();
+    const std::uint64_t elapsed = started != 0 && completed > started ? completed - started : 0;
+    if (job->kind == BackgroundFileWriteKind::Diagnostic)
+        recordRuntimePerfAsync(runtimePerfBackgroundDiagnostics, elapsed, succeeded);
+    else
+        recordRuntimePerfAsync(runtimePerfBackgroundHeartbeats, elapsed, succeeded);
+    return 0;
+}
+
+void writeHookHeartbeat() {
+    RuntimePerfScope timing(RuntimePerfMetric::HeartbeatWrite);
+    static std::atomic_flag written = ATOMIC_FLAG_INIT;
+    static DWORD retryAt = 0;
+    if (written.test()) return;
+    try {
+        const DWORD now = GetTickCount();
+        if (retryAt != 0 && static_cast<LONG>(now - retryAt) < 0) return;
+        loadBridgeSettings();
+        if (!bridgeSettings().loaded) return;
         const auto dir = exchangeDirectory();
         if (dir.empty()) return;
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        if (ec) {
-            writeDiagnostic("exchange_directory_unavailable");
-            return;
-        }
         json status = {{"event", "hook_ready"}, {"pid", GetCurrentProcessId()},
                        {"plugin", "ZenGinDevBridge"}, {"plugin_version", DEVBRIDGE_VERSION},
                        {"protocol_version", kProtocolVersion}, {"world_ready", currentWorld() != nullptr}};
         const BridgeSettings& settings = bridgeSettings();
         status["config_valid"] = settings.configValid;
         if (!settings.configValid) status["config_error"] = settings.configError;
-        const auto tmp = dir / L"plugin-heartbeat.tmp";
-        const auto target = dir / L"plugin-heartbeat.json";
-        {
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            out << status.dump();
-            out.close();
-            if (!out) {
-                writeDiagnostic("heartbeat_write_failed");
-                return;
-            }
+        std::unique_ptr<BackgroundFileWriteJob> job(new (std::nothrow) BackgroundFileWriteJob());
+        if (!job) return;
+        job->kind = BackgroundFileWriteKind::Heartbeat;
+        job->directory = dir;
+        job->payload = status.dump();
+        job->combatSample = runtimePerfCombatActive;
+        if (QueueUserWorkItem(&bridgeBackgroundFileWriteWorker, job.get(), WT_EXECUTEDEFAULT)) {
+            job.release();
+            written.test_and_set();
+        } else {
+            runtimePerfBackgroundHeartbeats.failures.fetch_add(1, std::memory_order_relaxed);
+            retryAt = now + 1000;
         }
-        // Heartbeat publication is best-effort; do not synchronously flush the
-        // device from the game thread on the first rendered frame.
-        if (!MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING))
-            writeDiagnostic("heartbeat_publish_failed");
     } catch (...) {
-        writeDiagnostic("heartbeat_error");
+        runtimePerfBackgroundHeartbeats.failures.fetch_add(1, std::memory_order_relaxed);
+        retryAt = GetTickCount() + 1000;
     }
 }
 
 void processRequest() {
-    RuntimePerfScope timing(RuntimePerfMetric::IpcRequestDispatch);
     if (requestState.responsePending) {
         processPendingBridgeResponseWrite();
         return;
     }
-
-    const auto dir = exchangeDirectory();
-    const auto path = dir / L"request.json";
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec == std::errc::no_such_file_or_directory) return;
-    if (ec) {
-        writeDiagnostic("request_file_unavailable");
-        return;
-    }
-    if (size > kRequestLimit) {
-        writeDiagnostic("request_too_large");
-        std::filesystem::remove(path, ec);
-        return;
-    }
-
-    json request;
-    try {
-        std::ifstream input(path, std::ios::binary);
-        if (!input) {
-            writeDiagnostic("request_open_failed");
+    loadBridgeSettings();
+    if (!bridgeSettings().loaded) return;
+    if (!pendingRequestRead) {
+        const DWORD now = GetTickCount();
+        if (requestReadRetryAt != 0 && static_cast<LONG>(now - requestReadRetryAt) < 0) return;
+        std::unique_ptr<RequestReadJob> job(new (std::nothrow) RequestReadJob());
+        if (!job) {
+            requestReadRetryAt = now + 200;
+            writeDiagnostic("request_reader_unavailable");
             return;
         }
-        request = json::parse(input);
-        if (!request.is_object() || !request.contains("id") || !request["id"].is_string() ||
-            !request.contains("command") || !request["command"].is_string()) {
-            writeDiagnostic("malformed_request");
-            std::filesystem::remove(path, ec);
+        job->path = exchangeDirectory() / L"request.json";
+        job->combatSample = runtimePerfCombatActive;
+        pendingRequestRead = job.get();
+        requestReadFinished.store(false, std::memory_order_relaxed);
+        if (!QueueUserWorkItem(&bridgeRequestReadWorker, job.get(), WT_EXECUTEDEFAULT)) {
+            pendingRequestRead = nullptr;
+            requestReadRetryAt = now + 200;
+            writeDiagnostic("request_reader_queue_failed");
             return;
         }
-    } catch (...) {
-        writeDiagnostic("malformed_request");
-        std::filesystem::remove(path, ec);
+        job.release();
+        requestReadRetryAt = 0;
         return;
     }
+    if (!requestReadFinished.load(std::memory_order_acquire)) return;
+    requestReadFinished.store(false, std::memory_order_relaxed);
+
+    RequestReadJob* completed = pendingRequestRead;
+    pendingRequestRead = nullptr;
+    recordRuntimePerfDuration(RuntimePerfMetric::IpcRequestReadParse,
+                              completed->elapsedTicks, completed->combatSample);
+    const RequestReadResult readResult = completed->result;
+    if (readResult != RequestReadResult::Ready) {
+        delete completed;
+        switch (readResult) {
+        case RequestReadResult::Missing: return;
+        case RequestReadResult::TooLarge: writeDiagnostic("request_too_large"); return;
+        case RequestReadResult::OpenFailed: writeDiagnostic("request_open_failed"); return;
+        case RequestReadResult::Malformed: writeDiagnostic("malformed_request"); return;
+        case RequestReadResult::InvalidIdentity: writeDiagnostic("invalid_request_identity"); return;
+        default: writeDiagnostic("request_file_unavailable"); return;
+        }
+    }
+
+    json request = std::move(completed->request);
+    const std::uint64_t legacyDeadlineMs = completed->legacyDeadlineMs;
+    const bool legacyTimestampValid = completed->legacyTimestampValid;
+    delete completed;
+    RuntimePerfScope timing(RuntimePerfMetric::IpcRequestDispatch);
 
     const std::string id = request.at("id").get<std::string>();
     const std::string command = request.at("command").get<std::string>();
-    if (!validRequestId(id) || command.empty() || command.size() > 64 ||
-        command.find('\0') != std::string::npos) {
-        writeDiagnostic("invalid_request_identity");
-        std::filesystem::remove(path, ec);
-        return;
-    }
 
     requestState = RequestState{};
     requestState.active = true;
@@ -1271,7 +1628,7 @@ void processRequest() {
             queueResponse(std::move(response), id, command);
             writeDiagnostic("protocol_version_unsupported", id, command);
         } else {
-            requestState.deadlineMs = requestDeadline(request, path);
+            requestState.deadlineMs = requestDeadline(request, legacyDeadlineMs, legacyTimestampValid);
             if (requestState.deadlineMs <= unixTimeMs())
                 fail("timeout", "request deadline expired before it was processed");
             if (command != "camera_restore") checkRequestControl(id, requestState.deadlineMs);
@@ -1647,6 +2004,7 @@ void pumpBridgeRuntime() {
         ~PumpExitGuard() { active = false; }
     } pumpExitGuard{inBridgeRuntimePump};
 
+    processPendingCancelMarkerCheck();
     writeHookHeartbeat();
     try {
         observeWorldChange();
@@ -1668,8 +2026,9 @@ void pumpBridgeRuntime() {
             processPendingMonitor();
         } else {
             const DWORD now = GetTickCount();
-            if (!pendingScreenshot.active && static_cast<DWORD>(now - lastRequestPoll) >= 200) {
-                lastRequestPoll = now;
+            if (!pendingScreenshot.active &&
+                (pendingRequestRead || static_cast<DWORD>(now - lastRequestPoll) >= 200)) {
+                if (!pendingRequestRead) lastRequestPoll = now;
                 processRequest();
             }
         }
