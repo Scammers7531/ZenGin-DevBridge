@@ -328,6 +328,8 @@ void restoreCombatGuardInput(PendingCombatController& combat) {
 }
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::PlayerAiHookTotal, combatFrame, combatFrame);
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
@@ -422,7 +424,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         currentWorld() == pendingCombatController.world && zinput;
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
-        PlayerHumanDoAIHook(self, edx, vob, result);
+        {
+            RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
+            PlayerHumanDoAIHook(self, edx, vob, result);
+        }
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
         return;
     }
@@ -490,7 +495,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
         !retainCombatGuardInput};
-    PlayerHumanDoAIHook(self, edx, vob, result);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
+        PlayerHumanDoAIHook(self, edx, vob, result);
+    }
     if (injectDialogueAdvance && restore.restorePrimary) {
         restore.input->SetState(restore.primary, restore.primaryState);
         restore.restorePrimary = false;
@@ -537,6 +545,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
 }
 
 void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::NpcDamageHookTotal, combatFrame, combatFrame);
     const int healthBefore = self ? self->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     const bool victimDefendingBeforeDamage = self && self->isDefending != 0;
     const int victimFightMoveBeforeDamage = self ? self->GetCurrentFightMove() : -1;
@@ -546,18 +556,26 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
         if (animationController)
             victimCanParadeAttackerBeforeDamage = animationController->CanParade(damage.pNpcAttacker);
     }
-    NpcOnDamageHook(self, edx, damage);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::NpcDamageEngine, combatFrame, combatFrame);
+        NpcOnDamageHook(self, edx, damage);
+    }
     if (self) recordResolvedNpcDamage(self, healthBefore, victimDefendingBeforeDamage,
         victimFightMoveBeforeDamage, victimCanParadeAttackerBeforeDamage, damage);
 }
 
 void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::ParadeHookTotal, combatFrame, combatFrame);
     oCNpc* player = oCNpc::player;
     const bool playerController = player && player->GetAnictrl() == self;
     const int playerHealthBefore = playerController ? player->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     const bool playerDefendingBefore = playerController && player->isDefending != 0;
     const int playerFightMoveBefore = playerController ? player->GetCurrentFightMove() : -1;
-    StartParadeEffectsHook(self, edx, attacker);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::ParadeEngine, combatFrame, combatFrame);
+        StartParadeEffectsHook(self, edx, attacker);
+    }
     if (playerController) recordCombatParadeEffect(self, attacker,
         playerHealthBefore, playerDefendingBefore, playerFightMoveBefore);
 }

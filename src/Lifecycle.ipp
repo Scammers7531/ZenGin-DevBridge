@@ -1131,6 +1131,7 @@ void finishCombatController(bool success, const std::string& reason) {
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
     if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
     appendRuntimeEvent("combat.controller_finished", lastCombatResult);
+    runtimePerfCombatActive = false;
     pendingCombatController = PendingCombatController{};
 }
 
@@ -1254,6 +1255,8 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     player->SetEnemy(target);
     player->SetFocusVob(target);
     player->TurnToEnemy();
+    resetRuntimePerfFight();
+    runtimePerfCombatActive = true;
     pendingCombatController = controller;
     lastCombatResult = nullptr;
     appendRuntimeEvent("combat.controller_started", {{"combat_id", controller.combatId},
@@ -1274,15 +1277,30 @@ json combatStatusResponse(const json& request) {
     if (request.contains("combat_id")) {
         if (!request["combat_id"].is_string()) fail("invalid_request", "combat_id must be a string");
         const std::string id = request["combat_id"].get<std::string>();
-        if (pendingCombatController.active && pendingCombatController.combatId == id)
-            return combatControllerSnapshot();
-        if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id)
-            return lastCombatResult;
+        if (pendingCombatController.active && pendingCombatController.combatId == id) {
+            json response = combatControllerSnapshot();
+            response["performance"] = runtimePerformanceSnapshot();
+            return response;
+        }
+        if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id) {
+            json response = lastCombatResult;
+            response["performance"] = runtimePerformanceSnapshot();
+            return response;
+        }
         fail("combat_not_found", "combat_id does not identify the active or most recent combat");
     }
-    if (pendingCombatController.active) return combatControllerSnapshot();
-    if (lastCombatResult.is_object()) return lastCombatResult;
-    return {{"ok", true}, {"status", "idle"}, {"active", false}};
+    if (pendingCombatController.active) {
+        json response = combatControllerSnapshot();
+        response["performance"] = runtimePerformanceSnapshot();
+        return response;
+    }
+    if (lastCombatResult.is_object()) {
+        json response = lastCombatResult;
+        response["performance"] = runtimePerformanceSnapshot();
+        return response;
+    }
+    return {{"ok", true}, {"status", "idle"}, {"active", false},
+        {"performance", runtimePerformanceSnapshot()}};
 }
 
 json combatCancelResponse(const json& request) {
@@ -1728,6 +1746,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     PendingCombatController& combat = pendingCombatController;
     oCNpc* target = combat.target;
     if (!target || vob != target || currentWorld() != combat.world) return;
+    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, true, true);
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
     const int targetFightMove = target->GetCurrentFightMove();
     const bool playerMatches = player && player == combat.player;
@@ -2221,6 +2240,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
 }
 
 void processPendingCombatController() {
+    RuntimePerfScope timing(RuntimePerfMetric::CombatController, pendingCombatController.active);
     if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
     const std::uint64_t now = unixTimeMs();

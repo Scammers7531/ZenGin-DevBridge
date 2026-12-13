@@ -577,6 +577,14 @@ Na DLL F2A7CD6C sekwencja `combat-cancel.pl.json` anulowała aktywny kontroler p
 
 Na DLL F2A7CD6C kontroler z limitem `max_duration_seconds:5` na żywej owcy zakończył się po 5,011 ms wynikiem `status:"timed_out"`, `reason:"timed_out"`, 2 próbami i 0 trafień. Owca pozostała 10/10 HP, gracz 40/40 HP, `input_released:true`; kolejny `ping` działał.
 
+#### Diagnostyka płynności i czasu hooków
+
+`combat_status` dołącza obiekt `performance` bez dodawania nowej komendy API. Zawiera `current_or_last_fight`, resetowany przy starcie kolejnej walki, oraz `process_lifetime`. Każdy zestaw raportuje odstępy czasu rzeczywistego mierzone przez `QueryPerformanceCounter` między wejściami do hooka `oCGame::RenderBlit`, przybliżone percentyle p50/p95 z górną granicą przedziału histogramu, maksimum i liczbę przerw ponad 33, 50 i 100 ms. To odstępy hooka, nie czasy prezentacji GPU.
+
+Pole `engine_frame_time` próbuje odczytać `ztimer->frameTimeFloatSecs` i porównuje średni czas silnika ze średnim odstępem rzeczywistym. Zegar silnika może podlegać pauzie lub skalowaniu czasu gry; współczynnik nie jest bezpośrednim pomiarem FPS ani dowodem, że klatka została wyświetlona.
+
+`hook_time` zawiera liczbę próbek, średnią i maksimum w mikrosekundach oraz liczniki przekroczeń 1, 5 i 16 ms. Osobno mierzy hook renderowania, runtime pump, hook menu, tick kontrolera, obsługę i zapis odpowiedzi IPC, diagnostykę lifecycle, obserwator AI celu, hooki AI/obrażeń/parowania oraz zrzut ekranu. Pola `*_hook_total` obejmują oryginalną funkcję silnika; odpowiadające im `*_engine_original` pozwalają oszacować część dodaną przez plugin. Pojedyncze próbki są agregowane w pamięci, bez zapisu pliku w każdej klatce i bez zatrzymywania lub skalowania czasu gry. Sam pomiar QPC wnosi niewielki narzut; porównuj buildy i próby z tym samym ustawieniem diagnostyki.
+
 ### Wyposażenie, handel i interaktywne obiekty
 
 `inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. `inventory_equip` i `item_drop` używają standardowych komunikatów `oCMsgManipulate::EV_EQUIPITEM` i `oCMsgManipulate::EV_DROPVOB`; `inventory_unequip` wywołuje `oCNpc::UnequipItem`. Sprawdź zmianę przez `inventory_list`, `player_state` albo wyszukanie VOba. Wyposażenie respektuje `CanUse`. Przed zdjęciem dobytej broni użyj `weapon_sheath`: `inventory_unequip` nie usuwa przedmiotu z dłoni.

@@ -43,6 +43,216 @@ namespace GOTHIC_NAMESPACE {
 namespace {
 using json = nlohmann::json;
 
+enum class RuntimePerfMetric : std::size_t {
+    RenderHookTotal,
+    RenderPump,
+    RenderEngine,
+    MenuHookTotal,
+    MenuPump,
+    MenuEngine,
+    ScreenshotCapture,
+    CombatController,
+    IpcRequestDispatch,
+    IpcResponseWrite,
+    LifecycleDiagnostics,
+    TargetAiObserver,
+    PlayerAiHookTotal,
+    PlayerAiEngine,
+    NpcDamageHookTotal,
+    NpcDamageEngine,
+    ParadeHookTotal,
+    ParadeEngine,
+    Count
+};
+
+constexpr std::size_t kRuntimePerfMetricCount = static_cast<std::size_t>(RuntimePerfMetric::Count);
+
+struct RuntimePerfAggregate {
+    std::uint64_t samples = 0;
+    std::uint64_t totalTicks = 0;
+    std::uint64_t maximumTicks = 0;
+    std::uint64_t over1Ms = 0;
+    std::uint64_t over5Ms = 0;
+    std::uint64_t over16Ms = 0;
+};
+
+struct RuntimePerfDataset {
+    std::array<RuntimePerfAggregate, kRuntimePerfMetricCount> hooks{};
+    std::array<std::uint64_t, 8> frameHistogram{};
+    std::uint64_t frameSamples = 0;
+    std::uint64_t frameTotalTicks = 0;
+    std::uint64_t frameMaximumTicks = 0;
+    std::uint64_t framesOver33Ms = 0;
+    std::uint64_t framesOver50Ms = 0;
+    std::uint64_t framesOver100Ms = 0;
+    std::uint64_t engineFrameSamples = 0;
+    double engineFrameTotalMs = 0.0;
+    double engineFrameMaximumMs = 0.0;
+};
+
+RuntimePerfDataset runtimePerfLifetime;
+RuntimePerfDataset runtimePerfLastFight;
+bool runtimePerfCombatActive = false;
+std::uint64_t runtimePerfPreviousFrameCounter = 0;
+
+std::uint64_t runtimePerfFrequency() noexcept {
+    static const std::uint64_t frequency = []() noexcept {
+        LARGE_INTEGER value{};
+        return QueryPerformanceFrequency(&value) && value.QuadPart > 0 ?
+            static_cast<std::uint64_t>(value.QuadPart) : std::uint64_t{0};
+    }();
+    return frequency;
+}
+
+std::uint64_t runtimePerfCounter() noexcept {
+    LARGE_INTEGER value{};
+    return QueryPerformanceCounter(&value) && value.QuadPart > 0 ?
+        static_cast<std::uint64_t>(value.QuadPart) : std::uint64_t{0};
+}
+
+void addRuntimePerfSample(RuntimePerfAggregate& aggregate, std::uint64_t elapsedTicks) noexcept {
+    if (elapsedTicks == 0) return;
+    const std::uint64_t frequency = runtimePerfFrequency();
+    if (frequency == 0) return;
+    ++aggregate.samples;
+    aggregate.totalTicks += elapsedTicks;
+    aggregate.maximumTicks = std::max(aggregate.maximumTicks, elapsedTicks);
+    if (elapsedTicks >= frequency / 1000) ++aggregate.over1Ms;
+    if (elapsedTicks >= frequency / 200) ++aggregate.over5Ms;
+    if (elapsedTicks >= frequency / 62) ++aggregate.over16Ms;
+}
+
+void recordRuntimePerfSample(RuntimePerfMetric metric, std::uint64_t startCounter,
+                             bool combatSample) noexcept {
+    if (startCounter == 0) return;
+    const std::uint64_t endCounter = runtimePerfCounter();
+    if (endCounter <= startCounter) return;
+    const std::size_t index = static_cast<std::size_t>(metric);
+    if (index >= kRuntimePerfMetricCount) return;
+    addRuntimePerfSample(runtimePerfLifetime.hooks[index], endCounter - startCounter);
+    if (combatSample) addRuntimePerfSample(runtimePerfLastFight.hooks[index], endCounter - startCounter);
+}
+
+struct RuntimePerfScope {
+    RuntimePerfMetric metric;
+    std::uint64_t startCounter;
+    bool combatSample;
+
+    explicit RuntimePerfScope(RuntimePerfMetric value, bool enabled = true) noexcept
+        : metric(value), startCounter(enabled ? runtimePerfCounter() : 0),
+          combatSample(enabled && runtimePerfCombatActive) {}
+
+    RuntimePerfScope(RuntimePerfMetric value, bool enabled, bool combatSampleOverride) noexcept
+        : metric(value), startCounter(enabled ? runtimePerfCounter() : 0),
+          combatSample(enabled && combatSampleOverride) {}
+
+    RuntimePerfScope(const RuntimePerfScope&) = delete;
+    RuntimePerfScope& operator=(const RuntimePerfScope&) = delete;
+
+    ~RuntimePerfScope() noexcept { recordRuntimePerfSample(metric, startCounter, combatSample); }
+};
+
+void resetRuntimePerfFight() noexcept {
+    runtimePerfLastFight = RuntimePerfDataset{};
+    runtimePerfPreviousFrameCounter = 0;
+}
+
+void recordRuntimeFrameSample(std::uint64_t nowCounter, bool combatSample) noexcept {
+    if (nowCounter == 0) return;
+    const std::uint64_t frequency = runtimePerfFrequency();
+    if (frequency == 0) return;
+    if (runtimePerfPreviousFrameCounter != 0 && nowCounter > runtimePerfPreviousFrameCounter) {
+        const std::uint64_t interval = nowCounter - runtimePerfPreviousFrameCounter;
+        auto record = [interval, frequency](RuntimePerfDataset& dataset) noexcept {
+            ++dataset.frameSamples;
+            dataset.frameTotalTicks += interval;
+            dataset.frameMaximumTicks = std::max(dataset.frameMaximumTicks, interval);
+            if (interval > frequency / 30) ++dataset.framesOver33Ms;
+            if (interval > frequency / 20) ++dataset.framesOver50Ms;
+            if (interval > frequency / 10) ++dataset.framesOver100Ms;
+            const double milliseconds = static_cast<double>(interval) * 1000.0 / static_cast<double>(frequency);
+            const double limits[] = {8.0, 12.0, 16.7, 20.0, 33.3, 50.0, 100.0};
+            std::size_t bucket = 0;
+            while (bucket < 7 && milliseconds > limits[bucket]) ++bucket;
+            ++dataset.frameHistogram[bucket];
+        };
+        record(runtimePerfLifetime);
+        if (combatSample) record(runtimePerfLastFight);
+    }
+    runtimePerfPreviousFrameCounter = nowCounter;
+    if (!ztimer || !std::isfinite(ztimer->frameTimeFloatSecs) || ztimer->frameTimeFloatSecs < 0.0f)
+        return;
+    const double engineMilliseconds = static_cast<double>(ztimer->frameTimeFloatSecs) * 1000.0;
+    auto recordEngine = [engineMilliseconds](RuntimePerfDataset& dataset) noexcept {
+        ++dataset.engineFrameSamples;
+        dataset.engineFrameTotalMs += engineMilliseconds;
+        dataset.engineFrameMaximumMs = std::max(dataset.engineFrameMaximumMs, engineMilliseconds);
+    };
+    recordEngine(runtimePerfLifetime);
+    if (combatSample) recordEngine(runtimePerfLastFight);
+}
+
+json runtimePerfAggregateJson(const RuntimePerfAggregate& value) {
+    const double frequency = static_cast<double>(runtimePerfFrequency());
+    return {
+        {"samples", value.samples},
+        {"average_us", value.samples && frequency > 0.0 ?
+            (static_cast<double>(value.totalTicks) * 1000000.0 / frequency) / value.samples : 0.0},
+        {"maximum_us", frequency > 0.0 ? static_cast<double>(value.maximumTicks) * 1000000.0 / frequency : 0.0},
+        {"over_1ms", value.over1Ms}, {"over_5ms", value.over5Ms}, {"over_16ms", value.over16Ms}};
+}
+
+json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
+    const double frequency = static_cast<double>(runtimePerfFrequency());
+    const double averageFrameMs = value.frameSamples && frequency > 0.0 ?
+        static_cast<double>(value.frameTotalTicks) * 1000.0 / frequency / value.frameSamples : 0.0;
+    const double maximumFrameMs = frequency > 0.0 ?
+        static_cast<double>(value.frameMaximumTicks) * 1000.0 / frequency : 0.0;
+    const double averageEngineMs = value.engineFrameSamples ?
+        value.engineFrameTotalMs / value.engineFrameSamples : 0.0;
+    const double ratio = averageEngineMs > 0.0 ? averageFrameMs / averageEngineMs : 0.0;
+    const double upperBounds[] = {8.0, 12.0, 16.7, 20.0, 33.3, 50.0, 100.0, maximumFrameMs};
+    auto percentileUpperBound = [&value, &upperBounds](double percentile) {
+        if (value.frameSamples == 0) return 0.0;
+        const std::uint64_t target = static_cast<std::uint64_t>(std::ceil(value.frameSamples * percentile));
+        std::uint64_t cumulative = 0;
+        for (std::size_t index = 0; index < value.frameHistogram.size(); ++index) {
+            cumulative += value.frameHistogram[index];
+            if (cumulative >= target) return upperBounds[index];
+        }
+        return upperBounds[7];
+    };
+    json hooks = json::object();
+    const char* names[] = {"render_hook_total", "render_runtime_pump", "render_engine_original",
+        "menu_hook_total", "menu_runtime_pump", "menu_engine_original", "screenshot_capture",
+        "combat_controller_tick", "ipc_request_dispatch", "ipc_response_write", "lifecycle_diagnostics",
+        "target_ai_observer", "player_ai_hook_total", "player_ai_engine_original",
+        "npc_damage_hook_total", "npc_damage_engine_original", "parade_hook_total", "parade_engine_original"};
+    for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
+        hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
+    json histogram = json::object();
+    const char* histogramNames[] = {"le_8ms", "le_12ms", "le_16_7ms", "le_20ms",
+        "le_33_3ms", "le_50ms", "le_100ms", "gt_100ms"};
+    for (std::size_t index = 0; index < value.frameHistogram.size(); ++index)
+        histogram[histogramNames[index]] = value.frameHistogram[index];
+    return {
+        {"frame_interval_source", "QPC intervals between oCGame::RenderBlit hook entries"},
+        {"real_frame_interval", {{"samples", value.frameSamples}, {"average_ms", averageFrameMs},
+            {"p50_upper_bound_ms", percentileUpperBound(0.50)}, {"p95_upper_bound_ms", percentileUpperBound(0.95)},
+            {"maximum_ms", maximumFrameMs}, {"over_33ms", value.framesOver33Ms},
+            {"over_50ms", value.framesOver50Ms}, {"over_100ms", value.framesOver100Ms}, {"histogram", histogram}}},
+        {"engine_frame_time", {{"source", "ztimer->frameTimeFloatSecs"},
+            {"samples", value.engineFrameSamples}, {"average_ms", averageEngineMs},
+            {"maximum_ms", value.engineFrameMaximumMs}, {"real_interval_to_engine_time_ratio", ratio}}},
+        {"hook_time", std::move(hooks)}};
+}
+
+json runtimePerformanceSnapshot() {
+    return {{"clock", "QueryPerformanceCounter"}, {"combat_active", runtimePerfCombatActive},
+        {"current_or_last_fight", runtimePerfDatasetJson(runtimePerfLastFight)},
+        {"process_lifetime", runtimePerfDatasetJson(runtimePerfLifetime)}};
+}
+
 constexpr int kProtocolVersion = DEVBRIDGE_PROTOCOL_VERSION;
 constexpr std::uint64_t kMaximumRequestLifetimeMs = 180000;
 constexpr std::uint64_t kLegacyRequestLifetimeMs = 120000;
@@ -489,6 +699,7 @@ bool requestFileMatches(const std::filesystem::path& path, const std::string& id
 
 bool writeBridgeResponse(const json& response, const std::string& expectedId,
                          const std::string& command) {
+    RuntimePerfScope timing(RuntimePerfMetric::IpcResponseWrite);
     try {
         const auto dir = exchangeDirectory();
         const auto requestPath = dir / L"request.json";
@@ -870,6 +1081,7 @@ void writeHookHeartbeat() {
 }
 
 void processRequest() {
+    RuntimePerfScope timing(RuntimePerfMetric::IpcRequestDispatch);
     if (requestState.responsePending) {
         if (writeBridgeResponse(requestState.response, requestState.id, requestState.command))
             requestState = RequestState{};
@@ -1331,7 +1543,10 @@ void pumpBridgeRuntime() {
     writeHookHeartbeat();
     try {
         observeWorldChange();
-        sampleLifecycleEvents();
+        {
+            RuntimePerfScope timing(RuntimePerfMetric::LifecycleDiagnostics);
+            sampleLifecycleEvents();
+        }
         processPendingDialogueAdvance();
         processPendingNpcInteraction();
         processPendingVobInteraction();
@@ -1399,9 +1614,19 @@ void __fastcall BridgeRenderBlit(oCGame* self, void* vtable) {
         bool& active;
         ~HookExitGuard() { active = false; }
     } hookExitGuard{inBridgeRenderBlit};
-    pumpBridgeRuntime();
-    RenderBlitHook(self, vtable);
+    const bool combatFrame = runtimePerfCombatActive;
+    recordRuntimeFrameSample(runtimePerfCounter(), combatFrame);
+    RuntimePerfScope totalTiming(RuntimePerfMetric::RenderHookTotal, true, combatFrame);
+    {
+        RuntimePerfScope pumpTiming(RuntimePerfMetric::RenderPump, true, combatFrame);
+        pumpBridgeRuntime();
+    }
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::RenderEngine, true, combatFrame);
+        RenderBlitHook(self, vtable);
+    }
     try {
+        RuntimePerfScope screenshotTiming(RuntimePerfMetric::ScreenshotCapture, true, combatFrame);
         capturePendingScreenshot();
     } catch (...) {
         writeDiagnostic("screenshot_hook_error");
@@ -1420,8 +1645,16 @@ void __fastcall BridgeMenuHandleFrame(zCMenu* self, void* edx, int frameTime) {
         ~MenuFrameExitGuard() { active = false; }
     } menuFrameExitGuard{inBridgeMenuHandleFrame};
 
-    MenuHandleFrameHook(self, edx, frameTime);
-    pumpBridgeRuntime();
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::MenuHookTotal, true, combatFrame);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::MenuEngine, true, combatFrame);
+        MenuHandleFrameHook(self, edx, frameTime);
+    }
+    {
+        RuntimePerfScope pumpTiming(RuntimePerfMetric::MenuPump, true, combatFrame);
+        pumpBridgeRuntime();
+    }
 }
 
 void __fastcall BridgeMenuRender(zCMenu* self, void* edx) {

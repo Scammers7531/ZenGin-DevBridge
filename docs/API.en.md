@@ -577,6 +577,14 @@ On DLL F2A7CD6C, `combat-cancel.en.json` cancelled the active controller before 
 
 On DLL F2A7CD6C, a controller with `max_duration_seconds:5` against a live sheep ended after 5,011 ms with `status:"timed_out"`, `reason:"timed_out"`, 2 attempts, and 0 hits. The sheep remained at 10/10 HP, the player at 40/40 HP, `input_released:true`, and the next `ping` succeeded.
 
+#### Frame pacing and hook timing diagnostics
+
+`combat_status` appends a `performance` object without adding an API command. It contains `current_or_last_fight`, reset when the next fight starts, and `process_lifetime`. Each dataset reports real-time intervals measured by `QueryPerformanceCounter` between entries to the `oCGame::RenderBlit` hook, approximate p50/p95 upper bounds from a histogram, the maximum, and counts of gaps over 33, 50, and 100 ms. These are hook intervals, not GPU presentation times.
+
+`engine_frame_time` attempts to read `ztimer->frameTimeFloatSecs` and compares average engine time with the average real interval. The engine clock can be paused or scaled by game time; this ratio is not a direct FPS measurement or proof that a frame was displayed.
+
+`hook_time` reports sample count, average and maximum in microseconds, and counts above 1, 5, and 16 ms. It separately measures the render hook, runtime pump, menu hook, combat-controller tick, IPC request handling and response write, lifecycle diagnostics, target AI observer, AI/damage/parry hooks, and screenshot capture. Fields named `*_hook_total` include the original engine function; corresponding `*_engine_original` values help estimate the plugin-added portion. Samples are aggregated in memory, without a per-frame file write and without stopping or scaling game time. QPC measurement adds a small overhead; compare builds and trials with the same diagnostics setting.
+
 ### Equipment, trade, and interactive objects
 
 `inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. `inventory_equip` and `item_drop` use the standard `oCMsgManipulate::EV_EQUIPITEM` and `oCMsgManipulate::EV_DROPVOB` messages; `inventory_unequip` calls `oCNpc::UnequipItem`. Check the change with `inventory_list`, `player_state`, or a VOb search. Equipping respects `CanUse`. Before unequipping a drawn weapon, use `weapon_sheath`; `inventory_unequip` does not remove an item from the hands.
