@@ -142,6 +142,8 @@ Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych. Test proto
 
 Wymaga Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninja i Git. Dostosuj ścieżki narzędzi:
 
+Skrypt kompilacji i testy `tests/Invoke-*.ps1` sprawdzają wcześniej wolne miejsce na używanych woluminach. Domyślny próg to 2 GiB; można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB`. Test `tests/cloud/Invoke-CombatCoreTests.sh` ma analogiczny próg w KiB przez `DEVBRIDGE_MIN_FREE_KIB`. Kontrola zatrzymuje operację przed konfiguracją/buildem lub utworzeniem fixture, jeśli przestrzeni jest za mało.
+
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge

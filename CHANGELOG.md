@@ -4,6 +4,11 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Skrypt kompilacji odczytuje ścieżkę MSVC z lokalnej konfiguracji ignorowanej przez Git. Testy runtime wywołują wspólny checkpoint zapisów przed uruchomieniem; identyczne zestawy są pomijane, zmienione pozostają zachowane.
+- Dodano dwujęzyczny poradnik lokalnego środowiska, konfiguracji i bezpiecznego przenoszenia projektu.
+
+- Skrypty kompilacji i testów sprawdzają wolne miejsce przed rozpoczęciem pracy. Domyślny próg wynosi 2 GiB i można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB` (`DEVBRIDGE_MIN_FREE_KIB` dla testu przenośnego rdzenia). Składnia skryptów PowerShell i blokada na woluminie poniżej progu zostały sprawdzone; testów Gothica nie uruchamiano.
+
 - Klient zapisu walki pokazuje liczbę próbek i ostrzega, gdy nie zapisał żadnej; licznik sprawdzono na symulowanych odpowiedziach.
 
 - Ślad przechowuje osobny znacznik QPC po odczycie wejść, przed AI, aby odróżnić czas próbkowania od późniejszej obserwacji. Weryfikacja runtime pozostaje do wykonania.

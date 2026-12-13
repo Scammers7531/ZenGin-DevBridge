@@ -5,6 +5,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+& (Join-Path $repoRoot 'scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($repoRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $Runner = [IO.Path]::GetFullPath($Runner)
 $FixtureDirectory = [IO.Path]::GetFullPath($FixtureDirectory)
 $PowerShellPath = (Get-Command pwsh -ErrorAction Stop).Source

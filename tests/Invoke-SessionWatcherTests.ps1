@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $Watcher = [IO.Path]::GetFullPath($Watcher)
 $PowerShellPath = (Get-Command pwsh -ErrorAction Stop).Source
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-session-watch-test-" + [Guid]::NewGuid().ToString('N'))

@@ -3,6 +3,8 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+& (Join-Path $repoRoot 'scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($repoRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $routeScript = Join-Path $repoRoot 'client\powershell\Invoke-DevBridgeRoute.ps1'
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("DevBridgeRouteValidation-" + [guid]::NewGuid().ToString('N'))

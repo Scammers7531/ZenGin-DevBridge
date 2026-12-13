@@ -39,6 +39,7 @@ foreach($relative in @(
     'LICENSE','THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.en.md',
     'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeTestSequence.ps1',
     'client/powershell/Invoke-DevBridgeRoute.ps1','client/powershell/Watch-DevBridgeSession.ps1',
+    'scripts/Assert-DevBridgeDiskSpace.ps1',
     'tests/New-DevBridgeStateSnapshot.ps1','tests/Compare-DevBridgeSnapshots.ps1',
     'tests/Invoke-ClientLockTests.ps1','tests/Invoke-PlayerControlTests.ps1',
     'tests/Invoke-RuntimeSmokeTests.ps1','tests/Invoke-SnapshotComparisonTests.ps1',

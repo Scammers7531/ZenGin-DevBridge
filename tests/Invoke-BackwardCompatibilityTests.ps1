@@ -7,6 +7,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath(), $GameRoot) -Operation 'runtime test'
+& (Join-Path $PSScriptRoot '..\scripts\Backup-DevBridgeTestState.ps1') `
+    -GameRoot $GameRoot -Label 'backward-compatibility'
 $client = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\client\powershell\Query-DevBridge.ps1'))
 if (-not (Test-Path -LiteralPath $client -PathType Leaf)) { throw "Client not found: $client" }
 $powerShell = (Get-Command pwsh -ErrorAction Stop).Source

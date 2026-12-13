@@ -4,11 +4,46 @@ param(
     [string]$CMakePath = $env:DEVBRIDGE_CMAKE,
     [string]$NinjaPath = $env:DEVBRIDGE_NINJA,
     [string]$WindowsSdkRoot = $env:DEVBRIDGE_WINDOWS_SDK_ROOT,
-    [string]$WindowsSdkVersion
+    [string]$WindowsSdkVersion,
+    [string]$BuildDirectoryOverride
 )
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$buildDirectory = if ([string]::IsNullOrWhiteSpace($BuildDirectoryOverride)) {
+    Join-Path $projectRoot 'build\g2a-release'
+} elseif ([IO.Path]::IsPathRooted($BuildDirectoryOverride)) {
+    [IO.Path]::GetFullPath($BuildDirectoryOverride)
+} else {
+    [IO.Path]::GetFullPath((Join-Path $projectRoot $BuildDirectoryOverride))
+}
+& (Join-Path $PSScriptRoot 'Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($buildDirectory, [IO.Path]::GetTempPath()) `
+    -Operation 'build'
+
+# Prefer the project-local portable toolchain after migration; environment
+# variables and explicit parameters still override these defaults.
+$localToolchainRoot = Join-Path $projectRoot 'tools\toolchain_x86'
+if (-not $ToolchainRoot -and (Test-Path -LiteralPath $localToolchainRoot -PathType Container)) {
+    $ToolchainRoot = $localToolchainRoot
+}
+if (-not $ToolchainRoot) {
+    $localToolchainConfig = Join-Path $projectRoot 'build\toolchain\local-toolchain.json'
+    if (Test-Path -LiteralPath $localToolchainConfig -PathType Leaf) {
+        $localToolchainSettings = Get-Content -LiteralPath $localToolchainConfig -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($localToolchainSettings.toolchain_root) {
+            $ToolchainRoot = [string]$localToolchainSettings.toolchain_root
+        }
+    }
+}
+if (-not $CMakePath) {
+    $localCMake = Join-Path $projectRoot 'build\toolchain\cmake-3.31.12-windows-x86_64\bin\cmake.exe'
+    if (Test-Path -LiteralPath $localCMake -PathType Leaf) { $CMakePath = $localCMake }
+}
+if (-not $NinjaPath) {
+    $localNinja = Join-Path $projectRoot 'build\toolchain\ninja-1.13.2\ninja.exe'
+    if (Test-Path -LiteralPath $localNinja -PathType Leaf) { $NinjaPath = $localNinja }
+}
 
 if (-not $CMakePath) {
     $cmakeCommand = Get-Command cmake -ErrorAction SilentlyContinue
@@ -76,7 +111,6 @@ $env:VCToolsInstallDir = "$vcRoot\"
 $env:WindowsSdkDir = "$sdkRoot\"
 $env:WindowsSDKVersion = "$WindowsSdkVersion\"
 
-$buildDirectory = Join-Path $projectRoot 'build\g2a-release'
 $configureArguments = @(
     '-S', $projectRoot,
     '-B', $buildDirectory,

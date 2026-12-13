@@ -142,6 +142,8 @@ State-changing operations require separate permissions, disabled by default. The
 
 Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninja and Git. Adjust tool paths:
 
+The build script and `tests/Invoke-*.ps1` checks preflight free space on the volumes they use. The default threshold is 2 GiB and can be changed with `DEVBRIDGE_MIN_FREE_GIB`. The `tests/cloud/Invoke-CombatCoreTests.sh` test uses the corresponding KiB threshold through `DEVBRIDGE_MIN_FREE_KIB`. The check stops before configuration/build or fixture creation when space is too low.
+
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge

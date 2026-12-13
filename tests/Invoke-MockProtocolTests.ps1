@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $ClientScript = [IO.Path]::GetFullPath($ClientScript)
 if (-not (Test-Path -LiteralPath $ClientScript -PathType Leaf)) {
     throw "Client script not found: $ClientScript"

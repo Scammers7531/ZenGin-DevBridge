@@ -4,6 +4,11 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- The build script reads the MSVC path from a Git-ignored local configuration. Runtime tests invoke a shared save checkpoint before starting; identical sets are skipped and changed sets are preserved.
+- Added a bilingual guide to the local environment, configuration and safe project relocation.
+
+- Build and test scripts check free space before starting. The default threshold is 2 GiB and can be changed through `DEVBRIDGE_MIN_FREE_GIB` (`DEVBRIDGE_MIN_FREE_KIB` for the portable-core test). PowerShell script syntax and the guard on a volume below the threshold were checked; no Gothic tests were run.
+
 - The combat recording client reports the sample count and warns when none were saved; the counter was checked with simulated responses.
 
 - The trace stores a separate QPC timestamp after input sampling and before AI, distinguishing sampling time from the later observation. Runtime verification remains outstanding.
