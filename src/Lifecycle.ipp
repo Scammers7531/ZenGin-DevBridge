@@ -1774,7 +1774,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             now >= combat.lastLowHealthRetreatAtMs &&
             now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
         const bool selectRetreat = combat.tacticalOptions.allowRetreat &&
-            player->GetAttribute(NPC_ATR_HITPOINTS) <= lowHealthThreshold && !lowHealthRetreatCoolingDown;
+            player->GetAttribute(NPC_ATR_HITPOINTS) <= lowHealthThreshold &&
+            !lowHealthRetreatCoolingDown && !combat.lowHealthRetreatUsed;
         if (selectDodge || selectRetreat) {
             if (combat.blockAttemptPending) {
                 cancelQueuedCombatMessage(combat, player, "adaptive_defense_routed_away_from_guard");
@@ -1810,6 +1811,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                     combat.actionState = "adaptive_retreat";
                     combat.nextActionAtMs = now + 500;
                     combat.lastLowHealthRetreatAtMs = now;
+                    combat.lowHealthRetreatUsed = true;
                     ++combat.tacticalRetreats;
                 } else {
                     combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
@@ -1836,6 +1838,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 {"target_can_be_parried", canParade}, {"choice", choice},
                 {"decision_reason", decisionReason}, {"input_queued", queueDefenseNow},
                 {"low_health_retreat_cooldown_active", lowHealthRetreatCoolingDown},
+                {"low_health_retreat_already_used", combat.lowHealthRetreatUsed},
                 {"input_suppressed_reason", attackMoveAlreadyHandled ? "attack_move_already_defended" :
                     defensiveInputAlreadyActive ? "defensive_input_active" : ""},
                 {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
@@ -2098,7 +2101,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
         now >= combat.lastLowHealthRetreatAtMs &&
         now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
-    if (lowHealthRetreatCoolingDown) input.profile.lowHealthThreshold = 0;
+    if (lowHealthRetreatCoolingDown || combat.lowHealthRetreatUsed) input.profile.lowHealthThreshold = 0;
     input.options = combat.tacticalOptions;
     dc::Decision decision = dc::decide(input);
     if ((decision.action == dc::Action::Dodge || decision.action == dc::Action::Retreat) &&
@@ -2119,6 +2122,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                 {"target_move", std::string(dc::toString(input.targetMove))},
                 {"target_can_be_parried", input.targetCanBeParried},
                 {"low_health_retreat_cooldown_active", lowHealthRetreatCoolingDown},
+                {"low_health_retreat_already_used", combat.lowHealthRetreatUsed},
                 {"deadlock_level", combat.lastDeadlockLevel}, {"status", "experimental_unverified"}});
         }
     }
@@ -2158,7 +2162,10 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
             combat.inputFramesRemaining = 10;
             combat.actionState = "adaptive_retreat";
             combat.nextActionAtMs = now + 500;
-            if (reason == "low_health_under_threat") combat.lastLowHealthRetreatAtMs = now;
+            if (reason == "low_health_under_threat") {
+                combat.lastLowHealthRetreatAtMs = now;
+                combat.lowHealthRetreatUsed = true;
+            }
             combat.lastAdaptiveDefenseFightMove = targetFightMove;
             ++combat.tacticalRetreats;
             return true;

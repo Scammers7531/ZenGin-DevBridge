@@ -232,6 +232,7 @@ struct PendingCombatController {
     int targetAiFightMoveLast = -1;
     int lastAdaptiveDefenseFightMove = -1;
     std::uint64_t lastLowHealthRetreatAtMs = 0;
+    bool lowHealthRetreatUsed = false;
     bool targetAiSelfMatchesLast = false;
     bool targetEnemyIsPlayerLast = false;
     bool targetHostileLast = false;
