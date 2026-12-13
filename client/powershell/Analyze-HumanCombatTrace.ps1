@@ -37,6 +37,10 @@ function AnimationNames($animations) {
         if ($_.name) { '{0}@{1}' -f $_.name, $_.frame }
     }) -join ';')
 }
+function AnimationChannelsJson($animations) {
+    if ($null -eq $animations) { return '' }
+    return ConvertTo-Json -InputObject @($animations) -Compress -Depth 10
+}
 function Export-InvariantCsv([object[]]$InputRows, [string]$Path) {
     $thread = [Threading.Thread]::CurrentThread
     $originalCulture = $thread.CurrentCulture
@@ -112,6 +116,7 @@ foreach ($record in $samples) {
         player_body_state = $p.body_state
         player_movement_locked = $p.movement_locked
         player_animations = AnimationNames $p.animations
+        player_animation_channels_json = AnimationChannelsJson $p.animations
         target_vob_id = $t.vob_id
         target_name = $t.name
         target_selection_source = if ($targetSelection) { $targetSelection.source } else { $null }
@@ -135,6 +140,7 @@ foreach ($record in $samples) {
         target_fight_range = $t.fight_range
         target_body_state = $t.body_state
         target_animations = AnimationNames $t.animations
+        target_animation_channels_json = AnimationChannelsJson $t.animations
         distance = $d.distance
         player_can_parade_target = if ($null -ne $d.player_can_parade_target) { $d.player_can_parade_target } else { $null }
         player_can_parade_target_raw = $d.player_can_parade_target_raw
@@ -162,12 +168,23 @@ foreach ($record in $combatEventRecords) {
     }
     $matchedSample = $null
     $traceAgeMs = $null
+    $followingSample = $null
+    $followingTraceAgeMs = $null
     if ($sampleIndex -ge 0 -and $event.qpc_frequency -gt 0) {
         $deltaTicks = $eventQpc - $sampleQpc[$sampleIndex]
         $candidateAgeMs = ($deltaTicks * 1000.0) / [long]$event.qpc_frequency
         if ($candidateAgeMs -ge 0 -and $candidateAgeMs -le 250) {
             $matchedSample = $samples[$sampleIndex].event.details
             $traceAgeMs = [math]::Round($candidateAgeMs, 3)
+        }
+    }
+    $followingSampleIndex = $sampleIndex + 1
+    if ($followingSampleIndex -lt $sampleQpc.Count -and $event.qpc_frequency -gt 0) {
+        $followingDeltaTicks = $sampleQpc[$followingSampleIndex] - $eventQpc
+        $candidateFollowingAgeMs = ($followingDeltaTicks * 1000.0) / [long]$event.qpc_frequency
+        if ($candidateFollowingAgeMs -ge 0 -and $candidateFollowingAgeMs -le 250) {
+            $followingSample = $samples[$followingSampleIndex].event.details
+            $followingTraceAgeMs = [math]::Round($candidateFollowingAgeMs, 3)
         }
     }
     $combatEventRows.Add([pscustomobject][ordered]@{
@@ -179,6 +196,18 @@ foreach ($record in $combatEventRecords) {
         capture_mode = $event.capture_mode
         preceding_trace_event_id = if ($matchedSample) { $samples[$sampleIndex].event.event_id } else { $null }
         preceding_trace_age_ms = $traceAgeMs
+        preceding_trace_sample_json = if ($matchedSample) { ConvertTo-Json -InputObject $samples[$sampleIndex].event -Compress -Depth 30 } else { $null }
+        following_trace_event_id = if ($followingSample) { $samples[$followingSampleIndex].event.event_id } else { $null }
+        following_trace_age_ms = $followingTraceAgeMs
+        following_trace_sample_json = if ($followingSample) { ConvertTo-Json -InputObject $samples[$followingSampleIndex].event -Compress -Depth 30 } else { $null }
+        following_input_mask = if ($followingSample) { $followingSample.input_mask } else { $null }
+        following_GAME_ACTION = if ($followingSample -and $followingSample.input) { $followingSample.input.GAME_ACTION } else { $null }
+        following_GAME_PARADE = if ($followingSample -and $followingSample.input) { $followingSample.input.GAME_PARADE } else { $null }
+        following_player_can_parade_target = if ($followingSample -and $null -ne $followingSample.player_can_parade_target) { $followingSample.player_can_parade_target } else { $null }
+        following_player_fight_move_id = if ($followingSample) { $followingSample.player.fight_move_id } else { $null }
+        following_target_fight_move_id = if ($followingSample) { $followingSample.target.fight_move_id } else { $null }
+        following_player_animation_channels_json = if ($followingSample) { AnimationChannelsJson $followingSample.player.animations } else { $null }
+        following_target_animation_channels_json = if ($followingSample) { AnimationChannelsJson $followingSample.target.animations } else { $null }
         preceding_input_mask = if ($matchedSample) { $matchedSample.input_mask } else { $null }
         preceding_GAME_ACTION = if ($matchedSample -and $matchedSample.input) { $matchedSample.input.GAME_ACTION } else { $null }
         preceding_GAME_UP = if ($matchedSample -and $matchedSample.input) { $matchedSample.input.GAME_UP } else { $null }
@@ -195,6 +224,8 @@ foreach ($record in $combatEventRecords) {
         preceding_target_defending = if ($matchedSample) { $matchedSample.target.defending } else { $null }
         preceding_player_fight_move_id = if ($matchedSample) { $matchedSample.player.fight_move_id } else { $null }
         preceding_target_fight_move_id = if ($matchedSample) { $matchedSample.target.fight_move_id } else { $null }
+        preceding_player_animation_channels_json = if ($matchedSample) { AnimationChannelsJson $matchedSample.player.animations } else { $null }
+        preceding_target_animation_channels_json = if ($matchedSample) { AnimationChannelsJson $matchedSample.target.animations } else { $null }
         preceding_player_health = if ($matchedSample) { $matchedSample.player.health } else { $null }
         preceding_target_health = if ($matchedSample) { $matchedSample.target.health } else { $null }
         preceding_distance = if ($matchedSample) { $matchedSample.distance } else { $null }
