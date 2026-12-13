@@ -12,6 +12,8 @@ const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
 
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
+bool submitAdaptiveNativeDodge(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                               int targetFightMove, float distance, std::uint64_t now);
 devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player);
 devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target);
 
@@ -1786,7 +1788,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             // next controller-pump tick can miss the remaining PREHIT/COMBOZONE window. Do not
             // restart an already queued defensive input on every AI frame while that move persists.
             const bool defensiveInputAlreadyActive =
-                (combat.actionState == "adaptive_dodge" || combat.actionState == "adaptive_retreat") &&
+                (combat.actionState == "adaptive_dodge" || combat.actionState == "adaptive_retreat" ||
+                 combat.actionState == "adaptive_native_dodge_submitted") &&
                 (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs);
             const bool attackMoveAlreadyHandled = combat.lastAdaptiveDefenseFightMove == targetFightMove;
             const bool queueDefenseNow = !defensiveInputAlreadyActive && !attackMoveAlreadyHandled;
@@ -1797,22 +1800,30 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             int queuedInputFrames = 0;
             const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?
                 "already_defended" : combat.actionState.c_str();
+            bool nativeDodgeMessageSubmitted = false;
             if (queueDefenseNow) {
                 combat.postAttackGuardAtMs = 0;
-                combat.inputKey = GAME_DOWN;
                 if (retreat) {
+                    combat.inputKey = GAME_DOWN;
                     combat.secondaryInputKey = 0;
                     combat.inputFramesRemaining = 10;
                     combat.actionState = "adaptive_retreat";
                     combat.nextActionAtMs = now + 500;
                     ++combat.tacticalRetreats;
                 } else {
-                    combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-                    combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
-                    combat.actionState = "adaptive_dodge";
-                    combat.nextActionAtMs = now + 900;
-                    combat.strafeSide = -combat.strafeSide;
-                    ++combat.tacticalDodges;
+                    nativeDodgeMessageSubmitted = submitAdaptiveNativeDodge(
+                        combat, player, target, targetFightMove, distance, now);
+                    if (nativeDodgeMessageSubmitted) {
+                        queuedAction = "native_dodge_message";
+                    } else {
+                        combat.inputKey = GAME_DOWN;
+                        combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                        combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
+                        combat.actionState = "adaptive_dodge";
+                        combat.nextActionAtMs = now + 900;
+                        combat.strafeSide = -combat.strafeSide;
+                        ++combat.tacticalDodges;
+                    }
                 }
                 combat.lastAdaptiveDefenseFightMove = targetFightMove;
                 queuedInputFrames = combat.inputFramesRemaining;
@@ -1829,7 +1840,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 {"target_fight_move_id", targetFightMove}, {"distance", distance},
                 {"adaptive_defense_range_limit", adaptiveDefenseRangeLimit},
                 {"target_can_be_parried", canParade}, {"choice", choice},
-                {"decision_reason", decisionReason}, {"input_queued", queueDefenseNow},
+                {"decision_reason", decisionReason}, {"input_queued", queueDefenseNow && !nativeDodgeMessageSubmitted},
+                {"message_submitted", nativeDodgeMessageSubmitted},
                 {"input_suppressed_reason", attackMoveAlreadyHandled ? "attack_move_already_defended" :
                     defensiveInputAlreadyActive ? "defensive_input_active" : ""},
                 {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
@@ -2059,6 +2071,27 @@ void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc*
     combat.postAttackGuardAtMs = now + 300;
 }
 
+bool submitAdaptiveNativeDodge(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                               int targetFightMove, float distance, std::uint64_t now) {
+    zCEventManager* eventManager = player->GetEM();
+    if (!eventManager) return false;
+    auto* message = zNEW(oCMsgMovement(oCMsgMovement::EV_DODGE, 0));
+    eventManager->OnMessage(message, player);
+    combat.inputKey = 0;
+    combat.secondaryInputKey = 0;
+    combat.inputFramesRemaining = 0;
+    combat.actionState = "adaptive_native_dodge_submitted";
+    combat.nextActionAtMs = now + 900;
+    combat.lastAdaptiveDefenseFightMove = targetFightMove;
+    ++combat.tacticalDodges;
+    appendRuntimeEvent("combat.dodge_message_submitted", {{"combat_id", combat.combatId},
+        {"target_vob_id", combat.targetVobId}, {"source", "oCMsgMovement::EV_DODGE"},
+        {"target_fight_move_id", targetFightMove}, {"distance", distance},
+        {"message_submitted", true}, {"animation_lookup_candidate", "T_JUMPB"},
+        {"result_confirmed", false}, {"input_released", true}});
+    return true;
+}
+
 // Applies the portable tactical decision. Approach/block/wait retain the existing controller
 // path; movement and chain actions are handled here, and adaptive attacks are submitted directly
 // so they cannot fall through to the legacy opening-guard wait.
@@ -2132,6 +2165,8 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                  playerHealth, targetHealth, now);
             return true;
         case dc::Action::Dodge:
+            if (submitAdaptiveNativeDodge(combat, player, target, targetFightMove, distance, now))
+                return true;
             combat.inputKey = GAME_DOWN;
             combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
             combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
