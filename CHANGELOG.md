@@ -6,6 +6,8 @@
 
 Gałąź `development/v0.4.5-cloud`. Zachowuje 79 komend i protokół 1. Oprócz wcześniejszych testów binarium z commita `3522e922`, lokalna kompilacja `397969EB4B0323EB025FDCC991274232CD875886C8BA6DF97622C2C9CE4E7D6B` otrzymała ograniczoną walidację runtime: jeden pojedynek z Goblinem, dwa adaptive z wilkiem (jeden wygrany, jeden zakończony `no_progress`) i jeden legacy z wilkiem (bohater zginął). Warunki przy starcie kontrolera różniły się wskutek obrażeń podczas podejścia, więc te próby nie dowodzą przewagi ani niezawodności. Adaptive pozostaje eksperymentalny. Anulowanie, timeout i zwalnianie sterowania sprawdzono oddzielnie. Pomiaru FPS nie wykonano.
 
+- Klient PowerShell usuwa poprzednią odpowiedź po uzyskaniu wyłącznej blokady klienta i przed wysłaniem następnego żądania. Zapobiega to kolizji atomowej publikacji `response.json` z pętlą odczytującą nieaktualną odpowiedź; aktywne żądanie nadal jest zachowywane i zgłaszane jako błąd.
+
 Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commita `3522e922` nadal raportuje `plugin_version=0.4.0`; kolejne lokalne kompilacje raportują już `0.4.5`. Wyniki runtime dotyczą wyłącznie wymienionych niżej sum SHA-256.
 
 - Skrypty testów runtime przyjmują teraz oczekiwaną wersję pluginu jako parametr (domyślnie `0.4.0`), aby testy zgodności i smoke mogły sprawdzać także kandydata `0.4.5` bez osłabiania asercji wersji.

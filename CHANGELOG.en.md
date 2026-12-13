@@ -6,6 +6,8 @@
 
 Branch `development/v0.4.5-cloud`. Keeps 79 commands and protocol 1. In addition to earlier tests on the binary from commit `3522e922`, local build `397969EB4B0323EB025FDCC991274232CD875886C8BA6DF97622C2C9CE4E7D6B` received limited runtime validation: one Goblin duel, two adaptive Wolf duels (one win, one `no_progress`), and one legacy Wolf duel (hero died). Controller-start conditions differed because of damage during approach, so these trials establish neither superiority nor reliability. Adaptive remains experimental. Cancellation, timeout and control release were checked separately. No FPS benchmark was run.
 
+- The PowerShell client removes the previous response after acquiring the exclusive client lock and before sending the next request. This prevents atomic publication of `response.json` from colliding with polling of a stale response; an active request is still preserved and reported as an error.
+
 The source version declaration has been corrected to `0.4.5`. The earlier DLL from commit `3522e922` still reports `plugin_version=0.4.0`; subsequent local builds now report `0.4.5`. Runtime results apply only to the SHA-256 hashes listed below.
 
 - Runtime test scripts now accept the expected plugin version as a parameter (default `0.4.0`), so compatibility and smoke tests can also check a `0.4.5` candidate without weakening version assertions.
