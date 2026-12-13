@@ -49,7 +49,7 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 - New events: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
 - The `.github/workflows/dev-build.yml` workflow builds a development artifact only.
 
-- Adaptive approach experiment: extend movement input to 16 AI frames and reduce delay to 100 ms (from 8/150 ms) to investigate failure to close distance against a mobile Wolf. Runtime result pending.
+- The adaptive-approach 16/100 ms experiment (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) ended the Wolf trial with the hero at 20 HP dead after 3,789 ms: 0 attacks, Wolf remained at 20 HP, two 10 HP hits landed from 237.5 and 277.3 units. The variant showed no improvement and was reverted; source returns to 8/150 ms.
 
 ## v0.4.0 — public release
 

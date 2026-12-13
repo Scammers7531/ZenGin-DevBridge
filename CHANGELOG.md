@@ -49,7 +49,7 @@ Poprawiono źródłową deklarację wersji na `0.4.5`. Wcześniejsza DLL z commi
 - Nowe zdarzenia: `combat.tactical_decision`, `combat.target_switched`, `combat.deadlock_suspected`.
 - Workflow `.github/workflows/dev-build.yml` buduje wyłącznie artefakt deweloperski.
 
-- Adaptive approach test: extend movement input to 16 AI frames and reduce delay to 100 ms (from 8/150 ms) to investigate failure to close distance against a mobile Wolf. Runtime result pending.
+- Eksperyment adaptive approach 16/100 ms (DLL `8A0839708FF8C6796CE01C882290878FEF20DC08625B2BF6195BBCDB6848966E`) zakończył test z wilkiem przy 20 HP bohatera śmiercią po 3,789 ms: 0 ataków, wilk pozostał przy 20 HP, dwa ciosy po 10 HP trafiły z dystansu 237,5 i 277,3. Ze względu na brak poprawy wariant wycofano; źródło wraca do 8/150 ms.
 
 ## v0.4.0 — wydanie publiczne
 

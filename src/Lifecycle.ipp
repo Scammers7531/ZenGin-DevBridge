@@ -5,8 +5,6 @@ constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
 constexpr int kWaitForAttackDodgeAiFrames = 32;
 constexpr int kAdaptiveDodgeAiFrames = 12;
-constexpr int kAdaptiveApproachAiFrames = 16;
-constexpr std::uint64_t kAdaptiveApproachDelayMs = 100;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
@@ -2163,9 +2161,9 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
         case dc::Action::Approach:
             combat.inputKey = GAME_UP;
             combat.secondaryInputKey = 0;
-            combat.inputFramesRemaining = kAdaptiveApproachAiFrames;
+            combat.inputFramesRemaining = 8;
             combat.actionState = "adaptive_approaching";
-            combat.nextActionAtMs = now + kAdaptiveApproachDelayMs;
+            combat.nextActionAtMs = now + 150;
             return true;
         case dc::Action::ComboAttack:
             ++combat.comboStep;
