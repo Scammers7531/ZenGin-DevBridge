@@ -15,7 +15,7 @@ Candidate x86 DLL E407D527A5125E6872C1FBC0302B2834BBAF0F5F5674DB242B7A005D00B08F
 
 The idle runs are not a one-to-one control: the no-plugin observation showed Xardas dialogue/cutscene, and average frameTimeFloatSecs was 6.236 ms versus 19.706 ms with the DLL (real-interval-to-engine-time ratio 2.577 versus 1.003). The dialogue/scene state was not confirmed identical. These averages do not establish a plugin-caused regression or improvement.
 
-A separate early-world trial with the DLL recorded a 425.886 ms gap during world entry. In that window the render-hook maximum was 2.927 ms, original RenderBlit 2.234 ms, and runtime-pump maximum 0.690 ms; none increased. The source of this stall outside the measured hook is unknown. Neither of the two combat trials recorded a gap above 50 ms.
+A separate early-world trial with the DLL recorded a 425.886 ms gap during world entry. In that window the render-hook maximum was 2.927 ms, original RenderBlit 2.234 ms, and runtime-pump maximum 0.690 ms; none increased. The source of this stall outside the measured hook is unknown. A no-DLL control attempt during early world entry ended before a save load was confirmed because menu input did not start loading; it was excluded from measurements, and the baseline DLL was restored. Neither of the two combat trials recorded a gap above 50 ms.
 
 Criterion status: the measured IPC-response blocking was fixed and the DLL was verified at runtime, but frame pacing remains an open acceptance gate until comparable states receive further validation and the world-transition stall is explained if it recurs. Exact measurements, limits, and trial identifiers are in a local report kept outside the repository.
 
