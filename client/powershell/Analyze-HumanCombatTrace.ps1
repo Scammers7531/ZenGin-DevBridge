@@ -154,6 +154,8 @@ $sampleIndex = -1
 $combatEventRows = [Collections.Generic.List[object]]::new()
 foreach ($record in $combatEventRecords) {
     $event = $record.event
+    $details = $event.details
+    $weapon = $details.weapon
     $eventQpc = if ($null -ne $event.qpc_ticks) { [long]$event.qpc_ticks } else { 0L }
     while (($sampleIndex + 1) -lt $sampleQpc.Count -and $sampleQpc[$sampleIndex + 1] -le $eventQpc) {
         $sampleIndex++
@@ -183,6 +185,30 @@ foreach ($record in $combatEventRecords) {
         preceding_player_health = if ($matchedSample) { $matchedSample.player.health } else { $null }
         preceding_target_health = if ($matchedSample) { $matchedSample.target.health } else { $null }
         preceding_distance = if ($matchedSample) { $matchedSample.distance } else { $null }
+        attacker_vob_id = $details.attacker_vob_id
+        attacker_name = $details.attacker_name
+        attacker_fight_move_id = $details.attacker_fight_move_id
+        victim_vob_id = $details.victim_vob_id
+        victim_name = $details.victim_name
+        victim_is_player = $details.victim_is_player
+        health_before = $details.health_before
+        health_after = $details.health_after
+        actual_hp_loss = $details.actual_hp_loss
+        hp_loss_confirmed = $details.hp_loss_confirmed
+        engine_damage_total = $details.engine_damage_total
+        engine_damage_effective = $details.engine_damage_effective
+        damage_mode = $details.damage_mode
+        weapon_mode = $details.weapon_mode
+        weapon_name = if ($weapon) { $weapon.name } else { $null }
+        weapon_instance = if ($weapon) { $weapon.instance } else { $null }
+        attacker_distance_at_resolution = $details.attacker_distance_at_resolution
+        victim_defending_before_damage = $details.victim_defending_before_damage
+        victim_defending_at_resolution = $details.victim_defending_at_resolution
+        victim_can_parade_attacker_before_damage = $details.victim_can_parade_attacker_before_damage
+        victim_fight_move_before_damage = $details.victim_fight_move_before_damage
+        victim_fight_move_id = $details.victim_fight_move_id
+        dead_after = $details.dead_after
+        unconscious_after = $details.unconscious_after
         details_json = ($event.details | ConvertTo-Json -Compress -Depth 30)
     })
 }
