@@ -503,6 +503,10 @@ void appendRuntimeEvent(const std::string& type, json details = json::object()) 
                   {"context", {{"world_ready", currentWorld() != nullptr},
                                 {"world_generation", vobHandleRegistry.worldGeneration}}},
                   {"capture_mode", runtimeEventCaptureMode(type)}};
+    if (runtimeHumanCombatTraceEnabled) {
+        event["qpc_ticks"] = runtimePerfCounter();
+        event["qpc_frequency"] = runtimePerfFrequency();
+    }
     const std::string menuId = activeMenuName();
     if (!menuId.empty()) event["context"]["menu_id"] = menuId;
     if (details.is_object() && !details.empty()) event["details"] = std::move(details);

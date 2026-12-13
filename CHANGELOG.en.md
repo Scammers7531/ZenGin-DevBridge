@@ -4,6 +4,8 @@
 
 ## v0.4.5 — development version (unreleased)
 
+- Events during the experimental trace include QPC ticks and frequency for comparing intervals; runtime verification is required.
+
 - The combat trace experimentally records active animation channels, names and frames for both characters. The x86 build succeeded; data correctness and runtime overhead remain unverified.
 
 - The experimental combat trace now includes the `forward_world` facing vector and raw `fight_range` for both characters. The x86 build succeeded; the fields and their effect on frame pacing await in-game verification.

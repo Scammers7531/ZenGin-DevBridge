@@ -466,6 +466,8 @@ The experimental `client/powershell/Record-HumanCombat.ps1` client starts record
 
 Each sample also contains the active animation channels of both models: name, frame number, frame count and fade-out state. These fields are experimental and require in-game verification; an animation frame is not an automatically identified attack phase.
 
+While tracing is enabled, all buffered events include `qpc_ticks` and `qpc_frequency` from QueryPerformanceCounter, allowing intervals between input, observations and damage to be compared within one game run. Zero values mean the measurement was unavailable.
+
 ### v0.3.0 permissions and error codes
 
 Permissions added in v0.3.0 are disabled by default: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control`, and `allow_world_interactions`. They are separate from v0.2.0 permissions. Configuration is cached after game startup; restart the game after changing it.

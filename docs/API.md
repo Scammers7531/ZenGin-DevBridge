@@ -466,6 +466,8 @@ Eksperymentalny klient `client/powershell/Record-HumanCombat.ps1` uruchamia reje
 
 Każda próbka zawiera również aktywne kanały animacji obu modeli: nazwę, numer klatki, liczbę klatek i stan zanikania. Dane są eksperymentalne i wymagają weryfikacji w grze; klatka animacji nie jest automatycznie rozpoznaną fazą ataku.
 
+Podczas włączonego śladu wszystkie zdarzenia bufora zawierają `qpc_ticks` i `qpc_frequency` zegara QueryPerformanceCounter, co umożliwia porównywanie odstępów między wejściem, obserwacją i obrażeniami w ramach jednego uruchomienia gry. Zera oznaczają niedostępny pomiar.
+
 ### Uprawnienia i kody błędów v0.3.0
 
 Uprawnienia dodane w v0.3.0 są domyślnie wyłączone: `allow_menu_control`, `allow_save_operations`, `allow_dialogue_control` i `allow_world_interactions`. Są odrębne od uprawnień v0.2.0. Konfiguracja jest buforowana po uruchomieniu gry; po jej zmianie uruchom grę ponownie.

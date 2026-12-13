@@ -4,6 +4,8 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Zdarzenia podczas eksperymentalnego śladu otrzymują licznik i częstotliwość QPC do porównywania odstępów; wymagana jest weryfikacja w runtime.
+
 - Ślad walki rejestruje eksperymentalnie aktywne kanały animacji, ich nazwy i klatki dla obu postaci. Kompilacja x86 przeszła; poprawność danych i narzut w grze pozostają niezweryfikowane.
 
 - Eksperymentalny ślad walki zawiera teraz wektor kierunku `forward_world` i surowy `fight_range` obu postaci. Kompilacja x86 przeszła; pola oraz ich wpływ na płynność oczekują weryfikacji w grze.
