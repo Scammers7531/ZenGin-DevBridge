@@ -152,6 +152,18 @@ std::string dialogueTopicName(oCInformationManager* manager);
 std::string dialogueViewText(oCInformationManager* manager);
 void appendRuntimeEvent(const std::string& type, json details);
 extern bool runtimeEventRecording;
+extern bool runtimeHumanCombatTraceEnabled;
+
+constexpr int kHumanCombatTraceAction = 1 << 0;
+constexpr int kHumanCombatTraceUp = 1 << 1;
+constexpr int kHumanCombatTraceDown = 1 << 2;
+constexpr int kHumanCombatTraceLeft = 1 << 3;
+constexpr int kHumanCombatTraceRight = 1 << 4;
+constexpr int kHumanCombatTraceStrafeLeft = 1 << 5;
+constexpr int kHumanCombatTraceStrafeRight = 1 << 6;
+constexpr int kHumanCombatTraceParade = 1 << 7;
+constexpr int kHumanCombatTraceSlow = 1 << 8;
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask);
 
 struct PendingCombatController {
     bool active = false;
@@ -422,6 +434,24 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         player == pendingCombatController.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatController.world && zinput;
+    int humanCombatTraceInputMask = -1;
+    if (runtimeEventRecording && runtimeHumanCombatTraceEnabled && self && vob && player &&
+        player == oCNpc::player && vob == player && self == player->human_ai &&
+        currentWorld() && !player->IsDead() && !player->IsUnconscious() && zinput &&
+        !pendingPlayerControl.active && !pendingDialogueAdvance.active && !pendingNpcInteraction.active &&
+        !pendingVobInteraction.active && !pendingCombatAction.active && !pendingCombatController.active) {
+        const auto pressed = [](unsigned short key) { return zinput->GetState(key) > 0.0f; };
+        humanCombatTraceInputMask =
+            (pressed(GAME_ACTION) ? kHumanCombatTraceAction : 0) |
+            (pressed(GAME_UP) ? kHumanCombatTraceUp : 0) |
+            (pressed(GAME_DOWN) ? kHumanCombatTraceDown : 0) |
+            (pressed(GAME_LEFT) ? kHumanCombatTraceLeft : 0) |
+            (pressed(GAME_RIGHT) ? kHumanCombatTraceRight : 0) |
+            (pressed(GAME_STRAFELEFT) ? kHumanCombatTraceStrafeLeft : 0) |
+            (pressed(GAME_STRAFERIGHT) ? kHumanCombatTraceStrafeRight : 0) |
+            (pressed(GAME_PARADE) ? kHumanCombatTraceParade : 0) |
+            (pressed(GAME_SLOW) ? kHumanCombatTraceSlow : 0);
+    }
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
         {
@@ -429,6 +459,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             PlayerHumanDoAIHook(self, edx, vob, result);
         }
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
+        if (humanCombatTraceInputMask >= 0)
+            recordHumanCombatTrace(player, vob, humanCombatTraceInputMask);
         return;
     }
 
@@ -509,6 +541,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         unixTimeMs() < pendingCombatController.blockWindowUntilMs)
         alignPlayerForCombatGuard(pendingCombatController);
     observeCombatTargetAiFrame(self, vob, "after_engine_ai");
+    if (humanCombatTraceInputMask >= 0)
+        recordHumanCombatTrace(player, vob, humanCombatTraceInputMask);
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)

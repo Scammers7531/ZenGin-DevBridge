@@ -70,8 +70,28 @@ json lastCombatActionResult = nullptr;
 LifecycleSample lastLifecycleSample;
 DWORD lastLifecycleSampleTick = 0;
 bool runtimeEventRecording = false;
+bool runtimeHumanCombatTraceEnabled = false;
 size_t runtimeEventCapacity = kRuntimeEventCapacity;
 std::uint64_t runtimeEventsDropped = 0;
+struct HumanCombatTraceBaseline {
+    bool valid = false;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    oCNpc* target = nullptr;
+    int inputMask = -1;
+    int playerFightMove = -1;
+    int targetFightMove = -1;
+    int playerHealth = -1;
+    int targetHealth = -1;
+    int playerWeaponMode = -1;
+    int targetWeaponMode = -1;
+    bool playerDefending = false;
+    bool targetDefending = false;
+    bool playerDead = false;
+    bool targetDead = false;
+    std::uint64_t lastSampleMs = 0;
+};
+HumanCombatTraceBaseline humanCombatTraceBaseline;
 json lastSaveOperation = nullptr;
 std::unordered_map<std::string, json> saveOperationResults;
 std::deque<std::string> saveOperationOrder;
@@ -448,7 +468,8 @@ std::string runtimeEventCaptureMode(const std::string& type) {
         type == "world.trigger_callback" || type == "world.mover_callback" ||
         type == "world.trigger_message" || type == "world.mover_message" || type == "world.codemaster_callback" ||
         type == "world.mob_trigger_callback" || type == "world.mob_untrigger_callback") return "engine_hook";
-    if (type == "dialogue.advance_input_dispatched" || type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
+    if (type == "dialogue.advance_input_dispatched" || type == "combat.human_trace" ||
+        type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
         type == "combat.block_observed" || type == "combat.target_ai_frame_observed")
         return "engine_frame_observation";
     if (type == "combat.attack_submitted" || type == "combat.block_submitted")
@@ -489,6 +510,114 @@ void appendRuntimeEvent(const std::string& type, json details = json::object()) 
     while (runtimeEvents.size() > runtimeEventCapacity) {
         runtimeEvents.pop_front();
         ++runtimeEventsDropped;
+    }
+}
+
+void resetHumanCombatTraceBaseline() {
+    humanCombatTraceBaseline = HumanCombatTraceBaseline{};
+}
+
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask) {
+    try {
+        if (!runtimeEventRecording || !runtimeHumanCombatTraceEnabled || inputMask < 0 || !player ||
+            playerVob != player || player != oCNpc::player || !currentWorld() ||
+            player->IsDead() || player->IsUnconscious()) return;
+
+        oCNpc* target = player->enemy;
+        if (!target || target == player) {
+            zCVob* focus = player->GetFocusVob();
+            target = focus && classIsOrDerives(focus, oCNpc::classDef) ? static_cast<oCNpc*>(focus) : nullptr;
+        }
+        if (!target || target == player ||
+            (player->enemy != target && target->enemy != player && target->IsHostile(player) == 0)) {
+            resetHumanCombatTraceBaseline();
+            return;
+        }
+
+        const int playerFightMove = player->GetCurrentFightMove();
+        const int targetFightMove = target->GetCurrentFightMove();
+        const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+        const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+        const int playerWeaponMode = player->GetWeaponMode();
+        const int targetWeaponMode = target->GetWeaponMode();
+        const bool playerDefending = player->isDefending != 0;
+        const bool targetDefending = target->isDefending != 0;
+        const bool playerDead = player->IsDead() != 0 || player->IsUnconscious() != 0;
+        const bool targetDead = target->IsDead() != 0 || target->IsUnconscious() != 0;
+        zCWorld* world = currentWorld();
+        HumanCombatTraceBaseline& baseline = humanCombatTraceBaseline;
+        const bool firstSample = !baseline.valid || baseline.world != world || baseline.player != player ||
+            baseline.target != target;
+        const bool inputChanged = firstSample || baseline.inputMask != inputMask;
+        const bool stateChanged = firstSample || baseline.playerFightMove != playerFightMove ||
+            baseline.targetFightMove != targetFightMove || baseline.playerHealth != playerHealth ||
+            baseline.targetHealth != targetHealth || baseline.playerWeaponMode != playerWeaponMode ||
+            baseline.targetWeaponMode != targetWeaponMode || baseline.playerDefending != playerDefending ||
+            baseline.targetDefending != targetDefending || baseline.playerDead != playerDead ||
+            baseline.targetDead != targetDead;
+        const std::uint64_t now = unixTimeMs();
+        const bool periodicSample = firstSample || now < baseline.lastSampleMs || now - baseline.lastSampleMs >= 100;
+        if (!inputChanged && !stateChanged && !periodicSample) return;
+
+        json reasons = json::array();
+        if (firstSample) reasons.push_back("baseline");
+        else {
+            if (inputChanged) reasons.push_back("input_transition");
+            if (stateChanged) reasons.push_back("engine_state_transition");
+            if (periodicSample) reasons.push_back("periodic_sample");
+        }
+        const auto held = [inputMask](int mask) { return (inputMask & mask) != 0; };
+        const zSTRING playerBodyState = player->GetBodyStateName();
+        const zSTRING targetBodyState = target->GetBodyStateName();
+        oCAniCtrl_Human* playerAnimation = player->GetAnictrl();
+        oCAniCtrl_Human* targetAnimation = target->GetAnictrl();
+        const float distance = player->GetDistanceToVob(*target);
+        appendRuntimeEvent("combat.human_trace", {
+            {"source", "oCAIHuman::DoAI"},
+            {"sample_reasons", std::move(reasons)},
+            {"input_mask", inputMask},
+            {"input_source", "zCInput::GetState mapped game actions; physical key identity is not available"},
+            {"input", {{"GAME_ACTION", held(kHumanCombatTraceAction)},
+                {"GAME_UP", held(kHumanCombatTraceUp)}, {"GAME_DOWN", held(kHumanCombatTraceDown)},
+                {"GAME_LEFT", held(kHumanCombatTraceLeft)}, {"GAME_RIGHT", held(kHumanCombatTraceRight)},
+                {"GAME_STRAFELEFT", held(kHumanCombatTraceStrafeLeft)},
+                {"GAME_STRAFERIGHT", held(kHumanCombatTraceStrafeRight)},
+                {"GAME_PARADE", held(kHumanCombatTraceParade)}, {"GAME_SLOW", held(kHumanCombatTraceSlow)}}},
+            {"player", {{"vob_id", vobHandle(player)}, {"position", vec(vobPosition(player))},
+                {"health", playerHealth}, {"dead_or_unconscious", playerDead},
+                {"fight_move_id", playerFightMove}, {"defending", playerDefending},
+                {"weapon_mode_raw", playerWeaponMode},
+                {"animation_weapon_mode_raw", playerAnimation ? json(playerAnimation->wmode) : json(nullptr)},
+                {"body_state", transcode(playerBodyState.ToChar(), 1250, CP_UTF8)},
+                {"movement_locked", player->IsMovLock() != 0}}},
+            {"target", {{"vob_id", vobHandle(target)}, {"name", vobNameUtf8(target)},
+                {"position", vec(vobPosition(target))}, {"health", targetHealth},
+                {"dead_or_unconscious", targetDead}, {"fight_move_id", targetFightMove},
+                {"defending", targetDefending}, {"weapon_mode_raw", targetWeaponMode},
+                {"animation_weapon_mode_raw", targetAnimation ? json(targetAnimation->wmode) : json(nullptr)},
+                {"body_state", transcode(targetBodyState.ToChar(), 1250, CP_UTF8)}}},
+            {"distance", std::isfinite(distance) ? json(distance) : json(nullptr)},
+            {"sample_interval_ms", 100}});
+
+        baseline.valid = true;
+        baseline.world = world;
+        baseline.player = player;
+        baseline.target = target;
+        baseline.inputMask = inputMask;
+        baseline.playerFightMove = playerFightMove;
+        baseline.targetFightMove = targetFightMove;
+        baseline.playerHealth = playerHealth;
+        baseline.targetHealth = targetHealth;
+        baseline.playerWeaponMode = playerWeaponMode;
+        baseline.targetWeaponMode = targetWeaponMode;
+        baseline.playerDefending = playerDefending;
+        baseline.targetDefending = targetDefending;
+        baseline.playerDead = playerDead;
+        baseline.targetDead = targetDead;
+        baseline.lastSampleMs = now;
+    } catch (...) {
+        runtimeHumanCombatTraceEnabled = false;
+        resetHumanCombatTraceBaseline();
     }
 }
 
@@ -4443,7 +4572,8 @@ json eventsReadResponse(const json& request, bool dialogueOnly = false) {
         rows.push_back(event);
         if (rows.size() >= static_cast<size_t>(limit)) break;
     }
-    return {{"ok", true}, {"recording", runtimeEventRecording}, {"after_id", after},
+    return {{"ok", true}, {"recording", runtimeEventRecording},
+            {"combat_trace_enabled", runtimeHumanCombatTraceEnabled}, {"after_id", after},
             {"oldest_event_id", oldest}, {"latest_event_id", latest},
             {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
             {"overflow", after != std::numeric_limits<std::uint64_t>::max() && oldest > after + 1},
@@ -4455,6 +4585,8 @@ json dialogueHistoryResponse(const json& request) {
 }
 
 json eventsStartResponse(const json& request) {
+    if (request.contains("combat_trace") && !request["combat_trace"].is_boolean())
+        fail("invalid_request", "combat_trace must be a boolean");
     if (request.contains("capacity")) {
         const int requested = boundedRequestInt(request, "capacity", static_cast<int>(runtimeEventCapacity),
             static_cast<int>(kMinimumRuntimeEventCapacity), static_cast<int>(kMaximumRuntimeEventCapacity));
@@ -4465,12 +4597,15 @@ json eventsStartResponse(const json& request) {
         }
     }
     runtimeEventRecording = true;
+    runtimeHumanCombatTraceEnabled = request.value("combat_trace", false);
+    resetHumanCombatTraceBaseline();
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
     journalObservationSnapshots.clear();
     journalObservationOrder.clear();
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
+        {"combat_trace_enabled", runtimeHumanCombatTraceEnabled},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
         {"capture_modes", json::array({"engine_hook", "engine_frame_observation",
             "controller_action_submission", "periodic_state_observation", "api_submission",
@@ -4478,15 +4613,19 @@ json eventsStartResponse(const json& request) {
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
             "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
             "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission", "npc_ai_observation",
-            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
+            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation",
+            "human_combat_trace"})}};
 }
 
 json eventsStopResponse() {
     runtimeEventRecording = false;
+    runtimeHumanCombatTraceEnabled = false;
+    resetHumanCombatTraceBaseline();
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
     journalObservationSnapshots.clear();
     journalObservationOrder.clear();
-    return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
+    return {{"ok", true}, {"recording", false}, {"combat_trace_enabled", false},
+        {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }
