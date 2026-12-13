@@ -133,6 +133,15 @@ void recordRuntimePerfSample(RuntimePerfMetric metric, std::uint64_t startCounte
     if (combatSample) addRuntimePerfSample(runtimePerfLastFight.hooks[index], endCounter - startCounter);
 }
 
+void recordRuntimePerfDuration(RuntimePerfMetric metric, std::uint64_t elapsedTicks,
+                               bool combatSample) noexcept {
+    if (elapsedTicks == 0) return;
+    const std::size_t index = static_cast<std::size_t>(metric);
+    if (index >= kRuntimePerfMetricCount) return;
+    addRuntimePerfSample(runtimePerfLifetime.hooks[index], elapsedTicks);
+    if (combatSample) addRuntimePerfSample(runtimePerfLastFight.hooks[index], elapsedTicks);
+}
+
 struct RuntimePerfScope {
     RuntimePerfMetric metric;
     std::uint64_t startCounter;
@@ -500,6 +509,27 @@ struct RequestState {
 };
 RequestState requestState;
 
+enum class ResponseWriteResult : LONG {
+    Published = 0,
+    RequestMismatch,
+    Failed
+};
+
+struct ResponseWriteJob {
+    std::filesystem::path directory;
+    json response;
+    std::string id;
+    std::string command;
+    std::uint64_t queuedCounter = 0;
+    std::uint64_t elapsedTicks = 0;
+    bool combatSample = false;
+    ResponseWriteResult result = ResponseWriteResult::Failed;
+};
+
+ResponseWriteJob* pendingResponseWrite = nullptr;
+std::atomic<bool> responseWriteFinished{false};
+DWORD responseWriteRetryAt = 0;
+
 struct CameraControl {
     bool overrideActive = false;
     bool savedValid = false;
@@ -697,26 +727,23 @@ bool requestFileMatches(const std::filesystem::path& path, const std::string& id
     }
 }
 
-bool writeBridgeResponse(const json& response, const std::string& expectedId,
-                         const std::string& command) {
-    RuntimePerfScope timing(RuntimePerfMetric::IpcResponseWrite);
+ResponseWriteResult publishBridgeResponse(const std::filesystem::path& dir,
+                                          const json& response,
+                                          const std::string& expectedId) noexcept {
     try {
-        const auto dir = exchangeDirectory();
         const auto requestPath = dir / L"request.json";
-        if (expectedId.empty() || !requestFileMatches(requestPath, expectedId)) {
-            writeDiagnostic("response_request_mismatch", expectedId, command);
-            return true;
-        }
+        if (expectedId.empty() || !requestFileMatches(requestPath, expectedId))
+            return ResponseWriteResult::RequestMismatch;
         const auto tmp = dir / L"response.tmp";
         const auto dst = dir / L"response.json";
         {
             std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
             out << response.dump();
             out.close();
-            if (!out) return false;
+            if (!out) return ResponseWriteResult::Failed;
         }
-        if (!MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            return false;
+        if (!MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING))
+            return ResponseWriteResult::Failed;
         if (requestFileMatches(requestPath, expectedId)) {
             std::error_code ec;
             std::filesystem::remove(requestPath, ec);
@@ -724,13 +751,93 @@ bool writeBridgeResponse(const json& response, const std::string& expectedId,
         std::error_code ec;
         const auto markerName = std::wstring(L"cancel.") + std::filesystem::path(expectedId).wstring();
         std::filesystem::remove(dir / markerName, ec);
-        return true;
+        return ResponseWriteResult::Published;
     } catch (const std::exception&) {
-        writeDiagnostic("response_write_failed", expectedId, command);
-        return false;
+        return ResponseWriteResult::Failed;
     } catch (...) {
-        writeDiagnostic("response_write_failed", expectedId, command);
-        return false;
+        return ResponseWriteResult::Failed;
+    }
+}
+
+DWORD WINAPI bridgeResponseWriteWorker(void* parameter) {
+    // This worker receives only immutable IPC data and filesystem paths. All
+    // engine pointers and ZenGin calls remain confined to the game thread.
+    auto* job = static_cast<ResponseWriteJob*>(parameter);
+    if (!job) return 0;
+    try {
+        job->result = publishBridgeResponse(job->directory, job->response, job->id);
+    } catch (...) {
+        job->result = ResponseWriteResult::Failed;
+    }
+    const std::uint64_t completedCounter = runtimePerfCounter();
+    if (completedCounter > job->queuedCounter)
+        job->elapsedTicks = completedCounter - job->queuedCounter;
+    responseWriteFinished.store(true, std::memory_order_release);
+    return 0;
+}
+
+void processPendingBridgeResponseWrite() noexcept {
+    try {
+        if (pendingResponseWrite) {
+            if (!responseWriteFinished.load(std::memory_order_acquire)) return;
+            responseWriteFinished.store(false, std::memory_order_relaxed);
+
+            ResponseWriteJob* completed = pendingResponseWrite;
+            pendingResponseWrite = nullptr;
+            recordRuntimePerfDuration(RuntimePerfMetric::IpcResponseWrite,
+                                      completed->elapsedTicks, completed->combatSample);
+            const ResponseWriteResult result = completed->result;
+            const std::string id = completed->id;
+            const std::string command = completed->command;
+            if (result == ResponseWriteResult::Failed)
+                requestState.response = std::move(completed->response);
+            delete completed;
+
+            if (result == ResponseWriteResult::Published) {
+                requestState = RequestState{};
+                responseWriteRetryAt = 0;
+            } else if (result == ResponseWriteResult::RequestMismatch) {
+                writeDiagnostic("response_request_mismatch", id, command);
+                requestState = RequestState{};
+                responseWriteRetryAt = 0;
+            } else {
+                writeDiagnostic("response_write_failed", id, command);
+                responseWriteRetryAt = GetTickCount() + 200;
+            }
+            return;
+        }
+
+        if (!requestState.responsePending) return;
+        const DWORD now = GetTickCount();
+        if (responseWriteRetryAt != 0 && static_cast<LONG>(now - responseWriteRetryAt) < 0)
+            return;
+
+        std::unique_ptr<ResponseWriteJob> job(new (std::nothrow) ResponseWriteJob());
+        if (!job) {
+            responseWriteRetryAt = now + 200;
+            writeDiagnostic("response_writer_unavailable", requestState.id, requestState.command);
+            return;
+        }
+        job->directory = exchangeDirectory();
+        job->id = requestState.id;
+        job->command = requestState.command;
+        job->queuedCounter = runtimePerfCounter();
+        job->combatSample = runtimePerfCombatActive;
+        job->response = std::move(requestState.response);
+        pendingResponseWrite = job.get();
+        responseWriteFinished.store(false, std::memory_order_relaxed);
+        if (!QueueUserWorkItem(&bridgeResponseWriteWorker, job.get(), WT_EXECUTEDEFAULT)) {
+            pendingResponseWrite = nullptr;
+            requestState.response = std::move(job->response);
+            responseWriteRetryAt = now + 200;
+            writeDiagnostic("response_writer_queue_failed", requestState.id, requestState.command);
+        } else {
+            job.release();
+            responseWriteRetryAt = 0;
+        }
+    } catch (...) {
+        writeDiagnostic("response_writer_dispatch_error", requestState.id, requestState.command);
+        responseWriteRetryAt = GetTickCount() + 200;
     }
 }
 
@@ -1073,7 +1180,9 @@ void writeHookHeartbeat() {
                 return;
             }
         }
-        if (!MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        // Heartbeat publication is best-effort; do not synchronously flush the
+        // device from the game thread on the first rendered frame.
+        if (!MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING))
             writeDiagnostic("heartbeat_publish_failed");
     } catch (...) {
         writeDiagnostic("heartbeat_error");
@@ -1083,8 +1192,7 @@ void writeHookHeartbeat() {
 void processRequest() {
     RuntimePerfScope timing(RuntimePerfMetric::IpcRequestDispatch);
     if (requestState.responsePending) {
-        if (writeBridgeResponse(requestState.response, requestState.id, requestState.command))
-            requestState = RequestState{};
+        processPendingBridgeResponseWrite();
         return;
     }
 
@@ -1526,8 +1634,7 @@ void processRequest() {
         queueError(id, command, "internal_error", "unexpected plugin error");
     }
 
-    if (requestState.responsePending && writeBridgeResponse(requestState.response, id, command))
-        requestState = RequestState{};
+    processPendingBridgeResponseWrite();
 }
 
 void pumpBridgeRuntime() {
@@ -1566,6 +1673,7 @@ void pumpBridgeRuntime() {
                 processRequest();
             }
         }
+        processPendingBridgeResponseWrite();
     } catch (...) {
         writeDiagnostic("runtime_hook_processing_error");
     }

@@ -1,5 +1,24 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## v0.4.5 — płynność gry i opóźnienia hooków — 2026-12-13
+
+Kryterium akceptacji v0.4.5 obejmuje płynność rzeczywistej rozgrywki. W reprezentatywnych próbach trzeba mierzyć odstępy czasu QPC, czasy hooków, pompy, obsługi żądań, diagnostyki i kontrolera walki oraz odróżniać czas rzeczywisty od zegara silnika. Porównanie no-plugin, plugin-idle, legacy i adaptive powinno używać porównywalnego świata i stanu interakcji. Powtarzalne blokowanie głównego wątku przypisane DevBridge musi zostać usunięte; długi postój gry silnika poza mierzonym hookiem wymaga osobnego przypisania. Sam sukces kompilacji lub automatycznych testów nie zalicza kryterium.
+
+Kandydat x86 E407D527A5125E6872C1FBC0302B2834BBAF0F5F5674DB242B7A005D00B08FA1, wersja API 0.4.5, 79 komend. Publikacja odpowiedzi IPC, wcześniej wykonywana synchronicznie w hooku gry, działa teraz w wątku roboczym. Odczyt i wykonanie komend oraz wszystkie wywołania ZenGin pozostają na wątku gry.
+
+| Warunek | Średni odstęp QPC | p95 | Maksimum / długie odstępy |
+|---|---:|---:|---|
+| Bez pluginu, 30 s, zegar świata 67–97 s | 16,069 ms | 16,402 ms | 44,141 ms; 3 >33 ms; 0 >50 ms |
+| Plugin załadowany, bez walki, 30 s, podobny zegar świata | 19,774 ms | 31,986 ms | 42,238 ms; 2 >33 ms; 0 >50 ms |
+| Walka legacy z Goblinem, 13,649 s | 11,176 ms | ≤16,7 ms | 29,445 ms; 0 >33 ms |
+| Walka adaptive z Goblinem, 26,836 s | 12,861 ms | ≤20 ms | 37,413 ms; 2 >33 ms; 0 >50 ms |
+
+Próby bezczynne nie są kontrolą jeden-do-jednego: obserwacja bez pluginu pokazała rozmowę/scenę z Xardasem, a średni frameTimeFloatSecs wyniósł 6,236 ms wobec 19,706 ms w próbie z DLL (stosunek odstępu rzeczywistego do czasu silnika 2,577 wobec 1,003). Stan dialogu/sceny nie został potwierdzony jako identyczny. Nie można z tych średnich wywnioskować regresji ani poprawy spowodowanej pluginem.
+
+Odrębna wczesna próba z DLL odnotowała odstęp 425,886 ms przy wejściu do świata. W tym oknie maksimum czasu render hooka wyniosło 2,927 ms, oryginalnego RenderBlit 2,234 ms, a pompy runtime 0,690 ms; ich maksima nie wzrosły. Źródło tego postoju poza zmierzonym hookiem nie jest ustalone. W dwóch walkach na kandydacie nie odnotowano odstępu ponad 50 ms.
+
+Stan kryterium: naprawiono wykazane blokowanie publikacją odpowiedzi IPC i zweryfikowano DLL w runtime, ale płynność pozostaje otwartą bramką akceptacji do czasu dalszej walidacji porównywalnych stanów oraz wyjaśnienia powtarzalnego postoju przejścia świata, jeśli wystąpi ponownie. Dokładne pomiary, limity i identyfikatory prób zapisano w lokalnym raporcie poza repozytorium.
+
 # Odizolowane środowisko testowe
 ## Końcowa weryfikacja funkcjonalna — dokładna DLL 897E0102 — 2026-12-05
 

@@ -1,5 +1,24 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## v0.4.5 — gameplay frame pacing and hook latency — 2026-12-13
+
+Real gameplay frame pacing is an acceptance criterion for v0.4.5. Representative trials must measure QPC frame intervals and the time spent in hooks, the runtime pump, request handling, diagnostics, and the combat controller, while distinguishing real time from the engine clock. The no-plugin, plugin-idle, legacy, and adaptive comparison should use a comparable world and interaction state. Repeatable main-thread blocking attributed to DevBridge must be removed; a long engine stall outside the measured hook must be attributed separately. Compilation or automated tests alone do not pass this criterion.
+
+Candidate x86 DLL E407D527A5125E6872C1FBC0302B2834BBAF0F5F5674DB242B7A005D00B08FA1, API version 0.4.5, 79 commands. IPC response publication, previously synchronous inside the game hook, now runs on a worker. Command reads and execution and all ZenGin calls remain on the game thread.
+
+| Condition | Average QPC interval | p95 | Maximum / long intervals |
+|---|---:|---:|---|
+| No plugin, 30 s, world clock 67–97 s | 16.069 ms | 16.402 ms | 44.141 ms; 3 >33 ms; 0 >50 ms |
+| Plugin loaded, idle, 30 s, similar world clock | 19.774 ms | 31.986 ms | 42.238 ms; 2 >33 ms; 0 >50 ms |
+| Legacy Goblin fight, 13.649 s | 11.176 ms | ≤16.7 ms | 29.445 ms; 0 >33 ms |
+| Adaptive Goblin fight, 26.836 s | 12.861 ms | ≤20 ms | 37.413 ms; 2 >33 ms; 0 >50 ms |
+
+The idle runs are not a one-to-one control: the no-plugin observation showed Xardas dialogue/cutscene, and average frameTimeFloatSecs was 6.236 ms versus 19.706 ms with the DLL (real-interval-to-engine-time ratio 2.577 versus 1.003). The dialogue/scene state was not confirmed identical. These averages do not establish a plugin-caused regression or improvement.
+
+A separate early-world trial with the DLL recorded a 425.886 ms gap during world entry. In that window the render-hook maximum was 2.927 ms, original RenderBlit 2.234 ms, and runtime-pump maximum 0.690 ms; none increased. The source of this stall outside the measured hook is unknown. Neither of the two combat trials recorded a gap above 50 ms.
+
+Criterion status: the measured IPC-response blocking was fixed and the DLL was verified at runtime, but frame pacing remains an open acceptance gate until comparable states receive further validation and the world-transition stall is explained if it recurs. Exact measurements, limits, and trial identifiers are in a local report kept outside the repository.
+
 # Isolated Runtime Testbed
 ## Final functional verification — exact DLL 897E0102 — 2026-12-05
 
