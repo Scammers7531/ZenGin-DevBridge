@@ -4,7 +4,7 @@
 
 ## v0.4.5 — development version (unreleased)
 
-- The combat-event export flattens `combat.damage_resolved` details into attacker, victim, HP change, weapon, defense-state, and distance columns while preserving the full details JSON. The trace also records the point-in-time `oCAniCtrl_Human::CanParade` result; a DLL candidate has been built, but these fields remain runtime-unverified and do not confirm block effectiveness.
+- The combat-event export flattens `combat.damage_resolved` details into attacker, victim, HP change, weapon, defense-state, and distance columns while preserving the full JSON. It also exposes the logical inputs, target source, defense state, and point-in-time `CanParade` result from a trace sample up to 250 ms before each combat event. A DLL candidate containing `CanParade` is built, but the field remains runtime-unverified and does not confirm block effectiveness.
 - Combat-trace CSV exports now use invariant numeric formatting (decimal point), so Polish regional settings do not corrupt comma-delimited columns.
 - The combat trace now records target source (`player_enemy` or `focus_vob`), both `enemy` relations, and the `IsHostile` result; the new candidate produced 507 samples without overflow in isolated Gothic. The data showed a dead NPC remaining focused and being sampled repeatedly, so the recorder now captures the transition to death once and skips that target afterward. Candidate `73A64CE2` confirmed the fix in a short test: 63 samples without overflow, one Goblin sample in the dead state, and no repeated dead-target samples. CSV export breaks down target source and relations and reports dead/unconscious sample counts.
 

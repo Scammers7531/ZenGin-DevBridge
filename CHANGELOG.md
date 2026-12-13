@@ -4,7 +4,7 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
-- Eksport zdarzeń walki rozdziela szczegóły `combat.damage_resolved` na kolumny atakującego, ofiary, zmian HP, broni, stanu obrony i dystansu, zachowując także pełny JSON szczegółów. Ślad zapisuje również migawkowy wynik `oCAniCtrl_Human::CanParade`; kandydat DLL został zbudowany, ale te pola pozostają niezweryfikowane runtime i nie dowodzą skuteczności blokowania.
+- Eksport zdarzeń walki rozdziela szczegóły `combat.damage_resolved` na kolumny atakującego, ofiary, zmian HP, broni, stanu obrony i dystansu, zachowując pełny JSON. Dopasowuje również próbkę do 250 ms przed zdarzeniem i udostępnia jej stany wejść, źródło celu, obronę oraz migawkowy wynik `CanParade`. Kandydat DLL zawierający to pole został zbudowany, ale nie jest ono zweryfikowane runtime i nie dowodzi skuteczności bloku.
 - Eksport analizatora śladów zapisuje liczby w formacie niezmiennym kulturowo (kropka dziesiętna), dzięki czemu polskie ustawienia regionalne nie uszkadzają separatora CSV.
 - Ślad walki zawiera źródło celu (`player_enemy` albo `focus_vob`), relacje `enemy` i wynik `IsHostile`; nowy kandydat wygenerował 507 próbek bez przepełnienia w izolowanym Gothicu. Dane pokazały, że martwy NPC pozostaje fokusem i jest próbkowany dalej, dlatego rejestrator zapisuje teraz przejście do śmierci raz, a następnie pomija ten cel. Kandydat `73A64CE2` potwierdził poprawkę w krótkim teście: 63 próbki bez przepełnienia, jedna próbka Goblina w stanie martwym, bez dalszych powtórzeń. Eksport CSV rozbija źródło i relacje na cele oraz pokazuje liczbę próbek martwych/nieprzytomnych.
 
