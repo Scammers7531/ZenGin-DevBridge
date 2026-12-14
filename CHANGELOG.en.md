@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- Local candidate: WayNet approach progress now measures reduction in the estimated remaining length of the full route (including the last waypoint-to-target segment), instead of only distance to one waypoint. Segment lengths are calculated once when planning; waypoint-step events also report target distance and the remaining-route estimate. This is intended to avoid false `no_progress`/recovery while the character follows a valid detour around an obstacle. It has not yet been built or verified in Gothic.
+
 - A natural approach trial toward a Wolf (`YWOLF`) from 2,840 units on this DLL timed out after 90 s: the 16-waypoint route did not skip nodes, but distance to the Wolf did not decrease (2,840→2,949); the hero killed two Goblins en route and retained 40 HP. This is not a successful Wolf fight; route detour/reachability still need investigation. See the test plan.
 
 - A wide-radius natural group trial on the same DLL found 7 extra threats: the hero killed 3 Goblins (13 hits, 70 HP damage) before dying to `w2-v6`; incoming hits were not blocked. This is a realistic loss for a zero-level character, not an isolated waypoint-change test. Details are in the bilingual test plan.

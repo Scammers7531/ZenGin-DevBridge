@@ -265,9 +265,13 @@ struct PendingCombatController {
     std::string attackStyle = "forward";
     std::vector<std::string> extraTargetVobIds;
     std::vector<zCWaypoint*> approachRouteWaypoints;
+    // Suffix length of the geometric WayNet route, precomputed once so the render hook
+    // can evaluate route progress in O(1) instead of rescanning every waypoint per frame.
+    std::vector<float> approachRouteSuffixDistances;
     std::size_t approachRouteIndex = 0;
     std::string approachRouteTargetVobId;
     float approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    float approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
     std::uint64_t approachRouteLastEventAtMs = 0;
     std::uint64_t approachRouteWaypointLastProgressAtMs = 0;
     int approachRouteStallSkips = 0;

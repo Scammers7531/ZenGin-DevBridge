@@ -3,6 +3,8 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Kandydat lokalny: postęp podejścia po WayNet mierzy teraz zmniejszanie szacowanej pozostałej długości całej trasy (w tym odcinka od ostatniego waypointu do celu), a nie tylko odległość od pojedynczego węzła. Długości odcinków są obliczane raz przy planowaniu trasy; zdarzenia kroku zawierają też dystans do celu i szacunek pozostałej trasy. Zmiana ma ograniczyć fałszywe `no_progress`/odzyskiwanie, gdy postać wykonuje poprawny łuk wokół przeszkody. Jeszcze nie zbudowano ani nie potwierdzono jej w Gothicu.
+
 - Naturalny test podejścia do wilka (`YWOLF`) z 2840 jednostek na tej DLL zakończył timeoutem po 90 s: trasa 16 waypointów nie została pominięta, lecz dystans do wilka nie zmalał (2840→2949); bohater zabił po drodze dwa Gobliny, zachowując 40 HP. To nie jest udany test walki z wilkiem; objazd/osiągalność trasy pozostają do zbadania. Szczegóły w planie testów.
 
 - Szeroki naturalny test grupy na tej samej DLL wykrył 7 dodatkowych zagrożeń: bohater zabił 3 Gobliny (13 trafień, 70 HP obrażeń), po czym zginął od `w2-v6`; otrzymane trafienia nie były blokowane. To realistyczna porażka postaci na 0 poziomie, nie test izolujący poprawkę waypointu. Szczegóły PL/EN w planie testów.
