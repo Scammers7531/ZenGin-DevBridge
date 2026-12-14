@@ -2077,6 +2077,8 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     eventManager->OnMessage(message, player);
     ++combat.blockMessageSubmissions;
     ++combat.blockMessageSubmissionsThisAttempt;
+    if (messageSubtype == oCMsgAttack::EV_PARADE)
+        ++combat.blockParadeMessageSubmissionsThisAttempt;
     const bool isDefendOverlay = messageSubtype == oCMsgAttack::EV_DEFEND;
     if (isDefendOverlay) {
         ++combat.blockDefendOverlaySubmissions;
@@ -2580,7 +2582,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             !weaponReady || !inBlockTriggerRange || now < combat.nextBlockMessageAtMs)
             return;
         observeCombatBlockMessage(combat, player);
-        if (!combat.blockQueuedMessage) {
+        const bool adaptiveParadeLatched = combat.adaptive &&
+            combat.blockParadeMessageSubmissionsThisAttempt > 0;
+        if (!combat.blockQueuedMessage && !adaptiveParadeLatched) {
             const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
             submitCombatBlockMessage(combat, player, target,
                 guardMessageSubtype, combatGuardMessageSource(guardMessageSubtype),
@@ -2609,6 +2613,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     ++combat.blockAttempts;
     combat.lastBlockAttackAttemptCount = combat.attackAttempts;
     combat.blockMessageSubmissionsThisAttempt = 0;
+    combat.blockParadeMessageSubmissionsThisAttempt = 0;
     combat.blockDefendOverlaySubmissionsThisAttempt = 0;
     combat.blockParryEffectsThisAttempt = 0;
     combat.blockDefendOverlayCancellationsThisAttempt = 0;
@@ -3428,6 +3433,7 @@ void processPendingCombatController() {
             ++combat.blockAttempts;
             combat.lastBlockAttackAttemptCount = combat.attackAttempts;
             combat.blockMessageSubmissionsThisAttempt = 0;
+            combat.blockParadeMessageSubmissionsThisAttempt = 0;
             combat.blockDefendOverlaySubmissionsThisAttempt = 0;
             combat.blockParryEffectsThisAttempt = 0;
             combat.blockDefendOverlayCancellationsThisAttempt = 0;
@@ -3531,6 +3537,7 @@ void processPendingCombatController() {
         ++combat.blockAttempts;
         combat.lastBlockAttackAttemptCount = combat.attackAttempts;
         combat.blockMessageSubmissionsThisAttempt = 0;
+        combat.blockParadeMessageSubmissionsThisAttempt = 0;
         combat.blockDefendOverlaySubmissionsThisAttempt = 0;
         combat.blockParryEffectsThisAttempt = 0;
         combat.blockDefendOverlayCancellationsThisAttempt = 0;

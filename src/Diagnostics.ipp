@@ -202,6 +202,7 @@ struct PendingCombatController {
     int lastBlockAttackAttemptCount = -1;
     int blockMessageSubmissions = 0;
     int blockMessageSubmissionsThisAttempt = 0;
+    int blockParadeMessageSubmissionsThisAttempt = 0;
     int blockDefendOverlaySubmissions = 0;
     int blockDefendOverlaySubmissionsThisAttempt = 0;
     int blockDefendOverlayCancellations = 0;
