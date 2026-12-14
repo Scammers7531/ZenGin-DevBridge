@@ -2997,6 +2997,42 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                 combat.lastProgressAtMs = now;
                                 return true;
                             }
+                            const float targetDistance = distanceBetween(playerPosition, vobPosition(target));
+                            const float targetVerticalGap =
+                                std::abs(playerPosition.n[1] - vobPosition(target).n[1]);
+                            if (combat.approachRouteReplans == 0 && targetDistance > 500.0f &&
+                                targetVerticalGap > 250.0f) {
+                                const std::string stalledRouteWaypoint = waypointName;
+                                const std::size_t stalledRouteIndex = combat.approachRouteIndex;
+                                appendRuntimeEvent("combat.waynet_approach_replan_requested", {
+                                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                    {"reason", "waypoint_stalled_after_skip"},
+                                    {"waypoint", stalledRouteWaypoint}, {"route_index", stalledRouteIndex},
+                                    {"distance_to_waypoint", waypointDistance},
+                                    {"distance_to_target", targetDistance}, {"replan_limit", 1}});
+                                planAdaptiveApproachRoute(combat, player, target, now, true);
+                                if (combat.approachRouteTargetVobId == combat.targetVobId &&
+                                    combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
+                                    combat.lastProgressAtMs = now;
+                                    const zCWaypoint* newFirstWaypoint =
+                                        combat.approachRouteWaypoints[combat.approachRouteIndex];
+                                    appendRuntimeEvent("combat.waynet_approach_replan_result", {
+                                        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                        {"reason", "waypoint_stalled_after_skip"}, {"replanned", true},
+                                        {"previous_waypoint", stalledRouteWaypoint},
+                                        {"previous_route_index", stalledRouteIndex},
+                                        {"route_waypoints", combat.approachRouteWaypoints.size()},
+                                        {"new_first_waypoint", newFirstWaypoint ? transcode(
+                                            newFirstWaypoint->name.ToChar(), 1250, CP_UTF8) : std::string{}}});
+                                    return true;
+                                }
+                                appendRuntimeEvent("combat.waynet_approach_replan_result", {
+                                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                    {"reason", "waypoint_stalled_after_skip"}, {"replanned", false},
+                                    {"previous_waypoint", stalledRouteWaypoint},
+                                    {"previous_route_index", stalledRouteIndex},
+                                    {"fallback", "direct_approach"}});
+                            }
                             appendRuntimeEvent("combat.waynet_approach_abandoned", {
                                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
                                 {"waypoint", waypointName}, {"waypoint_index", combat.approachRouteIndex},
