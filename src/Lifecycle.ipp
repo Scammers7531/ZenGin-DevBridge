@@ -985,12 +985,18 @@ void recordPendingCombatActionCompletion() {
             action.preInputDamageObserved || playerDamagedAfterInput;
         lastCombatActionResult["effect_confirmation_basis"] =
             "player_position_delta_over_1_without_player_damage_within_observation_window";
-        lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamagedAfterInput;
+        // Movement and absence of damage are provisional until the full post-release
+        // observation window has elapsed.
+        lastCombatActionResult["effect_confirmed"] = false;
         lastCombatActionResult["input_processed_at_unix_ms"] = inputProcessedAtMs;
         lastCombatActionResult["effect_observation_window_ms"] = 250;
-        if (lastCombatActionResult["effect_confirmed"] == true || playerDamagedAfterInput) {
+        const std::uint64_t observationStartedAtMs = unixTimeMs();
+        lastCombatActionResult["input_released_at_unix_ms"] = observationStartedAtMs;
+        lastCombatActionResult["effect_observation_started_at_unix_ms"] = observationStartedAtMs;
+        if (playerDamagedAfterInput) {
             lastCombatActionResult["effect_observation_status"] = "complete";
-            lastCombatActionResult["effect_observation_completed_at_unix_ms"] = inputProcessedAtMs;
+            lastCombatActionResult["effect_observation_reason"] = "player_damaged_during_input";
+            lastCombatActionResult["effect_observation_completed_at_unix_ms"] = observationStartedAtMs;
         } else {
             lastCombatActionResult["effect_observation_status"] = "pending";
             pendingCombatDodgeObservation.active = true;
@@ -999,7 +1005,7 @@ void recordPendingCombatActionCompletion() {
             pendingCombatDodgeObservation.player = action.player;
             pendingCombatDodgeObservation.playerPositionBefore = action.playerPositionBefore;
             pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdAtInput;
-            pendingCombatDodgeObservation.deadlineMs = inputProcessedAtMs + 250;
+            pendingCombatDodgeObservation.deadlineMs = observationStartedAtMs + 250;
         }
     }
     appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
@@ -1048,10 +1054,9 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
     const bool playerDamagedBeforeInput = lastCombatActionResult.value("player_damage_before_input", false);
     lastCombatActionResult["player_damage_after_input"] = playerDamaged;
     lastCombatActionResult["player_damage_since_submission"] = playerDamagedBeforeInput || playerDamaged;
-    lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged;
-
     const bool complete = now >= observation.deadlineMs || forceFinalize;
     if (!complete) {
+        lastCombatActionResult["effect_confirmed"] = false;
         lastCombatActionResult["effect_observation_status"] = "pending";
         return;
     }
@@ -1062,6 +1067,8 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
         lastCombatActionResult["effect_observation_reason"] = "a_new_action_interrupted_observation";
     else if (!withinWindow && !movementObserved)
         lastCombatActionResult["effect_observation_reason"] = "observation_window_elapsed";
+    lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged &&
+        (!forceFinalize || now >= observation.deadlineMs);
     lastCombatActionResult["effect_observation_completed_at_unix_ms"] = now;
     appendRuntimeEvent("combat.action_effect_observed", lastCombatActionResult);
     observation = PendingCombatDodgeObservation{};
