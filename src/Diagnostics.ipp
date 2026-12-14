@@ -252,6 +252,9 @@ struct PendingCombatController {
     bool adaptiveDefenseActiveForAttackCycle = false;
     bool adaptiveDodgeFallback = false;
     std::uint64_t lastLowHealthRetreatAtMs = 0;
+    std::uint64_t lastGroupRetreatAtMs = 0;
+    bool groupRetreatHeadingValid = false;
+    zVEC3 groupRetreatHeading;
     bool targetAiSelfMatchesLast = false;
     bool targetEnemyIsPlayerLast = false;
     bool targetHostileLast = false;
@@ -261,6 +264,11 @@ struct PendingCombatController {
     devbridge::combat::TacticalOptions tacticalOptions;
     std::string attackStyle = "forward";
     std::vector<std::string> extraTargetVobIds;
+    std::vector<zCWaypoint*> approachRouteWaypoints;
+    std::size_t approachRouteIndex = 0;
+    std::string approachRouteTargetVobId;
+    float approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    std::uint64_t approachRouteLastEventAtMs = 0;
     std::uint64_t lastTargetSwitchAtMs = 0;
     std::uint64_t lastEffectiveBlockAtMs = 0;
     std::uint64_t lastRecoveryCounterAtMs = 0;
@@ -536,6 +544,26 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
                       pendingPlayerControl.targetPosition.n[2] - currentPosition.n[2]), targetHeading)) {
             player->SetHeadingAtWorld(targetHeading);
         }
+    }
+    if (injectCombatController && pendingCombatController.actionState == "adaptive_waynet_approach" &&
+        pendingCombatController.approachRouteTargetVobId == pendingCombatController.targetVobId &&
+        pendingCombatController.approachRouteIndex < pendingCombatController.approachRouteWaypoints.size()) {
+        zCWaypoint* waypoint = pendingCombatController.approachRouteWaypoints[
+            pendingCombatController.approachRouteIndex];
+        if (waypoint) {
+            const zVEC3 currentPosition = vobPosition(player);
+            const zVEC3 waypointPosition = waypoint->GetPositionWorld();
+            zVEC3 targetHeading;
+            if (unitHorizontalDirection(
+                    zVEC3(waypointPosition.n[0] - currentPosition.n[0], 0.0f,
+                          waypointPosition.n[2] - currentPosition.n[2]), targetHeading))
+                player->SetHeadingAtWorld(targetHeading);
+        }
+    }
+    if (injectCombatController && pendingCombatController.groupRetreatHeadingValid &&
+        (pendingCombatController.actionState == "adaptive_draw_retreat" ||
+         pendingCombatController.actionState == "adaptive_group_retreat")) {
+        player->SetHeadingAtWorld(pendingCombatController.groupRetreatHeading);
     }
     if (injectMovement) {
         ++pendingPlayerControl.controlAiFrames;
@@ -2422,6 +2450,67 @@ std::vector<zCWaypoint*> waypointsInWorld(zCWayNet* net) {
         if (result.size() >= 100000) break;
     }
     return result;
+}
+
+std::vector<zCWaypoint*> waynetPathBetween(zCWorld* world, const zVEC3& startPosition,
+                                          const zVEC3& targetPosition, const zCVob* mover,
+                                          int expansionLimit = 20000) {
+    if (!world || !world->wayNet) return {};
+    zCWayNet* net = world->wayNet;
+    zCWaypoint* start = net->GetNearestWaypoint(startPosition);
+    zCWaypoint* target = net->GetNearestWaypoint(targetPosition);
+    if (!start || !target) return {};
+    const std::vector<zCWaypoint*> waypoints = waypointsInWorld(net);
+    const std::unordered_set<zCWaypoint*> members(waypoints.begin(), waypoints.end());
+    if (!members.count(start) || !members.count(target)) return {};
+
+    struct Entry {
+        double cost;
+        zCWaypoint* waypoint;
+        bool operator>(const Entry& rhs) const { return cost > rhs.cost; }
+    };
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
+    std::unordered_map<zCWaypoint*, double> costs;
+    std::unordered_map<zCWaypoint*, zCWaypoint*> parents;
+    costs.emplace(start, 0.0);
+    parents.emplace(start, nullptr);
+    open.push({0.0, start});
+    int expanded = 0;
+    const int limit = std::clamp(expansionLimit, 1, 100000);
+    while (!open.empty() && expanded < limit) {
+        const Entry current = open.top();
+        open.pop();
+        const auto known = costs.find(current.waypoint);
+        if (known == costs.end() || current.cost != known->second) continue;
+        ++expanded;
+        if (current.waypoint == target) break;
+        for (zCList<zCWay>* item = current.waypoint->wayList.next; item; item = item->next) {
+            zCWay* way = item->data;
+            if (!way) continue;
+            if (mover && !way->CanBeUsed(mover)) continue;
+            zCWaypoint* next = way->GetGoalWaypoint(current.waypoint);
+            if (!next || !members.count(next)) continue;
+            const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
+                static_cast<double>(distanceBetween(current.waypoint->GetPositionWorld(), next->GetPositionWorld()));
+            if (!std::isfinite(weight) || weight < 0.0) continue;
+            const double candidate = current.cost + weight;
+            const auto prior = costs.find(next);
+            if (prior == costs.end() || candidate < prior->second) {
+                costs[next] = candidate;
+                parents[next] = current.waypoint;
+                open.push({candidate, next});
+            }
+        }
+    }
+    if (!parents.count(target)) return {};
+    std::vector<zCWaypoint*> route;
+    for (zCWaypoint* waypoint = target; waypoint; waypoint = parents[waypoint]) {
+        route.push_back(waypoint);
+        if (waypoint == start) break;
+    }
+    if (route.empty() || route.back() != start) return {};
+    std::reverse(route.begin(), route.end());
+    return route;
 }
 
 json waypointSummary(zCWaypoint* waypoint) {
