@@ -2470,8 +2470,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             playerFightMove, playerAlive, weaponReady, enemyIsPlayer, hostileToPlayer,
             stateChanged, framePhase, now))
         return;
-    // Keep the same-frame guard for legacy. Adaptive tries the native EV_DEFEND
-    // overlay unless the weapon profile explicitly favors a dodge.
+    // Keep the same-frame guard for legacy. Adaptive selects native EV_PARADE
+    // only inside ZenGin's live parade window; otherwise it retains EV_DEFEND.
     if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
         enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
         oCAniCtrl_Human* animationController = player->GetAnictrl();
