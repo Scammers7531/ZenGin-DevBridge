@@ -2015,11 +2015,21 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
 }
 
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
-    if (!pendingCombatController.active || !self || !vob) return;
+    if (!self || !vob) return;
+    const bool waitingDodgeTargetFrame = pendingCombatAction.active &&
+        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0 &&
+        vob == pendingCombatAction.target && currentWorld() == pendingCombatAction.world;
+    if (!pendingCombatController.active && !waitingDodgeTargetFrame) return;
+    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
+    // A standalone Wait-for-attack dodge used to notice the enemy phase only from the
+    // render pump. React in the selected enemy's pre-AI hook so the player input can
+    // be queued before that same engine attack frame is allowed to advance.
+    if (waitingDodgeTargetFrame && framePhase && std::strcmp(framePhase, "before_engine_ai") == 0)
+        processPendingCombatAction();
+    if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
     oCNpc* target = combat.target;
     if (!target || vob != target || currentWorld() != combat.world) return;
-    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, true, true);
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
     const int targetFightMove = target->GetCurrentFightMove();
     const bool playerMatches = player && player == combat.player;
