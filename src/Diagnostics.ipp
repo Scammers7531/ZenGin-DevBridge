@@ -263,6 +263,7 @@ struct PendingCombatController {
     std::vector<std::string> extraTargetVobIds;
     std::uint64_t lastTargetSwitchAtMs = 0;
     std::uint64_t lastEffectiveBlockAtMs = 0;
+    std::uint64_t lastRecoveryCounterAtMs = 0;
     std::uint64_t lastDecisionEventAtMs = 0;
     devbridge::combat::DeadlockDetector deadlock{4000};
     int targetSwitches = 0;

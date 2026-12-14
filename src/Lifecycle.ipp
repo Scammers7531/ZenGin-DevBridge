@@ -2014,6 +2014,13 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
         {"player_position", player ? vec(vobPosition(player)) : json(nullptr)}});
 }
 
+bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                                             float distance, int targetFightMove, int playerFightMove,
+                                             bool playerAlive, bool weaponReady, bool enemyIsPlayer,
+                                             bool hostileToPlayer, bool stateChanged,
+                                             const char* framePhase, std::uint64_t now);
+bool isPlayerCombatActionInProgress(int fightMove);
+
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
     if (!self || !vob) return;
     const bool waitingDodgeTargetFrame = pendingCombatAction.active &&
@@ -2100,6 +2107,13 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.targetHostileLast = hostileToPlayer;
 
     const std::uint64_t now = unixTimeMs();
+    // POSTHIT can last less than one render-pump interval. On the observed Wolf
+    // trace the normal controller woke ~125 ms after the AI hook and saw WAIT.
+    // Submit one ordinary attack input on this target's pre-AI frame instead.
+    if (dispatchRecoveryCounterAtTargetAiFrame(combat, player, target, distance, targetFightMove,
+            playerFightMove, playerAlive, weaponReady, enemyIsPlayer, hostileToPlayer,
+            stateChanged, framePhase, now))
+        return;
     // Keep the same-frame guard for legacy. Adaptive tries the native EV_DEFEND
     // overlay unless the weapon profile explicitly favors a dodge.
     if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
@@ -2414,6 +2428,65 @@ void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc*
     combat.nextActionAtMs = now + static_cast<std::uint64_t>(combat.attackAttempts >= combat.maxAttackAttempts ?
         kCombatGuardWindowMs : static_cast<std::uint64_t>(delayMs));
     combat.postAttackGuardAtMs = now + 300;
+}
+
+bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                                             float distance, int targetFightMove, int playerFightMove,
+                                             bool playerAlive, bool weaponReady, bool enemyIsPlayer,
+                                             bool hostileToPlayer, bool stateChanged,
+                                             const char* framePhase, std::uint64_t now) {
+    if (!framePhase || std::strcmp(framePhase, "before_engine_ai") != 0 ||
+        targetFightMove != oCNpc::NPC_FIGHTMOVE_POSTHIT)
+        return false;
+
+    const int fightRange = player ? std::max(0, player->GetFightRange()) : 0;
+    // Keep this aligned with CombatTactics.cpp. The latest in-game trace exposed
+    // POSTHIT at 294 units while the hero was idle; the +180 envelope ended at 290
+    // and missed it. This remains an ordinary engine attack attempt, not extended hit range.
+    const float counterEnvelope = static_cast<float>(fightRange) + 200.0f;
+    const char* rejected = nullptr;
+    if (!combat.active) rejected = "controller_inactive";
+    else if (!combat.adaptive) rejected = "legacy_mode";
+    else if (!combat.tacticalOptions.allowCounterattack) rejected = "counterattack_disabled";
+    else if (!player || !target || !playerAlive) rejected = "player_unavailable";
+    else if (target->IsDead() || target->IsUnconscious()) rejected = "target_unavailable";
+    else if (!weaponReady) rejected = "weapon_not_ready";
+    else if (!enemyIsPlayer || !hostileToPlayer) rejected = "target_not_hostile";
+    else if (combat.blockAttemptPending) rejected = "guard_pending";
+    else if (combat.inputFramesRemaining > 0) rejected = "controller_input_pending";
+    else if (combat.lastRecoveryCounterAtMs != 0 && now >= combat.lastRecoveryCounterAtMs &&
+             now - combat.lastRecoveryCounterAtMs < 900) rejected = "counter_cooldown";
+    else if (combat.attackAttempts >= combat.maxAttackAttempts) rejected = "attack_budget_exhausted";
+    else if (isPlayerCombatActionInProgress(playerFightMove)) rejected = "player_action_in_progress";
+    else if (!std::isfinite(distance) || distance > counterEnvelope) rejected = "outside_recovery_envelope";
+    if (rejected) {
+        if (stateChanged) appendRuntimeEvent("combat.counter_window_rejected", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"frame_phase", framePhase}, {"target_fight_move_id", targetFightMove},
+            {"player_fight_move_id", playerFightMove}, {"distance", distance},
+            {"fight_range", fightRange}, {"counter_envelope", counterEnvelope},
+            {"attack_attempts", combat.attackAttempts},
+            {"input_frames_remaining", combat.inputFramesRemaining},
+            {"next_action_in_ms", now < combat.nextActionAtMs ? combat.nextActionAtMs - now : 0},
+            {"reason", rejected}});
+        return false;
+    }
+
+    const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+    const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+    combat.comboStep = 1;
+    combat.lastEffectiveBlockAtMs = 0;
+    combat.lastRecoveryCounterAtMs = now;
+    ++combat.tacticalCounters;
+    submitAdaptiveAttack(combat, player, target, "counterattack", 750,
+                         distance, playerHealth, targetHealth, now);
+    appendRuntimeEvent("combat.counter_window_attack_routed", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"target_fight_move_id", targetFightMove}, {"player_fight_move_id", playerFightMove},
+        {"frame_phase", framePhase}, {"distance", distance}, {"fight_range", fightRange},
+        {"counter_envelope", counterEnvelope}, {"attack_attempt", combat.attackAttempts},
+        {"ordinary_engine_input", true}, {"damage_synthesized", false}});
+    return true;
 }
 
 // Applies the portable tactical decision. Approach/block/wait retain the existing controller

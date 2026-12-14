@@ -36,7 +36,10 @@ bool isBusyMove(FightMoveKind kind) {
     }
 }
 
-constexpr float kCounterRecoveryRangeMargin = 110.0f;
+// Human traces and the retained Wolf telemetry show short recovery windows can
+// occur slightly beyond the player's native fight range. This only widens the
+// attack-input envelope; ZenGin still resolves movement, animation and damage.
+constexpr float kCounterRecoveryRangeMargin = 200.0f;
 
 std::string_view toString(FightMoveKind kind) {
     switch (kind) {
