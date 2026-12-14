@@ -98,7 +98,7 @@ struct TacticalInput {
     bool weaponReady = true;
     FightMoveKind playerMove = FightMoveKind::Idle;
     FightMoveKind targetMove = FightMoveKind::Idle;
-    bool targetCanBeParried = true; // Runtime result from oCAniCtrl_Human::CanParade; unknown defaults to legacy behavior.
+    bool targetCanBeParried = true; // Live CanParade eligibility; false is not an attack-type classification.
     int playerHealth = 0;
     bool guardActive = false;
     int attackAttempts = 0;

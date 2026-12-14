@@ -120,7 +120,10 @@ Decision decide(const TacticalInput& in) {
         if (opts.allowRetreat && profile.lowHealthThreshold > 0 && in.playerHealth <= profile.lowHealthThreshold &&
             !in.guardActive)
             return {Action::Retreat, "low_health_under_threat"};
-        if (opts.allowDodge && (profile.preferDodge || !in.targetCanBeParried) && !in.guardActive)
+        // targetCanBeParried is the live CanParade query, not an attack-type
+        // classification. A false result can simply mean the engine's parade
+        // window is not open yet; only the opponent profile selects a dodge.
+        if (opts.allowDodge && profile.preferDodge && !in.guardActive)
             return {Action::Dodge, "target_attack_prefer_dodge"};
         if (opts.allowBlock) {
             return {Action::Block, "incoming_attack"};

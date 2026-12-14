@@ -65,9 +65,9 @@ void testDefence() {
     in.attackAttempts = 1; in.lastBlockAttackAttempt = 0;
     check(decide(in).action == Action::Block, "windup after attack gets a block");
     in.targetCanBeParried = false;
-    check(decide(in).action == Action::Dodge, "unparryable attack selects a dodge");
+    check(decide(in).action == Action::Block, "closed live parade window does not reclassify the attack");
     in.options.allowDodge = false;
-    check(decide(in).action == Action::Block, "unparryable attack falls back when dodge is disabled");
+    check(decide(in).action == Action::Block, "humanoid still blocks when dodge is disabled");
     in.targetCanBeParried = true; in.options.allowDodge = true;
     in.lastBlockAttackAttempt = 1;
     check(decide(in).action == Action::Wait, "no repeated block for the same attempt");
@@ -76,7 +76,7 @@ void testDefence() {
 
     in = baseInput(); in.fightRange = 110; in.distance = 260; in.threatRange = 300;
     in.targetMove = FightMoveKind::Strike; in.targetCanBeParried = false;
-    check(decide(in).action == Action::Dodge, "incoming strike is defended within target threat range");
+    check(decide(in).action == Action::Block, "humanoid strike blocks within target threat range");
     in.distance = 320;
     check(decide(in).action == Action::Approach, "adaptive does not dodge beyond the threat range");
 
