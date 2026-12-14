@@ -54,7 +54,9 @@ void testBasicDecisions() {
     in = baseInput(); in.distance = 400.0f;
     check(decide(in).action == Action::Approach, "far target approaches");
     in = baseInput(); in.fightRange = 110; in.distance = 110.9f;
-    check(decide(in).action == Action::Approach, "target beyond engine attack reach approaches");
+    check(decide(in).action == Action::Attack, "attack envelope accepts the observed extended melee reach");
+    in.distance = 220.1f;
+    check(decide(in).action == Action::Approach, "target beyond extended attack envelope approaches");
 }
 
 void testDefence() {
@@ -138,7 +140,7 @@ void testRepositioning() {
 
 void testTargetSelection() {
     std::vector<TargetCandidate> c(3);
-    c[0].id = "a"; c[0].distance = 300; c[0].health = 50;
+    c[0].id = "a"; c[0].distance = 1000; c[0].health = 50;
     c[1].id = "b"; c[1].distance = 200; c[1].health = 50;
     c[2].id = "c"; c[2].distance = 100; c[2].health = 50;
     TargetSelection s = selectTarget(c, 0, 10000, 0);
@@ -150,7 +152,7 @@ void testTargetSelection() {
     c[1].distance = 290;
     s = selectTarget(c, 0, 10000, 0);
     check(s.index == 2, "still switches to far better target");
-    c[2].distance = 290; c[1].distance = 280;
+    c[0].distance = 300; c[2].distance = 290; c[1].distance = 280;
     s = selectTarget(c, 0, 10000, 0);
     check(s.index == 0 && !s.switched, "small advantage does not cause flapping");
     c[0].alive = false;
@@ -182,8 +184,8 @@ void testDeadlock() {
     check(d.observe(3100, 0, 40, 19, 100.0f) == 0, "target HP change resets");
     d.observe(4200, 0, 40, 19, 100.0f);
     check(d.level() == 1, "escalation restarts after reset");
-    check(d.observe(4300, 0, 40, 19, 160.0f) == 0, "distance change resets");
-    check(d.observe(4400, 1, 40, 19, 160.0f) == 0, "hit resets");
+    check(d.observe(4300, 0, 40, 19, 60.0f) == 0, "meaningful approach resets deadlock");
+    check(d.observe(4400, 1, 40, 19, 60.0f) == 0, "hit resets");
     DeadlockDetector back(1000);
     back.observe(5000, 0, 1, 1, 10.0f);
     check(back.observe(100, 0, 1, 1, 10.0f) == 0, "clock moved backwards does not escalate");
