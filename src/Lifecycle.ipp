@@ -2105,12 +2105,19 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     return true;
 }
 
-oCMsgAttack::TAttackSubType combatGuardMessageSubtype(const PendingCombatController& combat) {
-    return combat.adaptive ? oCMsgAttack::EV_DEFEND : oCMsgAttack::EV_PARADE;
+oCMsgAttack::TAttackSubType combatGuardMessageSubtype(const PendingCombatController& combat,
+                                                       oCNpc* player, oCNpc* target) {
+    if (!combat.adaptive) return oCMsgAttack::EV_PARADE;
+    oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
+    // EV_PARADE is only sent when ZenGin's live window query says the target can be
+    // parried. Otherwise retain the adaptive EV_DEFEND overlay and its safe fallback.
+    return animationController && target && animationController->CanParade(target) != 0 ?
+        oCMsgAttack::EV_PARADE : oCMsgAttack::EV_DEFEND;
 }
 
-const char* combatGuardMessageSource(const PendingCombatController& combat) {
-    return combat.adaptive ? "oCMsgAttack::EV_DEFEND" : "oCMsgAttack::EV_PARADE";
+const char* combatGuardMessageSource(oCMsgAttack::TAttackSubType subtype) {
+    return subtype == oCMsgAttack::EV_PARADE ?
+        "oCMsgAttack::EV_PARADE" : "oCMsgAttack::EV_DEFEND";
 }
 
 void observeCombatBlockMessage(PendingCombatController& combat, oCNpc* player) {
@@ -2574,8 +2581,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             return;
         observeCombatBlockMessage(combat, player);
         if (!combat.blockQueuedMessage) {
+            const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
             submitCombatBlockMessage(combat, player, target,
-                combatGuardMessageSubtype(combat), combatGuardMessageSource(combat),
+                guardMessageSubtype, combatGuardMessageSource(guardMessageSubtype),
                 combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
         }
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
@@ -2608,7 +2616,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.blockAttemptPending = true;
     combat.blockAttemptDefendingObserved = false;
     combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-    combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
+    const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+    const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+    combat.blockAttemptMessageSource = guardMessageSource;
     combat.blockInputFramesObserved = 0;
     combat.blockInputStateFrames = 0;
     combat.blockDefendingFrames = 0;
@@ -2623,8 +2633,6 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
     combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
     combat.postAttackGuardAtMs = 0;
-    const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
-    const char* guardMessageSource = combatGuardMessageSource(combat);
     if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
         guardMessageSource, "incoming_attack_or_windup", framePhase)) {
         combat.blockAttemptPending = false;
@@ -3427,7 +3435,9 @@ void processPendingCombatController() {
             combat.blockAttemptPending = true;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptTriggerPhase = "post_attack_guard";
-            combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
+            const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+            const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+            combat.blockAttemptMessageSource = guardMessageSource;
             combat.blockInputFramesObserved = 0;
             combat.blockInputStateFrames = 0;
             combat.blockDefendingFrames = 0;
@@ -3442,8 +3452,6 @@ void processPendingCombatController() {
             combat.blockWindowReleaseReason = "guard_window_elapsed";
             combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
             combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
-            const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
-            const char* guardMessageSource = combatGuardMessageSource(combat);
             if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
                 guardMessageSource, "post_attack_guard", "combat_controller_tick")) {
                 finishCombatController(false, "event_manager_unavailable");
@@ -3530,7 +3538,9 @@ void processPendingCombatController() {
         combat.blockAttemptPending = true;
         combat.blockAttemptDefendingObserved = false;
         combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-        combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
+        const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+        const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+        combat.blockAttemptMessageSource = guardMessageSource;
         combat.blockInputFramesObserved = 0;
         combat.blockInputStateFrames = 0;
         combat.blockDefendingFrames = 0;
@@ -3544,8 +3554,6 @@ void processPendingCombatController() {
         combat.blockTargetLastIncomingAttackAtMs = now;
         combat.blockWindowReleaseReason = "guard_window_elapsed";
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
-        const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
-        const char* guardMessageSource = combatGuardMessageSource(combat);
         if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
             guardMessageSource, "incoming_attack_or_windup", "combat_controller_tick")) {
             finishCombatController(false, "event_manager_unavailable");
