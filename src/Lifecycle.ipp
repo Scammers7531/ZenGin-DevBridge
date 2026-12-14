@@ -3015,8 +3015,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                             const float targetDistance = distanceBetween(playerPosition, vobPosition(target));
                             const float targetVerticalGap =
                                 std::abs(playerPosition.n[1] - vobPosition(target).n[1]);
-                            if (combat.approachRouteReplans == 0 && targetDistance > 500.0f &&
-                                targetVerticalGap > 250.0f) {
+                            if (combat.approachRouteReplans == 0 && targetDistance > 500.0f) {
                                 const std::string stalledRouteWaypoint = waypointName;
                                 const std::size_t stalledRouteIndex = combat.approachRouteIndex;
                                 appendRuntimeEvent("combat.waynet_approach_replan_requested", {
