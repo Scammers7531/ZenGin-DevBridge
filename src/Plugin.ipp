@@ -1609,6 +1609,7 @@ void processRequest() {
                 "ping", "combat_state", "damage_history", "combat_status", "combat_cancel",
                 "game_state", "menu_state", "menu_list", "save_list", "save_inspect", "save_status",
                 "dialogue_state", "dialogue_choices", "dialogue_history", "inventory_list", "journal_read",
+                "events_read",
                 "vob", "vob_search", "vob_hierarchy", "npc_search", "npc_inspect", "player_state",
                 "player_collision", "waypoint_search", "waypoint_inspect", "waynet_nearest",
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",

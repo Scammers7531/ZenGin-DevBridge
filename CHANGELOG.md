@@ -3,6 +3,7 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Runtime DLL `22473C69…` wykazał, że `events_read` błędnie blokowano podczas walki; dodano ją do listy wyłącznie odczytowych żądań bezpiecznych w trakcie kontrolera i Gothic potwierdził odczyt 278 zdarzeń. Test naturalnego podejścia pokonał pięć segmentów (2 434 jednostki/19,3 s), ale walka trwała 34,3 s i zakończyła `no_progress`: 6 prób, 2 trafienia, zero obrażeń końcowemu celowi `w2-v2`, 35/40 HP. Ślad odsłonił też przypadek, w którym replan po oddalaniu się kasował trasę po zejściu poniżej progu różnicy wysokości. Poprawka zachowująca trasę jest teraz w kodzie; wymaga kompilacji i testu runtime. Szczegóły w dwujęzycznym planie testów.
 - Kandydat lokalny: postęp podejścia po WayNet mierzy teraz zmniejszanie szacowanej pozostałej długości całej trasy (w tym odcinka od ostatniego waypointu do celu), a nie tylko odległość od pojedynczego węzła. Długości odcinków są obliczane raz przy planowaniu trasy; zdarzenia kroku zawierają też dystans do celu i szacunek pozostałej trasy. Kompilacja x86 oraz rejestrację obu metryk potwierdzono w Gothicu; nie wykazano jeszcze poprawy walki ani niezawodnego dojścia.
 - Kolejny eksperyment dodaje najwyżej jedno ponowne planowanie, jeśli dystans do celu wzrośnie o co najmniej 200 jednostek względem najlepszego wyniku i utrzyma się tak przez 8 s. Ma to zareagować na trasę, która oddala bohatera od celu przez zbyt długi czas, jednocześnie zachowując możliwość legalnego objazdu. Ten wariant jeszcze wymaga kompilacji i testu w grze.
 

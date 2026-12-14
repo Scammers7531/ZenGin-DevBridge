@@ -3,6 +3,7 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- Runtime DLL `22473C69…` showed that `events_read` was incorrectly blocked during combat; it is now allowed among strictly read-only requests while the controller is active, and Gothic confirmed a 278-event read. A natural approach traversed five segments (2,434 units/19.3 s), but combat ran 34.3 s and ended `no_progress`: 6 attempts, 2 hits, no damage to final target `w2-v2`, 35/40 HP. The trace also exposed a replan path that cleared the route when vertical gap fell below its threshold. A route-preserving fix is now in source and needs a build and runtime test. Details are in the bilingual test plan.
 - Local candidate: WayNet approach progress now measures reduction in the estimated remaining length of the full route (including the last waypoint-to-target segment), instead of only distance to one waypoint. Segment lengths are calculated once when planning; waypoint-step events also report target distance and the remaining-route estimate. The x86 build and in-game recording of both metrics were verified; improved combat or reliable arrival has not yet been demonstrated.
 - The next experiment adds at most one route replan if target distance rises at least 200 units beyond its best value and stays there for 8 seconds. This is intended to react when a route moves the hero away from the target for too long while still allowing a valid detour. This variant still needs a build and in-game test.
 

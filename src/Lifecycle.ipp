@@ -1391,6 +1391,25 @@ void finishCombatController(bool success, const std::string& reason) {
 
 void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, oCNpc* target,
                                std::uint64_t now, bool boundedReplan = false) {
+    if (!combat.adaptive || !combat.world || !player || !target) return;
+    const zVEC3 playerPosition = vobPosition(player);
+    const zVEC3 targetPosition = vobPosition(target);
+    const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
+    const float distance = distanceBetween(playerPosition, targetPosition);
+    if (boundedReplan && (distance <= 500.0f || verticalGap <= 250.0f)) {
+        // A route that brought the player onto the target's level remains useful.
+        // Consume this one bounded replan attempt without discarding that route.
+        combat.approachRouteReplans = std::max(combat.approachRouteReplans, 1);
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        appendRuntimeEvent("combat.waynet_approach_replan_skipped", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"reason", distance <= 500.0f ? "target_nearby" : "vertical_gap_below_route_threshold"},
+            {"distance", distance}, {"vertical_gap", verticalGap},
+            {"route_index", combat.approachRouteIndex},
+            {"route_waypoints", combat.approachRouteWaypoints.size()},
+            {"replan_count", combat.approachRouteReplans}});
+        return;
+    }
     const int nextReplanCount = boundedReplan ? combat.approachRouteReplans + 1 : 0;
     combat.approachRouteWaypoints.clear();
     combat.approachRouteSuffixDistances.clear();
@@ -1403,12 +1422,6 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
     combat.approachRouteTargetDivergingSinceMs = 0;
     combat.approachRouteStallSkips = 0;
     combat.approachRouteReplans = nextReplanCount;
-    if (!combat.adaptive || !combat.world || !player || !target) return;
-
-    const zVEC3 playerPosition = vobPosition(player);
-    const zVEC3 targetPosition = vobPosition(target);
-    const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
-    const float distance = distanceBetween(playerPosition, targetPosition);
     if (distance <= 500.0f || verticalGap <= 250.0f) return;
 
     const WaynetPathSearchResult routeSearch = waynetPathBetween(
