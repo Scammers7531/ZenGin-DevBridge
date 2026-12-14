@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- Runtime on DLL `3A13528D…` (commit `d32af05`), without teleportation and with search radius 1,500: the 11-waypoint route passed `CAVE_08` and `CAVE_09` without a skip or abandonment; Goblin `w2-v2` died (8 hits/15 attempts, 20→0), and the hero lost 10 HP. This is one result, not proof of causation or repeatability; defensive attempts remain unconfirmed. See the test plan.
+
 - A code experiment limits waypoint arrival to 25% of the next segment length (90–220 units instead of a fixed 220) to test the premature-corner-cutting hypothesis. The candidate has not yet been built or tested in Gothic; see the test plan for details.
 
 - A read-only waypoint inspection after the `796e3b5` trial (no new DLL or combat) found segments `CAVE_07→08` and `08→09` of 371.46 and 290.01 units; the player was only about 40.6 units above `CAVE_08`. A large elevation gap does not explain the stall, but the horizontal/steering cause remains unresolved. Details are in the test plan.
