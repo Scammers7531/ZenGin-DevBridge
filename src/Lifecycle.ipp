@@ -113,6 +113,19 @@ bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t da
     }
     return false;
 }
+bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
+    const std::string& targetVobId, std::uint64_t damageEventIdBefore) {
+    if (!playerNpc || targetVobId.empty()) return false;
+    const std::string playerId = vobHandle(playerNpc);
+    for (const json& damage : combatDamageHistory) {
+        if (damage.value("event_id", std::uint64_t{0}) > damageEventIdBefore &&
+            damage.value("victim_vob_id", std::string{}) == playerId &&
+            damage.value("attacker_vob_id", std::string{}) == targetVobId &&
+            damage.value("actual_hp_loss", 0) > 0)
+            return true;
+    }
+    return false;
+}
 bool pendingLoadSawTransition = false;
 std::uint64_t pendingLoadStartedMs = 0;
 void updatePendingSaveLoad(bool loading);
@@ -1759,8 +1772,29 @@ void processPendingCombatAction() {
         const bool targetHostile = target->enemy == player && target->IsHostile(player) != 0;
         const float distance = player->GetDistanceToVob(*target);
         const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
+        const bool incomingAttackMove = isIncomingAttackFightMove(targetMove);
+        if (!incomingAttackMove) action.lastAttackMoveRejected = -1;
+        const bool playerDamagedByTarget = combatActionPlayerDamagedByTargetSinceSubmission(
+            player, action.targetVobId, action.damageEventIdBefore);
+        if (playerDamagedByTarget) {
+            action.preInputDamageObserved = true;
+            action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            action.damageEventIdBefore = nextCombatDamageEventId - 1;
+        }
         if (targetHostile && isIncomingAttackFightMove(targetMove) && std::isfinite(distance) &&
-            distance <= maximumDistance) {
+            distance <= maximumDistance && action.lastAttackMoveRejected < 0) {
+            if (playerDamagedByTarget) {
+                action.lastAttackMoveRejected = targetMove;
+                ++action.attackWindowsMissed;
+                lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+                    {"status", "waiting_for_next_attack"}, {"reason", "target_damage_resolved_before_input"},
+                    {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
+                    {"attack_distance", distance}, {"player_damage_before_input", true},
+                    {"direction", action.direction}, {"wait_for_attack", true},
+                    {"input_released", true}};
+                appendRuntimeEvent("combat.dodge_attack_window_rejected", lastCombatActionResult);
+                return;
+            }
             action.targetAttackMoveObserved = targetMove;
             action.targetAttackDistanceObserved = distance;
             action.targetHostileAtInput = true;
@@ -1958,10 +1992,9 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
     oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
     const int playerFightMoveBefore = player ? player->GetCurrentFightMove() : -1;
     const bool canStrafe = player && animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
-    // Calling StrafeLeft/Right only starts a movement animation; it queues no input
-    // frames and the retained runtime trace showed no confirmed evade. Keep the
-    // engine's ordinary movement controls held briefly so the dodge has measurable
-    // lateral and backward displacement in the world.
+    // Strafe animation alone did not move the hero in open runtime tests. Keep
+    // the previously observed physical back-and-side input for the complete AI
+    // frame budget; CanStrafe remains recorded for later refinement.
     combat.inputKey = GAME_DOWN;
     combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
     combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
@@ -2093,6 +2126,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             const bool defensiveInputAlreadyActive =
                 (combat.actionState == "adaptive_dodge" ||
                     combat.actionState == "adaptive_dodge_engine_strafe" ||
+                    combat.actionState == "adaptive_dodge_engine_strafe_input" ||
                     combat.actionState == "adaptive_retreat") &&
                 (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs);
             const bool attackMoveAlreadyHandled = combat.adaptiveDefenseActiveForAttackCycle;

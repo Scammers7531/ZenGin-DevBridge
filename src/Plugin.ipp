@@ -1343,6 +1343,8 @@ json bridgeCapabilities() {
 json npcDialogueStatus(oCNpc* npc);
 bool isIncomingAttackFightMove(int fightMove);
 bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore);
+bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
+    const std::string& targetVobId, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
 #include "Lifecycle.ipp"
 

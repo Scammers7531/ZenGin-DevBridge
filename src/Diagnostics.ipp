@@ -407,9 +407,24 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
             isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
             targetDistance <= maximumDistance;
+        const bool playerDamagedByTarget = target && combatActionPlayerDamagedByTargetSinceSubmission(
+            player, pendingCombatAction.targetVobId, pendingCombatAction.damageEventIdBefore);
+        if (!attackStillIncoming) pendingCombatAction.lastAttackMoveRejected = -1;
         if (playerDamaged && attackStillIncoming)
             pendingCombatAction.preInputDamageObserved = true;
-        if (!target || !attackStillIncoming) {
+        if (playerDamagedByTarget && attackStillIncoming) {
+            pendingCombatAction.preInputDamageObserved = true;
+            pendingCombatAction.lastAttackMoveRejected = targetMove;
+            pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdBefore = nextCombatDamageEventId - 1;
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+            appendRuntimeEvent("combat.dodge_attack_window_rejected", {
+                {"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
+                {"target_vob_id", pendingCombatAction.targetVobId}, {"attack_move_id", targetMove},
+                {"attack_distance", targetDistance}, {"reason", "target_damage_resolved_before_input"},
+                {"player_damage_before_input", true}, {"input_released", true}});
+        } else if (!target || !attackStillIncoming) {
             if (playerDamaged) {
                 pendingCombatAction.preInputDamageObserved = true;
                 pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
@@ -418,6 +433,9 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
                 pendingCombatAction.lastAttackMoveRejected = targetMove;
                 ++pendingCombatAction.attackWindowsMissed;
             }
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        } else if (pendingCombatAction.lastAttackMoveRejected >= 0) {
             pendingCombatAction.inputFramesRemaining = 0;
             injectCombatAction = false;
         } else {
