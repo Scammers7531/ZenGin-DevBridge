@@ -8,6 +8,7 @@ constexpr int kAdaptiveGroupRetreatAiFrames = 20;
 constexpr int kAdaptiveDrawRetreatAiFrames = 10;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 constexpr std::uint64_t kAdaptiveTargetSwitchCooldownMs = 500;
+constexpr std::uint64_t kAdaptiveTargetEvaluationIntervalMs = 150;
 constexpr std::uint64_t kAdaptiveGroupRetreatCooldownMs = 1200;
 constexpr float kAdaptiveRouteWaypointTolerance = 220.0f;
 constexpr float kAdaptiveGroupRetreatRange = 360.0f;
@@ -2191,6 +2192,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             combat.targetVobId = vobHandle(attacker);
             combat.target = attacker;
             combat.lastTargetSwitchAtMs = observedAt;
+            combat.lastTargetEvaluationAtMs = observedAt;
             ++combat.targetSwitches;
             combat.lastTargetHealth = attacker->GetAttribute(NPC_ATR_HITPOINTS);
             combat.lastDistance = attackerDistance;
@@ -2607,6 +2609,13 @@ unsigned short combatAdaptiveAttackKey(PendingCombatController& combat) {
 // Switches the controller to a better live candidate. Returns true when the target changed.
 bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
     if (combat.extraTargetVobIds.empty() || combat.blockAttemptPending) return false;
+    const bool focusNeedsImmediateRetarget = !combat.target || combat.target->IsDead() ||
+        combat.target->IsUnconscious();
+    if (!focusNeedsImmediateRetarget && combat.lastTargetEvaluationAtMs != 0 &&
+        now >= combat.lastTargetEvaluationAtMs &&
+        now - combat.lastTargetEvaluationAtMs < kAdaptiveTargetEvaluationIntervalMs)
+        return false;
+    combat.lastTargetEvaluationAtMs = now;
     std::vector<std::string> ids;
     ids.push_back(combat.targetVobId);
     ids.insert(ids.end(), combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());

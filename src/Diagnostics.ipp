@@ -270,6 +270,7 @@ struct PendingCombatController {
     float approachRouteLastDistance = std::numeric_limits<float>::infinity();
     std::uint64_t approachRouteLastEventAtMs = 0;
     std::uint64_t lastTargetSwitchAtMs = 0;
+    std::uint64_t lastTargetEvaluationAtMs = 0;
     std::uint64_t lastEffectiveBlockAtMs = 0;
     std::uint64_t lastRecoveryCounterAtMs = 0;
     std::uint64_t lastDecisionEventAtMs = 0;
