@@ -1,3 +1,5 @@
+constexpr int kWaitForAttackDodgeAiFrames = 12;
+
 struct PendingPlayerControl {
     bool active = false;
     bool walkTo = false;
@@ -100,7 +102,6 @@ PendingVobInteraction pendingVobInteraction;
 struct PendingCombatAction {
     bool active = false;
     bool playerDefendingObserved = false;
-    bool engineStrafeDispatched = false;
     bool waitForIncomingAttack = false;
     bool attackWindowValidatedForInput = false;
     bool targetHostileAtInput = false;
@@ -437,27 +438,6 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         pendingCombatAction.inputFramesRemaining = 0;
         injectCombatAction = false;
     }
-    bool injectCombatEngineStrafe = false;
-    if (injectCombatAction && pendingCombatAction.command == "combat_dodge" &&
-        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.attackWindowValidatedForInput &&
-        pendingCombatAction.direction != "backward") {
-        oCAniCtrl_Human* animationController = player->GetAnictrl();
-        bool left = pendingCombatAction.direction == "strafe_left";
-        bool canStrafe = animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
-        if (!canStrafe && animationController) {
-            left = !left;
-            canStrafe = player->CanStrafe(left ? 1 : 0, -1) != 0;
-        }
-        if (canStrafe) {
-            pendingCombatAction.direction = left ? "strafe_left" : "strafe_right";
-            pendingCombatAction.inputFramesRemaining = 1;
-            injectCombatEngineStrafe = true;
-        } else {
-            pendingCombatAction.direction = "backward";
-            pendingCombatAction.inputKey = GAME_DOWN;
-            pendingCombatAction.secondaryInputKey = 0;
-        }
-    }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
         pendingCombatController.blockAttemptMessageSource != "oCMsgAttack::EV_DEFEND" &&
@@ -502,12 +482,12 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         return;
     }
 
-    const unsigned short inputKey = injectCombatEngineStrafe ? 0 :
+    const unsigned short inputKey =
         (injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
         (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
         injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey)));
-    const unsigned short secondaryInputKey = injectCombatEngineStrafe ? 0 :
+    const unsigned short secondaryInputKey =
         (injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
         (injectCombatAction ? pendingCombatAction.secondaryInputKey :
         (injectCombatController ? pendingCombatController.secondaryInputKey : 0)));
@@ -567,14 +547,6 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
         inputKey != 0 && !retainCombatGuardInput};
-    if (injectCombatEngineStrafe) {
-        oCAniCtrl_Human* animationController = player->GetAnictrl();
-        if (animationController) {
-            if (pendingCombatAction.direction == "strafe_left") animationController->StrafeLeft();
-            else animationController->StrafeRight();
-            pendingCombatAction.engineStrafeDispatched = true;
-        }
-    }
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);

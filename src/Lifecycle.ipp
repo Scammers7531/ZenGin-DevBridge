@@ -3,12 +3,10 @@ constexpr size_t kMinimumRuntimeEventCapacity = 32;
 constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
-constexpr int kWaitForAttackDodgeAiFrames = 32;
 constexpr int kAdaptiveDodgeAiFrames = 12;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
-    if (action.engineStrafeDispatched) return "engine_strafe_animation";
     return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
 }
 
@@ -1759,6 +1757,9 @@ void processPendingCombatAction() {
             action.targetHostileAtInput = true;
             action.threatObservedAtMs = now;
             action.attackWindowValidatedForInput = false;
+            // The input is set once here, after the target's attack window has been
+            // validated. Keeping the budget out of the per-frame hook avoids resetting
+            // the counter on every AI frame and holding movement until timeout.
             action.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
             lastCombatActionResult = {{"id", action.id}, {"command", action.command},
                 {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
