@@ -8,6 +8,7 @@ constexpr int kAdaptiveDodgeAiFrames = 12;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
+    if (action.engineStrafeDispatched) return "engine_strafe_animation";
     return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
 }
 
@@ -911,8 +912,8 @@ void recordPendingCombatActionCompletion() {
                 targetHealthAfter = static_cast<oCNpc*>(live)->GetAttribute(NPC_ATR_HITPOINTS);
         }
     }
-    const bool playerDamagedSinceSubmission = action.command == "combat_dodge" &&
-        combatActionPlayerDamagedSinceSubmission(action.player, action.damageEventIdBefore);
+    const bool playerDamagedAfterInput = action.command == "combat_dodge" &&
+        combatActionPlayerDamagedSinceSubmission(action.player, action.damageEventIdAtInput);
     lastCombatActionResult = {
         {"id", action.id}, {"command", action.command}, {"status", "input_processed"},
         {"target_vob_id", action.targetVobId.empty() ? json(nullptr) : json(action.targetVobId)},
@@ -961,14 +962,17 @@ void recordPendingCombatActionCompletion() {
         lastCombatActionResult["player_position_delta"] = playerPositionDelta >= 0.0f ?
             json(playerPositionDelta) : json(nullptr);
         lastCombatActionResult["movement_observed"] = movementObserved;
-        lastCombatActionResult["player_damage_since_submission"] = playerDamagedSinceSubmission;
+        lastCombatActionResult["player_damage_before_input"] = action.preInputDamageObserved;
+        lastCombatActionResult["player_damage_after_input"] = playerDamagedAfterInput;
+        lastCombatActionResult["player_health_at_input"] = action.playerHealthAtInput;
+        lastCombatActionResult["player_damage_since_submission"] =
+            action.preInputDamageObserved || playerDamagedAfterInput;
         lastCombatActionResult["effect_confirmation_basis"] =
             "player_position_delta_over_1_without_player_damage_within_observation_window";
-        lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamagedSinceSubmission;
+        lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamagedAfterInput;
         lastCombatActionResult["input_processed_at_unix_ms"] = inputProcessedAtMs;
         lastCombatActionResult["effect_observation_window_ms"] = 250;
-        if (lastCombatActionResult["effect_confirmed"] == true ||
-            playerDamagedSinceSubmission) {
+        if (lastCombatActionResult["effect_confirmed"] == true || playerDamagedAfterInput) {
             lastCombatActionResult["effect_observation_status"] = "complete";
             lastCombatActionResult["effect_observation_completed_at_unix_ms"] = inputProcessedAtMs;
         } else {
@@ -978,7 +982,7 @@ void recordPendingCombatActionCompletion() {
             pendingCombatDodgeObservation.world = action.world;
             pendingCombatDodgeObservation.player = action.player;
             pendingCombatDodgeObservation.playerPositionBefore = action.playerPositionBefore;
-            pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdBefore;
+            pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdAtInput;
             pendingCombatDodgeObservation.deadlineMs = inputProcessedAtMs + 250;
         }
     }
@@ -1009,7 +1013,7 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
     const zVEC3 positionAfter = vobPosition(observation.player);
     const float positionDelta = distanceBetween(observation.playerPositionBefore, positionAfter);
     const bool withinWindow = now <= observation.deadlineMs;
-    const bool movementObserved = withinWindow && std::isfinite(positionDelta) && positionDelta > 1.0f;
+    const bool movementObserved = std::isfinite(positionDelta) && positionDelta > 1.0f;
     const std::string playerId = vobHandle(observation.player);
     bool playerDamaged = false;
     for (const json& damage : combatDamageHistory) {
@@ -1025,10 +1029,12 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
     lastCombatActionResult["player_position_delta"] = positionDelta >= 0.0f ?
         json(positionDelta) : json(nullptr);
     lastCombatActionResult["movement_observed"] = movementObserved;
-    lastCombatActionResult["player_damage_since_submission"] = playerDamaged;
+    const bool playerDamagedBeforeInput = lastCombatActionResult.value("player_damage_before_input", false);
+    lastCombatActionResult["player_damage_after_input"] = playerDamaged;
+    lastCombatActionResult["player_damage_since_submission"] = playerDamagedBeforeInput || playerDamaged;
     lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged;
 
-    const bool complete = movementObserved || playerDamaged || now >= observation.deadlineMs || forceFinalize;
+    const bool complete = now >= observation.deadlineMs || forceFinalize;
     if (!complete) {
         lastCombatActionResult["effect_observation_status"] = "pending";
         return;
@@ -1036,7 +1042,7 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
 
     lastCombatActionResult["effect_observation_status"] =
         forceFinalize && now < observation.deadlineMs ? "interrupted" : "complete";
-    if (forceFinalize && now < observation.deadlineMs && !movementObserved && !playerDamaged)
+    if (forceFinalize && now < observation.deadlineMs)
         lastCombatActionResult["effect_observation_reason"] = "a_new_action_interrupted_observation";
     else if (!withinWindow && !movementObserved)
         lastCombatActionResult["effect_observation_reason"] = "observation_window_elapsed";
@@ -1678,6 +1684,7 @@ void processPendingCombatAction() {
             {"movement_method", combatDodgeMovementMethod(action)},
             {"effect_confirmed", false}, {"wait_for_attack", action.waitForIncomingAttack}};
         if (action.waitForIncomingAttack) {
+            lastCombatActionResult["player_damage_before_input"] = action.preInputDamageObserved;
             lastCombatActionResult["attack_move_observed"] = action.targetAttackMoveObserved;
             lastCombatActionResult["attack_distance_observed"] = action.targetAttackDistanceObserved >= 0.0f ?
                 json(action.targetAttackDistanceObserved) : json(nullptr);
@@ -1715,13 +1722,6 @@ void processPendingCombatAction() {
             finishUnconfirmed("target_unavailable");
             return;
         }
-        const bool playerDamagedWhileWaiting =
-            player->GetAttribute(NPC_ATR_HITPOINTS) < action.playerHealthBefore ||
-            combatActionPlayerDamagedSinceSubmission(player, action.damageEventIdBefore);
-        if (playerDamagedWhileWaiting) {
-            finishUnconfirmed("player_damaged_before_attack_input", player->GetAttribute(NPC_ATR_HITPOINTS));
-            return;
-        }
         const int targetMove = target->GetCurrentFightMove();
         const bool targetHostile = target->enemy == player && target->IsHostile(player) != 0;
         const float distance = player->GetDistanceToVob(*target);
@@ -1738,12 +1738,21 @@ void processPendingCombatAction() {
                 {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
                 {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
                 {"attack_distance", distance}, {"target_hostile", true},
+                {"player_damage_before_input", action.preInputDamageObserved},
                 {"direction", action.direction},
                 {"movement_method", combatDodgeMovementMethod(action)},
                 {"threat_wait_ms", now - action.submittedAtMs}, {"wait_for_attack", true},
                 {"control_ai_frames", action.controlAiFrames}, {"input_released", true}};
             appendRuntimeEvent("combat.dodge_threat_observed", lastCombatActionResult);
             return;
+        }
+        const bool playerDamagedWhileWaiting =
+            player->GetAttribute(NPC_ATR_HITPOINTS) < action.playerHealthBefore ||
+            combatActionPlayerDamagedSinceSubmission(player, action.damageEventIdBefore);
+        if (playerDamagedWhileWaiting) {
+            action.preInputDamageObserved = true;
+            action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            action.damageEventIdBefore = nextCombatDamageEventId - 1;
         }
         if (now < action.waitForAttackDeadlineMs) return;
         finishUnconfirmed(action.attackWindowsMissed > 0 ?

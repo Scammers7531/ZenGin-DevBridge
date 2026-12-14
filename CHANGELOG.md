@@ -4,6 +4,8 @@
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 
+- Naprawiono `combat_dodge` z `wait_for_attack`: obrażenia otrzymane podczas oczekiwania nie anulują już wejścia, jeśli wskazany NPC nadal wykonuje atak. Jeśli trafienie zakończyło okno, akcja czeka na następne. Bezpieczny ruch boczny używa animacji silnika `StrafeLeft/Right` wybranej przez `CanStrafe`; gdy żadna strona nie jest bezpieczna, bohater cofa się. Wynik rozdziela obrażenia przed wejściem od obrażeń po nim. Test Gothic II na kandydacie `65FCC01B` wykonał ruch boczny o 40,7 jednostki po wykryciu ataku Goblina (move 12, 96,5 jednostki); w oknie obserwacji bohater otrzymał jednak dwa ciosy (35→25 HP), więc unik nie został potwierdzony. Wcześniejsza próba ruchem wstecznym przemieściła bohatera o 23,8 jednostki, ale również nie uniknęła ciosu.
+
 - Eksport zdarzeń walki rozdziela szczegóły `combat.damage_resolved` na kolumny atakującego, ofiary, zmian HP, broni, stanu obrony i dystansu, zachowując pełny JSON. Dopasowuje również próbkę do 250 ms przed zdarzeniem i — jeśli istnieje — najbliższą po nim; eksportuje identyfikatory, wiek oraz pełne rekordy obu próbek, a także ich wejścia, animacje, źródło celu, obronę i migawkowy wynik `CanParade`. Kandydat DLL zawierający to pole został zbudowany, ale nie jest ono zweryfikowane runtime i nie dowodzi skuteczności bloku.
 - Główny CSV zachowuje teraz pełne kanały animacji gracza i celu (`channel`, `frame`, `frame_count`, `fading_out`) jako JSON, a eksport zdarzeń zawiera te same dane z dopasowanej próbki. Dotychczasowa kolumna `name@frame` pozostaje bez zmian.
 - Eksport analizatora śladów zapisuje liczby w formacie niezmiennym kulturowo (kropka dziesiętna), dzięki czemu polskie ustawienia regionalne nie uszkadzają separatora CSV.

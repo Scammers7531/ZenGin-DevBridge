@@ -100,6 +100,7 @@ PendingVobInteraction pendingVobInteraction;
 struct PendingCombatAction {
     bool active = false;
     bool playerDefendingObserved = false;
+    bool engineStrafeDispatched = false;
     bool waitForIncomingAttack = false;
     bool attackWindowValidatedForInput = false;
     bool targetHostileAtInput = false;
@@ -124,7 +125,10 @@ struct PendingCombatAction {
     std::uint64_t threatObservedAtMs = 0;
     std::uint64_t inputProcessedAtMs = 0;
     std::uint64_t damageEventIdBefore = 0;
+    std::uint64_t damageEventIdAtInput = 0;
     int playerHealthBefore = -1;
+    int playerHealthAtInput = -1;
+    bool preInputDamageObserved = false;
     int targetHealthBefore = -1;
     int weaponModeBefore = -1;
     float targetAttackDistanceObserved = -1.0f;
@@ -133,6 +137,7 @@ struct PendingCombatAction {
     bool playerPositionBeforeValid = false;
 };
 PendingCombatAction pendingCombatAction;
+extern std::uint64_t nextCombatDamageEventId;
 
 struct PendingCombatDodgeObservation {
     bool active = false;
@@ -400,8 +405,14 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
             isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
             targetDistance <= maximumDistance;
-        if (playerDamaged || !target || !attackStillIncoming) {
-            if (!playerDamaged && target) {
+        if (playerDamaged && attackStillIncoming)
+            pendingCombatAction.preInputDamageObserved = true;
+        if (!target || !attackStillIncoming) {
+            if (playerDamaged) {
+                pendingCombatAction.preInputDamageObserved = true;
+                pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+                pendingCombatAction.damageEventIdBefore = nextCombatDamageEventId - 1;
+            } else if (target) {
                 pendingCombatAction.lastAttackMoveRejected = targetMove;
                 ++pendingCombatAction.attackWindowsMissed;
             }
@@ -412,16 +423,39 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             pendingCombatAction.targetAttackDistanceAtInput = targetDistance;
             pendingCombatAction.targetHostileAtInput = targetHostile;
             pendingCombatAction.inputProcessedAtMs = unixTimeMs();
+            pendingCombatAction.playerHealthAtInput = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdAtInput = nextCombatDamageEventId - 1;
             pendingCombatAction.playerPositionBefore = vobPosition(player);
             pendingCombatAction.playerPositionBeforeValid = true;
             pendingCombatAction.attackWindowValidatedForInput = true;
         }
     } else if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
         pendingCombatAction.attackWindowValidatedForInput &&
-        (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
-         combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore))) {
+        (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthAtInput ||
+         combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdAtInput))) {
         pendingCombatAction.inputFramesRemaining = 0;
         injectCombatAction = false;
+    }
+    bool injectCombatEngineStrafe = false;
+    if (injectCombatAction && pendingCombatAction.command == "combat_dodge" &&
+        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.attackWindowValidatedForInput &&
+        pendingCombatAction.direction != "backward") {
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        bool left = pendingCombatAction.direction == "strafe_left";
+        bool canStrafe = animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
+        if (!canStrafe && animationController) {
+            left = !left;
+            canStrafe = player->CanStrafe(left ? 1 : 0, -1) != 0;
+        }
+        if (canStrafe) {
+            pendingCombatAction.direction = left ? "strafe_left" : "strafe_right";
+            pendingCombatAction.inputFramesRemaining = 1;
+            injectCombatEngineStrafe = true;
+        } else {
+            pendingCombatAction.direction = "backward";
+            pendingCombatAction.inputKey = GAME_DOWN;
+            pendingCombatAction.secondaryInputKey = 0;
+        }
     }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
@@ -466,14 +500,16 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         return;
     }
 
-    const unsigned short inputKey = injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
+    const unsigned short inputKey = injectCombatEngineStrafe ? 0 :
+        (injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
         (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
-        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
-    const unsigned short secondaryInputKey = injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
+        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey)));
+    const unsigned short secondaryInputKey = injectCombatEngineStrafe ? 0 :
+        (injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
         (injectCombatAction ? pendingCombatAction.secondaryInputKey :
-        (injectCombatController ? pendingCombatController.secondaryInputKey : 0));
-    const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
+        (injectCombatController ? pendingCombatController.secondaryInputKey : 0)));
+    const int savedState = inputKey && zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
     if (retainCombatGuardInput) holdCombatGuardInput(pendingCombatController);
@@ -483,7 +519,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             pendingCombatAction.playerPositionBeforeValid = true;
         }
     }
-    zinput->SetState(inputKey, 1);
+    if (inputKey) zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
     if (injectMovement && pendingPlayerControl.walkTo) {
         const zVEC3 currentPosition = vobPosition(player);
@@ -528,7 +564,15 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             if (secondary) input->SetState(secondary, secondaryState);
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
-        !retainCombatGuardInput};
+        inputKey != 0 && !retainCombatGuardInput};
+    if (injectCombatEngineStrafe) {
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        if (animationController) {
+            if (pendingCombatAction.direction == "strafe_left") animationController->StrafeLeft();
+            else animationController->StrafeRight();
+            pendingCombatAction.engineStrafeDispatched = true;
+        }
+    }
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);
@@ -564,6 +608,11 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             {"input_released", true}, {"engine_handled", false}});
     }
     if (injectCombatAction && pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0) {
+        if (pendingCombatAction.command == "combat_dodge" &&
+            !pendingCombatAction.waitForIncomingAttack) {
+            pendingCombatAction.playerHealthAtInput = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdAtInput = nextCombatDamageEventId - 1;
+        }
         if (pendingCombatAction.command == "combat_block" && player->isDefending != 0)
             pendingCombatAction.playerDefendingObserved = true;
         --pendingCombatAction.inputFramesRemaining;
