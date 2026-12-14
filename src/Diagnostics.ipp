@@ -272,10 +272,14 @@ struct PendingCombatController {
     std::size_t approachRouteIndex = 0;
     std::string approachRouteTargetVobId;
     float approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    // Total route estimate includes the moving target's gap from the last waypoint;
+    // player-route distance is tracked separately for genuine movement progress.
     float approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+    float approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
     float approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
     std::uint64_t approachRouteLastEventAtMs = 0;
     std::uint64_t approachRouteWaypointLastProgressAtMs = 0;
+    std::uint64_t approachRouteLastPlayerProgressAtMs = 0;
     std::uint64_t approachRouteTargetDivergingSinceMs = 0;
     int approachRouteStallSkips = 0;
     int approachRouteReplans = 0;
