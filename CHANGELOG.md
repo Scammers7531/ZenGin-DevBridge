@@ -5,7 +5,7 @@
 ## v0.4.5 — wersja rozwojowa (nie wydana)
 - Runtime na DLL `3A13528D…` (commit `d32af05`), bez teleportacji i z promieniem wyszukiwania 1500: trasa 11 waypointów przeszła przez `CAVE_08` i `CAVE_09`, bez pominięcia lub porzucenia trasy; Goblin `w2-v2` zginął (8 trafień/15 prób, 20→0), bohater stracił 10 HP. To pojedynczy wynik, nie dowód przyczynowości ani powtarzalności; próby obrony pozostają niepotwierdzone. Szczegóły w planie testów.
 
-- Eksperyment w kodzie ogranicza promień osiągania waypointu do 25% długości następnego odcinka (zakres 90–220 zamiast stałych 220 jednostek), aby sprawdzić hipotezę przedwczesnego ścinania zakrętów. Kandydat nie został jeszcze zbudowany ani przetestowany w Gothicu; szczegóły w planie testów.
+- Eksperyment w kodzie ogranicza promień osiągania waypointu do 25% długości następnego odcinka (zakres 90–220 zamiast stałych 220 jednostek), aby sprawdzić hipotezę przedwczesnego ścinania zakrętów. Na tej DLL wykonano już dwa naturalne testy: w obu kontroler przeszedł waypointy `CAVE_02`–`CAVE_09` bez pominięcia/porzucenia trasy i pokonał początkowego Goblina (8 trafień w każdym). To 2/2 w ograniczonym promieniu wyszukiwania, nie benchmark ani dowód przewagi nad bazową DLL; szczegóły w planie testów.
 
 - Odczyt waypointów po teście `796e3b5` (bez nowej DLL ani walki) pokazał odcinki `CAVE_07→08` i `08→09` długości 371,46 i 290,01; różnica wysokości gracza względem `CAVE_08` wynosiła tylko ok. 40,6. Duża różnica wysokości nie wyjaśnia utknięcia, ale przyczyna pozioma/sterowania nie została jeszcze rozstrzygnięta. Szczegóły w planie testów.
 
