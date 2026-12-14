@@ -145,15 +145,22 @@ Decision decide(const TacticalInput& in) {
     // Human traces recorded confirmed one-handed dagger hits at 217 units with an
     // engine fight range of 110. Submit an ordinary game attack inside that observed
     // reach and let ZenGin decide the hit; do not synthesize damage or extend physics.
-    const int attackRange = std::max(in.fightRange, 0) + std::max(profile.attackRangeMargin, 0);
-    const DistanceBand band = classifyDistance(in.distance, attackRange, 0.55f, 0.0f);
-    if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_attack_range"};
+    const int nativeFightRange = std::max(in.fightRange, 0);
+    const int attackRange = nativeFightRange + std::max(profile.attackRangeMargin, 0);
+    if (!std::isfinite(in.distance) || in.distance > static_cast<float>(attackRange))
+        return {Action::Approach, "target_out_of_attack_range"};
+
+    // The extended range is only an attack-start envelope: the engine still decides
+    // whether the attack connects. Do not apply a "too close" threshold derived from
+    // that extended envelope. Runtime against a Goblin showed that this could keep the
+    // controller strafing at 87-97 units with a native 110-unit fight range, submitting
+    // zero attacks until deadlock retreat moved it outside melee range.
+    if (in.distance <= static_cast<float>(nativeFightRange))
+        return {Action::Attack, "target_in_range"};
 
     if (in.deadlockLevel >= 2 && opts.allowRetreat) return {Action::Retreat, "deadlock_break_retreat"};
     if (in.deadlockLevel == 1 && opts.allowStrafe && profile.strafeUseful)
         return {strafe, "deadlock_break_strafe"};
-    if (band == DistanceBand::TooClose && opts.allowStrafe && profile.strafeUseful)
-        return {strafe, "too_close_reposition"};
 
     return {Action::Attack, "target_in_range"};
 }

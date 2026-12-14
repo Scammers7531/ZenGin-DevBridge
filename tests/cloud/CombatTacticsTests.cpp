@@ -119,7 +119,7 @@ void testComboAndCounter() {
 }
 
 void testRepositioning() {
-    TacticalInput in = baseInput();
+    TacticalInput in = baseInput(); in.distance = 180.0f;
     in.deadlockLevel = 1; in.strafeSide = -1;
     check(decide(in).action == Action::StrafeLeft, "deadlock level 1 strafes left");
     in.strafeSide = 1;
@@ -128,12 +128,12 @@ void testRepositioning() {
     check(decide(in).action == Action::Retreat, "deadlock level 2 retreats");
     in.options.allowRetreat = false;
     check(decide(in).action == Action::StrafeRight || decide(in).action == Action::Attack, "retreat disabled degrades safely");
-    in = baseInput(); in.distance = 30.0f;
-    check(decide(in).action == Action::StrafeRight, "too close repositions");
-    in.options.allowStrafe = false;
-    check(decide(in).action == Action::Attack, "strafe disabled attacks");
+    in = baseInput(); in.fightRange = 110; in.profile.attackRangeMargin = 110; in.distance = 90.0f;
+    check(decide(in).action == Action::Attack, "native melee range attacks instead of circling inside extended range");
+    in.deadlockLevel = 2;
+    check(decide(in).action == Action::Attack, "close-range attack takes priority over deadlock retreat");
     in = baseInput(); in.distance = 30.0f; in.profile = profileFor(WeaponClass::Ranged, EnemyClass::Other);
-    check(decide(in).action == Action::Attack, "ranged profile does not strafe");
+    check(decide(in).action == Action::Attack, "close target is attacked and engine resolves ranged reach");
 }
 
 void testTargetSelection() {
