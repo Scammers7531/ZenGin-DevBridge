@@ -36,6 +36,8 @@ bool isBusyMove(FightMoveKind kind) {
     }
 }
 
+constexpr float kCounterRecoveryRangeMargin = 110.0f;
+
 std::string_view toString(FightMoveKind kind) {
     switch (kind) {
         case FightMoveKind::Unknown: return "unknown";
@@ -61,17 +63,24 @@ DistanceBand classifyDistance(float distance, int fightRange, float closeFractio
     return DistanceBand::InRange;
 }
 
-TacticalProfile profileFor(WeaponClass weapon, EnemyClass /* enemy */) {
+TacticalProfile profileFor(WeaponClass weapon, EnemyClass enemy) {
     TacticalProfile profile;
     switch (weapon) {
-        case WeaponClass::OneHanded: profile.attackDelayMs = 750; profile.maxComboSteps = 2; break;
+        case WeaponClass::OneHanded:
+            profile.attackDelayMs = 750;
+            profile.attackRangeMargin = 110;
+            profile.maxComboSteps = 2;
+            break;
         case WeaponClass::TwoHanded: profile.attackDelayMs = 1000; profile.maxComboSteps = 1; break;
         case WeaponClass::Fist: profile.attackDelayMs = 600; profile.maxComboSteps = 2; break;
         case WeaponClass::Ranged: profile.attackDelayMs = 900; profile.maxComboSteps = 1; profile.strafeUseful = false; break;
         case WeaponClass::None: profile.attackDelayMs = 750; profile.maxComboSteps = 1; break;
     }
-    // Let the live engine CanParade result choose between block and dodge. Do not force
-    // every monster attack into dodge based only on the enemy class.
+    // CanParade is a live animation/window query, not a persistent classification of
+    // the opponent's attack. A monster's EV_DEFEND overlay failed to prevent damage
+    // in the retained Wolf trace and left the hero in a PARADE move. Prefer movement
+    // against beasts; keep the overlay available for humanoid opponents.
+    profile.preferDodge = enemy == EnemyClass::Beast;
     return profile;
 }
 
@@ -105,12 +114,10 @@ Decision decide(const TacticalInput& in) {
         if (opts.allowRetreat && profile.lowHealthThreshold > 0 && in.playerHealth <= profile.lowHealthThreshold &&
             !in.guardActive)
             return {Action::Retreat, "low_health_under_threat"};
-        if (opts.allowDodge && !in.targetCanBeParried && !in.guardActive)
-            return {Action::Dodge, "target_attack_not_parryable"};
         if (opts.allowDodge && profile.preferDodge && !in.guardActive)
             return {Action::Dodge, "target_attack_prefer_dodge"};
         if (opts.allowBlock) {
-            if (in.attackAttempts <= in.lastBlockAttackAttempt) return {Action::Wait, "waiting_for_target_recovery"};
+            if (in.guardActive) return {Action::Wait, "guard_already_active"};
             return {Action::Block, "incoming_attack"};
         }
         return {Action::Wait, "block_disabled_waiting"};
@@ -125,9 +132,21 @@ Decision decide(const TacticalInput& in) {
         return {Action::Wait, "waiting_for_player_recovery"};
     }
 
-    // Use GetFightRange as a conservative attack boundary. The former +50 approach margin let
-    // adaptive submit attacks that runtime damage evidence showed could fail to connect.
-    const DistanceBand band = classifyDistance(in.distance, in.fightRange, 0.55f, 0.0f);
+    const bool targetVulnerable = in.targetMove == FightMoveKind::Recovery ||
+        in.targetMove == FightMoveKind::Stumble || in.targetMove == FightMoveKind::Parade ||
+        in.targetMove == FightMoveKind::Downed;
+    // Human-controlled traces contain successful normal attacks at up to ~217 units
+    // with a 110-unit engine fight range. During a verified opponent recovery, let the
+    // engine's own attack animation decide whether that extended approach connects.
+    if (targetVulnerable && opts.allowCounterattack && std::isfinite(in.distance) &&
+        in.distance <= static_cast<float>(std::max(in.fightRange, 0)) + kCounterRecoveryRangeMargin)
+        return {Action::Counterattack, "target_recovery_window"};
+
+    // Human traces recorded confirmed one-handed dagger hits at 217 units with an
+    // engine fight range of 110. Submit an ordinary game attack inside that observed
+    // reach and let ZenGin decide the hit; do not synthesize damage or extend physics.
+    const int attackRange = std::max(in.fightRange, 0) + std::max(profile.attackRangeMargin, 0);
+    const DistanceBand band = classifyDistance(in.distance, attackRange, 0.55f, 0.0f);
     if (band == DistanceBand::Approach) return {Action::Approach, "target_out_of_attack_range"};
 
     if (in.deadlockLevel >= 2 && opts.allowRetreat) return {Action::Retreat, "deadlock_break_retreat"};
@@ -135,12 +154,6 @@ Decision decide(const TacticalInput& in) {
         return {strafe, "deadlock_break_strafe"};
     if (band == DistanceBand::TooClose && opts.allowStrafe && profile.strafeUseful)
         return {strafe, "too_close_reposition"};
-
-    const bool targetVulnerable = in.targetMove == FightMoveKind::Recovery || in.targetMove == FightMoveKind::Stumble ||
-        in.targetMove == FightMoveKind::Parade || in.targetMove == FightMoveKind::Downed;
-    if (targetVulnerable && opts.allowCounterattack && in.lastEffectiveBlockAtMs != 0 &&
-        in.nowMs >= in.lastEffectiveBlockAtMs && in.nowMs - in.lastEffectiveBlockAtMs <= in.counterWindowMs)
-        return {Action::Counterattack, "after_effective_block"};
 
     return {Action::Attack, "target_in_range"};
 }

@@ -836,6 +836,24 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     const int maximumHealth = victim->GetAttribute(NPC_ATR_HITPOINTSMAX);
     const std::uint64_t eventId = nextCombatDamageEventId++;
     oCNpc* attackerNpc = damage.pNpcAttacker;
+    if (actualLoss > 0 && victim == pendingCombatController.player &&
+        pendingCombatController.active && pendingCombatController.adaptive &&
+        pendingCombatController.blockAttemptPending &&
+        pendingCombatController.blockAttemptMessageSource == "oCMsgAttack::EV_DEFEND" &&
+        attackerNpc == pendingCombatController.target && victimDefendingBeforeDamage &&
+        pendingCombatController.blockParryEffectsThisAttempt == 0) {
+        pendingCombatController.adaptiveDodgeFallback = true;
+        pendingCombatController.adaptiveDefenseActiveForAttackCycle = false;
+        appendRuntimeEvent("combat.adaptive_guard_failed", {
+            {"combat_id", pendingCombatController.combatId},
+            {"target_vob_id", pendingCombatController.targetVobId},
+            {"attacker_fight_move_id", attackerNpc->GetCurrentFightMove()},
+            {"player_fight_move_id", victimFightMoveBeforeDamage},
+            {"distance", victim->GetDistanceToVob(*attackerNpc)},
+            {"actual_hp_loss", actualLoss}, {"defending_before_damage", true},
+            {"parry_effects_this_attempt", pendingCombatController.blockParryEffectsThisAttempt},
+            {"next_cycle_action", "dodge"}});
+    }
     oCItem* weapon = damage.pItemWeapon;
     json victimFacingHorizontal = nullptr;
     json victimFacingDotToAttacker = nullptr;
@@ -1234,9 +1252,17 @@ constexpr std::uint64_t kCombatOpeningGuardWaitMs = 8000;
 // Damage can resolve after the target leaves its attack move, so keep a bounded recovery guard.
 constexpr std::uint64_t kCombatGuardRecoveryQuietMs = 3000;
 constexpr std::uint64_t kCombatPostGuardActionDelayMs = 50;
+constexpr std::uint64_t kAdaptiveGuardWindowMs = 1800;
+constexpr std::uint64_t kAdaptiveGuardRecoveryQuietMs = 500;
 constexpr int kCombatOpeningObservationMs = 1500;
 constexpr float kCombatEarlyGuardRangeMargin = 100.0f;
-constexpr float kAdaptiveThreatRangeMargin = 50.0f;
+// Some Gothic II creatures resolve their lunge well beyond GetFightRange(). The
+// retained Wolf trace reported a 200-unit engine range, yet damage resolved at
+// 269.6 units; PREHIT was already observable at about 303 units. A 50-unit
+// margin therefore began adaptive defense after the first hit. Keep this margin
+// defensive-only (attack range is unchanged) so the controller can react during
+// the observed windup instead of treating CanParade as a static attack property.
+constexpr float kAdaptiveThreatRangeMargin = 120.0f;
 
 std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
     if (!combat.blockAttemptTriggerPhase.empty()) return combat.blockAttemptTriggerPhase;
@@ -1817,8 +1843,11 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     zCEventManager* eventManager = player->GetEM();
     if (!eventManager) return false;
 
-    // Arm the held player input before the target's current AI frame can resolve its attack.
-    holdCombatGuardInput(combat);
+    // EV_DEFEND is the engine's defensive overlay message. Keep it separate from
+    // the held GAME_PARADE input so adaptive can test the native overlay on its
+    // own; legacy retains its established input-plus-parade behavior.
+    if (messageSubtype == oCMsgAttack::EV_PARADE) holdCombatGuardInput(combat);
+    else restoreCombatGuardInput(combat);
 
     auto* message = zNEW(oCMsgAttack(messageSubtype, target, 0.0f));
     eventManager->OnMessage(message, player);
@@ -1850,6 +1879,14 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
         {"queued_message_tracked", queued}, {"is_defend_overlay", isDefendOverlay},
         {"renewal", renewal}});
     return true;
+}
+
+oCMsgAttack::TAttackSubType combatGuardMessageSubtype(const PendingCombatController& combat) {
+    return combat.adaptive ? oCMsgAttack::EV_DEFEND : oCMsgAttack::EV_PARADE;
+}
+
+const char* combatGuardMessageSource(const PendingCombatController& combat) {
+    return combat.adaptive ? "oCMsgAttack::EV_DEFEND" : "oCMsgAttack::EV_PARADE";
 }
 
 void observeCombatBlockMessage(PendingCombatController& combat, oCNpc* player) {
@@ -1911,29 +1948,21 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
     oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
     const int playerFightMoveBefore = player ? player->GetCurrentFightMove() : -1;
     const bool canStrafe = player && animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
-    const bool usedEngineStrafe = canStrafe;
-    if (usedEngineStrafe) {
-        if (left) animationController->StrafeLeft();
-        else animationController->StrafeRight();
-        combat.inputKey = 0;
-        combat.secondaryInputKey = 0;
-        combat.inputFramesRemaining = 0;
-        combat.actionState = "adaptive_dodge_engine_strafe";
-    } else {
-        // Keep the previously tested fallback when the engine reports an unsafe side step or
-        // the human animation controller is unavailable.
-        combat.inputKey = GAME_DOWN;
-        combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
-        combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
-        combat.actionState = "adaptive_dodge";
-    }
+    // Calling StrafeLeft/Right only starts a movement animation; it queues no input
+    // frames and the retained runtime trace showed no confirmed evade. Keep the
+    // engine's ordinary movement controls held briefly so the dodge has measurable
+    // lateral and backward displacement in the world.
+    combat.inputKey = GAME_DOWN;
+    combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+    combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
+    combat.actionState = "adaptive_dodge_diagonal_input";
     combat.nextActionAtMs = now + 900;
     combat.strafeSide = -combat.strafeSide;
     ++combat.tacticalDodges;
     appendRuntimeEvent("combat.adaptive_dodge_dispatched", {
         {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
         {"direction", left ? "left" : "right"},
-        {"movement_method", usedEngineStrafe ? "engine_strafe_animation" : "diagonal_backward_strafe_input"},
+        {"movement_method", "diagonal_backward_strafe_input"},
         {"can_strafe", canStrafe}, {"player_fight_move_before", playerFightMoveBefore},
         {"player_fight_move_after", player ? player->GetCurrentFightMove() : -1},
         {"input_frames", combat.inputFramesRemaining},
@@ -2016,16 +2045,21 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.targetHostileLast = hostileToPlayer;
 
     const std::uint64_t now = unixTimeMs();
-    // Keep the same-frame guard for legacy. Adaptive must first route un-parryable moves to its
-    // dodge/retreat policy; otherwise this hook locks the controller into a long EV_PARADE window.
+    // Keep the same-frame guard for legacy. Adaptive tries the native EV_DEFEND
+    // overlay unless the weapon profile explicitly favors a dodge.
     if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
         enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         const bool canParade = !animationController || animationController->CanParade(target) != 0;
-        const auto profile = devbridge::combat::profileFor(
+        auto profile = devbridge::combat::profileFor(
             combatPlayerWeaponClass(player), combatEnemyClass(target));
+        profile.preferDodge = profile.preferDodge || combat.adaptiveDodgeFallback;
         const int lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
-        const bool selectDodge = combat.tacticalOptions.allowDodge && (!canParade || profile.preferDodge);
+        // CanParade is a live animation/window query; a false value before the
+        // player's defense animation has started does not mean the incoming
+        // enemy strike is intrinsically unparryable. Use the engine EV_DEFEND
+        // overlay by default and reserve dodge for explicit enemy/weapon profiles.
+        const bool selectDodge = combat.tacticalOptions.allowDodge && profile.preferDodge;
         const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
             now >= combat.lastLowHealthRetreatAtMs &&
             now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
@@ -2056,7 +2090,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             const bool retreat = selectRetreat;
             const char* choice = retreat ? "retreat" : "dodge";
             const char* decisionReason = retreat ? "low_health_under_threat" :
-                (canParade ? "target_attack_prefer_dodge" : "target_attack_not_parryable");
+                "target_attack_profile_prefer_dodge";
             int queuedInputFrames = 0;
             const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?
                 "already_defended" : combat.actionState.c_str();
@@ -2104,23 +2138,25 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             return;
         observeCombatBlockMessage(combat, player);
         if (!combat.blockQueuedMessage) {
-            submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-                "oCMsgAttack::EV_PARADE", combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
+            submitCombatBlockMessage(combat, player, target,
+                combatGuardMessageSubtype(combat), combatGuardMessageSource(combat),
+                combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
         }
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
         return;
     }
+    if (combat.adaptive && combat.adaptiveDefenseActiveForAttackCycle)
+        return;
     if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
         !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove)
         return;
 
     // Keep an enemy's repeated windups from trapping the controller in guard mode.
     // A fresh automatic guard becomes available after the next player attack attempt.
-    if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount)
+    if (!combat.adaptive && combat.attackAttempts <= combat.lastBlockAttackAttemptCount)
         return;
 
-    // EV_PARADE must reach the player before the target's next AI frame resolves its hit.
-    // The render-pump observer can see the same move only after that frame has completed.
+    // Deliver the selected guard message before the target's next AI frame can resolve its hit.
     if (!weaponReady || !inBlockTriggerRange)
         return;
 
@@ -2136,22 +2172,25 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.blockAttemptPending = true;
     combat.blockAttemptDefendingObserved = false;
     combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-    combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+    combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
     combat.blockInputFramesObserved = 0;
     combat.blockInputStateFrames = 0;
     combat.blockDefendingFrames = 0;
     combat.blockPlayerFightMoveStart = -1;
     combat.blockPlayerFightMoveLast = -1;
     combat.blockParadeFightMoveFrames = 0;
-    combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-    combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+    const std::uint64_t guardWindowMs = combat.adaptive ? kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+    combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+    combat.blockWindowUntilMs = now + guardWindowMs;
     combat.blockTargetLastIncomingAttackAtMs = now;
     combat.blockWindowReleaseReason = "guard_window_elapsed";
     combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
     combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
     combat.postAttackGuardAtMs = 0;
-    if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-        "oCMsgAttack::EV_PARADE", "incoming_attack_or_windup", framePhase)) {
+    const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
+    const char* guardMessageSource = combatGuardMessageSource(combat);
+    if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+        guardMessageSource, "incoming_attack_or_windup", framePhase)) {
         combat.blockAttemptPending = false;
         combat.blockWindowUntilMs = 0;
         combat.nextBlockMessageAtMs = 0;
@@ -2159,9 +2198,10 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         combat.blockAttemptMessageSource.clear();
         return;
     }
+    if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
     if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
         {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-        {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+        {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
         {"trigger_phase", "incoming_attack_or_windup"}, {"detection_hook", "target_ai_frame"},
         {"frame_phase", framePhase ? framePhase : "unknown"},
         {"target_fight_move_id", targetFightMove}, {"distance", distance},
@@ -2295,6 +2335,7 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     combat.lastProgressAtMs = now;
     combat.targetAiSampleValid = false;
     combat.adaptiveDefenseActiveForAttackCycle = false;
+    combat.adaptiveDodgeFallback = false;
     player->SetEnemy(next);
     player->SetFocusVob(next);
     return true;
@@ -2340,7 +2381,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     if (oCAniCtrl_Human* animationController = player->GetAnictrl())
         input.targetCanBeParried = animationController->CanParade(target) != 0;
     input.playerHealth = playerHealth;
-    input.guardActive = combat.blockAttemptPending;
+    input.guardActive = combat.blockAttemptPending || combat.adaptiveDefenseActiveForAttackCycle;
     input.attackAttempts = combat.attackAttempts;
     input.lastBlockAttackAttempt = combat.lastBlockAttackAttemptCount;
     input.comboStep = combat.comboStep;
@@ -2348,6 +2389,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     input.deadlockLevel = combat.lastDeadlockLevel;
     input.strafeSide = combat.strafeSide;
     input.profile = dc::profileFor(combatPlayerWeaponClass(player), combatEnemyClass(target));
+    input.profile.preferDodge = input.profile.preferDodge || combat.adaptiveDodgeFallback;
     input.profile.lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
     const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
         now >= combat.lastLowHealthRetreatAtMs &&
@@ -2518,7 +2560,8 @@ void processPendingCombatController() {
             combat.blockTargetLastIncomingAttackAtMs = now;
         } else if (combat.blockTargetLastIncomingAttackAtMs != 0 &&
             now >= combat.blockTargetLastIncomingAttackAtMs &&
-            now - combat.blockTargetLastIncomingAttackAtMs >= kCombatGuardRecoveryQuietMs &&
+            now - combat.blockTargetLastIncomingAttackAtMs >= (combat.adaptive ?
+                kAdaptiveGuardRecoveryQuietMs : kCombatGuardRecoveryQuietMs) &&
             now < combat.blockWindowUntilMs) {
             cancelQueuedCombatMessage(combat, player, "target_attack_recovered");
             combat.blockWindowUntilMs = now;
@@ -2634,27 +2677,32 @@ void processPendingCombatController() {
             combat.blockAttemptPending = true;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptTriggerPhase = "post_attack_guard";
-            combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+            combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
             combat.blockInputFramesObserved = 0;
             combat.blockInputStateFrames = 0;
             combat.blockDefendingFrames = 0;
             combat.blockPlayerFightMoveStart = -1;
             combat.blockPlayerFightMoveLast = -1;
             combat.blockParadeFightMoveFrames = 0;
-            combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-            combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+            const std::uint64_t guardWindowMs = combat.adaptive ?
+                kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+            combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+            combat.blockWindowUntilMs = now + guardWindowMs;
             combat.blockTargetLastIncomingAttackAtMs = now;
             combat.blockWindowReleaseReason = "guard_window_elapsed";
             combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
             combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
-            if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-                "oCMsgAttack::EV_PARADE", "post_attack_guard", "combat_controller_tick")) {
+            const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
+            const char* guardMessageSource = combatGuardMessageSource(combat);
+            if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+                guardMessageSource, "post_attack_guard", "combat_controller_tick")) {
                 finishCombatController(false, "event_manager_unavailable");
                 return;
             }
+            if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
             if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
                 {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
                 {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
                 {"input_frames", 0}, {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
@@ -2718,7 +2766,7 @@ void processPendingCombatController() {
     }
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
-        if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
+        if (!combat.adaptive && combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
             combat.actionState = "waiting_for_target_recovery";
             combat.nextActionAtMs = now + 50;
             return;
@@ -2732,26 +2780,31 @@ void processPendingCombatController() {
         combat.blockAttemptPending = true;
         combat.blockAttemptDefendingObserved = false;
         combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-        combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+        combat.blockAttemptMessageSource = combatGuardMessageSource(combat);
         combat.blockInputFramesObserved = 0;
         combat.blockInputStateFrames = 0;
         combat.blockDefendingFrames = 0;
         combat.blockPlayerFightMoveStart = -1;
         combat.blockPlayerFightMoveLast = -1;
         combat.blockParadeFightMoveFrames = 0;
-        combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-        combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+        const std::uint64_t guardWindowMs = combat.adaptive ?
+            kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+        combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+        combat.blockWindowUntilMs = now + guardWindowMs;
         combat.blockTargetLastIncomingAttackAtMs = now;
         combat.blockWindowReleaseReason = "guard_window_elapsed";
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
-        if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-            "oCMsgAttack::EV_PARADE", "incoming_attack_or_windup", "combat_controller_tick")) {
+        const auto guardMessageSubtype = combatGuardMessageSubtype(combat);
+        const char* guardMessageSource = combatGuardMessageSource(combat);
+        if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+            guardMessageSource, "incoming_attack_or_windup", "combat_controller_tick")) {
             finishCombatController(false, "event_manager_unavailable");
             return;
         }
+        if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
         if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-            {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
             {"target_fight_move_id", targetFightMove}, {"trigger_phase", "incoming_attack_or_windup"},
             {"distance", distance},
             {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},

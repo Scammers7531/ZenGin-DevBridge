@@ -249,6 +249,7 @@ struct PendingCombatController {
     int targetAiFightMoveLast = -1;
     int playerAiFightMoveLast = -1;
     bool adaptiveDefenseActiveForAttackCycle = false;
+    bool adaptiveDodgeFallback = false;
     std::uint64_t lastLowHealthRetreatAtMs = 0;
     bool targetAiSelfMatchesLast = false;
     bool targetEnemyIsPlayerLast = false;
@@ -459,6 +460,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
+        pendingCombatController.blockAttemptMessageSource != "oCMsgAttack::EV_DEFEND" &&
         unixTimeMs() < pendingCombatController.blockWindowUntilMs;
     const bool injectCombatController = pendingCombatController.active &&
         (pendingCombatController.inputFramesRemaining > 0 || combatGuardInputWindowActive) &&

@@ -56,6 +56,7 @@ enum class EnemyClass { Humanoid, Beast, Other };
 // Parametry zależne od broni i przeciwnika. Wartości domyślne są założeniami.
 struct TacticalProfile {
     int attackDelayMs = 750;      // przerwa po ataku (wartość legacy)
+    int attackRangeMargin = 0;    // dodatkowy zakres wejścia ataku; obrażenia nadal rozstrzyga silnik
     int maxComboSteps = 2;        // maksymalna liczba ataków w jednym łańcuchu
     bool preferDodge = false;     // unik zamiast bloku przy zagrożeniu
     bool strafeUseful = true;     // czy okrążanie ma sens
