@@ -133,7 +133,9 @@ struct TargetCandidate {
 };
 
 struct TargetSelectionOptions {
-    float switchMargin = 120.0f;                 // wymagana przewaga wyniku, by zmienić żywy cel
+    // Keep a live target through small distance-score swings in a moving group. A dead or
+    // invalid focus still switches immediately in selectTarget.
+    float switchMargin = 400.0f;                 // wymagana wyraźna przewaga, by zmienić żywy cel
     std::uint64_t minMsBetweenSwitches = 2000;
 };
 
