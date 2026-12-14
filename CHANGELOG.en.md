@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- A read-only waypoint inspection after the `796e3b5` trial (no new DLL or combat) found segments `CAVE_07→08` and `08→09` of 371.46 and 290.01 units; the player was only about 40.6 units above `CAVE_08`. A large elevation gap does not explain the stall, but the horizontal/steering cause remains unresolved. Details are in the test plan.
+
 - Bounded route recovery ran in Gothic on DLL `0A43517F3DF07FB6B2B73E4683E7DC210B802539F209CA5027226FBC0043A8CF`: after 5 seconds it skipped waypoint `CAVE_08` at distance 493.7, but the next point (`CAVE_09`) was 797.2 units away, so after another 5 seconds the route was abandoned. The hero still ended with `no_progress` after 67.4 seconds; combat with `w2-v3` landed four 5 HP hits and killed it (20→0), but `w2-v2` remained at 20 HP. Recovery executes technically but did not solve the stall.
 
 - Initial route planning from commit `7413f4e` was confirmed in Gothic: the hero followed WayNet, switched to the closer Goblin `w2-v3`, and defeated it with four 5 HP hits (20→0). It then returned to `w2-v2` but stalled at waypoint `NW_XARDAS_TOWER_WATERFALL_CAVE_08`, about 489 units away, and ended with `no_progress` after 64 seconds; attacks on `w2-v2`: 0. The hero retained 40/40 HP. The fix supplies a route for the initial target, but waypoint arrival still fails.
