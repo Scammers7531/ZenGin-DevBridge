@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- After stalling at `NW_XARDAS_TOWER_WATERFALL_CAVE_08`, bounded route recovery was added: after 5 seconds without closing distance, at most one waypoint may be skipped; if movement still does not resume, the route is abandoned and the existing approach plus `no_progress` deadline remain in force. Events record a skip/abandonment. This does not alter movement physics; code awaits build and runtime testing.
+
 - Initial route planning from commit `7413f4e` was confirmed in Gothic: the hero followed WayNet, switched to the closer Goblin `w2-v3`, and defeated it with four 5 HP hits (20→0). It then returned to `w2-v2` but stalled at waypoint `NW_XARDAS_TOWER_WATERFALL_CAVE_08`, about 489 units away, and ended with `no_progress` after 64 seconds; attacks on `w2-v2`: 0. The hero retained 40/40 HP. The fix supplies a route for the initial target, but waypoint arrival still fails.
 
 - After trial DLL `56F94E92`, the group trace showed four alternating switches between `w2-v4` and `w2-v9` in about 14 seconds without hits on the selected target. The score advantage required to switch away from a still-live target was raised from 120 to 400 units to reduce choices driven by transient distance changes; death or loss of the target still triggers an immediate switch. This is an experiment awaiting runtime validation, not a confirmed improvement.

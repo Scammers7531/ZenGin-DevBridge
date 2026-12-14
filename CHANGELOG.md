@@ -3,6 +3,8 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Po utknięciu przy `NW_XARDAS_TOWER_WATERFALL_CAVE_08` dodano ograniczone odzyskiwanie trasy: po 5 s bez zbliżania można pominąć najwyżej jeden waypoint; jeśli postęp nadal nie wróci, trasa jest porzucana i pozostaje dotychczasowe podejście oraz limit `no_progress`. Zdarzenia zapisują pominięcie/porzucenie trasy. Nie zmienia to fizyki ruchu; kod oczekuje na kompilację i test.
+
 - Planowanie początkowej trasy z commita `7413f4e` zostało potwierdzone w Gothicu: bohater szedł po WayNet, zmienił cel na bliższego Goblina `w2-v3` i pokonał go czterema trafieniami po 5 HP (20→0). Następnie wrócił do `w2-v2`, lecz utknął przy waypointcie `NW_XARDAS_TOWER_WATERFALL_CAVE_08` w odległości ok. 489 i zakończył `no_progress` po 64 s; ataki na `w2-v2`: 0. Bohater zachował 40/40 HP. Poprawka usuwa brak trasy dla celu początkowego, ale osiąganie waypointów nadal zawodzi.
 
 - Po teście DLL `56F94E92` ślad grupowy pokazał cztery naprzemienne zmiany celu `w2-v4`/`w2-v9` w ok. 14 s bez trafień w wybrany cel. Zwiększono wymaganą przewagę wyniku dla zmiany nadal żywego celu z 120 do 400 jednostek, aby ograniczyć przełączanie pod wpływem chwilowych różnic dystansu; śmierć lub utrata celu nadal powoduje natychmiastowe przełączenie. To eksperyment do walidacji runtime, nie potwierdzona poprawa.
