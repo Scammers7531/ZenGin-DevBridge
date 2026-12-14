@@ -128,6 +128,7 @@ struct TargetCandidate {
     int health = 0;
     bool alive = true;            // żywy i przytomny
     bool targetsPlayer = false;   // czy przeciwnik obiera gracza za wroga
+    bool hostileToPlayer = false; // engine hostility, even before an enemy pointer is assigned
     FightMoveKind move = FightMoveKind::Idle;
 };
 

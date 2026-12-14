@@ -267,6 +267,7 @@ struct PendingCombatController {
     std::uint64_t lastDecisionEventAtMs = 0;
     devbridge::combat::DeadlockDetector deadlock{4000};
     int targetSwitches = 0;
+    int approachRecoveryLevel = 0;
     int comboStep = 0;
     int strafeSide = 1;
     int styleToggle = 0;

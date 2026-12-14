@@ -1283,6 +1283,7 @@ constexpr float kCombatEarlyGuardRangeMargin = 100.0f;
 // defensive-only (attack range is unchanged) so the controller can react during
 // the observed windup instead of treating CanParade as a static attack property.
 constexpr float kAdaptiveThreatRangeMargin = 120.0f;
+constexpr float kAdaptiveThreatTrackDistance = 1800.0f;
 
 std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
     if (!combat.blockAttemptTriggerPhase.empty()) return combat.blockAttemptTriggerPhase;
@@ -2023,6 +2024,35 @@ bool isPlayerCombatActionInProgress(int fightMove);
 
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
     if (!self || !vob) return;
+    // The target list passed to combat_engage is an initial snapshot. During an adaptive
+    // fight, learn about nearby hostile NPCs as ZenGin updates their AI, so an attacker
+    // approaching from outside the initial list can enter the controller's target pool.
+    if (pendingCombatController.active && pendingCombatController.adaptive &&
+        framePhase && std::strcmp(framePhase, "before_engine_ai") == 0 &&
+        currentWorld() == pendingCombatController.world) {
+        oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+        if (player && player == pendingCombatController.player && vob != player &&
+            classIsOrDerives(vob, oCNpc::classDef)) {
+            auto* candidate = static_cast<oCNpc*>(vob);
+            if (!candidate->IsDead() && !candidate->IsUnconscious() && candidate->IsHostile(player)) {
+                const float threatDistance = player->GetDistanceToVob(*candidate);
+                if (std::isfinite(threatDistance) && threatDistance <= kAdaptiveThreatTrackDistance) {
+                    const std::string id = vobHandle(candidate);
+                    auto& tracked = pendingCombatController.extraTargetVobIds;
+                    if (!id.empty() && id != pendingCombatController.targetVobId &&
+                        std::find(tracked.begin(), tracked.end(), id) == tracked.end() && tracked.size() < 16) {
+                        tracked.push_back(id);
+                        appendRuntimeEvent("combat.threat_registered", {
+                            {"combat_id", pendingCombatController.combatId}, {"target_vob_id", id},
+                            {"distance", threatDistance},
+                            {"fight_move_id", candidate->GetCurrentFightMove()},
+                            {"targets_player", candidate->enemy == player},
+                            {"source", "engine_ai_hostility_observation"}, {"status", "observed"}});
+                    }
+                }
+            }
+        }
+    }
     const bool waitingDodgeTargetFrame = pendingCombatAction.active &&
         pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0 &&
         vob == pendingCombatAction.target && currentWorld() == pendingCombatAction.world;
@@ -2382,7 +2412,9 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
         candidate.health = npc->GetAttribute(NPC_ATR_HITPOINTS);
         candidate.alive = !npc->IsDead() && !npc->IsUnconscious();
         candidate.targetsPlayer = npc->enemy == player;
+        candidate.hostileToPlayer = npc->IsHostile(player) != 0;
         candidate.move = combatFightMoveKind(npc->GetCurrentFightMove(), true);
+        if (id != combat.targetVobId && (!candidate.alive || !candidate.hostileToPlayer)) continue;
         if (id == combat.targetVobId) currentIndex = static_cast<int>(candidates.size());
         candidates.push_back(candidate);
         npcs.push_back(npc);
@@ -2403,9 +2435,12 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     combat.lastTargetHealth = next->GetAttribute(NPC_ATR_HITPOINTS);
     combat.lastDistance = player->GetDistanceToVob(*next);
     combat.lastProgressAtMs = now;
+    combat.deadlock.reset(now, combat.targetHits, player->GetAttribute(NPC_ATR_HITPOINTS),
+                          combat.lastTargetHealth, combat.lastDistance);
     combat.targetAiSampleValid = false;
     combat.adaptiveDefenseActiveForAttackCycle = false;
     combat.adaptiveDodgeFallback = false;
+    combat.approachRecoveryLevel = 0;
     player->SetEnemy(next);
     player->SetFocusVob(next);
     return true;
@@ -2549,6 +2584,26 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     }
     switch (decision.action) {
         case dc::Action::Approach:
+            // A straight approach can stall against a wall or a bad angle after a target
+            // switch. Use one bounded forward+side input at each deadlock escalation, then
+            // let the normal distance/progress detector decide whether it helped.
+            if (combat.lastDeadlockLevel > 0 && combat.tacticalOptions.allowStrafe &&
+                combat.approachRecoveryLevel < combat.lastDeadlockLevel) {
+                combat.approachRecoveryLevel = combat.lastDeadlockLevel;
+                combat.inputKey = GAME_UP;
+                combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                combat.inputFramesRemaining = 12;
+                combat.actionState = "adaptive_diagonal_approach";
+                combat.nextActionAtMs = now + 450;
+                ++combat.tacticalStrafes;
+                appendRuntimeEvent("combat.diagonal_approach_dispatched", {
+                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                    {"deadlock_level", combat.lastDeadlockLevel}, {"distance", distance},
+                    {"side", combat.strafeSide < 0 ? "left" : "right"}, {"input_frames", 12},
+                    {"movement", "forward_plus_strafe"}, {"status", "experimental_unverified"}});
+                combat.strafeSide = -combat.strafeSide;
+                return true;
+            }
             combat.inputKey = GAME_UP;
             combat.secondaryInputKey = 0;
             combat.inputFramesRemaining = 8;
@@ -2672,6 +2727,7 @@ void processPendingCombatController() {
     combat.lastTargetHealth = targetHealth;
     if (combat.adaptive) {
         const int deadlockLevel = combat.deadlock.observe(now, combat.targetHits, playerHealth, targetHealth, distance);
+        if (deadlockLevel == 0) combat.approachRecoveryLevel = 0;
         if (deadlockLevel > combat.lastDeadlockLevel) {
             ++combat.deadlockEscalations;
             appendRuntimeEvent("combat.deadlock_suspected", {{"combat_id", combat.combatId},

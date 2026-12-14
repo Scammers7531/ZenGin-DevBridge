@@ -173,7 +173,7 @@ float targetScore(const TargetCandidate& candidate) {
     if (candidate.targetsPlayer) {
         score -= 50.0f;
         if (isThreatening(candidate.move)) score -= 150.0f;
-    }
+    } else if (candidate.hostileToPlayer) score -= 20.0f;
     score += static_cast<float>(std::min(std::max(candidate.health, 0), 500)) * 0.1f;
     return score;
 }
@@ -240,9 +240,12 @@ int DeadlockDetector::observe(std::uint64_t nowMs, int hits, int playerHealth, i
         reset(nowMs, hits, playerHealth, targetHealth, distance);
         return level_;
     }
-    const bool distanceMoved = std::isfinite(distance) && std::isfinite(distance_) &&
-        std::fabs(distance - distance_) >= 40.0f;
-    if (hits != hits_ || playerHealth != playerHealth_ || targetHealth != targetHealth_ || distanceMoved) {
+    // Only getting meaningfully closer is movement progress. Sideways movement or getting
+    // farther away must not keep resetting the deadlock timer forever when the hero is
+    // circling an obstacle or losing ground to a target.
+    const bool distanceImproved = std::isfinite(distance) && std::isfinite(distance_) &&
+        distance_ - distance >= 40.0f;
+    if (hits != hits_ || playerHealth != playerHealth_ || targetHealth != targetHealth_ || distanceImproved) {
         reset(nowMs, hits, playerHealth, targetHealth, distance);
         return level_;
     }
