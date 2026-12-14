@@ -10,9 +10,11 @@ constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
 constexpr std::uint64_t kAdaptiveTargetSwitchCooldownMs = 500;
 constexpr std::uint64_t kAdaptiveTargetEvaluationIntervalMs = 150;
 constexpr std::uint64_t kAdaptiveRouteWaypointStallMs = 5000;
+constexpr std::uint64_t kAdaptiveRouteTargetDivergenceGraceMs = 8000;
 constexpr std::uint64_t kAdaptiveGroupRetreatCooldownMs = 1200;
 constexpr float kAdaptiveRouteWaypointTolerance = 220.0f;
 constexpr float kAdaptiveRouteWaypointMinimumTolerance = 90.0f;
+constexpr float kAdaptiveRouteTargetDivergenceDistance = 200.0f;
 constexpr float kAdaptiveGroupRetreatRange = 360.0f;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
@@ -1388,15 +1390,19 @@ void finishCombatController(bool success, const std::string& reason) {
 }
 
 void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, oCNpc* target,
-                               std::uint64_t now) {
+                               std::uint64_t now, bool boundedReplan = false) {
+    const int nextReplanCount = boundedReplan ? combat.approachRouteReplans + 1 : 0;
     combat.approachRouteWaypoints.clear();
     combat.approachRouteSuffixDistances.clear();
     combat.approachRouteIndex = 0;
     combat.approachRouteTargetVobId.clear();
     combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
     combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+    combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
     combat.approachRouteWaypointLastProgressAtMs = 0;
+    combat.approachRouteTargetDivergingSinceMs = 0;
     combat.approachRouteStallSkips = 0;
+    combat.approachRouteReplans = nextReplanCount;
     if (!combat.adaptive || !combat.world || !player || !target) return;
 
     const zVEC3 playerPosition = vobPosition(player);
@@ -1426,6 +1432,7 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
             distanceBetween(routeSearch.waypoints.back()->GetPositionWorld(), targetPosition);
         combat.approachRouteBestRemainingDistance = std::isfinite(initialRemaining) ?
             initialRemaining : std::numeric_limits<float>::infinity();
+        combat.approachRouteBestTargetDistance = distance;
         combat.approachRouteWaypointLastProgressAtMs = now;
         appendRuntimeEvent("combat.waynet_approach_planned", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
@@ -1433,6 +1440,7 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
             {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
             {"expansion_limit_reached", routeSearch.expansionLimitReached},
             {"search_elapsed_us", routeSearch.elapsedUs},
+            {"bounded_replan", boundedReplan}, {"replan_count", combat.approachRouteReplans},
             {"estimated_remaining_distance", combat.approachRouteBestRemainingDistance},
             {"first_waypoint", transcode(routeSearch.waypoints.front()->name.ToChar(), 1250, CP_UTF8)},
             {"target_waypoint", transcode(routeSearch.waypoints.back()->name.ToChar(), 1250, CP_UTF8)},
@@ -3185,6 +3193,34 @@ void processPendingCombatController() {
             combat.approachRouteBestRemainingDistance = routeRemainingDistance;
             combat.lastProgressAtMs = now;
             combat.approachRouteWaypointLastProgressAtMs = now;
+        }
+        if (std::isfinite(distance)) {
+            if (!std::isfinite(combat.approachRouteBestTargetDistance)) {
+                combat.approachRouteBestTargetDistance = distance;
+            } else if (distance + 40.0f < combat.approachRouteBestTargetDistance) {
+                combat.approachRouteBestTargetDistance = distance;
+                combat.approachRouteTargetDivergingSinceMs = 0;
+            } else if (distance >= combat.approachRouteBestTargetDistance +
+                                      kAdaptiveRouteTargetDivergenceDistance) {
+                if (combat.approachRouteTargetDivergingSinceMs == 0)
+                    combat.approachRouteTargetDivergingSinceMs = now;
+                if (combat.approachRouteReplans == 0 && now >= combat.approachRouteTargetDivergingSinceMs &&
+                    now - combat.approachRouteTargetDivergingSinceMs >=
+                        kAdaptiveRouteTargetDivergenceGraceMs) {
+                    appendRuntimeEvent("combat.waynet_approach_replan_requested", {
+                        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                        {"reason", "target_distance_diverging"},
+                        {"best_target_distance", combat.approachRouteBestTargetDistance},
+                        {"current_target_distance", distance},
+                        {"estimated_remaining_route_distance", routeRemainingDistance},
+                        {"route_index", combat.approachRouteIndex},
+                        {"route_waypoints", combat.approachRouteWaypoints.size()},
+                        {"replan_limit", 1}});
+                    planAdaptiveApproachRoute(combat, player, target, now, true);
+                }
+            } else if (distance <= combat.approachRouteBestTargetDistance + 100.0f) {
+                combat.approachRouteTargetDivergingSinceMs = 0;
+            }
         }
     }
     combat.lastPlayerHealth = playerHealth;

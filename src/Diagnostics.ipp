@@ -272,9 +272,12 @@ struct PendingCombatController {
     std::string approachRouteTargetVobId;
     float approachRouteLastDistance = std::numeric_limits<float>::infinity();
     float approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+    float approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
     std::uint64_t approachRouteLastEventAtMs = 0;
     std::uint64_t approachRouteWaypointLastProgressAtMs = 0;
+    std::uint64_t approachRouteTargetDivergingSinceMs = 0;
     int approachRouteStallSkips = 0;
+    int approachRouteReplans = 0;
     std::uint64_t lastTargetSwitchAtMs = 0;
     std::uint64_t lastTargetEvaluationAtMs = 0;
     std::uint64_t lastEffectiveBlockAtMs = 0;
