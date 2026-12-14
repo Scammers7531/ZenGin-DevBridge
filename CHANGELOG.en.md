@@ -3,6 +3,9 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- A repeat trial from the same start exposed a navigation gap: the hero moved to about 745 units from the Goblin, then stalled and ended with `no_progress` after 40.4 seconds without an attack attempt. The trace contained no WayNet plan for the initial target because routes were only planned after target changes. Route planning now runs through a shared path during combat initialization and target changes. This fix awaits build and runtime testing.
+
+- After trial DLL `56F94E92`, the group trace showed four alternating switches between `w2-v4` and `w2-v9` in about 14 seconds without hits on the selected target. The score advantage required to switch away from a still-live target was raised from 120 to 400 units to reduce choices driven by transient distance changes; death or loss of the target still triggers an immediate switch. This is an experiment awaiting runtime validation, not a confirmed improvement.
 - After trial DLL `56F94E92`, the group trace showed four alternating switches between `w2-v4` and `w2-v9` in about 14 seconds without hits on the selected target. The score advantage required to switch away from a still-live target was raised from 120 to 400 units to reduce choices driven by transient distance changes; death or loss of the target still triggers an immediate switch. This is an experiment awaiting runtime validation, not a confirmed improvement.
 
 - The bounded A* change was built and checked in one 90-second natural-approach trial. Five searches took 110–195 µs (11–23 expanded nodes; 4–9 waypoints); the hero physically traversed the route and defeated the initial Goblin. Group combat timed out, and smoother frame pacing is not yet confirmed (70.18 ms maximum frame, 9 frames over 50 ms). The test plan records details and limitations. DLL: `56F94E922C794C00A485F362DD2A1B002B2D4CE9BF2A7F3BE8BA59AD967F4EA1`.

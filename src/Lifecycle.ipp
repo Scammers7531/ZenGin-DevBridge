@@ -1385,6 +1385,45 @@ void finishCombatController(bool success, const std::string& reason) {
     pendingCombatController = PendingCombatController{};
 }
 
+void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, oCNpc* target) {
+    combat.approachRouteWaypoints.clear();
+    combat.approachRouteIndex = 0;
+    combat.approachRouteTargetVobId.clear();
+    combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    if (!combat.adaptive || !combat.world || !player || !target) return;
+
+    const zVEC3 playerPosition = vobPosition(player);
+    const zVEC3 targetPosition = vobPosition(target);
+    const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
+    const float distance = distanceBetween(playerPosition, targetPosition);
+    if (distance <= 500.0f || verticalGap <= 250.0f) return;
+
+    const WaynetPathSearchResult routeSearch = waynetPathBetween(
+        combat.world, playerPosition, targetPosition, player);
+    combat.approachRouteWaypoints = routeSearch.waypoints;
+    if (routeSearch.waypoints.size() > 1) {
+        combat.approachRouteTargetVobId = combat.targetVobId;
+        combat.approachRouteLastDistance = distanceBetween(
+            playerPosition, routeSearch.waypoints.front()->GetPositionWorld());
+        appendRuntimeEvent("combat.waynet_approach_planned", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"vertical_gap", verticalGap}, {"route_waypoints", routeSearch.waypoints.size()},
+            {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+            {"expansion_limit_reached", routeSearch.expansionLimitReached},
+            {"search_elapsed_us", routeSearch.elapsedUs},
+            {"first_waypoint", transcode(routeSearch.waypoints.front()->name.ToChar(), 1250, CP_UTF8)},
+            {"target_waypoint", transcode(routeSearch.waypoints.back()->name.ToChar(), 1250, CP_UTF8)},
+            {"physical_walkability_verified", false}});
+    } else {
+        combat.approachRouteWaypoints.clear();
+        appendRuntimeEvent("combat.waynet_approach_search_failed", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+            {"expansion_limit_reached", routeSearch.expansionLimitReached},
+            {"search_elapsed_us", routeSearch.elapsedUs}, {"reason", "no_route_found"}});
+    }
+}
+
 json combatEngageResponse(const json& request, zCWorld* world) {
     loadBridgeSettings();
     const BridgeSettings& settings = bridgeSettings();
@@ -1501,6 +1540,10 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.lastPlayerPosition = vobPosition(player);
     controller.lastTargetPosition = vobPosition(target);
     controller.lastDamageEventId = nextCombatDamageEventId - 1;
+    // Plan the initial adaptive approach as well as later target changes. Without this,
+    // the controller could walk directly toward a vertically separated target, reach a
+    // cave/height obstruction, and exhaust no_progress before any route was ever planned.
+    planAdaptiveApproachRoute(controller, player, target);
     // Select the requested NPC through the engine's normal combat-target methods.
     player->SetEnemy(target);
     player->SetFocusVob(target);
@@ -2674,35 +2717,7 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     combat.approachRouteIndex = 0;
     combat.approachRouteTargetVobId.clear();
     combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
-    const zVEC3 playerPosition = vobPosition(player);
-    const zVEC3 targetPosition = vobPosition(next);
-    const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
-    if (combat.adaptive && combat.lastDistance > 500.0f && verticalGap > 250.0f) {
-        const WaynetPathSearchResult routeSearch = waynetPathBetween(
-            combat.world, playerPosition, targetPosition, player);
-        combat.approachRouteWaypoints = routeSearch.waypoints;
-        if (routeSearch.waypoints.size() > 1) {
-            combat.approachRouteTargetVobId = combat.targetVobId;
-            combat.approachRouteLastDistance = distanceBetween(
-                playerPosition, routeSearch.waypoints.front()->GetPositionWorld());
-            appendRuntimeEvent("combat.waynet_approach_planned", {
-                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"vertical_gap", verticalGap}, {"route_waypoints", routeSearch.waypoints.size()},
-                {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
-                {"expansion_limit_reached", routeSearch.expansionLimitReached},
-                {"search_elapsed_us", routeSearch.elapsedUs},
-                {"first_waypoint", transcode(routeSearch.waypoints.front()->name.ToChar(), 1250, CP_UTF8)},
-                {"target_waypoint", transcode(routeSearch.waypoints.back()->name.ToChar(), 1250, CP_UTF8)},
-                {"physical_walkability_verified", false}});
-        } else {
-            combat.approachRouteWaypoints.clear();
-            appendRuntimeEvent("combat.waynet_approach_search_failed", {
-                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
-                {"expansion_limit_reached", routeSearch.expansionLimitReached},
-                {"search_elapsed_us", routeSearch.elapsedUs}, {"reason", "no_route_found"}});
-        }
-    }
+    planAdaptiveApproachRoute(combat, player, next);
     player->SetEnemy(next);
     player->SetFocusVob(next);
     return true;

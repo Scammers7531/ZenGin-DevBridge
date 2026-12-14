@@ -3,6 +3,9 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Kolejny test tego samego startu ujawnił lukę w nawigacji: bohater przeszedł do ok. 745 jednostek od Goblina, po czym utknął i zakończył `no_progress` po 40,4 s bez prób ataku. Ślad nie zawierał planu WayNet dla pierwotnego celu, ponieważ trasa była dotąd tworzona dopiero po zmianie celu. Planowanie trasy przeniesiono do wspólnej ścieżki inicjalizacji i zmiany celu. Poprawka oczekuje na kompilację i test runtime.
+
+- Po teście DLL `56F94E92` ślad grupowy pokazał cztery naprzemienne zmiany celu `w2-v4`/`w2-v9` w ok. 14 s bez trafień w wybrany cel. Zwiększono wymaganą przewagę wyniku dla zmiany nadal żywego celu z 120 do 400 jednostek, aby ograniczyć przełączanie pod wpływem chwilowych różnic dystansu; śmierć lub utrata celu nadal powoduje natychmiastowe przełączenie. To eksperyment do walidacji runtime, nie potwierdzona poprawa.
 - Po teście DLL `56F94E92` ślad grupowy pokazał cztery naprzemienne zmiany celu `w2-v4`/`w2-v9` w ok. 14 s bez trafień w wybrany cel. Zwiększono wymaganą przewagę wyniku dla zmiany nadal żywego celu z 120 do 400 jednostek, aby ograniczyć przełączanie pod wpływem chwilowych różnic dystansu; śmierć lub utrata celu nadal powoduje natychmiastowe przełączenie. To eksperyment do walidacji runtime, nie potwierdzona poprawa.
 
 - Poprawka ograniczająca planowanie A* została zbudowana i sprawdzona w jednym 90-sekundowym teście naturalnego podejścia. Pięć wyszukiwań zużyło 110–195 µs (11–23 rozwinięte węzły; 4–9 waypointów), a bohater fizycznie przeszedł trasę i pokonał początkowego Goblina. Walka grupowa zakończyła się timeoutem; płynność nadal nie jest potwierdzona jako lepsza (maks. klatka 70,18 ms, 9 klatek >50 ms). Szczegóły i ograniczenia zapisano w planie testów. DLL: `56F94E922C794C00A485F362DD2A1B002B2D4CE9BF2A7F3BE8BA59AD967F4EA1`.
