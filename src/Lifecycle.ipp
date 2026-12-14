@@ -1397,7 +1397,29 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
     const zVEC3 targetPosition = vobPosition(target);
     const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
     const float distance = distanceBetween(playerPosition, targetPosition);
-    if (boundedReplan && (distance <= 500.0f ||
+    if (!combat.approachRouteTargetVobId.empty() &&
+        combat.approachRouteTargetVobId != combat.targetVobId) {
+        combat.approachRouteWaypoints.clear();
+        combat.approachRouteSuffixDistances.clear();
+        combat.approachRouteIndex = 0;
+        combat.approachRouteTargetVobId.clear();
+        combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteWaypointLastProgressAtMs = 0;
+        combat.approachRouteLastPlayerProgressAtMs = 0;
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        combat.approachRouteStallSkips = 0;
+    }
+    const bool oldRouteMatchesTarget = combat.approachRouteTargetVobId == combat.targetVobId &&
+        combat.approachRouteIndex < combat.approachRouteWaypoints.size() &&
+        combat.approachRouteSuffixDistances.size() == combat.approachRouteWaypoints.size() &&
+        std::all_of(combat.approachRouteWaypoints.begin(), combat.approachRouteWaypoints.end(),
+            [](zCWaypoint* waypoint) { return waypoint != nullptr; }) &&
+        std::all_of(combat.approachRouteSuffixDistances.begin(), combat.approachRouteSuffixDistances.end(),
+            [](float suffix) { return std::isfinite(suffix) && suffix >= 0.0f; });
+    if (boundedReplan && oldRouteMatchesTarget && (distance <= 500.0f ||
         (verticalGap <= 250.0f && !allowSameLevelReplan))) {
         // A route that brought the player near the target or onto its level remains
         // useful while it is making progress. A confirmed waypoint stall may opt in
@@ -1414,45 +1436,70 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
         return;
     }
     const int nextReplanCount = boundedReplan ? combat.approachRouteReplans + 1 : 0;
-    combat.approachRouteWaypoints.clear();
-    combat.approachRouteSuffixDistances.clear();
-    combat.approachRouteIndex = 0;
-    combat.approachRouteTargetVobId.clear();
-    combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
-    combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
-    combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
-    combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
-    combat.approachRouteWaypointLastProgressAtMs = 0;
-    combat.approachRouteLastPlayerProgressAtMs = 0;
-    combat.approachRouteTargetDivergingSinceMs = 0;
-    combat.approachRouteStallSkips = 0;
     combat.approachRouteReplans = nextReplanCount;
-    if (distance <= 500.0f || (verticalGap <= 250.0f && !allowSameLevelReplan)) return;
+    auto clearRoute = [&combat, nextReplanCount]() {
+        combat.approachRouteWaypoints.clear();
+        combat.approachRouteSuffixDistances.clear();
+        combat.approachRouteIndex = 0;
+        combat.approachRouteTargetVobId.clear();
+        combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteWaypointLastProgressAtMs = 0;
+        combat.approachRouteLastPlayerProgressAtMs = 0;
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        combat.approachRouteStallSkips = 0;
+        combat.approachRouteReplans = nextReplanCount;
+    };
+    if (distance <= 500.0f || (verticalGap <= 250.0f && !allowSameLevelReplan)) {
+        if (!oldRouteMatchesTarget) clearRoute();
+        return;
+    }
 
     const WaynetPathSearchResult routeSearch = waynetPathBetween(
         combat.world, playerPosition, targetPosition, player);
-    combat.approachRouteWaypoints = routeSearch.waypoints;
-    if (routeSearch.waypoints.size() > 1) {
-        combat.approachRouteSuffixDistances.resize(routeSearch.waypoints.size(), 0.0f);
-        for (std::size_t i = routeSearch.waypoints.size() - 1; i > 0; --i) {
+    std::vector<zCWaypoint*> replacementWaypoints;
+    std::vector<float> replacementSuffixDistances;
+    float replacementFirstWaypointDistance = std::numeric_limits<float>::infinity();
+    float replacementPlayerRouteRemaining = std::numeric_limits<float>::infinity();
+    float replacementTotalRemaining = std::numeric_limits<float>::infinity();
+    bool replacementUsable = routeSearch.waypoints.size() > 1 &&
+        std::all_of(routeSearch.waypoints.begin(), routeSearch.waypoints.end(),
+            [](zCWaypoint* waypoint) { return waypoint != nullptr; });
+    if (replacementUsable) {
+        replacementWaypoints = routeSearch.waypoints;
+        replacementSuffixDistances.resize(replacementWaypoints.size(), 0.0f);
+        for (std::size_t i = replacementWaypoints.size() - 1; i > 0; --i) {
             const float edgeLength = distanceBetween(
-                routeSearch.waypoints[i - 1]->GetPositionWorld(),
-                routeSearch.waypoints[i]->GetPositionWorld());
-            combat.approachRouteSuffixDistances[i - 1] =
-                combat.approachRouteSuffixDistances[i] +
-                (std::isfinite(edgeLength) ? edgeLength : 0.0f);
+                replacementWaypoints[i - 1]->GetPositionWorld(),
+                replacementWaypoints[i]->GetPositionWorld());
+            if (!std::isfinite(edgeLength)) { replacementUsable = false; break; }
+            replacementSuffixDistances[i - 1] = replacementSuffixDistances[i] + edgeLength;
         }
+        if (replacementSuffixDistances.front() <= 0.0f) replacementUsable = false;
+    }
+    if (replacementUsable) {
+        replacementFirstWaypointDistance = distanceBetween(playerPosition,
+            replacementWaypoints.front()->GetPositionWorld());
+        const float routeToTarget = distanceBetween(
+            replacementWaypoints.back()->GetPositionWorld(), targetPosition);
+        replacementPlayerRouteRemaining = replacementFirstWaypointDistance + replacementSuffixDistances.front();
+        replacementTotalRemaining = replacementPlayerRouteRemaining + routeToTarget;
+        if (!std::isfinite(replacementFirstWaypointDistance) || !std::isfinite(routeToTarget) ||
+            !std::isfinite(replacementPlayerRouteRemaining) || !std::isfinite(replacementTotalRemaining) ||
+            replacementSuffixDistances.front() <= 0.0f)
+            replacementUsable = false;
+    }
+    if (replacementUsable) {
+        clearRoute();
+        combat.approachRouteWaypoints.swap(replacementWaypoints);
+        combat.approachRouteSuffixDistances.swap(replacementSuffixDistances);
+        combat.approachRouteIndex = 0;
         combat.approachRouteTargetVobId = combat.targetVobId;
-        combat.approachRouteLastDistance = distanceBetween(
-            playerPosition, routeSearch.waypoints.front()->GetPositionWorld());
-        const float initialPlayerRouteRemaining = combat.approachRouteLastDistance +
-            combat.approachRouteSuffixDistances.front();
-        const float initialTotalRemaining = initialPlayerRouteRemaining +
-            distanceBetween(routeSearch.waypoints.back()->GetPositionWorld(), targetPosition);
-        combat.approachRouteBestRemainingDistance = std::isfinite(initialTotalRemaining) ?
-            initialTotalRemaining : std::numeric_limits<float>::infinity();
-        combat.approachRouteProgressBaselineDistance = std::isfinite(initialPlayerRouteRemaining) ?
-            initialPlayerRouteRemaining : std::numeric_limits<float>::infinity();
+        combat.approachRouteLastDistance = replacementFirstWaypointDistance;
+        combat.approachRouteBestRemainingDistance = replacementTotalRemaining;
+        combat.approachRouteProgressBaselineDistance = replacementPlayerRouteRemaining;
         combat.approachRouteBestTargetDistance = distance;
         combat.approachRouteWaypointLastProgressAtMs = now;
         combat.approachRouteLastPlayerProgressAtMs = now;
@@ -1463,19 +1510,20 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
             {"expansion_limit_reached", routeSearch.expansionLimitReached},
             {"search_elapsed_us", routeSearch.elapsedUs},
             {"bounded_replan", boundedReplan}, {"replan_count", combat.approachRouteReplans},
-            {"estimated_remaining_distance", initialTotalRemaining},
+            {"estimated_remaining_distance", replacementTotalRemaining},
             {"estimated_player_route_distance", combat.approachRouteProgressBaselineDistance},
-            {"first_waypoint", transcode(routeSearch.waypoints.front()->name.ToChar(), 1250, CP_UTF8)},
-            {"target_waypoint", transcode(routeSearch.waypoints.back()->name.ToChar(), 1250, CP_UTF8)},
+            {"first_waypoint", transcode(combat.approachRouteWaypoints.front()->name.ToChar(), 1250, CP_UTF8)},
+            {"target_waypoint", transcode(combat.approachRouteWaypoints.back()->name.ToChar(), 1250, CP_UTF8)},
             {"physical_walkability_verified", false}});
     } else {
-        combat.approachRouteWaypoints.clear();
-        combat.approachRouteSuffixDistances.clear();
+        if (!oldRouteMatchesTarget) clearRoute();
         appendRuntimeEvent("combat.waynet_approach_search_failed", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
             {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
             {"expansion_limit_reached", routeSearch.expansionLimitReached},
-            {"search_elapsed_us", routeSearch.elapsedUs}, {"reason", "no_route_found"}});
+            {"search_elapsed_us", routeSearch.elapsedUs},
+            {"reason", routeSearch.waypoints.size() > 1 ? "replacement_route_invalid" : "no_route_found"},
+            {"previous_route_preserved", oldRouteMatchesTarget}});
     }
 }
 
@@ -1601,6 +1649,8 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.tacticalOptions = tacticalOptions;
     controller.attackStyle = attackStyle;
     controller.extraTargetVobIds = extraTargetIds;
+    controller.trackedCombatTargetVobIds.insert(targetId);
+    controller.trackedCombatTargetVobIds.insert(extraTargetIds.begin(), extraTargetIds.end());
     controller.deadlock = devbridge::combat::DeadlockDetector(
         static_cast<std::uint64_t>(std::max(noProgress, 3)) * 1000ULL / 3ULL);
     controller.active = true;
@@ -1995,6 +2045,91 @@ bool isIncomingAttackFightMove(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT;
 }
 
+void pruneAdaptiveThreatPool(PendingCombatController& combat, oCNpc* player) {
+    if (!player || !combat.world || currentWorld() != combat.world) return;
+    std::vector<std::string> live;
+    live.reserve(combat.extraTargetVobIds.size());
+    std::unordered_set<std::string> seen;
+    seen.reserve(combat.extraTargetVobIds.size());
+    for (const std::string& id : combat.extraTargetVobIds) {
+        if (id.empty() || id == combat.targetVobId || !seen.insert(id).second) continue;
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
+        auto* npc = static_cast<oCNpc*>(vob);
+        if (npc->IsDead() || npc->IsUnconscious() ||
+            (!npc->IsHostile(player) && npc->enemy != player)) continue;
+        live.push_back(id);
+    }
+    combat.extraTargetVobIds.swap(live);
+}
+
+float adaptiveThreatPriority(oCNpc* candidate, oCNpc* player) {
+    if (!candidate || !player) return std::numeric_limits<float>::infinity();
+    const float distance = player->GetDistanceToVob(*candidate);
+    if (!std::isfinite(distance)) return std::numeric_limits<float>::infinity();
+    float score = distance;
+    if (candidate->enemy == player) score -= 300.0f;
+    if (isIncomingAttackFightMove(candidate->GetCurrentFightMove())) score -= 700.0f;
+    return score;
+}
+
+bool registerAdaptiveThreatTarget(PendingCombatController& combat, oCNpc* player,
+                                  const std::string& id, const char* source) {
+    if (id.empty()) return false;
+    combat.trackedCombatTargetVobIds.insert(id);
+    if (!player || !combat.world || currentWorld() != combat.world || id == combat.targetVobId)
+        return false;
+
+    pruneAdaptiveThreatPool(combat, player);
+    if (std::find(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end(), id) !=
+        combat.extraTargetVobIds.end()) return false;
+
+    zCVob* vob = resolveVobHandle(id, combat.world);
+    if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) return false;
+    auto* candidate = static_cast<oCNpc*>(vob);
+    if (candidate->IsDead() || candidate->IsUnconscious() ||
+        (!candidate->IsHostile(player) && candidate->enemy != player)) return false;
+
+    std::string evictedId;
+    if (combat.extraTargetVobIds.size() >= 16) {
+        std::size_t worstIndex = combat.extraTargetVobIds.size();
+        float worstScore = -std::numeric_limits<float>::infinity();
+        for (std::size_t index = 0; index < combat.extraTargetVobIds.size(); ++index) {
+            const std::string& activeId = combat.extraTargetVobIds[index];
+            if (activeId == combat.targetVobId) continue;
+            zCVob* activeVob = resolveVobHandle(activeId, combat.world);
+            if (!activeVob || activeVob == player || !classIsOrDerives(activeVob, oCNpc::classDef)) continue;
+            const float score = adaptiveThreatPriority(static_cast<oCNpc*>(activeVob), player);
+            if (score > worstScore) {
+                worstScore = score;
+                worstIndex = index;
+            }
+        }
+        if (worstIndex >= combat.extraTargetVobIds.size() ||
+            adaptiveThreatPriority(candidate, player) >= worstScore) {
+            appendRuntimeEvent("combat.threat_pool_full", {
+                {"combat_id", combat.combatId}, {"target_vob_id", id},
+                {"pool_size", combat.extraTargetVobIds.size()},
+                {"source", source ? source : "unknown"}, {"status", "history_retained_not_active"}});
+            return false;
+        }
+        evictedId = combat.extraTargetVobIds[worstIndex];
+        combat.extraTargetVobIds.erase(combat.extraTargetVobIds.begin() +
+                                       static_cast<std::ptrdiff_t>(worstIndex));
+    }
+
+    combat.extraTargetVobIds.push_back(id);
+    appendRuntimeEvent("combat.threat_registered", {
+        {"combat_id", combat.combatId}, {"target_vob_id", id},
+        {"distance", player->GetDistanceToVob(*candidate)},
+        {"fight_move_id", candidate->GetCurrentFightMove()},
+        {"targets_player", candidate->enemy == player},
+        {"source", source ? source : "unknown"}, {"pool_size", combat.extraTargetVobIds.size()},
+        {"evicted_target_vob_id", evictedId.empty() ? json(nullptr) : json(evictedId)},
+        {"status", "observed"}});
+    return true;
+}
+
 int countNearbyHostileAttackers(PendingCombatController& combat, oCNpc* player, float maxDistance) {
     if (!player || !combat.world || currentWorld() != combat.world) return 0;
     std::vector<std::string> ids;
@@ -2240,18 +2375,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             if (!candidate->IsDead() && !candidate->IsUnconscious() && candidate->IsHostile(player)) {
                 const float threatDistance = player->GetDistanceToVob(*candidate);
                 if (std::isfinite(threatDistance) && threatDistance <= kAdaptiveThreatTrackDistance) {
-                    const std::string id = vobHandle(candidate);
-                    auto& tracked = pendingCombatController.extraTargetVobIds;
-                    if (!id.empty() && id != pendingCombatController.targetVobId &&
-                        std::find(tracked.begin(), tracked.end(), id) == tracked.end() && tracked.size() < 16) {
-                        tracked.push_back(id);
-                        appendRuntimeEvent("combat.threat_registered", {
-                            {"combat_id", pendingCombatController.combatId}, {"target_vob_id", id},
-                            {"distance", threatDistance},
-                            {"fight_move_id", candidate->GetCurrentFightMove()},
-                            {"targets_player", candidate->enemy == player},
-                            {"source", "engine_ai_hostility_observation"}, {"status", "observed"}});
-                    }
+                    registerAdaptiveThreatTarget(pendingCombatController, player,
+                        vobHandle(candidate), "engine_ai_hostility_observation");
                 }
             }
         }
@@ -2332,13 +2457,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
                 return;
             }
             const std::string previousTargetId = combat.targetVobId;
-            if (!previousTargetId.empty() &&
-                std::find(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end(),
-                          previousTargetId) == combat.extraTargetVobIds.end() &&
-                combat.extraTargetVobIds.size() < 16)
-                combat.extraTargetVobIds.push_back(previousTargetId);
             combat.targetVobId = vobHandle(attacker);
             combat.target = attacker;
+            registerAdaptiveThreatTarget(combat, player, previousTargetId, "target_switch_history");
             combat.lastTargetSwitchAtMs = observedAt;
             combat.lastTargetEvaluationAtMs = observedAt;
             ++combat.targetSwitches;
@@ -2761,9 +2882,15 @@ unsigned short combatAdaptiveAttackKey(PendingCombatController& combat) {
 
 // Switches the controller to a better live candidate. Returns true when the target changed.
 bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
-    if (combat.extraTargetVobIds.empty() || combat.blockAttemptPending) return false;
-    const bool focusNeedsImmediateRetarget = !combat.target || combat.target->IsDead() ||
-        combat.target->IsUnconscious();
+    if (combat.blockAttemptPending || !player || !combat.world || currentWorld() != combat.world) return false;
+    pruneAdaptiveThreatPool(combat, player);
+    if (combat.extraTargetVobIds.empty()) return false;
+    // Never inspect the cached raw combat.target pointer here: its Vob may already have
+    // been removed. Resolve the generation-checked handle before reading NPC state.
+    zCVob* focusVob = resolveVobHandle(combat.targetVobId, combat.world);
+    oCNpc* focus = focusVob && focusVob != player && classIsOrDerives(focusVob, oCNpc::classDef) ?
+        static_cast<oCNpc*>(focusVob) : nullptr;
+    const bool focusNeedsImmediateRetarget = !focus || focus->IsDead() || focus->IsUnconscious();
     if (!focusNeedsImmediateRetarget && combat.lastTargetEvaluationAtMs != 0 &&
         now >= combat.lastTargetEvaluationAtMs &&
         now - combat.lastTargetEvaluationAtMs < kAdaptiveTargetEvaluationIntervalMs)
@@ -2805,13 +2932,9 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     // Keep the former focus in the live threat pool. Otherwise a once-selected
     // attacker disappears as soon as the controller changes focus, so its next
     // wind-up is invisible to the group-defense observer.
-    if (!previousTargetId.empty() &&
-        std::find(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end(),
-                  previousTargetId) == combat.extraTargetVobIds.end() &&
-        combat.extraTargetVobIds.size() < 16)
-        combat.extraTargetVobIds.push_back(previousTargetId);
     combat.targetVobId = candidates[static_cast<std::size_t>(selection.index)].id;
     combat.target = next;
+    registerAdaptiveThreatTarget(combat, player, previousTargetId, "target_switch_history");
     combat.lastTargetSwitchAtMs = now;
     ++combat.targetSwitches;
     combat.lastTargetHealth = next->GetAttribute(NPC_ATR_HITPOINTS);
@@ -3242,9 +3365,10 @@ void processPendingCombatController() {
         finishCombatController(false, "game_state_blocked"); return;
     }
     zCVob* targetVob = resolveVobHandle(combat.targetVobId, combat.world);
-    if (!targetVob || !classIsOrDerives(targetVob, oCNpc::classDef) || targetVob == player) {
-        finishCombatController(false, "target_lost"); return;
-    }
+    const bool targetHandleValid = targetVob && targetVob != player &&
+        classIsOrDerives(targetVob, oCNpc::classDef);
+    if (!targetHandleValid && combat.adaptive && adaptiveRetarget(combat, player, now)) return;
+    if (!targetHandleValid) { finishCombatController(false, "target_lost"); return; }
     oCNpc* target = static_cast<oCNpc*>(targetVob);
     combat.target = target;
     if (combat.adaptive && adaptiveRetarget(combat, player, now)) return;
@@ -3264,11 +3388,12 @@ void processPendingCombatController() {
         damageRecords.push_back(std::move(record));
     }
     devbridge::combat::HitScan hitScan;
-    if (combat.adaptive && !combat.extraTargetVobIds.empty()) {
+    if (combat.adaptive && !combat.trackedCombatTargetVobIds.empty()) {
         std::unordered_set<std::string> trackedTargets;
-        trackedTargets.reserve(combat.extraTargetVobIds.size() + 1);
+        trackedTargets.reserve(combat.trackedCombatTargetVobIds.size() + 1);
+        trackedTargets.insert(combat.trackedCombatTargetVobIds.begin(),
+                              combat.trackedCombatTargetVobIds.end());
         trackedTargets.insert(combat.targetVobId);
-        trackedTargets.insert(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());
         for (const auto& record : damageRecords) {
             if (record.eventId <= combat.lastDamageEventId || !record.attackerVobId ||
                 *record.attackerVobId != playerId || record.actualHpLoss <= 0)

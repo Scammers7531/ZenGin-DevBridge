@@ -161,6 +161,10 @@ void testTargetSelection() {
     check(s.index == -1 && s.reason == "no_alive_targets", "no living targets");
     std::vector<TargetCandidate> empty;
     check(selectTarget(empty, -1, 0, 0).index == -1, "empty candidates");
+    c[0].alive = true;
+    s = selectTarget(c, 99, 10000, 0);
+    check(s.index >= 0 && s.index < static_cast<int>(c.size()) && s.switched &&
+          s.reason == "current_unavailable", "out-of-range stale focus selects a live replacement");
 
     TargetCandidate attacker; attacker.distance = 200; attacker.targetsPlayer = true; attacker.move = FightMoveKind::Windup; attacker.health = 50;
     TargetCandidate idle; idle.distance = 120; idle.health = 50;

@@ -265,6 +265,9 @@ struct PendingCombatController {
     devbridge::combat::TacticalOptions tacticalOptions;
     std::string attackStyle = "forward";
     std::vector<std::string> extraTargetVobIds;
+    // Keep a combat-scoped hit ledger independent from the bounded live threat pool.
+    // Pruning stale NPCs must not erase targets whose damage events are still pending.
+    std::unordered_set<std::string> trackedCombatTargetVobIds;
     std::vector<zCWaypoint*> approachRouteWaypoints;
     // Suffix length of the geometric WayNet route, precomputed once so the render hook
     // can evaluate route progress in O(1) instead of rescanning every waypoint per frame.
