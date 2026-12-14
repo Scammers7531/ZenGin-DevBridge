@@ -838,7 +838,7 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
         pendingCombatController.active && pendingCombatController.adaptive &&
         pendingCombatController.blockAttemptPending &&
         pendingCombatController.blockAttemptMessageSource == "oCMsgAttack::EV_DEFEND" &&
-        attackerNpc == pendingCombatController.target && victimDefendingBeforeDamage &&
+        attackerNpc == pendingCombatController.target &&
         pendingCombatController.blockParryEffectsThisAttempt == 0) {
         pendingCombatController.adaptiveDodgeFallback = true;
         pendingCombatController.adaptiveDefenseActiveForAttackCycle = false;
@@ -848,8 +848,10 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
             {"attacker_fight_move_id", attackerNpc->GetCurrentFightMove()},
             {"player_fight_move_id", victimFightMoveBeforeDamage},
             {"distance", victim->GetDistanceToVob(*attackerNpc)},
-            {"actual_hp_loss", actualLoss}, {"defending_before_damage", true},
+            {"actual_hp_loss", actualLoss},
+            {"defending_before_damage", victimDefendingBeforeDamage},
             {"parry_effects_this_attempt", pendingCombatController.blockParryEffectsThisAttempt},
+            {"fallback_reason", "damage_during_active_defend_attempt_without_parry_effect"},
             {"next_cycle_action", "dodge"}});
     }
     oCItem* weapon = damage.pItemWeapon;
