@@ -404,26 +404,31 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
         const bool playerDamaged = player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
             combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore);
+        const bool attackPhaseActive = target && !target->IsDead() && !target->IsUnconscious() &&
+            isIncomingAttackFightMove(targetMove);
         const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
             isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
             targetDistance <= maximumDistance;
         const bool playerDamagedByTarget = target && combatActionPlayerDamagedByTargetSinceSubmission(
             player, pendingCombatAction.targetVobId, pendingCombatAction.damageEventIdBefore);
-        if (!attackStillIncoming) pendingCombatAction.lastAttackMoveRejected = -1;
+        if (!attackPhaseActive) pendingCombatAction.lastAttackMoveRejected = -1;
         if (playerDamaged && attackStillIncoming)
             pendingCombatAction.preInputDamageObserved = true;
-        if (playerDamagedByTarget && attackStillIncoming) {
+        if (playerDamagedByTarget && attackPhaseActive) {
             pendingCombatAction.preInputDamageObserved = true;
-            pendingCombatAction.lastAttackMoveRejected = targetMove;
+            if (pendingCombatAction.lastAttackMoveRejected < 0) {
+                pendingCombatAction.lastAttackMoveRejected = targetMove;
+                ++pendingCombatAction.attackWindowsMissed;
+                appendRuntimeEvent("combat.dodge_attack_window_rejected", {
+                    {"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
+                    {"target_vob_id", pendingCombatAction.targetVobId}, {"attack_move_id", targetMove},
+                    {"attack_distance", targetDistance}, {"reason", "target_damage_resolved_before_input"},
+                    {"player_damage_before_input", true}, {"input_released", true}});
+            }
             pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
             pendingCombatAction.damageEventIdBefore = nextCombatDamageEventId - 1;
             pendingCombatAction.inputFramesRemaining = 0;
             injectCombatAction = false;
-            appendRuntimeEvent("combat.dodge_attack_window_rejected", {
-                {"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
-                {"target_vob_id", pendingCombatAction.targetVobId}, {"attack_move_id", targetMove},
-                {"attack_distance", targetDistance}, {"reason", "target_damage_resolved_before_input"},
-                {"player_damage_before_input", true}, {"input_released", true}});
         } else if (!target || !attackStillIncoming) {
             if (playerDamaged) {
                 pendingCombatAction.preInputDamageObserved = true;

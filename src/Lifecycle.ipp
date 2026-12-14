@@ -1781,20 +1781,22 @@ void processPendingCombatAction() {
             action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
             action.damageEventIdBefore = nextCombatDamageEventId - 1;
         }
+        if (playerDamagedByTarget && incomingAttackMove && action.lastAttackMoveRejected < 0) {
+            // A long lunge may resolve outside the player's current input range. Treat
+            // that hit as consuming the whole active attack phase, so the same move
+            // cannot become a late dodge window when the NPC closes the distance again.
+            action.lastAttackMoveRejected = targetMove;
+            ++action.attackWindowsMissed;
+            lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+                {"status", "waiting_for_next_attack"}, {"reason", "target_damage_resolved_before_input"},
+                {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
+                {"attack_distance", distance}, {"player_damage_before_input", true},
+                {"direction", action.direction}, {"wait_for_attack", true},
+                {"input_released", true}};
+            appendRuntimeEvent("combat.dodge_attack_window_rejected", lastCombatActionResult);
+        }
         if (targetHostile && isIncomingAttackFightMove(targetMove) && std::isfinite(distance) &&
             distance <= maximumDistance && action.lastAttackMoveRejected < 0) {
-            if (playerDamagedByTarget) {
-                action.lastAttackMoveRejected = targetMove;
-                ++action.attackWindowsMissed;
-                lastCombatActionResult = {{"id", action.id}, {"command", action.command},
-                    {"status", "waiting_for_next_attack"}, {"reason", "target_damage_resolved_before_input"},
-                    {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
-                    {"attack_distance", distance}, {"player_damage_before_input", true},
-                    {"direction", action.direction}, {"wait_for_attack", true},
-                    {"input_released", true}};
-                appendRuntimeEvent("combat.dodge_attack_window_rejected", lastCombatActionResult);
-                return;
-            }
             action.targetAttackMoveObserved = targetMove;
             action.targetAttackDistanceObserved = distance;
             action.targetHostileAtInput = true;
