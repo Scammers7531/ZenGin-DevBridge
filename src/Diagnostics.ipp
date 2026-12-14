@@ -2453,65 +2453,95 @@ std::vector<zCWaypoint*> waypointsInWorld(zCWayNet* net) {
     return result;
 }
 
-std::vector<zCWaypoint*> waynetPathBetween(zCWorld* world, const zVEC3& startPosition,
-                                          const zVEC3& targetPosition, const zCVob* mover,
-                                          int expansionLimit = 20000) {
-    if (!world || !world->wayNet) return {};
+struct WaynetPathSearchResult {
+    std::vector<zCWaypoint*> waypoints;
+    int expanded = 0;
+    int expansionLimit = 0;
+    bool expansionLimitReached = false;
+    std::uint64_t elapsedUs = 0;
+};
+
+WaynetPathSearchResult waynetPathBetween(zCWorld* world, const zVEC3& startPosition,
+                                         const zVEC3& targetPosition, const zCVob* mover,
+                                         int expansionLimit = 5000) {
+    WaynetPathSearchResult result;
+    const auto searchStart = std::chrono::steady_clock::now();
+    if (!world || !world->wayNet) return result;
     zCWayNet* net = world->wayNet;
     zCWaypoint* start = net->GetNearestWaypoint(startPosition);
     zCWaypoint* target = net->GetNearestWaypoint(targetPosition);
-    if (!start || !target) return {};
-    const std::vector<zCWaypoint*> waypoints = waypointsInWorld(net);
-    const std::unordered_set<zCWaypoint*> members(waypoints.begin(), waypoints.end());
-    if (!members.count(start) || !members.count(target)) return {};
+    if (!start || !target) return result;
 
     struct Entry {
-        double cost;
+        double estimatedTotalCost;
+        double pathCost;
         zCWaypoint* waypoint;
-        bool operator>(const Entry& rhs) const { return cost > rhs.cost; }
+        bool operator>(const Entry& rhs) const {
+            if (estimatedTotalCost != rhs.estimatedTotalCost)
+                return estimatedTotalCost > rhs.estimatedTotalCost;
+            return pathCost > rhs.pathCost;
+        }
     };
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     std::unordered_map<zCWaypoint*, double> costs;
     std::unordered_map<zCWaypoint*, zCWaypoint*> parents;
     costs.emplace(start, 0.0);
     parents.emplace(start, nullptr);
-    open.push({0.0, start});
-    int expanded = 0;
+    const auto heuristic = [target](zCWaypoint* waypoint) {
+        // Use a conservative geometric estimate. WayNet edge costs include
+        // traversal penalties, while straight-line distance guides the search
+        // toward the target without scanning the entire world graph first.
+        const double distance = static_cast<double>(distanceBetween(
+            waypoint->GetPositionWorld(), target->GetPositionWorld()));
+        return std::isfinite(distance) && distance > 0.0 ? distance * 0.5 : 0.0;
+    };
+    open.push({heuristic(start), 0.0, start});
     const int limit = std::clamp(expansionLimit, 1, 100000);
-    while (!open.empty() && expanded < limit) {
+    result.expansionLimit = limit;
+    bool found = false;
+    while (!open.empty() && result.expanded < limit) {
         const Entry current = open.top();
         open.pop();
         const auto known = costs.find(current.waypoint);
-        if (known == costs.end() || current.cost != known->second) continue;
-        ++expanded;
-        if (current.waypoint == target) break;
+        if (known == costs.end() || current.pathCost != known->second) continue;
+        ++result.expanded;
+        if (current.waypoint == target) {
+            found = true;
+            break;
+        }
         for (zCList<zCWay>* item = current.waypoint->wayList.next; item; item = item->next) {
             zCWay* way = item->data;
             if (!way) continue;
             if (mover && !way->CanBeUsed(mover)) continue;
             zCWaypoint* next = way->GetGoalWaypoint(current.waypoint);
-            if (!next || !members.count(next)) continue;
+            if (!next) continue;
             const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
                 static_cast<double>(distanceBetween(current.waypoint->GetPositionWorld(), next->GetPositionWorld()));
             if (!std::isfinite(weight) || weight < 0.0) continue;
-            const double candidate = current.cost + weight;
+            const double candidate = current.pathCost + weight;
             const auto prior = costs.find(next);
             if (prior == costs.end() || candidate < prior->second) {
                 costs[next] = candidate;
                 parents[next] = current.waypoint;
-                open.push({candidate, next});
+                open.push({candidate + heuristic(next), candidate, next});
             }
         }
     }
-    if (!parents.count(target)) return {};
-    std::vector<zCWaypoint*> route;
-    for (zCWaypoint* waypoint = target; waypoint; waypoint = parents[waypoint]) {
-        route.push_back(waypoint);
-        if (waypoint == start) break;
+    result.expansionLimitReached = !found && !open.empty() && result.expanded >= limit;
+    if (found) {
+        for (zCWaypoint* waypoint = target; waypoint; waypoint = parents[waypoint]) {
+            result.waypoints.push_back(waypoint);
+            if (waypoint == start) break;
+        }
+        if (result.waypoints.empty() || result.waypoints.back() != start)
+            result.waypoints.clear();
+        else
+            std::reverse(result.waypoints.begin(), result.waypoints.end());
     }
-    if (route.empty() || route.back() != start) return {};
-    std::reverse(route.begin(), route.end());
-    return route;
+    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - searchStart).count();
+    result.elapsedUs = elapsed > 0 ? static_cast<std::uint64_t>(elapsed) : 0;
+    return result;
 }
 
 json waypointSummary(zCWaypoint* waypoint) {

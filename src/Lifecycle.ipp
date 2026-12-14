@@ -2678,19 +2678,29 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     const zVEC3 targetPosition = vobPosition(next);
     const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
     if (combat.adaptive && combat.lastDistance > 500.0f && verticalGap > 250.0f) {
-        combat.approachRouteWaypoints = waynetPathBetween(combat.world, playerPosition, targetPosition, player);
-        if (combat.approachRouteWaypoints.size() > 1) {
+        const WaynetPathSearchResult routeSearch = waynetPathBetween(
+            combat.world, playerPosition, targetPosition, player);
+        combat.approachRouteWaypoints = routeSearch.waypoints;
+        if (routeSearch.waypoints.size() > 1) {
             combat.approachRouteTargetVobId = combat.targetVobId;
             combat.approachRouteLastDistance = distanceBetween(
-                playerPosition, combat.approachRouteWaypoints.front()->GetPositionWorld());
+                playerPosition, routeSearch.waypoints.front()->GetPositionWorld());
             appendRuntimeEvent("combat.waynet_approach_planned", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"vertical_gap", verticalGap}, {"route_waypoints", combat.approachRouteWaypoints.size()},
-                {"first_waypoint", transcode(combat.approachRouteWaypoints.front()->name.ToChar(), 1250, CP_UTF8)},
-                {"target_waypoint", transcode(combat.approachRouteWaypoints.back()->name.ToChar(), 1250, CP_UTF8)},
+                {"vertical_gap", verticalGap}, {"route_waypoints", routeSearch.waypoints.size()},
+                {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+                {"expansion_limit_reached", routeSearch.expansionLimitReached},
+                {"search_elapsed_us", routeSearch.elapsedUs},
+                {"first_waypoint", transcode(routeSearch.waypoints.front()->name.ToChar(), 1250, CP_UTF8)},
+                {"target_waypoint", transcode(routeSearch.waypoints.back()->name.ToChar(), 1250, CP_UTF8)},
                 {"physical_walkability_verified", false}});
         } else {
             combat.approachRouteWaypoints.clear();
+            appendRuntimeEvent("combat.waynet_approach_search_failed", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+                {"expansion_limit_reached", routeSearch.expansionLimitReached},
+                {"search_elapsed_us", routeSearch.elapsedUs}, {"reason", "no_route_found"}});
         }
     }
     player->SetEnemy(next);
