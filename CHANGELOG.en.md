@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- A control build from commit `796e3b5`, with the same save, target, and 1,500 radius, stalled at `CAVE_08`/`CAVE_09` and ended `no_progress`, while the candidate traversed the route and won 2/2 trials. This supports an improvement to this specific WayNet approach, but does not establish general adaptive superiority; see the test plan.
+
 - Runtime on DLL `3A13528D…` (commit `d32af05`), without teleportation and with search radius 1,500: the 11-waypoint route passed `CAVE_08` and `CAVE_09` without a skip or abandonment; Goblin `w2-v2` died (8 hits/15 attempts, 20→0), and the hero lost 10 HP. This is one result, not proof of causation or repeatability; defensive attempts remain unconfirmed. See the test plan.
 
 - A code experiment limits waypoint arrival to 25% of the next segment length (90–220 units instead of a fixed 220) to test the premature-corner-cutting hypothesis. Two natural trials have now run on this DLL: in both, the controller traversed `CAVE_02`–`CAVE_09` without skipping/abandoning the route and defeated the initial Goblin (8 hits each). This is 2/2 within the limited discovery radius, not a benchmark or proof of superiority over the baseline DLL; see the test plan.

@@ -3,6 +3,8 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Kontrolne porównanie starego commita `796e3b5` przy tym samym zapisie, celu i promieniu 1500 zakończyło się utknięciem przy `CAVE_08`/`CAVE_09` oraz `no_progress`, podczas gdy kandydat przeszedł trasę i wygrał 2/2 próby. To wspiera poprawę tego konkretnego podejścia WayNet, ale nie dowodzi ogólnej przewagi adaptive; szczegóły w planie testów.
+
 - Runtime na DLL `3A13528D…` (commit `d32af05`), bez teleportacji i z promieniem wyszukiwania 1500: trasa 11 waypointów przeszła przez `CAVE_08` i `CAVE_09`, bez pominięcia lub porzucenia trasy; Goblin `w2-v2` zginął (8 trafień/15 prób, 20→0), bohater stracił 10 HP. To pojedynczy wynik, nie dowód przyczynowości ani powtarzalności; próby obrony pozostają niepotwierdzone. Szczegóły w planie testów.
 
 - Eksperyment w kodzie ogranicza promień osiągania waypointu do 25% długości następnego odcinka (zakres 90–220 zamiast stałych 220 jednostek), aby sprawdzić hipotezę przedwczesnego ścinania zakrętów. Na tej DLL wykonano już dwa naturalne testy: w obu kontroler przeszedł waypointy `CAVE_02`–`CAVE_09` bez pominięcia/porzucenia trasy i pokonał początkowego Goblina (8 trafień w każdym). To 2/2 w ograniczonym promieniu wyszukiwania, nie benchmark ani dowód przewagi nad bazową DLL; szczegóły w planie testów.
