@@ -3,6 +3,8 @@
 # Changelog
 
 ## v0.4.5 — development version (unreleased)
+- A natural approach trial toward a Wolf (`YWOLF`) from 2,840 units on this DLL timed out after 90 s: the 16-waypoint route did not skip nodes, but distance to the Wolf did not decrease (2,840→2,949); the hero killed two Goblins en route and retained 40 HP. This is not a successful Wolf fight; route detour/reachability still need investigation. See the test plan.
+
 - A wide-radius natural group trial on the same DLL found 7 extra threats: the hero killed 3 Goblins (13 hits, 70 HP damage) before dying to `w2-v6`; incoming hits were not blocked. This is a realistic loss for a zero-level character, not an isolated waypoint-change test. Details are in the bilingual test plan.
 
 - A control build from commit `796e3b5`, with the same save, target, and 1,500 radius, stalled at `CAVE_08`/`CAVE_09` and ended `no_progress`, while the candidate traversed the route and won 2/2 trials. This supports an improvement to this specific WayNet approach, but does not establish general adaptive superiority; see the test plan.

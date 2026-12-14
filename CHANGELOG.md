@@ -3,6 +3,8 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Naturalny test podejścia do wilka (`YWOLF`) z 2840 jednostek na tej DLL zakończył timeoutem po 90 s: trasa 16 waypointów nie została pominięta, lecz dystans do wilka nie zmalał (2840→2949); bohater zabił po drodze dwa Gobliny, zachowując 40 HP. To nie jest udany test walki z wilkiem; objazd/osiągalność trasy pozostają do zbadania. Szczegóły w planie testów.
+
 - Szeroki naturalny test grupy na tej samej DLL wykrył 7 dodatkowych zagrożeń: bohater zabił 3 Gobliny (13 trafień, 70 HP obrażeń), po czym zginął od `w2-v6`; otrzymane trafienia nie były blokowane. To realistyczna porażka postaci na 0 poziomie, nie test izolujący poprawkę waypointu. Szczegóły PL/EN w planie testów.
 
 - Kontrolne porównanie starego commita `796e3b5` przy tym samym zapisie, celu i promieniu 1500 zakończyło się utknięciem przy `CAVE_08`/`CAVE_09` oraz `no_progress`, podczas gdy kandydat przeszedł trasę i wygrał 2/2 próby. To wspiera poprawę tego konkretnego podejścia WayNet, ale nie dowodzi ogólnej przewagi adaptive; szczegóły w planie testów.
