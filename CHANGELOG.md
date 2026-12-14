@@ -3,6 +3,8 @@
 # Dziennik zmian
 
 ## v0.4.5 — wersja rozwojowa (nie wydana)
+- Eksperyment w kodzie ogranicza promień osiągania waypointu do 25% długości następnego odcinka (zakres 90–220 zamiast stałych 220 jednostek), aby sprawdzić hipotezę przedwczesnego ścinania zakrętów. Kandydat nie został jeszcze zbudowany ani przetestowany w Gothicu; szczegóły w planie testów.
+
 - Odczyt waypointów po teście `796e3b5` (bez nowej DLL ani walki) pokazał odcinki `CAVE_07→08` i `08→09` długości 371,46 i 290,01; różnica wysokości gracza względem `CAVE_08` wynosiła tylko ok. 40,6. Duża różnica wysokości nie wyjaśnia utknięcia, ale przyczyna pozioma/sterowania nie została jeszcze rozstrzygnięta. Szczegóły w planie testów.
 
 - Ograniczone odzyskiwanie trasy na DLL `0A43517F3DF07FB6B2B73E4683E7DC210B802539F209CA5027226FBC0043A8CF` zostało wykonane w Gothicu: po 5 s pominięto waypoint `CAVE_08` przy dystansie 493,7, lecz następny (`CAVE_09`) był 797,2 jednostki dalej i po kolejnych 5 s trasę porzucono. Bohater nadal zakończył `no_progress` po 67,4 s; walka z `w2-v3` dała 4 trafienia po 5 HP i zabicie (20→0), ale `w2-v2` pozostał przy 20 HP. Odzyskiwanie działa technicznie, lecz nie rozwiązało utknięcia.

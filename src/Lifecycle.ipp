@@ -12,6 +12,7 @@ constexpr std::uint64_t kAdaptiveTargetEvaluationIntervalMs = 150;
 constexpr std::uint64_t kAdaptiveRouteWaypointStallMs = 5000;
 constexpr std::uint64_t kAdaptiveGroupRetreatCooldownMs = 1200;
 constexpr float kAdaptiveRouteWaypointTolerance = 220.0f;
+constexpr float kAdaptiveRouteWaypointMinimumTolerance = 90.0f;
 constexpr float kAdaptiveGroupRetreatRange = 360.0f;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
@@ -1427,6 +1428,22 @@ void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, o
             {"expansion_limit_reached", routeSearch.expansionLimitReached},
             {"search_elapsed_us", routeSearch.elapsedUs}, {"reason", "no_route_found"}});
     }
+}
+
+float adaptiveRouteWaypointTolerance(const PendingCombatController& combat) {
+    const std::size_t index = combat.approachRouteIndex;
+    if (index + 1 >= combat.approachRouteWaypoints.size())
+        return kAdaptiveRouteWaypointTolerance;
+    zCWaypoint* current = combat.approachRouteWaypoints[index];
+    zCWaypoint* next = combat.approachRouteWaypoints[index + 1];
+    if (!current || !next) return kAdaptiveRouteWaypointTolerance;
+    const float segmentLength = distanceBetween(current->GetPositionWorld(), next->GetPositionWorld());
+    if (!std::isfinite(segmentLength) || segmentLength <= 0.0f)
+        return kAdaptiveRouteWaypointTolerance;
+    // Do not cut a corner by advancing to the next waypoint while still far from
+    // a short WayNet segment. The old fixed 220-unit radius can skip a turn node.
+    return std::clamp(segmentLength * 0.25f,
+        kAdaptiveRouteWaypointMinimumTolerance, kAdaptiveRouteWaypointTolerance);
 }
 
 json combatEngageResponse(const json& request, zCWorld* world) {
@@ -2870,8 +2887,9 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                 const zVEC3 playerPosition = vobPosition(player);
                 while (combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
                     zCWaypoint* waypoint = combat.approachRouteWaypoints[combat.approachRouteIndex];
+                    const float waypointTolerance = adaptiveRouteWaypointTolerance(combat);
                     if (!waypoint || distanceBetween(playerPosition, waypoint->GetPositionWorld()) >
-                        kAdaptiveRouteWaypointTolerance) break;
+                        waypointTolerance) break;
                     ++combat.approachRouteIndex;
                     combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
                     combat.approachRouteWaypointLastProgressAtMs = now;
@@ -2903,6 +2921,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                     {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
                                     {"waypoint", waypointName}, {"waypoint_index", combat.approachRouteIndex},
                                     {"distance_to_waypoint", waypointDistance},
+                                    {"waypoint_tolerance", adaptiveRouteWaypointTolerance(combat)},
                                     {"reason", "waypoint_stalled"}, {"skips_for_route", 1}});
                                 ++combat.approachRouteIndex;
                                 ++combat.approachRouteStallSkips;
@@ -2945,6 +2964,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
                                 {"waypoint_index", combat.approachRouteIndex},
                                 {"waypoint_count", combat.approachRouteWaypoints.size()},
                                 {"distance_to_waypoint", distanceBetween(playerPosition, waypoint->GetPositionWorld())},
+                                {"waypoint_tolerance", adaptiveRouteWaypointTolerance(combat)},
                                 {"movement", "normal_forward_input"}});
                         }
                         return true;
@@ -3111,9 +3131,10 @@ void processPendingCombatController() {
         zCWaypoint* waypoint = combat.approachRouteWaypoints[combat.approachRouteIndex];
         if (waypoint) {
             const float waypointDistance = distanceBetween(vobPosition(player), waypoint->GetPositionWorld());
+            const float waypointTolerance = adaptiveRouteWaypointTolerance(combat);
             if (std::isfinite(waypointDistance) &&
                 (waypointDistance + 10.0f < combat.approachRouteLastDistance ||
-                 waypointDistance <= kAdaptiveRouteWaypointTolerance)) {
+                 waypointDistance <= waypointTolerance)) {
                 combat.lastProgressAtMs = now;
                 combat.approachRouteLastDistance = waypointDistance;
                 combat.approachRouteWaypointLastProgressAtMs = now;
