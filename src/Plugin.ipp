@@ -61,6 +61,8 @@ enum class RuntimePerfMetric : std::size_t {
     HeartbeatWrite,
     LifecycleDiagnostics,
     TargetAiObserver,
+    VobHandleResolve,
+    VobHandleWorldScan,
     PlayerAiHookTotal,
     PlayerAiEngine,
     NpcDamageHookTotal,
@@ -285,6 +287,7 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "ipc_cancel_check_queue",
         "ipc_request_dispatch", "ipc_response_write",
         "diagnostic_write", "heartbeat_write", "lifecycle_diagnostics", "target_ai_observer",
+        "vob_handle_resolve", "vob_handle_world_scan",
         "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
         "npc_damage_engine_original", "parade_hook_total", "parade_engine_original"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
@@ -622,6 +625,7 @@ struct RequestState {
     json response;
 };
 RequestState requestState;
+std::string removalPendingId;
 
 enum class RequestReadResult : LONG {
     Ready = 0,
@@ -664,6 +668,7 @@ DWORD cancelMarkerCheckLastQueuedAt = 0;
 
 enum class ResponseWriteResult : LONG {
     Published = 0,
+    PublishedRequestRemovalPending,
     RequestMismatch,
     Failed
 };
@@ -913,7 +918,9 @@ ResponseWriteResult publishBridgeResponse(const std::filesystem::path& dir,
             return ResponseWriteResult::Failed;
         if (requestFileMatches(requestPath, expectedId)) {
             std::error_code ec;
-            std::filesystem::remove(requestPath, ec);
+            const bool removed = std::filesystem::remove(requestPath, ec);
+            if ((!removed || ec) && requestFileMatches(requestPath, expectedId))
+                return ResponseWriteResult::PublishedRequestRemovalPending;
         }
         std::error_code ec;
         const auto markerName = std::wstring(L"cancel.") + std::filesystem::path(expectedId).wstring();
@@ -956,13 +963,20 @@ void processPendingBridgeResponseWrite() noexcept {
             const ResponseWriteResult result = completed->result;
             const std::string id = completed->id;
             const std::string command = completed->command;
+            if (result == ResponseWriteResult::PublishedRequestRemovalPending) {
+                removalPendingId = id;
+                writeDiagnostic("request_removal_pending", id, command);
+            }
             if (result == ResponseWriteResult::Failed)
                 requestState.response = std::move(completed->response);
             delete completed;
 
-            if (result == ResponseWriteResult::Published) {
+            if (result == ResponseWriteResult::Published ||
+                result == ResponseWriteResult::PublishedRequestRemovalPending) {
                 requestState = RequestState{};
                 responseWriteRetryAt = 0;
+                if (result == ResponseWriteResult::PublishedRequestRemovalPending)
+                    writeDiagnostic("response_published_request_removal_pending", id, command);
             } else if (result == ResponseWriteResult::RequestMismatch) {
                 writeDiagnostic("response_request_mismatch", id, command);
                 requestState = RequestState{};
@@ -1599,6 +1613,19 @@ void processRequest() {
     const std::string id = request.at("id").get<std::string>();
     const std::string command = request.at("command").get<std::string>();
 
+    if (!removalPendingId.empty()) {
+        if (id == removalPendingId) {
+            std::error_code removeError;
+            const bool removed = std::filesystem::remove(exchangeDirectory() / L"request.json", removeError);
+            if (removed || removeError == std::errc::no_such_file_or_directory)
+                removalPendingId.clear();
+            else
+                writeDiagnostic("request_removal_retry_pending", id, command);
+            return; // the response was already published; never execute this request again
+        }
+        removalPendingId.clear();
+    }
+
     requestState = RequestState{};
     requestState.active = true;
     requestState.id = id;
@@ -2007,38 +2034,41 @@ void pumpBridgeRuntime() {
         ~PumpExitGuard() { active = false; }
     } pumpExitGuard{inBridgeRuntimePump};
 
-    processPendingCancelMarkerCheck();
-    writeHookHeartbeat();
-    try {
-        observeWorldChange();
-        {
-            RuntimePerfScope timing(RuntimePerfMetric::LifecycleDiagnostics);
-            sampleLifecycleEvents();
+    const auto runStage = [](const char* name, auto&& stage) noexcept {
+        try {
+            stage();
+        } catch (...) {
+            try { writeDiagnostic(name); } catch (...) {}
         }
-        processPendingDialogueAdvance();
-        processPendingNpcInteraction();
-        processPendingVobInteraction();
-        processPendingCombatAction();
-        processPendingCombatDodgeObservation();
-        processPendingCombatController();
-        if (pendingScan.active) {
-            processPendingScan();
-        } else if (pendingPlayerControl.active) {
-            processPendingPlayerControl();
-        } else if (pendingMonitor.active) {
-            processPendingMonitor();
-        } else {
-            const DWORD now = GetTickCount();
-            if (!pendingScreenshot.active &&
-                (pendingRequestRead || static_cast<DWORD>(now - lastRequestPoll) >= 200)) {
-                if (!pendingRequestRead) lastRequestPoll = now;
-                processRequest();
-            }
+    };
+    runStage("cancel_marker_processing_error", [] { processPendingCancelMarkerCheck(); });
+    runStage("heartbeat_processing_error", [] { writeHookHeartbeat(); });
+    runStage("world_change_processing_error", [] { observeWorldChange(); });
+    runStage("lifecycle_sampling_error", [] {
+        RuntimePerfScope timing(RuntimePerfMetric::LifecycleDiagnostics);
+        sampleLifecycleEvents();
+    });
+    runStage("dialogue_advance_processing_error", [] { processPendingDialogueAdvance(); });
+    runStage("npc_interaction_processing_error", [] { processPendingNpcInteraction(); });
+    runStage("vob_interaction_processing_error", [] { processPendingVobInteraction(); });
+    runStage("combat_action_processing_error", [] { processPendingCombatAction(); });
+    runStage("combat_dodge_observation_error", [] { processPendingCombatDodgeObservation(); });
+    runStage("combat_controller_processing_error", [] { processPendingCombatController(); });
+    if (pendingScan.active) {
+        runStage("scan_processing_error", [] { processPendingScan(); });
+    } else if (pendingPlayerControl.active) {
+        runStage("player_control_processing_error", [] { processPendingPlayerControl(); });
+    } else if (pendingMonitor.active) {
+        runStage("monitor_processing_error", [] { processPendingMonitor(); });
+    } else {
+        const DWORD now = GetTickCount();
+        if (!pendingScreenshot.active &&
+            (pendingRequestRead || static_cast<DWORD>(now - lastRequestPoll) >= 200)) {
+            if (!pendingRequestRead) lastRequestPoll = now;
+            runStage("request_processing_error", [] { processRequest(); });
         }
-        processPendingBridgeResponseWrite();
-    } catch (...) {
-        writeDiagnostic("runtime_hook_processing_error");
     }
+    runStage("response_processing_error", [] { processPendingBridgeResponseWrite(); });
 }
 
 void __fastcall BridgeRenderBlit(oCGame* self, void* vtable);

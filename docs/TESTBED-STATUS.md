@@ -1,5 +1,28 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## Audyt niezależny — koszty uchwytów i bezpieczeństwo — 2026-12-15
+
+Na bieżącej gałęzi, zamiast przyjmować ustalenia audytu `890f7a1` bez sprawdzenia, odtworzono i zmierzono pełny skan świata przy każdym `resolveVobHandle`. Porównanie wykonano w izolowanym Gothicu II, slocie 10, z tym samym adaptacyjnym scenariuszem na Goblinie, bez teleportacji. Wariant „przed” (`87698F73…F224`) używał starego pełnego skanu z dodaną wyłącznie instrumentacją; wariant końcowy (`FC67F890…A40A1`) używa krótkiej migawki unieważnianej przy rejestracji/usuwaniu VOB-a i zmianie świata. Nie są to oficjalne wydania.
+
+| Pomiar | Pełny skan, wariant przed | Migawka 50 ms, wariant po |
+|---|---:|---:|
+| Próbki odstępów klatek QPC | 720 | 3 360 |
+| Średni odstęp QPC / zegar silnika | 16,50 / 16,51 ms | 9,31 / 9,31 ms |
+| Maksymalny odstęp / odstępy >33 ms | 66,59 ms / 2 | 36,57 ms / 1 |
+| `resolveVobHandle` — liczba / średnia | 6 078 / 894 µs | 27 913 / 75,9 µs |
+| Rzeczywiste pełne skany świata | 6 078 | 505 |
+| Średni koszt skanu, gdy wykonywany | 893 µs | 4 159 µs |
+| `combat_controller_tick` — średnia | 5 672 µs | 429 µs |
+| `target_ai_observer` — średnia | 97,4 µs | 13,6 µs |
+
+Migawka ograniczyła liczbę pełnych enumeracji o ok. 91,7% w czasie próby, a średni koszt walidacji uchwytu o ok. 91,5%. Sam pełny skan z budową zbioru pozostaje kosztowny, dlatego dalsze ograniczenie częstotliwości jest ważniejsze niż optymalizacja pojedynczego skanu. Obie próby rozpoczęły tę samą fazę `adaptive_waynet_approach`; nie zarejestrowano obrażeń ani ataków, a runner zakończył obserwację po timeoutcie żądania API. To rzeczywisty pomiar aktywnego kontrolera i płynności podczas podejścia, **nie dowód poprawy walki**. Różny czas próbek i liczba klatek ograniczają porównanie średnich FPS; sąsiednie metryki czasów hooków/uchwytów są bardziej miarodajne.
+
+Końcowy runtime potwierdził załadowanie DLL `0.4.5` i obsługę `combat_status`; testbed przywrócił DLL `3A05247F…CA871A`, konfigurację i zapis (bez zmian SHA). Proces Gothica uruchomiony przez test zakończył się. W pierwszym podejściu runner zgłosił błąd weryfikacji pustej ścieżki procesu po jego zamknięciu; poprawiono lokalną procedurę, aby najpierw sprawdzała stan PID i nie zamykała procesu bez weryfikacji pełnej ścieżki.
+
+W tej samej zmianie przeniesiono selektywnie zabezpieczenia z gałęzi cloud: pending NPC/MOB wymusza świeżą walidację uchwytu przed dereferencją; opublikowana odpowiedź z nieusuniętym `request.json` nie pozwala wykonać mutacji drugi raz; etapy runtime pump mają osobne granice błędów. Kontroler przetwarza tylko nowe rekordy z lekkiego indeksu obrażeń zamiast kopiować całą historię JSON w każdej klatce. Przy pełnym buforze zdarzeń zachowuje najpierw obserwacje wynikowe i zdarzenia o wyższym priorytecie kosztem obserwacji okresowych.
+
+Kompilacja MSVC x86 zakończona pomyślnie. Testy: rdzeń walki 32/32, taktyka 71/71, regresje lifecycle 27/27, runner sekwencji 17/17, runner trasy 9/9, watcher 8/8 i blokada klienta 2/2. Testy te potwierdzają kompilację i logikę pomocniczą; nie weryfikują wszystkich ścieżek IPC w awarii ani nowej skuteczności walki. Uruchomienie GitHub Actions dla rewizji z tymi zmianami jest nadal wymagane.
+
 ## v0.4.5 — płynność gry i opóźnienia hooków — 2026-12-13
 
 Kryterium akceptacji v0.4.5 obejmuje płynność rzeczywistej rozgrywki. W reprezentatywnych próbach trzeba mierzyć odstępy czasu QPC, czasy hooków, pompy, obsługi żądań, diagnostyki i kontrolera walki oraz odróżniać czas rzeczywisty od zegara silnika. Porównanie no-plugin, plugin-idle, legacy i adaptive powinno używać porównywalnego świata i stanu interakcji. Powtarzalne blokowanie głównego wątku przypisane DevBridge musi zostać usunięte; długi postój gry silnika poza mierzonym hookiem wymaga osobnego przypisania. Sam sukces kompilacji lub automatycznych testów nie zalicza kryterium.

@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $lifecycle = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Lifecycle.ipp') -Raw
 $diagnostics = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Diagnostics.ipp') -Raw
+$plugin = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Plugin.ipp') -Raw
 $combatTactics = Get-Content -LiteralPath (Join-Path $repoRoot 'src\combat\CombatTactics.cpp') -Raw
 $combatTacticsHeader = Get-Content -LiteralPath (Join-Path $repoRoot 'src\combat\CombatTactics.hpp') -Raw
 $checks = [Collections.Generic.List[string]]::new()
@@ -241,6 +242,76 @@ if ($validAt -lt 0 -or $swapAt -le $validAt -or $route -notmatch 'oldRouteMatche
     throw 'Route replacement must be validated before swap and only preserve the same target route.'
 }
 $checks.Add('WayNet route is swapped only after validation; stale-target route is rejected')
+
+if ($diagnostics -notmatch 'kLiveVobSnapshotMaxAgeMs\s*=\s*50' -or
+    $diagnostics -notmatch 'snapshot\.generation\s*==\s*vobHandleRegistry\.worldGeneration' -or
+    $diagnostics -notmatch 'BridgeWorldRemoveVob' -or
+    $diagnostics -notmatch 'invalidateLiveVobSnapshot\(\)' -or
+    $plugin -notmatch 'VobHandleResolve' -or $plugin -notmatch 'VobHandleWorldScan') {
+    throw 'VOB resolution snapshot must be short-lived, world/time scoped, and separately measured.'
+}
+$checks.Add('VOB handle snapshot is bounded and world/time scoped with resolver and scan metrics')
+
+$observerStart = $lifecycle.IndexOf('void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {', [StringComparison]::Ordinal)
+$timingAt = $lifecycle.IndexOf('RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver', $observerStart, [StringComparison]::Ordinal)
+$registerAt = $lifecycle.IndexOf('registerAdaptiveThreatTarget(', $observerStart, [StringComparison]::Ordinal)
+if ($observerStart -lt 0 -or $timingAt -lt 0 -or $registerAt -lt 0 -or $timingAt -gt $registerAt) {
+    throw 'Target AI timing must include threat registration and pruning.'
+}
+$checks.Add('Target AI performance timing includes threat registration')
+
+foreach ($functionName in @('void processPendingNpcInteraction()', 'void processPendingVobInteraction()')) {
+    $start = $lifecycle.IndexOf($functionName, [StringComparison]::Ordinal)
+    $end = $lifecycle.IndexOf("`n}", $start, [StringComparison]::Ordinal)
+    if ($start -lt 0 -or $end -lt 0) { throw "Could not isolate $functionName." }
+    $body = $lifecycle.Substring($start, $end - $start)
+    $targetComparison = if ($functionName -like '*NpcInteraction*') {
+        'resolved\s*!=\s*pendingNpcInteraction\.target'
+    } else {
+        'resolved\s*!=\s*static_cast<zCVob\*>\(pendingVobInteraction\.target\)'
+    }
+    if ($body -notmatch 'resolveVobHandleFresh\(' -or $body -notmatch $targetComparison)
+        { throw "$functionName must refresh and compare its stored target handle before dereference." }
+}
+$checks.Add('Pending NPC and MOB interactions refresh target handles before dereference')
+
+if ($plugin -notmatch 'PublishedRequestRemovalPending' -or $plugin -notmatch 'removalPendingId\s*=\s*id' -or
+    $plugin -notmatch 'never execute this request again') {
+    throw 'A published response with a retained request file must suppress duplicate command execution.'
+}
+$checks.Add('IPC response publication prevents replay when request-file removal is delayed')
+
+$pumpStart = $plugin.IndexOf('void pumpBridgeRuntime()', [StringComparison]::Ordinal)
+$pumpEnd = $plugin.IndexOf('void __fastcall BridgeRenderBlit(', $pumpStart, [StringComparison]::Ordinal)
+$pump = $plugin.Substring($pumpStart, $pumpEnd - $pumpStart)
+if ($pump -notmatch 'const auto runStage' -or $pump -notmatch 'runStage\("request_processing_error"' -or
+    $pump -match 'try\s*\{\s*observeWorldChange\(\)') {
+    throw 'Runtime pump processors must be independently guarded so one failure cannot starve IPC/cancel handling.'
+}
+$checks.Add('Runtime pump isolates stage failures and keeps request processing reachable')
+
+if ($lifecycle -notmatch 'upper_bound\(combatDamageIndex\.begin\(\),\s*combatDamageIndex\.end\(' -or
+    $lifecycle -notmatch 'combatDamageIndex\.push_back' -or
+    $lifecycle -notmatch 'combatDamageIndex\.size\(\)\s*>\s*128') {
+    throw 'Combat controller should convert only new indexed damage records instead of copying JSON history each frame.'
+}
+$checks.Add('Combat controller converts damage records incrementally from the bounded typed index')
+
+$eventModeStart = $lifecycle.IndexOf('std::string runtimeEventCaptureMode(const std::string& type) {', [StringComparison]::Ordinal)
+$eventModeEnd = $lifecycle.IndexOf("`n}", $eventModeStart, [StringComparison]::Ordinal)
+$eventAppendStart = $lifecycle.IndexOf('void appendRuntimeEvent(const std::string& type, json details = json::object()) {', [StringComparison]::Ordinal)
+$eventAppendEnd = $lifecycle.IndexOf("`n}", $eventAppendStart, [StringComparison]::Ordinal)
+if ($eventModeStart -lt 0 -or $eventModeEnd -lt 0 -or $eventAppendStart -lt 0 -or $eventAppendEnd -lt 0) {
+    throw 'Could not isolate runtime event priority and buffer logic.'
+}
+$eventMode = $lifecycle.Substring($eventModeStart, $eventModeEnd - $eventModeStart)
+$eventAppend = $lifecycle.Substring($eventAppendStart, $eventAppendEnd - $eventAppendStart)
+if ($eventMode -notmatch 'combat\.damage_resolved' -or $eventMode -notmatch 'combat\.parry_effect' -or
+    $eventAppend -notmatch 'std::find_if\(runtimeEvents\.begin\(\),\s*runtimeEvents\.end\(\),\s*isLowPriority\)' -or
+    $eventAppend -notmatch 'incomingImportant' -or $eventAppend -notmatch 'runtimeEventsDropped') {
+    throw 'Important combat observations must be prioritized over replaceable low-priority events in a full buffer.'
+}
+$checks.Add('Full event buffer prioritizes resolved damage/parry observations over low-priority traffic')
 
 [pscustomobject]@{status='PASS';passed=$checks.Count;failed=0;checks=$checks.ToArray()} |
     ConvertTo-Json -Depth 4

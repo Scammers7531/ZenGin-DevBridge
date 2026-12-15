@@ -73,6 +73,7 @@ struct PendingTradeTransfer {
 std::deque<json> runtimeEvents;
 std::uint64_t nextRuntimeEventId = 1;
 std::deque<json> combatDamageHistory;
+std::deque<devbridge::combat::DamageRecord> combatDamageIndex;
 std::uint64_t nextCombatDamageEventId = 1;
 std::unordered_map<std::string, json> npcAiObservationSnapshots;
 std::deque<std::string> npcAiObservationOrder;
@@ -541,11 +542,27 @@ void appendRuntimeEvent(const std::string& type, json details = json::object()) 
     const std::string menuId = activeMenuName();
     if (!menuId.empty()) event["context"]["menu_id"] = menuId;
     if (details.is_object() && !details.empty()) event["details"] = std::move(details);
-    runtimeEvents.push_back(std::move(event));
-    while (runtimeEvents.size() > runtimeEventCapacity) {
-        runtimeEvents.pop_front();
-        ++runtimeEventsDropped;
+
+    auto isLowPriority = [](const json& candidate) {
+        const std::string mode = candidate.value("capture_mode", std::string{});
+        return mode == "periodic_state_observation" || mode == "plugin_observation" ||
+            mode == "api_submission";
+    };
+    const bool incomingImportant = !isLowPriority(event);
+    if (runtimeEvents.size() >= runtimeEventCapacity) {
+        const auto replaceable = std::find_if(runtimeEvents.begin(), runtimeEvents.end(), isLowPriority);
+        if (replaceable != runtimeEvents.end()) {
+            runtimeEvents.erase(replaceable);
+            ++runtimeEventsDropped;
+        } else if (incomingImportant) {
+            runtimeEvents.pop_front();
+            ++runtimeEventsDropped;
+        } else {
+            ++runtimeEventsDropped;
+            return;
+        }
     }
+    runtimeEvents.push_back(std::move(event));
 }
 
 void resetHumanCombatTraceBaseline() {
@@ -989,7 +1006,14 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     record["victim_animations_at_damage"] = humanCombatAnimations(victim);
     record["attacker_animations_at_damage"] = attackerNpc ? humanCombatAnimations(attackerNpc) : json::array();
     combatDamageHistory.push_back(record);
+    devbridge::combat::DamageRecord indexedRecord;
+    indexedRecord.eventId = eventId;
+    indexedRecord.victimVobId = record.value("victim_vob_id", std::string{});
+    if (attackerNpc) indexedRecord.attackerVobId = record.value("attacker_vob_id", std::string{});
+    indexedRecord.actualHpLoss = actualLoss;
+    combatDamageIndex.push_back(std::move(indexedRecord));
     while (combatDamageHistory.size() > 128) combatDamageHistory.pop_front();
+    while (combatDamageIndex.size() > 128) combatDamageIndex.pop_front();
     appendRuntimeEvent("combat.damage_resolved", record);
 }
 
@@ -2517,6 +2541,7 @@ bool isPlayerCombatActionInProgress(int fightMove);
 
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
     if (!self || !vob) return;
+    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
     // The target list passed to combat_engage is an initial snapshot. During an adaptive
     // fight, learn about nearby hostile NPCs as ZenGin updates their AI, so an attacker
     // approaching from outside the initial list can enter the controller's target pool.
@@ -2540,7 +2565,6 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         pendingCombatAction.waitForIncomingAttack &&
         vob == pendingCombatAction.target && currentWorld() == pendingCombatAction.world;
     if (!pendingCombatController.active && !waitingCombatTargetFrame) return;
-    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
     // A standalone Wait-for-attack dodge used to notice the enemy phase only from the
     // render pump. React in the selected enemy's pre-AI hook so the player input can
     // be queued before that same engine attack frame is allowed to advance.
@@ -3579,16 +3603,13 @@ void processPendingCombatController() {
     const std::string playerId = vobHandle(player);
     // Hit counting and progress rules live in the portable core (src/combat/CombatControllerCore).
     std::vector<devbridge::combat::DamageRecord> damageRecords;
-    damageRecords.reserve(combatDamageHistory.size());
-    for (const json& damage : combatDamageHistory) {
-        devbridge::combat::DamageRecord record;
-        record.eventId = damage.value("event_id", std::uint64_t{0});
-        record.victimVobId = damage.value("victim_vob_id", std::string{});
-        if (damage.contains("attacker_vob_id") && damage["attacker_vob_id"].is_string())
-            record.attackerVobId = damage["attacker_vob_id"].get<std::string>();
-        record.actualHpLoss = damage.value("actual_hp_loss", 0);
-        damageRecords.push_back(std::move(record));
-    }
+    const auto firstUnprocessedDamage = std::upper_bound(combatDamageIndex.begin(), combatDamageIndex.end(),
+        combat.lastDamageEventId, [](std::uint64_t eventId, const devbridge::combat::DamageRecord& record) {
+            return eventId < record.eventId;
+        });
+    damageRecords.reserve(static_cast<size_t>(std::distance(firstUnprocessedDamage, combatDamageIndex.end())));
+    for (auto damage = firstUnprocessedDamage; damage != combatDamageIndex.end(); ++damage)
+        damageRecords.push_back(*damage);
     devbridge::combat::HitScan hitScan;
     if (combat.adaptive && !combat.trackedCombatTargetVobIds.empty()) {
         std::unordered_set<std::string> trackedTargets;
@@ -4158,17 +4179,26 @@ void processPendingNpcInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingNpcInteraction.world &&
+    bool sameContext = world == pendingNpcInteraction.world &&
         activePlayer == pendingNpcInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
 
+    oCNpc* liveTarget = nullptr;
+    if (sameContext && pendingNpcInteraction.target) {
+        zCVob* resolved = resolveVobHandleFresh(pendingNpcInteraction.targetVobId, world);
+        if (resolved != pendingNpcInteraction.target || !classIsOrDerives(resolved, oCNpc::classDef))
+            sameContext = false;
+        else
+            liveTarget = static_cast<oCNpc*>(resolved);
+    }
+
     if (sameContext) {
         oCInformationManager* manager = activeInformationManager();
-        const bool managerParticipants = manager && manager->Npc == pendingNpcInteraction.target &&
+        const bool managerParticipants = manager && manager->Npc == liveTarget &&
             (!manager->Player || manager->Player == pendingNpcInteraction.player);
-        const bool targetInTalkState = pendingNpcInteraction.target &&
-            (pendingNpcInteraction.target->state.parOther == pendingNpcInteraction.player ||
-             pendingNpcInteraction.target->talkOther == pendingNpcInteraction.player);
+        const bool targetInTalkState = liveTarget &&
+            (liveTarget->state.parOther == pendingNpcInteraction.player ||
+             liveTarget->talkOther == pendingNpcInteraction.player);
         if (dialogueIsActive(manager) && (managerParticipants || targetInTalkState)) {
             appendRuntimeEvent("dialogue.interaction_confirmed", {
                 {"interaction_id", pendingNpcInteraction.interactionId},
@@ -4283,12 +4313,22 @@ void processPendingVobInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingVobInteraction.world &&
+    bool sameContext = world == pendingVobInteraction.world &&
         activePlayer == pendingVobInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
 
+    oCMobInter* liveTarget = nullptr;
     if (sameContext && pendingVobInteraction.target) {
-        oCMobInter* target = pendingVobInteraction.target;
+        zCVob* resolved = resolveVobHandleFresh(pendingVobInteraction.targetVobId, world);
+        if (resolved != static_cast<zCVob*>(pendingVobInteraction.target) ||
+            !classIsOrDerives(resolved, oCMobInter::classDef))
+            sameContext = false;
+        else
+            liveTarget = static_cast<oCMobInter*>(resolved);
+    }
+
+    if (sameContext && liveTarget) {
+        oCMobInter* target = liveTarget;
         const int mobState = target->GetState();
         const int mobStateTarget = target->state_target;
         const int bodyState = activePlayer->GetBodyState();

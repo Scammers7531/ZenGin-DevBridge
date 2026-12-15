@@ -1,5 +1,28 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## Independent audit — handle cost and safety — 2026-12-15
+
+Rather than accepting the `890f7a1` audit findings without checking them, the current branch reproduced and measured a full world scan on every `resolveVobHandle` call. The comparison used an isolated Gothic II testbed, save slot 10, and the same adaptive Goblin scenario without teleportation. The “before” variant (`87698F73…F224`) used the old full scan with instrumentation added; the final variant (`FC67F890…A40A1`) uses a short-lived snapshot invalidated when a VOb is registered or removed, or the world changes. Neither DLL is an official release.
+
+| Measurement | Full scan, before | 50 ms snapshot, after |
+|---|---:|---:|
+| QPC frame-interval samples | 720 | 3,360 |
+| Average QPC interval / engine time | 16.50 / 16.51 ms | 9.31 / 9.31 ms |
+| Maximum interval / intervals >33 ms | 66.59 ms / 2 | 36.57 ms / 1 |
+| `resolveVobHandle` calls / average | 6,078 / 894 µs | 27,913 / 75.9 µs |
+| Actual full world scans | 6,078 | 505 |
+| Average cost per executed scan | 893 µs | 4,159 µs |
+| `combat_controller_tick` average | 5,672 µs | 429 µs |
+| `target_ai_observer` average | 97.4 µs | 13.6 µs |
+
+The snapshot reduced full enumerations by about 91.7% during the trials and reduced average handle-validation time by about 91.5%. Rebuilding the full scan into a set is still costly, so limiting scan frequency matters more than optimizing one scan. Both trials reached the same `adaptive_waynet_approach` phase; no attacks or damage were recorded, and the runner stopped observation after an API request timed out. This is a real measurement of the active controller and frame pacing while approaching, **not evidence of improved combat**. The different sampling duration and frame count limit comparison of average FPS; hook and handle timings are the more useful adjacent metrics.
+
+The final runtime confirmed that the `0.4.5` DLL loaded and answered `combat_status`; the testbed restored DLL `3A05247F…CA871A`, configuration, and save (no save hash changes). The test-started Gothic process exited. The first attempt reported a path-verification error for an empty process path after shutdown; the local runner was corrected to check PID state first and never close a process without verifying its full path.
+
+The same change selectively ports safety fixes from the cloud branch: pending NPC/MOB interactions refresh handle validation before dereference; a published response whose `request.json` could not be removed will not execute the mutation again; runtime-pump stages have separate error boundaries. The combat controller processes only new damage records from a lightweight index rather than copying all JSON history every frame. When the event buffer is full, result observations and higher-priority events are retained ahead of periodic observations.
+
+The MSVC x86 build succeeded. Tests: combat core 32/32, tactics 71/71, lifecycle regressions 27/27, sequence runner 17/17, route runner 9/9, watcher 8/8, and client lock 2/2. These checks cover compilation and supporting logic; they do not exercise every IPC failure path or verify improved combat. A GitHub Actions run for a revision containing these changes is still required.
+
 ## v0.4.5 — gameplay frame pacing and hook latency — 2026-12-13
 
 Real gameplay frame pacing is an acceptance criterion for v0.4.5. Representative trials must measure QPC frame intervals and the time spent in hooks, the runtime pump, request handling, diagnostics, and the combat controller, while distinguishing real time from the engine clock. The no-plugin, plugin-idle, legacy, and adaptive comparison should use a comparable world and interaction state. Repeatable main-thread blocking attributed to DevBridge must be removed; a long engine stall outside the measured hook must be attributed separately. Compilation or automated tests alone do not pass this criterion.

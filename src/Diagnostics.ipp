@@ -911,6 +911,7 @@ struct VobHandleRegistry {
     std::deque<std::string> insertionOrder;
 };
 VobHandleRegistry vobHandleRegistry;
+void invalidateLiveVobSnapshot();
 
 void advanceVobHandleGeneration() {
     ++vobHandleRegistry.worldGeneration;
@@ -925,6 +926,7 @@ std::string vobHandle(zCVob* vob) {
     if (!vob) return {};
     const auto existing = vobHandleRegistry.byPointer.find(vob);
     if (existing != vobHandleRegistry.byPointer.end()) return existing->second;
+    invalidateLiveVobSnapshot();
     const std::string id = "w" + std::to_string(vobHandleRegistry.worldGeneration) +
         "-v" + std::to_string(vobHandleRegistry.nextHandle++);
     vobHandleRegistry.byPointer.emplace(vob, id);
@@ -942,19 +944,79 @@ std::string vobHandle(zCVob* vob) {
     return id;
 }
 
+struct LiveVobSnapshot {
+    zCWorld* world = nullptr;
+    DWORD tick = 0;
+    std::uint64_t generation = 0;
+    bool valid = false;
+    std::unordered_set<zCVob*> pointers;
+};
+LiveVobSnapshot liveVobSnapshot;
+constexpr DWORD kLiveVobSnapshotMaxAgeMs = 50;
+
+void invalidateLiveVobSnapshot() {
+    liveVobSnapshot.valid = false;
+}
+
+const std::unordered_set<zCVob*>& liveVobPointers(zCWorld* world) {
+    const DWORD tick = GetTickCount();
+    LiveVobSnapshot& snapshot = liveVobSnapshot;
+    if (snapshot.valid && snapshot.world == world &&
+        snapshot.generation == vobHandleRegistry.worldGeneration &&
+        static_cast<DWORD>(tick - snapshot.tick) <= kLiveVobSnapshotMaxAgeMs)
+        return snapshot.pointers;
+
+    RuntimePerfScope timing(RuntimePerfMetric::VobHandleWorldScan);
+    snapshot.pointers.clear();
+    snapshot.valid = false;
+    zCArray<zCVob*> liveVobs;
+    if (zCVob::classDef) {
+        world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
+        snapshot.pointers.reserve(static_cast<size_t>(std::max(0, liveVobs.numInArray)));
+        for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
+            snapshot.pointers.insert(liveVobs[i]);
+    }
+    snapshot.world = world;
+    snapshot.generation = vobHandleRegistry.worldGeneration;
+    snapshot.tick = tick;
+    snapshot.valid = true;
+    return snapshot.pointers;
+}
+
 zCVob* resolveVobHandle(const std::string& id, zCWorld* world) {
+    RuntimePerfScope timing(RuntimePerfMetric::VobHandleResolve);
     if (!world || id.size() > 64) return nullptr;
     const auto found = vobHandleRegistry.byId.find(id);
     if (found == vobHandleRegistry.byId.end()) return nullptr;
     zCVob* candidate = found->second;
-    zCArray<zCVob*> liveVobs;
     if (!zCVob::classDef) return nullptr;
-    world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
-    for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
-        if (liveVobs[i] == candidate) return candidate;
+    if (liveVobPointers(world).count(candidate) != 0) return candidate;
     vobHandleRegistry.byId.erase(found);
     vobHandleRegistry.byPointer.erase(candidate);
     return nullptr;
+}
+
+zCVob* resolveVobHandleFresh(const std::string& id, zCWorld* world) {
+    // Pending operations retain pointers across frames. Force a new world enumeration
+    // before dereferencing those pointers; the short combat snapshot is not enough here.
+    liveVobSnapshot.valid = false;
+    return resolveVobHandle(id, world);
+}
+
+void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob);
+auto WorldRemoveVobHook = Union::CreateHook(
+    SIGNATURE_OF(&oCWorld::RemoveVob), &BridgeWorldRemoveVob, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob) {
+    invalidateLiveVobSnapshot();
+    if (vob) {
+        const auto byPointer = vobHandleRegistry.byPointer.find(vob);
+        if (byPointer != vobHandleRegistry.byPointer.end()) {
+            vobHandleRegistry.byId.erase(byPointer->second);
+            vobHandleRegistry.byPointer.erase(byPointer);
+        }
+    }
+    WorldRemoveVobHook(self, edx, vob);
 }
 
 zVEC3 vobPosition(zCVob* vob) {
