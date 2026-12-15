@@ -1,4 +1,5 @@
 constexpr int kWaitForAttackDodgeAiFrames = 12;
+constexpr int kWaitForAttackBlockMaxAiFrames = 480;
 
 struct PendingPlayerControl {
     bool active = false;
@@ -102,6 +103,11 @@ PendingVobInteraction pendingVobInteraction;
 struct PendingCombatAction {
     bool active = false;
     bool playerDefendingObserved = false;
+    int playerCanParadeFrames = 0;
+    bool blockMessageSubmitted = false;
+    bool blockParadeMessageSubmitted = false;
+    bool blockInputStateSaved = false;
+    int blockInputSavedState = 0;
     bool waitForIncomingAttack = false;
     bool attackWindowValidatedForInput = false;
     bool targetHostileAtInput = false;
@@ -367,6 +373,61 @@ void holdCombatGuardInput(PendingCombatController& combat) {
     alignPlayerForCombatGuard(combat);
 }
 
+void holdCombatActionBlockInput(PendingCombatAction& action) {
+    if (!zinput) return;
+    if (!action.blockInputStateSaved) {
+        action.blockInputSavedState = zinput->GetState(GAME_PARADE) > 0.0f ? 1 : 0;
+        action.blockInputStateSaved = true;
+    }
+    zinput->SetState(GAME_PARADE, 1);
+}
+
+void releaseCombatActionBlockInput(PendingCombatAction& action) {
+    if (!action.blockInputStateSaved) return;
+    if (zinput) zinput->SetState(GAME_PARADE, action.blockInputSavedState);
+    action.blockInputStateSaved = false;
+    action.blockInputSavedState = 0;
+}
+
+bool submitCombatActionParadeIfOpen(PendingCombatAction& action, oCNpc* player,
+                                    oCNpc* target, const char* framePhase) {
+    if (!action.active || action.command != "combat_block" || !action.waitForIncomingAttack ||
+        action.inputFramesRemaining <= 0 || action.targetAttackMoveObserved < 0 ||
+        action.blockParadeMessageSubmitted || !player || !target || !zinput ||
+        currentWorld() != action.world || player != action.player || target != action.target ||
+        target->enemy != player || target->IsDead() || target->IsUnconscious() ||
+        !isIncomingAttackFightMove(target->GetCurrentFightMove()) ||
+        resolveVobHandle(action.targetVobId, action.world) != target) return false;
+
+    holdCombatActionBlockInput(action);
+    oCAniCtrl_Human* animationController = player->GetAnictrl();
+    zCEventManager* eventManager = player->GetEM();
+    const int canParade = animationController ? animationController->CanParade(target) : 0;
+    if (canParade <= 0 || !eventManager ||
+        currentWorld() != action.world || resolveVobHandle(action.targetVobId, action.world) != target)
+        return false;
+
+    const int playerFightMoveBeforeMessage = player->GetCurrentFightMove();
+    const bool playerDefendingBeforeMessage = player->isDefending != 0;
+    const float distanceBeforeMessage = player->GetDistanceToVob(*target);
+    auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+    eventManager->OnMessage(message, player);
+    action.blockMessageSubmitted = true;
+    action.blockParadeMessageSubmitted = true;
+    appendRuntimeEvent("combat.block_parade_message_submitted", {
+        {"id", action.id}, {"command", "combat_block"},
+        {"target_vob_id", action.targetVobId}, {"source", "oCMsgAttack::EV_PARADE"},
+        {"message_submitted", true}, {"trigger_phase", "live_can_parade_window"},
+        {"frame_phase", framePhase ? framePhase : "unknown"},
+        {"target_fight_move_id", target->GetCurrentFightMove()},
+        {"player_fight_move_id_before_input", playerFightMoveBeforeMessage},
+        {"player_defending_before_input", playerDefendingBeforeMessage},
+        {"player_can_parade_attacker_before_message", canParade},
+        {"player_target_distance_before_input", std::isfinite(distanceBeforeMessage) ?
+            json(distanceBeforeMessage) : json(nullptr)}});
+    return true;
+}
+
 void restoreCombatGuardInput(PendingCombatController& combat) {
     if (!combat.blockInputStateSaved) return;
     if (zinput) zinput->SetState(GAME_PARADE, combat.blockInputSavedState);
@@ -428,26 +489,31 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             static_cast<oCNpc*>(liveTarget) : nullptr;
         const int targetMove = target ? target->GetCurrentFightMove() : -1;
         const float targetDistance = target ? player->GetDistanceToVob(*target) : -1.0f;
-        const bool targetHostile = target && target->enemy == player && target->IsHostile(player) != 0;
+        const bool targetHostile = target && target->IsHostile(player) != 0;
+        const bool targetEngagedPlayer = target && target->enemy == player;
         const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
         const bool playerDamaged = player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
             combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore);
         const bool attackPhaseActive = target && !target->IsDead() && !target->IsUnconscious() &&
             isIncomingAttackFightMove(targetMove);
-        const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
-            isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
+        const bool attackInActionRange = pendingCombatAction.command == "combat_block" ||
             targetDistance <= maximumDistance;
+        const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() &&
+            targetEngagedPlayer && isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
+            attackInActionRange;
         const bool playerDamagedByTarget = target && combatActionPlayerDamagedByTargetSinceSubmission(
             player, pendingCombatAction.targetVobId, pendingCombatAction.damageEventIdBefore);
         if (!attackPhaseActive) pendingCombatAction.lastAttackMoveRejected = -1;
         if (playerDamaged && attackStillIncoming)
             pendingCombatAction.preInputDamageObserved = true;
-        if (playerDamagedByTarget && attackPhaseActive) {
+        if (playerDamagedByTarget && attackPhaseActive &&
+            !(pendingCombatAction.command == "combat_block" && pendingCombatAction.blockParadeMessageSubmitted)) {
             pendingCombatAction.preInputDamageObserved = true;
             if (pendingCombatAction.lastAttackMoveRejected < 0) {
                 pendingCombatAction.lastAttackMoveRejected = targetMove;
                 ++pendingCombatAction.attackWindowsMissed;
-                appendRuntimeEvent("combat.dodge_attack_window_rejected", {
+                appendRuntimeEvent(pendingCombatAction.command == "combat_block" ?
+                    "combat.block_attack_window_rejected" : "combat.dodge_attack_window_rejected", {
                     {"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
                     {"target_vob_id", pendingCombatAction.targetVobId}, {"attack_move_id", targetMove},
                     {"attack_distance", targetDistance}, {"reason", "target_damage_resolved_before_input"},
@@ -483,15 +549,17 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             pendingCombatAction.attackWindowValidatedForInput = true;
         }
     } else if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.command == "combat_dodge" &&
         pendingCombatAction.attackWindowValidatedForInput &&
         (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthAtInput ||
          combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdAtInput))) {
-        pendingCombatAction.inputFramesRemaining = 0;
-        injectCombatAction = false;
+        if (pendingCombatAction.command == "combat_dodge") {
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        }
     }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
-        pendingCombatController.blockAttemptMessageSource != "oCMsgAttack::EV_DEFEND" &&
         unixTimeMs() < pendingCombatController.blockWindowUntilMs;
     const bool injectCombatController = pendingCombatController.active &&
         (pendingCombatController.inputFramesRemaining > 0 || combatGuardInputWindowActive) &&
@@ -546,6 +614,19 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
     if (retainCombatGuardInput) holdCombatGuardInput(pendingCombatController);
+    const bool retainCombatActionBlockInput = injectCombatAction &&
+        pendingCombatAction.command == "combat_block" && pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.attackWindowValidatedForInput;
+    if (retainCombatActionBlockInput) holdCombatActionBlockInput(pendingCombatAction);
+    if (injectCombatAction && pendingCombatAction.command == "combat_block" &&
+        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.attackWindowValidatedForInput) {
+        zCVob* liveParadeVob = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        oCNpc* paradeTarget = liveParadeVob && classIsOrDerives(liveParadeVob, oCNpc::classDef) ?
+            static_cast<oCNpc*>(liveParadeVob) : nullptr;
+        // Prefer submitting before the selected attacker's AI frame; the player's
+        // own AI may run after that frame has already resolved its hit.
+        submitCombatActionParadeIfOpen(pendingCombatAction, player, paradeTarget, "before_player_engine_ai");
+    }
     if (injectCombatAction) {
         if (!pendingCombatAction.playerPositionBeforeValid) {
             pendingCombatAction.playerPositionBefore = vobPosition(player);
@@ -617,7 +698,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             if (secondary) input->SetState(secondary, secondaryState);
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
-        inputKey != 0 && !retainCombatGuardInput};
+        inputKey != 0 && !retainCombatGuardInput && !retainCombatActionBlockInput};
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);
@@ -660,6 +741,14 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
         if (pendingCombatAction.command == "combat_block" && player->isDefending != 0)
             pendingCombatAction.playerDefendingObserved = true;
+        if (pendingCombatAction.command == "combat_block" && pendingCombatAction.waitForIncomingAttack) {
+            zCVob* liveBlockTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+            oCNpc* blockTarget = liveBlockTarget && classIsOrDerives(liveBlockTarget, oCNpc::classDef) ?
+                static_cast<oCNpc*>(liveBlockTarget) : nullptr;
+            oCAniCtrl_Human* animationController = player->GetAnictrl();
+            if (blockTarget && animationController && animationController->CanParade(blockTarget) != 0)
+                ++pendingCombatAction.playerCanParadeFrames;
+        }
         --pendingCombatAction.inputFramesRemaining;
         if (pendingCombatAction.inputFramesRemaining == 0) recordPendingCombatActionCompletion();
     }

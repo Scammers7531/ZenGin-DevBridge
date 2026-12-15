@@ -21,6 +21,10 @@ const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
     return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
 }
 
+const char* combatActionInputMethod(const PendingCombatAction& action) {
+    return action.command == "combat_block" ? "game_parade_input" : combatDodgeMovementMethod(action);
+}
+
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
 devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player);
@@ -965,8 +969,9 @@ void recordPendingCombatActionCompletion() {
         {"target_health_after", targetHealthAfter}, {"weapon_mode_before", action.weaponModeBefore},
         {"weapon_mode_after", weaponModeAfter}, {"damage_event_id_before", action.damageEventIdBefore},
         {"input_released", true}, {"player_defending_observed", action.playerDefendingObserved},
+        {"message_submitted", action.command == "combat_block" ? json(action.blockMessageSubmitted) : json(nullptr)},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"wait_for_attack", action.waitForIncomingAttack},
         {"effect_confirmed", false}
     };
@@ -993,7 +998,12 @@ void recordPendingCombatActionCompletion() {
     else if (action.command == "combat_attack")
         lastCombatActionResult["effect_confirmed"] = targetHealthAfter >= 0 &&
             action.targetHealthBefore > targetHealthAfter;
-    else if (action.command == "combat_dodge") {
+    else if (action.command == "combat_block")
+        lastCombatActionResult["defense_state_observed"] = action.playerDefendingObserved;
+    if (action.command == "combat_block" && action.waitForIncomingAttack) {
+        lastCombatActionResult["parade_message_submitted"] = action.blockParadeMessageSubmitted;
+        lastCombatActionResult["player_can_parade_frames"] = action.playerCanParadeFrames;
+    } else if (action.command == "combat_dodge") {
         const bool movementObserved = std::isfinite(playerPositionDelta) && playerPositionDelta > 1.0f;
         const std::uint64_t inputProcessedAtMs = action.waitForIncomingAttack ?
             action.inputProcessedAtMs : unixTimeMs();
@@ -1035,6 +1045,7 @@ void recordPendingCombatActionCompletion() {
         }
     }
     appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
+    releaseCombatActionBlockInput(pendingCombatAction);
     pendingCombatAction = PendingCombatAction{};
 }
 
@@ -1774,8 +1785,8 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
             fail("invalid_request", "wait_for_attack must be a boolean");
         waitForIncomingAttack = request["wait_for_attack"].get<bool>();
     }
-    if (waitForIncomingAttack && command != "combat_dodge")
-        fail("invalid_request", "wait_for_attack is supported only by combat_dodge");
+    if (waitForIncomingAttack && command != "combat_dodge" && command != "combat_block")
+        fail("invalid_request", "wait_for_attack is supported only by combat_block and combat_dodge");
     if (request.contains("direction")) {
         if (command != "combat_dodge" || !waitForIncomingAttack || !request["direction"].is_string())
             fail("invalid_request", "direction is supported only as a string by combat_dodge with wait_for_attack:true");
@@ -1815,6 +1826,7 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     }
     unsigned short key = 0;
     unsigned short secondaryKey = 0;
+    bool combatBlockMessageSubmitted = false;
     if (command == "weapon_draw" || command == "weapon_sheath") {
         oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
         if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
@@ -1848,19 +1860,21 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
         player->TurnToEnemy();
-        zCEventManager* eventManager = player->GetEM();
-        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
-        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-        eventManager->OnMessage(message, player);
-        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
-            {"source", "oCMsgAttack::EV_PARADE"}, {"target_vob_id", targetId},
-            {"target_fight_move_id", target->GetCurrentFightMove()}, {"message_submitted", true},
-            {"input_released", true}, {"effect_confirmed", false}};
-        appendRuntimeEvent("combat.block_message_submitted", lastCombatActionResult);
-        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
-            {"status", "submitted"}, {"source", "oCMsgAttack::EV_PARADE"},
-            {"message_submitted", true}, {"input_released", true},
-            {"result_confirmed", false}, {"result_requires_observation", true}};
+        if (!waitForIncomingAttack) {
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
+            combatBlockMessageSubmitted = true;
+            appendRuntimeEvent("combat.block_message_submitted", {
+                {"id", requestState.id}, {"command", command}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"target_vob_id", targetId}, {"target_fight_move_id", target->GetCurrentFightMove()},
+                {"message_submitted", true}, {"input_released", true},
+                {"trigger_phase", "single_action"}});
+        }
+        // EV_PARADE alone only queues the animation. Also provide the normal
+        // gameplay guard key through the PendingCombatAction window below.
+        key = GAME_PARADE;
     } else if (command == "combat_dodge") {
         key = GAME_DOWN;
         if (dodgeDirection == "strafe_left") secondaryKey = GAME_STRAFELEFT;
@@ -1873,12 +1887,13 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     action.id = requestState.id;
     action.command = command;
     action.targetVobId = targetId;
-    action.direction = command == "combat_dodge" ? dodgeDirection : "backward";
+    action.direction = command == "combat_dodge" ? dodgeDirection : command == "combat_block" ? "guard" : "backward";
     action.world = world;
     action.player = player;
     action.target = target;
     action.inputKey = key;
     action.secondaryInputKey = secondaryKey;
+    action.blockMessageSubmitted = combatBlockMessageSubmitted;
     action.waitForIncomingAttack = waitForIncomingAttack;
     action.inputFramesRemaining = waitForIncomingAttack ? 0 : command == "combat_block" ? 4 : 1;
     action.submittedAtMs = unixTimeMs();
@@ -1896,21 +1911,34 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"input", key}, {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
         {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
         {"input_released", true}, {"result_confirmed", false}};
+    if (command == "combat_block") {
+        lastCombatActionResult["message_submitted"] = combatBlockMessageSubmitted;
+        lastCombatActionResult["input_frames"] = waitForIncomingAttack ? 0 : action.inputFramesRemaining;
+    }
     appendRuntimeEvent("combat.action_submitted", lastCombatActionResult);
-    return {{"ok", true}, {"action_id", action.id}, {"command", command},
+    json response = {{"ok", true}, {"action_id", action.id}, {"command", command},
         {"status", waitForIncomingAttack ? "waiting_for_target_attack" : "submitted"},
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"weapon_mode_before", action.weaponModeBefore}, {"input", key},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
         {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
         {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
         {"input_released", true}, {"result_confirmed", false}};
+    if (command == "combat_block") {
+        response["source"] = "oCMsgAttack::EV_PARADE";
+        response["message_submitted"] = combatBlockMessageSubmitted;
+        response["input_frames"] = action.inputFramesRemaining;
+        response["input_key"] = "GAME_PARADE";
+        response["wait_for_attack_timeout_ms"] = waitForIncomingAttack ? waitForAttackTimeoutMs : 0;
+        response["result_requires_observation"] = true;
+    }
+    return response;
 }
 
 bool isIncomingAttackFightMove(int fightMove);
@@ -1924,8 +1952,13 @@ void processPendingCombatAction() {
             {"status", "input_not_processed"}, {"reason", reason},
             {"control_ai_frames", action.controlAiFrames}, {"input_released", true},
             {"direction", action.direction},
-            {"movement_method", combatDodgeMovementMethod(action)},
+            {"movement_method", combatActionInputMethod(action)},
             {"effect_confirmed", false}, {"wait_for_attack", action.waitForIncomingAttack}};
+        if (action.command == "combat_block") {
+            lastCombatActionResult["message_submitted"] = action.blockMessageSubmitted;
+            lastCombatActionResult["parade_message_submitted"] = action.blockParadeMessageSubmitted;
+            lastCombatActionResult["defense_state_observed"] = action.playerDefendingObserved;
+        }
         if (action.waitForIncomingAttack) {
             lastCombatActionResult["player_damage_before_input"] = action.preInputDamageObserved;
             lastCombatActionResult["attack_move_observed"] = action.targetAttackMoveObserved;
@@ -1940,8 +1973,22 @@ void processPendingCombatAction() {
             lastCombatActionResult["player_health_after"] = playerHealthAfter;
         }
         appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
+        releaseCombatActionBlockInput(pendingCombatAction);
         pendingCombatAction = PendingCombatAction{};
     };
+
+    if (pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining > 0) {
+        oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        const bool playerUnavailable = currentWorld() != pendingCombatAction.world ||
+            !activePlayer || activePlayer != pendingCombatAction.player ||
+            activePlayer->IsDead() || activePlayer->IsUnconscious();
+        if (playerUnavailable) {
+            const int healthAfter = activePlayer && activePlayer == pendingCombatAction.player ?
+                activePlayer->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+            finishUnconfirmed("player_unavailable", healthAfter);
+            return;
+        }
+    }
 
     if (pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0) {
         PendingCombatAction& action = pendingCombatAction;
@@ -1966,7 +2013,14 @@ void processPendingCombatAction() {
             return;
         }
         const int targetMove = target->GetCurrentFightMove();
-        const bool targetHostile = target->enemy == player && target->IsHostile(player) != 0;
+        const bool targetHostile = target->IsHostile(player) != 0;
+        // Some scripted humanoids retaliate with the player as their current
+        // enemy while IsHostile(player) is still false (for example, guards
+        // enforcing a trespass rule). The live enemy link plus an attack move
+        // is direct evidence of an incoming strike; do not reject it using the
+        // tactical hostility predicate or a smaller player-centered range
+        // estimate than the engine's own authored attack/parry windows.
+        const bool targetEngagedPlayer = target->enemy == player;
         const float distance = player->GetDistanceToVob(*target);
         const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
         const bool incomingAttackMove = isIncomingAttackFightMove(targetMove);
@@ -1990,29 +2044,34 @@ void processPendingCombatAction() {
                 {"attack_distance", distance}, {"player_damage_before_input", true},
                 {"direction", action.direction}, {"wait_for_attack", true},
                 {"input_released", true}};
-            appendRuntimeEvent("combat.dodge_attack_window_rejected", lastCombatActionResult);
+            appendRuntimeEvent(action.command == "combat_block" ?
+                "combat.block_attack_window_rejected" : "combat.dodge_attack_window_rejected", lastCombatActionResult);
         }
-        if (targetHostile && isIncomingAttackFightMove(targetMove) && std::isfinite(distance) &&
-            distance <= maximumDistance && action.lastAttackMoveRejected < 0) {
+        const bool attackInActionRange = action.command == "combat_block" || distance <= maximumDistance;
+        if (targetEngagedPlayer && incomingAttackMove && std::isfinite(distance) && attackInActionRange &&
+            action.lastAttackMoveRejected < 0) {
             action.targetAttackMoveObserved = targetMove;
             action.targetAttackDistanceObserved = distance;
-            action.targetHostileAtInput = true;
+            action.targetHostileAtInput = targetHostile;
             action.threatObservedAtMs = now;
             action.attackWindowValidatedForInput = false;
             // The input is set once here, after the target's attack window has been
             // validated. Keeping the budget out of the per-frame hook avoids resetting
             // the counter on every AI frame and holding movement until timeout.
-            action.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
+            action.inputFramesRemaining = action.command == "combat_block" ?
+                kWaitForAttackBlockMaxAiFrames : kWaitForAttackDodgeAiFrames;
             lastCombatActionResult = {{"id", action.id}, {"command", action.command},
                 {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
                 {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
-                {"attack_distance", distance}, {"target_hostile", true},
+                {"attack_distance", distance}, {"target_hostile", targetHostile},
+                {"target_engaged_player", targetEngagedPlayer},
                 {"player_damage_before_input", action.preInputDamageObserved},
                 {"direction", action.direction},
-                {"movement_method", combatDodgeMovementMethod(action)},
+                {"movement_method", combatActionInputMethod(action)},
                 {"threat_wait_ms", now - action.submittedAtMs}, {"wait_for_attack", true},
                 {"control_ai_frames", action.controlAiFrames}, {"input_released", true}};
-            appendRuntimeEvent("combat.dodge_threat_observed", lastCombatActionResult);
+            appendRuntimeEvent(action.command == "combat_block" ?
+                "combat.block_threat_observed" : "combat.dodge_threat_observed", lastCombatActionResult);
             return;
         }
         const bool playerDamagedWhileWaiting =
@@ -2219,11 +2278,11 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     zCEventManager* eventManager = player->GetEM();
     if (!eventManager) return false;
 
-    // EV_DEFEND is the engine's defensive overlay message. Keep it separate from
-    // the held GAME_PARADE input so adaptive can test the native overlay on its
-    // own; legacy retains its established input-plus-parade behavior.
-    if (messageSubtype == oCMsgAttack::EV_PARADE) holdCombatGuardInput(combat);
-    else restoreCombatGuardInput(combat);
+    // Both attack messages describe a defense attempt; the player's ordinary
+    // GAME_PARADE input must remain held for ZenGin to resolve the actual guard.
+    // EV_DEFEND may select the overlay animation, but the overlay alone did not
+    // prevent damage in the retained runtime trace.
+    holdCombatGuardInput(combat);
 
     auto* message = zNEW(oCMsgAttack(messageSubtype, target, 0.0f));
     eventManager->OnMessage(message, player);
@@ -2381,16 +2440,29 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             }
         }
     }
-    const bool waitingDodgeTargetFrame = pendingCombatAction.active &&
-        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0 &&
+    const bool waitingCombatTargetFrame = pendingCombatAction.active &&
+        pendingCombatAction.waitForIncomingAttack &&
         vob == pendingCombatAction.target && currentWorld() == pendingCombatAction.world;
-    if (!pendingCombatController.active && !waitingDodgeTargetFrame) return;
+    if (!pendingCombatController.active && !waitingCombatTargetFrame) return;
     RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
     // A standalone Wait-for-attack dodge used to notice the enemy phase only from the
     // render pump. React in the selected enemy's pre-AI hook so the player input can
     // be queued before that same engine attack frame is allowed to advance.
-    if (waitingDodgeTargetFrame && framePhase && std::strcmp(framePhase, "before_engine_ai") == 0)
+    if (waitingCombatTargetFrame && pendingCombatAction.inputFramesRemaining == 0 &&
+        framePhase && std::strcmp(framePhase, "before_engine_ai") == 0)
         processPendingCombatAction();
+    if (waitingCombatTargetFrame && pendingCombatAction.command == "combat_block" &&
+        pendingCombatAction.inputFramesRemaining > 0 && framePhase &&
+        std::strcmp(framePhase, "before_engine_ai") == 0) {
+        oCNpc* actionPlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        zCVob* liveActionTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        oCNpc* actionTarget = liveActionTarget && classIsOrDerives(liveActionTarget, oCNpc::classDef) ?
+            static_cast<oCNpc*>(liveActionTarget) : nullptr;
+        if (actionPlayer == pendingCombatAction.player && actionTarget == vob &&
+            self == actionTarget->human_ai)
+            submitCombatActionParadeIfOpen(pendingCombatAction, actionPlayer, actionTarget,
+                "before_target_engine_ai");
+    }
     if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
