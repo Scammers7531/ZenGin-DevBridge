@@ -5,6 +5,8 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $lifecycle = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Lifecycle.ipp') -Raw
 $diagnostics = Get-Content -LiteralPath (Join-Path $repoRoot 'src\Diagnostics.ipp') -Raw
+$combatTactics = Get-Content -LiteralPath (Join-Path $repoRoot 'src\combat\CombatTactics.cpp') -Raw
+$combatTacticsHeader = Get-Content -LiteralPath (Join-Path $repoRoot 'src\combat\CombatTactics.hpp') -Raw
 $checks = [Collections.Generic.List[string]]::new()
 
 $controllerStart = $lifecycle.IndexOf('void processPendingCombatController()', [StringComparison]::Ordinal)
@@ -20,6 +22,18 @@ if ($controller -notmatch 'resolveVobHandle\(combat\.targetVobId, combat\.world\
     throw 'Target recovery must use a validated Vob handle.'
 }
 $checks.Add('target recovery starts from a resolved Vob handle')
+
+$decisionStart = $combatTactics.IndexOf('Decision decide(const TacticalInput& in) {', [StringComparison]::Ordinal)
+$decisionEnd = $combatTactics.IndexOf('float targetScore(', $decisionStart, [StringComparison]::Ordinal)
+if ($decisionStart -lt 0 -or $decisionEnd -lt 0) { throw 'Could not isolate tactical decision logic.' }
+$decision = $combatTactics.Substring($decisionStart, $decisionEnd - $decisionStart)
+if ($decision -match 'attackAttempts|lastBlockAttackAttempt|lastEffectiveBlockAtMs' -or
+    $combatTacticsHeader -match 'lastEffectiveBlockAtMs|counterWindowMs' -or
+    $decision -notmatch 'if\s*\(in\.guardActive\)\s*return\s*\{Action::Wait' -or
+    $decision -notmatch 'targetVulnerable\s*&&\s*!in\.guardActive\s*&&\s*opts\.allowCounterattack') {
+    throw 'Tactical defense must not depend on player attack counts, and exposed-target counters must not require a successful prior block.'
+}
+$checks.Add('tactical defense is independent of player attack count; counters use exposure, not prior block success')
 
 $guardStart = $lifecycle.IndexOf('bool submitCombatBlockMessage(', [StringComparison]::Ordinal)
 $guardEnd = $lifecycle.IndexOf('oCMsgAttack::TAttackSubType combatGuardMessageSubtype(', $guardStart, [StringComparison]::Ordinal)
@@ -67,37 +81,92 @@ $manualWaitBlockStart = $diagnostics.IndexOf('bool submitCombatActionParadeIfOpe
 $manualWaitBlockEnd = $diagnostics.IndexOf('void restoreCombatGuardInput(', $manualWaitBlockStart, [StringComparison]::Ordinal)
 if ($manualWaitBlockStart -lt 0 -or $manualWaitBlockEnd -lt 0) { throw 'Could not isolate wait-for-attack block input handling.' }
 $manualWaitBlock = $diagnostics.Substring($manualWaitBlockStart, $manualWaitBlockEnd - $manualWaitBlockStart)
-if ($manualWaitBlock -match 'EV_DEFEND' -or
+$defendStart = $diagnostics.IndexOf('bool submitCombatActionDefendOnce(', [StringComparison]::Ordinal)
+$defendEnd = $diagnostics.IndexOf('void restoreCombatGuardInput(', $defendStart, [StringComparison]::Ordinal)
+if ($defendStart -lt 0 -or $defendEnd -lt 0) { throw 'Could not isolate wait-for-attack defend submission.' }
+$manualDefend = $diagnostics.Substring($defendStart, $defendEnd - $defendStart)
+if ($manualDefend -notmatch 'blockDefendMessageSubmitted' -or
+    $manualDefend -notmatch 'holdCombatActionBlockInput\(action\)' -or
+    $manualDefend -notmatch 'EV_DEFEND' -or
+    $manualDefend -notmatch 'target->enemy\s*!=\s*player' -or
+    $manualDefend -notmatch 'isIncomingAttackFightMove\(target->GetCurrentFightMove\(\)\)' -or
+    $manualDefend -match 'requestAccepted' -or
     $manualWaitBlock -notmatch 'CanParade\(target\)' -or
     $manualWaitBlock -notmatch 'canParade\s*<=\s*0\s*\|\|\s*!eventManager' -or
     $manualWaitBlock -notmatch 'oCMsgAttack::EV_PARADE' -or
     $manualWaitBlock -notmatch 'combat\.block_parade_message_submitted' -or
     $manualWaitBlock -notmatch 'live_can_parade_window' -or
     $manualWaitBlock -notmatch 'player_defending_before_input') {
-    throw 'Wait-mode block must hold GAME_PARADE and submit EV_PARADE only during a live CanParade window without an earlier EV_DEFEND.'
+    throw 'Wait-mode defense must submit EV_DEFEND only for a live target attack cycle, then submit EV_PARADE only inside a live CanParade window.'
 }
 if ($diagnostics -notmatch 'retainCombatActionBlockInput' -or
     $diagnostics -notmatch 'holdCombatActionBlockInput\(pendingCombatAction\)' -or
     $lifecycle -notmatch 'releaseCombatActionBlockInput\(pendingCombatAction\)' -or
-    $lifecycle -notmatch 'void processPendingCombatAction\(\)[\s\S]{0,2200}releaseCombatActionBlockInput\(pendingCombatAction\)') {
+    $lifecycle -notmatch 'void processPendingCombatAction\(\)[\s\S]{0,2600}releaseCombatActionBlockInput\(pendingCombatAction\)') {
     throw 'Wait-for-attack blocking must hold GAME_PARADE across AI frames and restore the prior input state on completion or failure.'
 }
 if ($lifecycle -notmatch 'action\.command\s*==\s*"combat_block"[\s\S]{0,100}\["defense_state_observed"\]') {
     throw 'Manual combat_block completion must report whether the player entered a defending state.'
 }
 $checks.Add('manual combat_block submits EV_PARADE and queues observable GAME_PARADE input')
-$checks.Add('manual wait-mode block waits for the live CanParade window before EV_PARADE')
+$checks.Add('manual wait-mode block starts EV_DEFEND per live attack cycle and waits for a live CanParade window before EV_PARADE')
 $checks.Add('wait-mode block holds GAME_PARADE across frames and restores it on exit')
-$targetObserverStart = $lifecycle.IndexOf('void observeCombatTargetAiFrame(', [StringComparison]::Ordinal)
+$targetObserverStart = $lifecycle.IndexOf('void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {', [StringComparison]::Ordinal)
 $targetObserverEnd = $lifecycle.IndexOf('bool isPlayerCombatActionInProgress(int fightMove) {', $targetObserverStart, [StringComparison]::Ordinal)
 if ($targetObserverStart -lt 0 -or $targetObserverEnd -lt 0) { throw 'Could not isolate target AI observer.' }
 $targetObserver = $lifecycle.Substring($targetObserverStart, $targetObserverEnd - $targetObserverStart)
 if ($targetObserver -notmatch 'waitingCombatTargetFrame' -or
-    $targetObserver -notmatch 'before_target_engine_ai' -or
-    $targetObserver -notmatch 'submitCombatActionParadeIfOpen') {
-    throw 'A pending wait-mode block must check the live parade window before the selected attacker advances its AI frame.'
+    $targetObserver -notmatch 'std::strcmp\(framePhase, "before_engine_ai"\)' -or
+    $targetObserver -notmatch 'recordPendingBlockAnimationPhase\(pendingCombatAction, actionPlayer, actionTarget, framePhase\)' -or
+    $targetObserver -notmatch 'blockDefendPendingForAttackCycle\s*=\s*true' -or
+    $targetObserver -notmatch 'blockGuardInputActive\s*=\s*true' -or
+    $targetObserver -match 'submitCombatActionDefendOnce|submitCombatActionParadeIfOpen') {
+    throw 'The target AI hook must only arm the wait-mode guard; it must not dispatch player messages re-entrantly.'
 }
-$checks.Add('wait-mode block checks CanParade in the selected attacker pre-AI hook')
+$checks.Add('target AI hook arms defense without re-entrant player event dispatch')
+$playerAiForBlockStart = $diagnostics.IndexOf('void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {', [StringComparison]::Ordinal)
+$playerAiForBlockEnd = $diagnostics.IndexOf('void __fastcall BridgeNpcOnDamage(', $playerAiForBlockStart, [StringComparison]::Ordinal)
+if ($playerAiForBlockStart -lt 0 -or $playerAiForBlockEnd -lt 0) { throw 'Could not isolate player AI dispatch for defense.' }
+$playerAiForBlock = $diagnostics.Substring($playerAiForBlockStart, $playerAiForBlockEnd - $playerAiForBlockStart)
+if ($playerAiForBlock -notmatch 'submitCombatActionDefendOnce\(pendingCombatAction, player, guardTarget, "before_player_engine_ai"\)' -or
+    $playerAiForBlock -notmatch 'submitCombatActionParadeIfOpen\(pendingCombatAction, player, guardTarget, "before_player_engine_ai"\)' -or
+    $manualDefend -notmatch 'before_player_engine_ai') {
+    throw "EV_DEFEND/EV_PARADE must be dispatched in the player's own pre-AI hook after live target validation."
+}
+$checks.Add('wait-mode defense messages are dispatched from the player pre-AI hook after validation')
+if ($manualWaitBlock -notmatch 'blockParadeSubmittedForAttackCycle' -or
+    $manualDefend -notmatch 'blockDefendSubmittedForAttackCycle' -or
+    $manualDefend -notmatch 'blockDefendPendingForAttackCycle' -or
+    $targetObserver -notmatch 'blockNextAttackCyclePending' -or
+    $targetObserver -notmatch 'blockDefendSubmittedForAttackCycle\s*=\s*false' -or
+    $targetObserver -notmatch 'blockParadeSubmittedForAttackCycle\s*=\s*false' -or
+    $targetObserver -notmatch 'combat\.block_attack_cycle') {
+    throw 'Wait-mode blocking must re-arm defense only after the target leaves and starts a distinct attack cycle.'
+}
+$checks.Add('wait-mode block re-arms one defend/parade attempt after a distinct enemy attack cycle')
+$damageObserverStart = $lifecycle.IndexOf('void recordResolvedNpcDamage(', [StringComparison]::Ordinal)
+$damageObserverEnd = $lifecycle.IndexOf('void recordPendingCombatActionCompletion()', $damageObserverStart, [StringComparison]::Ordinal)
+if ($damageObserverStart -lt 0 -or $damageObserverEnd -lt 0) { throw 'Could not isolate resolved damage recording.' }
+$damageObserver = $lifecycle.Substring($damageObserverStart, $damageObserverEnd - $damageObserverStart)
+if ($damageObserver -notmatch 'victim_animations_at_damage' -or
+    $damageObserver -notmatch 'attacker_animations_at_damage' -or
+    $lifecycle -notmatch 'combat\.block_animation_phase' -or
+    $lifecycle -notmatch 'now\s*-\s*action\.lastTargetAnimationSampleAtMs\s*<\s*120') {
+    throw 'Defense timing analysis must sample bounded animation phases and attach both actors animation data to resolved damage.'
+}
+$checks.Add('defense timing samples target/player animation phases and captures both actors at damage resolution')
+if ($damageObserver -notmatch 'damage\.dwFieldsValid' -or
+    $damageObserver -notmatch 'damage\.fDamageMultiplier' -or
+    $damageObserver -notmatch 'damage\.fDamageReal' -or
+    $damageObserver -notmatch 'damage\.aryDamage\[oEDamageIndex_Edge\]' -or
+    $damageObserver -notmatch 'damage\.aryDamageEffective\[oEDamageIndex_Edge\]' -or
+    $damageObserver -notmatch 'damage_by_type' -or
+    $damageObserver -notmatch 'effective_damage_by_type' -or
+    $damageObserver -notmatch 'victim->GetProtectionByMode\(damage\.enuModeDamage\)' -or
+    $damageObserver -notmatch 'victim_protection_for_damage_mode') {
+    throw 'Resolved damage records must expose descriptor values, typed raw/effective components, and victim protection.'
+}
+$checks.Add('resolved damage includes descriptor values, per-type damage and victim protection')
 $playerAiStart = $diagnostics.IndexOf('void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {', [StringComparison]::Ordinal)
 $playerAiEnd = $diagnostics.IndexOf('void __fastcall BridgeNpcOnDamage(', $playerAiStart, [StringComparison]::Ordinal)
 if ($playerAiStart -lt 0 -or $playerAiEnd -lt 0) { throw 'Could not isolate player AI validation.' }
@@ -121,10 +190,21 @@ if ($waitAction -notmatch 'target->enemy\s*==\s*player' -or
     throw 'Wait-mode defense must recognize a live attack from the selected NPC when IsHostile is false and must not reject a block using the generic fight-range estimate; dodge retains its existing range limit.'
 }
 $checks.Add('wait-mode block accepts an active target-to-player attack link beyond the generic range estimate; dodge range is unchanged')
-if ($waitAction -notmatch 'waitForIncomingAttack\s*&&\s*pendingCombatAction\.inputFramesRemaining\s*>\s*0[\s\S]{0,1000}finishUnconfirmed\("player_unavailable"') {
+if ($waitAction -notmatch 'playerUnavailable\s*=\s*currentWorld\(\)\s*!=\s*pendingCombatAction\.world' -or
+    $waitAction -notmatch 'if\s*\(playerUnavailable\)\s*\{[\s\S]{0,500}finishUnconfirmed\("player_unavailable"') {
     throw 'A wait-mode action with held input must release it immediately if the player dies, becomes unconscious, or leaves the test world.'
 }
 $checks.Add('wait-mode combat input is released immediately when the player becomes unavailable')
+if ($waitAction -notmatch 'player_can_parade_frames' -or
+    $waitAction -notmatch 'action\.playerCanParadeFrames') {
+    throw 'Unconfirmed wait-mode blocks must expose the existing live CanParade frame count.'
+}
+$checks.Add('unconfirmed wait-mode blocks expose the observed live CanParade frame count')
+if ($lifecycle -match 'submitCombatActionDefendOnce\([^;]*request_accepted' -or
+    $lifecycle -notmatch 'input_released"\s*,\s*!pendingCombatAction\.blockInputStateSaved') {
+    throw 'Wait-mode blocking must not start a guard before an enemy attack cycle and must report held input accurately.'
+}
+$checks.Add('wait-mode block waits for an enemy attack cycle before starting the guard')
 
 $retargetStart = $lifecycle.IndexOf('bool adaptiveRetarget(', [StringComparison]::Ordinal)
 $retargetEnd = $lifecycle.IndexOf('void submitAdaptiveAttack(', $retargetStart, [StringComparison]::Ordinal)

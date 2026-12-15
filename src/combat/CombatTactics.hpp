@@ -101,11 +101,7 @@ struct TacticalInput {
     bool targetCanBeParried = true; // Live CanParade eligibility; false is not an attack-type classification.
     int playerHealth = 0;
     bool guardActive = false;
-    int attackAttempts = 0;
-    int lastBlockAttackAttempt = 0;   // attackAttempts, przy którym ostatnio wysłano blok
     int comboStep = 0;                // liczba ataków już wykonanych w bieżącym łańcuchu
-    std::uint64_t lastEffectiveBlockAtMs = 0;  // 0 = brak potwierdzonego bloku
-    std::uint64_t counterWindowMs = 2000;
     int deadlockLevel = 0;            // 0 brak, 1 okrążaj, 2 odwrót
     int strafeSide = 1;               // +1 prawo, -1 lewo; adapter zmienia przy każdym użyciu
     TacticalProfile profile;

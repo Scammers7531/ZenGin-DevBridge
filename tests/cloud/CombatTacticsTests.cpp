@@ -62,15 +62,15 @@ void testBasicDecisions() {
 void testDefence() {
     TacticalInput in = baseInput();
     in.targetMove = FightMoveKind::Windup;
-    in.attackAttempts = 1; in.lastBlockAttackAttempt = 0;
-    check(decide(in).action == Action::Block, "windup after attack gets a block");
+    check(decide(in).action == Action::Block, "windup gets a block independently of the player's attack count");
     in.targetCanBeParried = false;
     check(decide(in).action == Action::Block, "closed live parade window does not reclassify the attack");
     in.options.allowDodge = false;
     check(decide(in).action == Action::Block, "humanoid still blocks when dodge is disabled");
-    in.targetCanBeParried = true; in.options.allowDodge = true;
-    in.lastBlockAttackAttempt = 1;
-    check(decide(in).action == Action::Wait, "no repeated block for the same attempt");
+    in.targetCanBeParried = true; in.options.allowDodge = true; in.guardActive = true;
+    check(decide(in).action == Action::Wait, "active guard suppresses duplicate defense during the same target attack cycle");
+    in.guardActive = false;
+    check(decide(in).action == Action::Block, "a later independent target attack cycle can trigger defense without another player attack");
     in.options.allowBlock = false;
     check(decide(in).action == Action::Wait, "disabled block waits");
 
@@ -84,12 +84,12 @@ void testDefence() {
     in.targetMove = FightMoveKind::Strike;
     in.profile = profileFor(WeaponClass::OneHanded, EnemyClass::Beast);
     check(decide(in).action == Action::Dodge, "beast attack prefers dodge");
-    in.options.allowDodge = false; in.attackAttempts = 1;
+    in.options.allowDodge = false;
     check(decide(in).action == Action::Block, "dodge disabled falls back to block");
     in = baseInput(); in.targetMove = FightMoveKind::Strike;
     in.profile.lowHealthThreshold = 10; in.playerHealth = 8;
     check(decide(in).action == Action::Retreat, "low health under threat retreats");
-    in.options.allowRetreat = false; in.attackAttempts = 1;
+    in.options.allowRetreat = false;
     check(decide(in).action == Action::Block, "retreat disabled blocks instead");
 }
 
@@ -110,13 +110,13 @@ void testComboAndCounter() {
     check(decide(in).action == Action::Wait, "player recovery waits");
 
     in = baseInput();
-    in.targetMove = FightMoveKind::Recovery; in.lastEffectiveBlockAtMs = 9000;
-    check(decide(in).action == Action::Counterattack, "recovery after effective block is countered");
-    in.lastEffectiveBlockAtMs = 5000;
-    check(decide(in).action == Action::Attack, "stale block is a normal attack");
-    in.lastEffectiveBlockAtMs = 20000;
-    check(decide(in).action == Action::Attack, "future timestamp is not a counter");
-    in.lastEffectiveBlockAtMs = 9000; in.options.allowCounterattack = false;
+    in.targetMove = FightMoveKind::Recovery;
+    check(decide(in).action == Action::Counterattack, "exposed recovery can be countered without a previous successful block");
+    in.targetMove = FightMoveKind::Stumble;
+    check(decide(in).action == Action::Counterattack, "an exposed stumble is a counter opportunity");
+    in.guardActive = true;
+    check(decide(in).action == Action::Wait, "an active guard prevents starting a counter concurrently");
+    in.guardActive = false; in.options.allowCounterattack = false;
     check(decide(in).action == Action::Attack, "counter disabled attacks normally");
 }
 

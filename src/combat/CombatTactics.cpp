@@ -107,6 +107,8 @@ Decision decide(const TacticalInput& in) {
     const TacticalOptions& opts = in.options;
     const TacticalProfile& profile = in.profile;
     if (!in.weaponReady) return {Action::Wait, "weapon_not_ready"};
+    if (in.guardActive && !isThreatening(in.targetMove))
+        return {Action::Wait, "guard_already_active"};
 
     const Action strafe = in.strafeSide < 0 ? Action::StrafeLeft : Action::StrafeRight;
 
@@ -115,8 +117,6 @@ Decision decide(const TacticalInput& in) {
         std::isfinite(in.threatRange) ? std::max(in.threatRange, 0.0f) : 0.0f);
     if (isThreatening(in.targetMove) && std::isfinite(in.distance) && in.distance <= defensiveRange) {
         if (in.guardActive) return {Action::Wait, "guard_already_active"};
-        if (in.attackAttempts > 0 && in.lastBlockAttackAttempt == in.attackAttempts)
-            return {Action::Wait, "guard_attempt_already_sent"};
         if (opts.allowRetreat && profile.lowHealthThreshold > 0 && in.playerHealth <= profile.lowHealthThreshold &&
             !in.guardActive)
             return {Action::Retreat, "low_health_under_threat"};
@@ -143,13 +143,10 @@ Decision decide(const TacticalInput& in) {
     const bool targetVulnerable = in.targetMove == FightMoveKind::Recovery ||
         in.targetMove == FightMoveKind::Stumble || in.targetMove == FightMoveKind::Parade ||
         in.targetMove == FightMoveKind::Downed;
-    const bool recentEffectiveBlock = in.lastEffectiveBlockAtMs > 0 &&
-        in.nowMs >= in.lastEffectiveBlockAtMs &&
-        in.nowMs - in.lastEffectiveBlockAtMs <= in.counterWindowMs;
     // Human-controlled traces contain successful normal attacks at up to ~217 units
     // with a 110-unit engine fight range. During a verified opponent recovery, let the
     // engine's own attack animation decide whether that extended approach connects.
-    if (targetVulnerable && recentEffectiveBlock && opts.allowCounterattack && std::isfinite(in.distance) &&
+    if (targetVulnerable && !in.guardActive && opts.allowCounterattack && std::isfinite(in.distance) &&
         in.distance <= static_cast<float>(std::max(in.fightRange, 0)) + kCounterRecoveryRangeMargin)
         return {Action::Counterattack, "target_recovery_window"};
 
