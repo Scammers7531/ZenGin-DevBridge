@@ -196,6 +196,19 @@ void testAdaptiveRetargetPolicy() {
     check(!shouldPromoteAdaptiveDefendToParade(true, true, true, true, true),
           "do not duplicate a native parade already submitted for this attack cycle");
 
+    check(!isPlayerParadeEffectAttributableToDefense(false, false, false, false, true),
+          "opponent parade during the player's attack is not counted as player defense");
+    check(!isPlayerParadeEffectAttributableToDefense(false, false, false, false, false),
+          "parade callback without player defensive state is not attributed to player defense");
+    check(isPlayerParadeEffectAttributableToDefense(true, false, true, false, false),
+          "parade callback during observed player defending state is attributed");
+    check(isPlayerParadeEffectAttributableToDefense(false, true, false, false, false),
+          "player parade move before callback is sufficient defensive attribution");
+    check(isPlayerParadeEffectAttributableToDefense(false, false, false, true, false),
+          "player parade move after callback is sufficient defensive attribution");
+    check(!isPlayerParadeEffectAttributableToDefense(true, false, true, false, true),
+          "opponent parade prevents attributing a simultaneous effect to player defense");
+
     check(isAdaptiveThreatToPlayer(true, false),
           "engine hostility alone qualifies a threat");
     check(isAdaptiveThreatToPlayer(false, true),

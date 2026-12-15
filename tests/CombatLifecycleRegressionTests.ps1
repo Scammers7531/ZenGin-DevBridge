@@ -253,6 +253,18 @@ if ($canParadeAt -lt 0 -or $renewThrottleAt -le $canParadeAt -or $promotionAt -l
 }
 $checks.Add('live CanParade window promotes queued adaptive EV_DEFEND to native EV_PARADE before the target AI frame')
 
+$paradeRecorderStart = $lifecycle.IndexOf('void recordCombatParadeEffect(', [StringComparison]::Ordinal)
+$paradeRecorderEnd = $lifecycle.IndexOf('void recordResolvedNpcDamage(', $paradeRecorderStart, [StringComparison]::Ordinal)
+if ($paradeRecorderStart -lt 0 -or $paradeRecorderEnd -lt 0) { throw 'Could not isolate recordCombatParadeEffect.' }
+$paradeRecorder = $lifecycle.Substring($paradeRecorderStart, $paradeRecorderEnd - $paradeRecorderStart)
+if ($paradeRecorder -notmatch 'isPlayerParadeEffectAttributableToDefense\(' -or
+    $paradeRecorder -notmatch 'if\s*\(targetMatchesController\s*&&\s*playerParadeEffectAttributedToDefense\)' -or
+    $paradeRecorder -notmatch 'player_defensive_attribution_confirmed' -or
+    $paradeRecorder -notmatch 'attacker_in_parade_move') {
+    throw 'Parade callbacks may count toward player defense only when player defense state is observed and the tracked target is not parading.'
+}
+$checks.Add('parade callback is not credited as player defense when the target is parrying the player')
+
 $pruneStart = $lifecycle.IndexOf('void pruneAdaptiveThreatPool(', [StringComparison]::Ordinal)
 $pruneEnd = $lifecycle.IndexOf('float adaptiveThreatPriority(', $pruneStart, [StringComparison]::Ordinal)
 $prune = $lifecycle.Substring($pruneStart, $pruneEnd - $pruneStart)

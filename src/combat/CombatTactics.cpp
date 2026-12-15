@@ -240,6 +240,14 @@ bool shouldPromoteAdaptiveDefendToParade(bool adaptive, bool blockAttemptPending
         !paradeAlreadyLatched;
 }
 
+bool isPlayerParadeEffectAttributableToDefense(bool playerDefendingBefore,
+    bool playerParadeMoveBefore, bool playerDefendingAfter, bool playerParadeMoveAfter,
+    bool targetParadeMove) {
+    const bool playerDefenseObserved = playerDefendingBefore || playerParadeMoveBefore ||
+        playerDefendingAfter || playerParadeMoveAfter;
+    return playerDefenseObserved && !targetParadeMove;
+}
+
 bool isAdaptiveThreatToPlayer(bool hostileToPlayer, bool enemyTargetsPlayer) {
     return hostileToPlayer || enemyTargetsPlayer;
 }

@@ -875,10 +875,18 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
                               int playerFightMoveBefore) {
     oCNpc* player = oCNpc::player;
     if (!player || !animationController || player->GetAnictrl() != animationController) return;
+    const int playerFightMoveAfter = player->GetCurrentFightMove();
+    const bool playerDefendingAfter = player->isDefending != 0;
+    const int attackerFightMove = attacker ? attacker->GetCurrentFightMove() : -1;
+    const bool playerParadeEffectAttributedToDefense =
+        devbridge::combat::isPlayerParadeEffectAttributableToDefense(
+            playerDefendingBefore, playerFightMoveBefore == oCNpc::NPC_FIGHTMOVE_PARADE,
+            playerDefendingAfter, playerFightMoveAfter == oCNpc::NPC_FIGHTMOVE_PARADE,
+            attackerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE);
     const bool targetMatchesController = pendingCombatController.active &&
         pendingCombatController.player == player && pendingCombatController.world == currentWorld() &&
         pendingCombatController.target == attacker;
-    if (targetMatchesController) {
+    if (targetMatchesController && playerParadeEffectAttributedToDefense) {
         ++pendingCombatController.blockParryEffects;
         pendingCombatController.lastEffectiveBlockAtMs = unixTimeMs();
         if (pendingCombatController.blockAttemptPending)
@@ -888,16 +896,18 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
     appendRuntimeEvent("combat.parry_effect", {
         {"source", "oCAniCtrl_Human::StartParadeEffects"},
         {"controller_active", targetMatchesController},
+        {"player_defensive_attribution_confirmed", playerParadeEffectAttributedToDefense},
         {"combat_id", targetMatchesController ? json(pendingCombatController.combatId) : json(nullptr)},
         {"target_vob_id", attacker ? json(vobHandle(attacker)) : json(nullptr)},
         {"attacker_name", attacker ? json(vobNameUtf8(attacker)) : json(nullptr)},
-        {"attacker_fight_move_id", attacker ? json(attacker->GetCurrentFightMove()) : json(nullptr)},
+        {"attacker_fight_move_id", attacker ? json(attackerFightMove) : json(nullptr)},
+        {"attacker_in_parade_move", attackerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE},
         {"distance", attacker ? json(player->GetDistanceToVob(*attacker)) : json(nullptr)},
         {"player_health_before", playerHealthBefore}, {"player_health_after", playerHealthAfter},
         {"player_defending_before", playerDefendingBefore},
-        {"player_defending_after", player->isDefending != 0},
+        {"player_defending_after", playerDefendingAfter},
         {"player_fight_move_before", playerFightMoveBefore},
-        {"player_fight_move_after", player->GetCurrentFightMove()}});
+        {"player_fight_move_after", playerFightMoveAfter}});
 }
 
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendingBeforeDamage,
