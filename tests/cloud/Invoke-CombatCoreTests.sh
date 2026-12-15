@@ -15,4 +15,8 @@ for name in CombatControllerCore CombatTactics; do
     "$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/combat/$name.cpp" "$ROOT/tests/cloud/${name}Tests.cpp" -o "$OUT/$name"
     "$OUT/$name"
 done
+"$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/combat/CombatTactics.cpp" \
+    "$ROOT/tests/cloud/CombatTargetRetargetRegressionTests.cpp" \
+    -o "$OUT/CombatTargetRetargetRegressionTests"
+"$OUT/CombatTargetRetargetRegressionTests"
 rm -rf "$OUT"

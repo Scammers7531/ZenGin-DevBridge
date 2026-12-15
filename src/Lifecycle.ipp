@@ -2198,6 +2198,10 @@ bool isIncomingAttackFightMove(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT;
 }
 
+bool isAdaptiveThreatToPlayer(oCNpc* npc, oCNpc* player) {
+    return npc && player && (npc->IsHostile(player) != 0 || npc->enemy == player);
+}
+
 void pruneAdaptiveThreatPool(PendingCombatController& combat, oCNpc* player) {
     if (!player || !combat.world || currentWorld() != combat.world) return;
     std::vector<std::string> live;
@@ -2209,8 +2213,7 @@ void pruneAdaptiveThreatPool(PendingCombatController& combat, oCNpc* player) {
         zCVob* vob = resolveVobHandle(id, combat.world);
         if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
         auto* npc = static_cast<oCNpc*>(vob);
-        if (npc->IsDead() || npc->IsUnconscious() ||
-            (!npc->IsHostile(player) && npc->enemy != player)) continue;
+        if (npc->IsDead() || npc->IsUnconscious() || !isAdaptiveThreatToPlayer(npc, player)) continue;
         live.push_back(id);
     }
     combat.extraTargetVobIds.swap(live);
@@ -2240,8 +2243,8 @@ bool registerAdaptiveThreatTarget(PendingCombatController& combat, oCNpc* player
     zCVob* vob = resolveVobHandle(id, combat.world);
     if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) return false;
     auto* candidate = static_cast<oCNpc*>(vob);
-    if (candidate->IsDead() || candidate->IsUnconscious() ||
-        (!candidate->IsHostile(player) && candidate->enemy != player)) return false;
+    if (candidate->IsDead() || candidate->IsUnconscious() || !isAdaptiveThreatToPlayer(candidate, player))
+        return false;
 
     std::string evictedId;
     if (combat.extraTargetVobIds.size() >= 16) {
@@ -2296,7 +2299,7 @@ int countNearbyHostileAttackers(PendingCombatController& combat, oCNpc* player, 
         zCVob* vob = resolveVobHandle(id, combat.world);
         if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
         auto* npc = static_cast<oCNpc*>(vob);
-        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player || !npc->IsHostile(player)) continue;
+        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player) continue;
         const float distance = player->GetDistanceToVob(*npc);
         if (std::isfinite(distance) && distance <= maxDistance) ++count;
     }
@@ -2319,7 +2322,7 @@ bool calculateGroupRetreatHeading(PendingCombatController& combat, oCNpc* player
         zCVob* vob = resolveVobHandle(id, combat.world);
         if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
         auto* npc = static_cast<oCNpc*>(vob);
-        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player || !npc->IsHostile(player)) continue;
+        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player) continue;
         const float distance = player->GetDistanceToVob(*npc);
         if (!std::isfinite(distance) || distance > maxDistance) continue;
         const zVEC3 position = vobPosition(npc);
@@ -2526,7 +2529,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         if (player && player == pendingCombatController.player && vob != player &&
             classIsOrDerives(vob, oCNpc::classDef)) {
             auto* candidate = static_cast<oCNpc*>(vob);
-            if (!candidate->IsDead() && !candidate->IsUnconscious() && candidate->IsHostile(player)) {
+            if (!candidate->IsDead() && !candidate->IsUnconscious() &&
+                isAdaptiveThreatToPlayer(candidate, player)) {
                 const float threatDistance = player->GetDistanceToVob(*candidate);
                 if (std::isfinite(threatDistance) && threatDistance <= kAdaptiveThreatTrackDistance) {
                     registerAdaptiveThreatTarget(pendingCombatController, player,
@@ -2614,8 +2618,8 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             attackerMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
             attackerMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
         if (attackerIsTracked && attacker != combat.target && !attacker->IsDead() &&
-            !attacker->IsUnconscious() && attacker->enemy == player &&
-            attacker->IsHostile(player) && incomingAttack && std::isfinite(attackerDistance) &&
+            !attacker->IsUnconscious() && attacker->enemy == player && incomingAttack &&
+            std::isfinite(attackerDistance) &&
             attackerDistance <= static_cast<float>(defenseRange)) {
             const std::uint64_t observedAt = unixTimeMs();
             const bool recentTargetSwitch = combat.lastTargetSwitchAtMs != 0 &&
@@ -3082,15 +3086,57 @@ unsigned short combatAdaptiveAttackKey(PendingCombatController& combat) {
 
 // Switches the controller to a better live candidate. Returns true when the target changed.
 bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
-    if (combat.blockAttemptPending || !player || !combat.world || currentWorld() != combat.world) return false;
+    if (!player || !combat.world || currentWorld() != combat.world) return false;
     pruneAdaptiveThreatPool(combat, player);
-    if (combat.extraTargetVobIds.empty()) return false;
     // Never inspect the cached raw combat.target pointer here: its Vob may already have
     // been removed. Resolve the generation-checked handle before reading NPC state.
     zCVob* focusVob = resolveVobHandle(combat.targetVobId, combat.world);
     oCNpc* focus = focusVob && focusVob != player && classIsOrDerives(focusVob, oCNpc::classDef) ?
         static_cast<oCNpc*>(focusVob) : nullptr;
     const bool focusNeedsImmediateRetarget = !focus || focus->IsDead() || focus->IsUnconscious();
+    if (combat.blockAttemptPending) {
+        // Keep the focus locked while its guard is still valid. If that focus has
+        // disappeared or been neutralized, release the stale guard before picking
+        // another opponent so an old EV_DEFEND/EV_PARADE cannot pin the controller.
+        if (!focusNeedsImmediateRetarget) return false;
+        const std::string staleTargetId = combat.targetVobId;
+        cancelQueuedCombatMessage(combat, player, "guard_target_unavailable");
+        restoreCombatGuardInput(combat);
+        appendRuntimeEvent("combat.block_unconfirmed", { {"combat_id", combat.combatId},
+            {"target_vob_id", staleTargetId}, {"reason", "guard_target_unavailable"},
+            {"block_message_source", combat.blockAttemptMessageSource},
+            {"trigger_phase", combatBlockTriggerPhase(combat)},
+            {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)},
+            {"target_fight_move_id", nullptr},
+            {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+            {"parry_effects", combat.blockParryEffectsThisAttempt},
+            {"defend_overlay_submissions", combat.blockDefendOverlaySubmissionsThisAttempt},
+            {"defend_overlay_cancellations", combat.blockDefendOverlayCancellationsThisAttempt},
+            {"input_submissions", combat.blockInputSubmissionsThisAttempt},
+            {"input_released", !combat.blockInputStateSaved}});
+        combat.blockAttemptPending = false;
+        combat.blockAttemptDefendingObserved = false;
+        combat.blockWindowUntilMs = 0;
+        combat.nextBlockMessageAtMs = 0;
+        combat.blockTargetLastIncomingAttackAtMs = 0;
+        combat.blockWindowDurationMs = 0;
+        combat.blockWindowReleaseReason = "guard_target_unavailable";
+        combat.blockAttemptTriggerPhase.clear();
+        combat.blockAttemptMessageSource.clear();
+        combat.postAttackGuardAtMs = 0;
+        combat.adaptiveDefenseActiveForAttackCycle = false;
+        combat.adaptiveDodgeFallback = false;
+        combat.nextActionAtMs = std::min(combat.nextActionAtMs, now);
+        if (combat.actionState == "block_attempt") {
+            combat.inputKey = 0;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 0;
+        }
+        appendRuntimeEvent("combat.block_abandoned", { {"combat_id", combat.combatId},
+            {"target_vob_id", staleTargetId}, {"reason", "guard_target_unavailable"},
+            {"input_released", !combat.blockInputStateSaved}});
+    }
+    if (combat.extraTargetVobIds.empty()) return false;
     if (!focusNeedsImmediateRetarget && combat.lastTargetEvaluationAtMs != 0 &&
         now >= combat.lastTargetEvaluationAtMs &&
         now - combat.lastTargetEvaluationAtMs < kAdaptiveTargetEvaluationIntervalMs)
@@ -3114,7 +3160,8 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
         candidate.targetsPlayer = npc->enemy == player;
         candidate.hostileToPlayer = npc->IsHostile(player) != 0;
         candidate.move = combatFightMoveKind(npc->GetCurrentFightMove(), true);
-        if (id != combat.targetVobId && (!candidate.alive || !candidate.hostileToPlayer)) continue;
+        if (id != combat.targetVobId && (!candidate.alive ||
+            (!candidate.hostileToPlayer && !candidate.targetsPlayer))) continue;
         if (id == combat.targetVobId) currentIndex = static_cast<int>(candidates.size());
         candidates.push_back(candidate);
         npcs.push_back(npc);

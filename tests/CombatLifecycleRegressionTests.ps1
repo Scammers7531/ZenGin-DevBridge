@@ -213,10 +213,23 @@ $retargetStart = $lifecycle.IndexOf('bool adaptiveRetarget(', [StringComparison]
 $retargetEnd = $lifecycle.IndexOf('void submitAdaptiveAttack(', $retargetStart, [StringComparison]::Ordinal)
 if ($retargetStart -lt 0 -or $retargetEnd -lt 0) { throw 'Could not isolate adaptiveRetarget.' }
 $retarget = $lifecycle.Substring($retargetStart, $retargetEnd - $retargetStart)
-if ($retarget -notmatch 'combat\.blockAttemptPending\s*\|\|' -or $retarget -match 'combat\.target->Is(Dead|Unconscious)') {
-    throw 'Retargeting must respect a pending block and avoid the cached raw target pointer.'
+if ($retarget -match 'if\s*\(combat\.blockAttemptPending\s*\|\|' -or
+    $retarget -notmatch 'if\s*\(!focusNeedsImmediateRetarget\)\s*return\s*false\s*;' -or
+    $retarget -notmatch 'cancelQueuedCombatMessage\(combat,\s*player,\s*"guard_target_unavailable"\)' -or
+    $retarget -notmatch 'restoreCombatGuardInput\(combat\)' -or
+    $retarget -notmatch 'combat\.blockAttemptPending\s*=\s*false' -or
+    $retarget -notmatch '!candidate\.hostileToPlayer\s*&&\s*!candidate\.targetsPlayer') {
+    throw 'Retargeting must preserve a valid guard, clear stale guards safely, and accept a candidate whose enemy link targets the player.'
 }
-$checks.Add('retargeting respects pending block and avoids stale raw target')
+$checks.Add('retargeting preserves a live guard, releases a stale guard before target recovery, and accepts a direct enemy link')
+
+if ($retarget.IndexOf('cancelQueuedCombatMessage(combat, player, "guard_target_unavailable")', [StringComparison]::Ordinal) -gt
+        $retarget.IndexOf('if (combat.extraTargetVobIds.empty()) return false;', [StringComparison]::Ordinal) -or
+    $lifecycle -notmatch 'bool isAdaptiveThreatToPlayer\(oCNpc\* npc, oCNpc\* player\)\s*\{\s*return npc && player && \(npc->IsHostile\(player\) != 0 \|\| npc->enemy == player\);' -or
+    $lifecycle -notmatch 'npc->IsDead\(\) \|\| npc->IsUnconscious\(\) \|\| !isAdaptiveThreatToPlayer\(npc, player\)') {
+    throw 'Stale guard cleanup must run even with an empty replacement pool, and threat criteria must agree.'
+}
+$checks.Add('stale guard releases before empty-pool return; threat registration and pruning share hostile-or-targets-player criteria')
 
 $pruneStart = $lifecycle.IndexOf('void pruneAdaptiveThreatPool(', [StringComparison]::Ordinal)
 $pruneEnd = $lifecycle.IndexOf('float adaptiveThreatPriority(', $pruneStart, [StringComparison]::Ordinal)
