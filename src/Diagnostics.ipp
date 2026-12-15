@@ -197,6 +197,11 @@ struct PendingCombatController {
     std::string previousEnemyVobId;
     bool previousEnemyWasNull = true;
     std::string stopCondition;
+    // A one-target adaptive request represents a duel and must finish when its
+    // selected opponent is neutralized. Group continuation is explicit through
+    // combat_engage.target_vob_ids; incidental AI observations must not turn a
+    // duel into an unbounded chase across the world.
+    bool continueAfterTargetNeutralized = false;
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
     oCNpc* target = nullptr;

@@ -18,6 +18,13 @@ $retargetAt = $controller.IndexOf('adaptiveRetarget(combat, player, now)', [Stri
 $lostAt = $controller.IndexOf('finishCombatController(false, "target_lost")', [StringComparison]::Ordinal)
 if ($retargetAt -lt 0 -or $lostAt -lt 0 -or $retargetAt -ge $lostAt) { throw 'Adaptive target recovery must precede target_lost.' }
 $checks.Add('adaptive target recovery precedes target_lost')
+if ($controller -notmatch 'targetHandleValid\s*&&\s*combat\.adaptive\s*&&\s*!combat\.continueAfterTargetNeutralized' -or
+    $controller.IndexOf('currentTarget->IsDead()', [StringComparison]::Ordinal) -gt $retargetAt -or
+    $diagnostics -notmatch 'bool continueAfterTargetNeutralized\s*=\s*false' -or
+    $lifecycle -notmatch 'controller\.continueAfterTargetNeutralized\s*=\s*!extraTargetIds\.empty\(\)') {
+    throw 'Single-target adaptive duels must finish after target neutralization before incidental retargeting; explicit target_vob_ids preserve group continuation.'
+}
+$checks.Add('duels stop at neutralized focus while explicitly listed groups may retarget')
 if ($controller -notmatch 'resolveVobHandle\(combat\.targetVobId, combat\.world\)' -or
     $controller -notmatch '!targetHandleValid && combat\.adaptive && adaptiveRetarget') {
     throw 'Target recovery must use a validated Vob handle.'

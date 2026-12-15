@@ -1730,6 +1730,7 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.previousEnemyWasNull = player->enemy == nullptr;
     controller.previousEnemyVobId = player->enemy ? vobHandle(player->enemy) : std::string{};
     controller.stopCondition = stopCondition;
+    controller.continueAfterTargetNeutralized = !extraTargetIds.empty();
     controller.world = world;
     controller.player = player;
     controller.target = target;
@@ -3566,6 +3567,17 @@ void processPendingCombatController() {
     zCVob* targetVob = resolveVobHandle(combat.targetVobId, combat.world);
     const bool targetHandleValid = targetVob && targetVob != player &&
         classIsOrDerives(targetVob, oCNpc::classDef);
+    if (targetHandleValid && combat.adaptive && !combat.continueAfterTargetNeutralized) {
+        // Check the selected duel target before adaptiveRetarget() can replace it
+        // with an incidental nearby threat. Explicit target_vob_ids opt into
+        // group continuation; automatically observed threats alone do not.
+        auto* currentTarget = static_cast<oCNpc*>(targetVob);
+        if (currentTarget->IsDead() ||
+            (combat.stopCondition == "target_neutralized" && currentTarget->IsUnconscious())) {
+            finishCombatController(true, currentTarget->IsDead() ? "target_dead" : "target_unconscious");
+            return;
+        }
+    }
     if (!targetHandleValid && combat.adaptive && adaptiveRetarget(combat, player, now)) return;
     if (!targetHandleValid) { finishCombatController(false, "target_lost"); return; }
     oCNpc* target = static_cast<oCNpc*>(targetVob);
