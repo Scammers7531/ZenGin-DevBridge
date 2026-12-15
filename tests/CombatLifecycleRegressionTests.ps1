@@ -270,6 +270,17 @@ if ($guardObserver -notmatch 'shouldDodgeOutsideGuardRange\(\s*combat\.adaptive,
 }
 $checks.Add('adaptive avoids a passive out-of-range guard when CanParade is closed')
 
+$dodgeStart = $lifecycle.IndexOf('void startAdaptiveDodge(', [StringComparison]::Ordinal)
+$dodgeEnd = $lifecycle.IndexOf("`n}", $dodgeStart, [StringComparison]::Ordinal)
+if ($dodgeStart -lt 0 -or $dodgeEnd -lt 0) { throw 'Could not isolate startAdaptiveDodge.' }
+$dodgeBody = $lifecycle.Substring($dodgeStart, $dodgeEnd - $dodgeStart)
+if ($dodgeBody -notmatch 'inputFramesRemaining\s*=\s*kAdaptiveDodgeAiFrames' -or
+    $dodgeBody -notmatch 'nextActionAtMs\s*=\s*now\s*\+\s*kAdaptivePostDodgeActionDelayMs' -or
+    $lifecycle -notmatch 'constexpr\s+std::uint64_t\s+kAdaptivePostDodgeActionDelayMs\s*=\s*150') {
+    throw 'A completed 12-frame dodge must return control to the tactical loop after the short post-input delay.'
+}
+$checks.Add('dodge re-enters tactical evaluation without a redundant 900 ms lockout')
+
 $paradeRecorderStart = $lifecycle.IndexOf('void recordCombatParadeEffect(', [StringComparison]::Ordinal)
 $paradeRecorderEnd = $lifecycle.IndexOf('void recordResolvedNpcDamage(', $paradeRecorderStart, [StringComparison]::Ordinal)
 if ($paradeRecorderStart -lt 0 -or $paradeRecorderEnd -lt 0) { throw 'Could not isolate recordCombatParadeEffect.' }

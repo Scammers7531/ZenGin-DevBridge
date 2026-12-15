@@ -4,6 +4,7 @@ constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
 constexpr int kAdaptiveDodgeAiFrames = 12;
+constexpr std::uint64_t kAdaptivePostDodgeActionDelayMs = 150;
 constexpr int kAdaptiveGroupRetreatAiFrames = 20;
 constexpr int kAdaptiveDrawRetreatAiFrames = 10;
 constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
@@ -2506,7 +2507,9 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
     combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
     combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
     combat.actionState = "adaptive_dodge_diagonal_input";
-    combat.nextActionAtMs = now + 900;
+    // Let the dodge input finish, then re-evaluate. The existing fight-move
+    // check prevents a new attack while the player's animation is still active.
+    combat.nextActionAtMs = now + kAdaptivePostDodgeActionDelayMs;
     combat.strafeSide = -combat.strafeSide;
     ++combat.tacticalDodges;
     appendRuntimeEvent("combat.adaptive_dodge_dispatched", {
