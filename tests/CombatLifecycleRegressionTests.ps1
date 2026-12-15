@@ -253,6 +253,16 @@ if ($canParadeAt -lt 0 -or $renewThrottleAt -le $canParadeAt -or $promotionAt -l
 }
 $checks.Add('live CanParade window promotes queued adaptive EV_DEFEND to native EV_PARADE before the target AI frame')
 
+if ($guardObserver -notmatch 'const bool adaptiveThreatToPlayer\s*=\s*playerMatches\s*&&\s*isAdaptiveThreatToPlayer\(target,\s*player\)' -or
+    $guardObserver -notmatch 'combat\.adaptive\s*\?\s*adaptiveThreatToPlayer\s*:\s*\(enemyIsPlayer\s*&&\s*hostileToPlayer\)' -or
+    $guardObserver -notmatch 'targetCanTriggerGuard\s*=\s*combat\.adaptive\s*\?\s*adaptiveThreatToPlayer' -or
+    $guardObserver -notmatch 'attack_during_weapon_draw' -or
+    $guardObserver -notmatch 'adaptiveThreatToPlayer\s*&&\s*incomingAttackMove\s*&&\s*!weaponReady' -or
+    $lifecycle -notmatch 'target->IsDead\(\)\s*\|\|\s*target->IsUnconscious\(\)\s*\|\|\s*!isAdaptiveThreatToPlayer\(target,\s*player\)') {
+    throw 'Adaptive guard and counter eligibility must accept either hostile status or a direct enemy link, while legacy retains its established predicate.'
+}
+$checks.Add('adaptive guard and counter use shared hostile-or-enemy-link eligibility; legacy guard criteria remain unchanged')
+
 $paradeRecorderStart = $lifecycle.IndexOf('void recordCombatParadeEffect(', [StringComparison]::Ordinal)
 $paradeRecorderEnd = $lifecycle.IndexOf('void recordResolvedNpcDamage(', $paradeRecorderStart, [StringComparison]::Ordinal)
 if ($paradeRecorderStart -lt 0 -or $paradeRecorderEnd -lt 0) { throw 'Could not isolate recordCombatParadeEffect.' }

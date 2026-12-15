@@ -2521,8 +2521,7 @@ void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uin
 
 bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
                                              float distance, int targetFightMove, int playerFightMove,
-                                             bool playerAlive, bool weaponReady, bool enemyIsPlayer,
-                                             bool hostileToPlayer, bool stateChanged,
+                                             bool playerAlive, bool weaponReady, bool stateChanged,
                                              const char* framePhase, std::uint64_t now);
 bool isPlayerCombatActionInProgress(int fightMove);
 
@@ -2706,6 +2705,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     const bool aiMatches = self == target->human_ai;
     const bool enemyIsPlayer = playerMatches && target->enemy == player;
     const bool hostileToPlayer = playerMatches && target->IsHostile(player) != 0;
+    const bool adaptiveThreatToPlayer = playerMatches && isAdaptiveThreatToPlayer(target, player);
     const bool incomingAttackMove = targetFightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
         targetFightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
         targetFightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
@@ -2779,7 +2779,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     if (framePhase && std::strcmp(framePhase, "before_engine_ai") == 0 &&
         combat.active && combat.adaptive && combat.tacticalOptions.allowRetreat &&
         playerMatches && aiMatches && playerAlive && !target->IsDead() && !target->IsUnconscious() &&
-        enemyIsPlayer && hostileToPlayer && incomingAttackMove && !weaponReady &&
+        adaptiveThreatToPlayer && incomingAttackMove && !weaponReady &&
         (combat.lastGroupRetreatAtMs == 0 || now < combat.lastGroupRetreatAtMs ||
             now - combat.lastGroupRetreatAtMs >= kAdaptiveGroupRetreatCooldownMs)) {
         const int nearbyHostiles = countNearbyHostileAttackers(
@@ -2823,13 +2823,12 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     // trace the normal controller woke ~125 ms after the AI hook and saw WAIT.
     // Submit one ordinary attack input on this target's pre-AI frame instead.
     if (dispatchRecoveryCounterAtTargetAiFrame(combat, player, target, distance, targetFightMove,
-            playerFightMove, playerAlive, weaponReady, enemyIsPlayer, hostileToPlayer,
-            stateChanged, framePhase, now))
+            playerFightMove, playerAlive, weaponReady, stateChanged, framePhase, now))
         return;
     // Keep the same-frame guard for legacy. Adaptive selects native EV_PARADE
     // only inside ZenGin's live parade window; otherwise it retains EV_DEFEND.
     if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
-        enemyIsPlayer && hostileToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
+        adaptiveThreatToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         const bool canParade = !animationController || animationController->CanParade(target) != 0;
         auto profile = devbridge::combat::profileFor(
@@ -2931,8 +2930,10 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         }
     }
     if (combat.blockAttemptPending) {
+        const bool targetStillThreatening = combat.adaptive ? adaptiveThreatToPlayer :
+            (enemyIsPlayer && hostileToPlayer);
         if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
-            !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove ||
+            !targetStillThreatening || !incomingAttackMove ||
             !weaponReady || !inBlockTriggerRange)
             return;
         oCAniCtrl_Human* animationController = player->GetAnictrl();
@@ -2970,8 +2971,10 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     }
     if (combat.adaptive && combat.adaptiveDefenseActiveForAttackCycle)
         return;
+    const bool targetCanTriggerGuard = combat.adaptive ? adaptiveThreatToPlayer :
+        (enemyIsPlayer && hostileToPlayer);
     if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
-        !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove)
+        !targetCanTriggerGuard || !incomingAttackMove)
         return;
 
     // Keep an enemy's repeated windups from trapping the controller in guard mode.
@@ -3264,14 +3267,13 @@ void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc*
 
 bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
                                              float distance, int targetFightMove, int playerFightMove,
-                                             bool playerAlive, bool weaponReady, bool enemyIsPlayer,
-                                             bool hostileToPlayer, bool stateChanged,
+                                             bool playerAlive, bool weaponReady, bool stateChanged,
                                              const char* framePhase, std::uint64_t now) {
     if (!framePhase || std::strcmp(framePhase, "before_engine_ai") != 0) return false;
 
     const int fightRange = player ? std::max(0, player->GetFightRange()) : 0;
     if (!combat.active || !combat.adaptive || !player || !target || !playerAlive ||
-        target->IsDead() || target->IsUnconscious() || !enemyIsPlayer || !hostileToPlayer)
+        target->IsDead() || target->IsUnconscious() || !isAdaptiveThreatToPlayer(target, player))
         return false;
 
     namespace dc = devbridge::combat;
