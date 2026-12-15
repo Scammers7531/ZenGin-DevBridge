@@ -149,25 +149,20 @@ $damageObserverStart = $lifecycle.IndexOf('void recordResolvedNpcDamage(', [Stri
 $damageObserverEnd = $lifecycle.IndexOf('void recordPendingCombatActionCompletion()', $damageObserverStart, [StringComparison]::Ordinal)
 if ($damageObserverStart -lt 0 -or $damageObserverEnd -lt 0) { throw 'Could not isolate resolved damage recording.' }
 $damageObserver = $lifecycle.Substring($damageObserverStart, $damageObserverEnd - $damageObserverStart)
-if ($damageObserver -notmatch 'victim_animations_at_damage' -or
-    $damageObserver -notmatch 'attacker_animations_at_damage' -or
-    $lifecycle -notmatch 'combat\.block_animation_phase' -or
+if ($lifecycle -notmatch 'combat\.block_animation_phase' -or
     $lifecycle -notmatch 'now\s*-\s*action\.lastTargetAnimationSampleAtMs\s*<\s*120') {
-    throw 'Defense timing analysis must sample bounded animation phases and attach both actors animation data to resolved damage.'
+    throw 'Defense timing analysis must sample bounded target animation phases.'
 }
-$checks.Add('defense timing samples target/player animation phases and captures both actors at damage resolution')
-if ($damageObserver -notmatch 'damage\.dwFieldsValid' -or
-    $damageObserver -notmatch 'damage\.fDamageMultiplier' -or
-    $damageObserver -notmatch 'damage\.fDamageReal' -or
-    $damageObserver -notmatch 'damage\.aryDamage\[oEDamageIndex_Edge\]' -or
-    $damageObserver -notmatch 'damage\.aryDamageEffective\[oEDamageIndex_Edge\]' -or
-    $damageObserver -notmatch 'damage_by_type' -or
-    $damageObserver -notmatch 'effective_damage_by_type' -or
-    $damageObserver -notmatch 'victim->GetProtectionByMode\(damage\.enuModeDamage\)' -or
-    $damageObserver -notmatch 'victim_protection_for_damage_mode') {
-    throw 'Resolved damage records must expose descriptor values, typed raw/effective components, and victim protection.'
+$checks.Add('defense timing samples target animation phases at a bounded interval')
+if ($damageObserver -notmatch 'actual_hp_loss' -or
+    $damageObserver -notmatch 'engine_damage_total' -or
+    $damageObserver -notmatch 'engine_damage_effective' -or
+    $damageObserver -match 'humanCombatAnimations\(' -or
+    $damageObserver -match 'GetProtectionByMode\(' -or
+    $damageObserver -match 'aryDamageEffective\[') {
+    throw 'Resolved damage recording must retain measured HP loss while avoiding animation, protection, and per-type engine queries inside the damage hook.'
 }
-$checks.Add('resolved damage includes descriptor values, per-type damage and victim protection')
+$checks.Add('resolved damage retains confirmed HP loss and engine totals without expensive extra hook queries')
 $playerAiStart = $diagnostics.IndexOf('void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {', [StringComparison]::Ordinal)
 $playerAiEnd = $diagnostics.IndexOf('void __fastcall BridgeNpcOnDamage(', $playerAiStart, [StringComparison]::Ordinal)
 if ($playerAiStart -lt 0 -or $playerAiEnd -lt 0) { throw 'Could not isolate player AI validation.' }

@@ -930,26 +930,6 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
             {"next_cycle_action", "dodge"}});
     }
     oCItem* weapon = damage.pItemWeapon;
-    const json damageByType = {
-        {"barrier", damage.aryDamage[oEDamageIndex_Barrier]},
-        {"blunt", damage.aryDamage[oEDamageIndex_Blunt]},
-        {"edge", damage.aryDamage[oEDamageIndex_Edge]},
-        {"fire", damage.aryDamage[oEDamageIndex_Fire]},
-        {"fly", damage.aryDamage[oEDamageIndex_Fly]},
-        {"magic", damage.aryDamage[oEDamageIndex_Magic]},
-        {"point", damage.aryDamage[oEDamageIndex_Point]},
-        {"fall", damage.aryDamage[oEDamageIndex_Fall]}
-    };
-    const json effectiveDamageByType = {
-        {"barrier", damage.aryDamageEffective[oEDamageIndex_Barrier]},
-        {"blunt", damage.aryDamageEffective[oEDamageIndex_Blunt]},
-        {"edge", damage.aryDamageEffective[oEDamageIndex_Edge]},
-        {"fire", damage.aryDamageEffective[oEDamageIndex_Fire]},
-        {"fly", damage.aryDamageEffective[oEDamageIndex_Fly]},
-        {"magic", damage.aryDamageEffective[oEDamageIndex_Magic]},
-        {"point", damage.aryDamageEffective[oEDamageIndex_Point]},
-        {"fall", damage.aryDamageEffective[oEDamageIndex_Fall]}
-    };
     json victimFacingHorizontal = nullptr;
     json victimFacingDotToAttacker = nullptr;
     zVEC3 victimFacingUnit;
@@ -980,13 +960,8 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
         {"victim_facing_dot_to_attacker", victimFacingDotToAttacker},
         {"health_before", healthBefore}, {"health_after", healthAfter}, {"health_max", maximumHealth},
         {"actual_hp_loss", actualLoss}, {"hp_loss_confirmed", actualLoss > 0},
-        {"damage_descriptor_fields_valid", damage.dwFieldsValid},
         {"engine_damage_total", std::isfinite(damage.fDamageTotal) ? json(damage.fDamageTotal) : json(nullptr)},
-        {"engine_damage_multiplier", std::isfinite(damage.fDamageMultiplier) ? json(damage.fDamageMultiplier) : json(nullptr)},
-        {"engine_damage_real", std::isfinite(damage.fDamageReal) ? json(damage.fDamageReal) : json(nullptr)},
         {"engine_damage_effective", std::isfinite(damage.fDamageEffective) ? json(damage.fDamageEffective) : json(nullptr)},
-        {"damage_by_type", damageByType}, {"effective_damage_by_type", effectiveDamageByType},
-        {"victim_protection_for_damage_mode", victim->GetProtectionByMode(damage.enuModeDamage)},
         {"damage_mode", damage.enuModeDamage}, {"weapon_mode", damage.enuModeWeapon},
         {"victim_defending_before_damage", victimDefendingBeforeDamage},
         {"victim_fight_move_before_damage", victimFightMoveBeforeDamage >= 0 ? json(victimFightMoveBeforeDamage) : json(nullptr)},
@@ -1003,8 +978,6 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     } else {
         record["weapon"] = nullptr;
     }
-    record["victim_animations_at_damage"] = humanCombatAnimations(victim);
-    record["attacker_animations_at_damage"] = attackerNpc ? humanCombatAnimations(attackerNpc) : json::array();
     combatDamageHistory.push_back(record);
     devbridge::combat::DamageRecord indexedRecord;
     indexedRecord.eventId = eventId;
