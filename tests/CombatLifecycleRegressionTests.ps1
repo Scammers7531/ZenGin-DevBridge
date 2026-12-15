@@ -214,19 +214,20 @@ $retargetEnd = $lifecycle.IndexOf('void submitAdaptiveAttack(', $retargetStart, 
 if ($retargetStart -lt 0 -or $retargetEnd -lt 0) { throw 'Could not isolate adaptiveRetarget.' }
 $retarget = $lifecycle.Substring($retargetStart, $retargetEnd - $retargetStart)
 if ($retarget -match 'if\s*\(combat\.blockAttemptPending\s*\|\|' -or
-    $retarget -notmatch 'if\s*\(!focusNeedsImmediateRetarget\)\s*return\s*false\s*;' -or
+    $retarget -notmatch 'shouldKeepAdaptiveGuard\(\s*combat\.blockAttemptPending\s*,\s*focusNeedsImmediateRetarget\s*\)' -or
     $retarget -notmatch 'cancelQueuedCombatMessage\(combat,\s*player,\s*"guard_target_unavailable"\)' -or
     $retarget -notmatch 'restoreCombatGuardInput\(combat\)' -or
     $retarget -notmatch 'combat\.blockAttemptPending\s*=\s*false' -or
-    $retarget -notmatch '!candidate\.hostileToPlayer\s*&&\s*!candidate\.targetsPlayer') {
+    $retarget -notmatch 'isAdaptiveThreatToPlayer\(candidate\.hostileToPlayer,\s*candidate\.targetsPlayer\)') {
     throw 'Retargeting must preserve a valid guard, clear stale guards safely, and accept a candidate whose enemy link targets the player.'
 }
 $checks.Add('retargeting preserves a live guard, releases a stale guard before target recovery, and accepts a direct enemy link')
 
 if ($retarget.IndexOf('cancelQueuedCombatMessage(combat, player, "guard_target_unavailable")', [StringComparison]::Ordinal) -gt
         $retarget.IndexOf('if (combat.extraTargetVobIds.empty()) return false;', [StringComparison]::Ordinal) -or
-    $lifecycle -notmatch 'bool isAdaptiveThreatToPlayer\(oCNpc\* npc, oCNpc\* player\)\s*\{\s*return npc && player && \(npc->IsHostile\(player\) != 0 \|\| npc->enemy == player\);' -or
-    $lifecycle -notmatch 'npc->IsDead\(\) \|\| npc->IsUnconscious\(\) \|\| !isAdaptiveThreatToPlayer\(npc, player\)') {
+    $lifecycle -notmatch 'bool isAdaptiveThreatToPlayer\(oCNpc\* npc, oCNpc\* player\)\s*\{\s*return npc && player && devbridge::combat::isAdaptiveThreatToPlayer\(' -or
+    $lifecycle -notmatch 'npc->IsDead\(\) \|\| npc->IsUnconscious\(\) \|\| !isAdaptiveThreatToPlayer\(npc, player\)' -or
+    $retarget -notmatch 'devbridge::combat::isAdaptiveThreatToPlayer\(candidate\.hostileToPlayer, candidate\.targetsPlayer\)') {
     throw 'Stale guard cleanup must run even with an empty replacement pool, and threat criteria must agree.'
 }
 $checks.Add('stale guard releases before empty-pool return; threat registration and pruning share hostile-or-targets-player criteria')

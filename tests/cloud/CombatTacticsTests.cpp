@@ -173,6 +173,32 @@ void testTargetSelection() {
     check(targetScore(attacker) < targetScore(idle), "threatening attacker preferred over closer idle enemy");
 }
 
+void testAdaptiveRetargetPolicy() {
+    check(!shouldKeepAdaptiveGuard(false, false),
+          "no pending guard does not hold a live focus");
+    check(shouldKeepAdaptiveGuard(true, false),
+          "pending guard stays on its still-valid focus");
+    check(!shouldKeepAdaptiveGuard(true, true),
+          "pending guard is released when its focus is unavailable");
+    check(!shouldKeepAdaptiveGuard(false, true),
+          "unavailable focus retargets immediately without a pending guard");
+
+    check(isAdaptiveThreatToPlayer(true, false),
+          "engine hostility alone qualifies a threat");
+    check(isAdaptiveThreatToPlayer(false, true),
+          "enemy link to player qualifies even when IsHostile is false");
+    check(!isAdaptiveThreatToPlayer(false, false),
+          "NPC with neither hostility nor enemy link is not a threat");
+
+    TargetCandidate candidate;
+    candidate.id = "scripted-attacker";
+    candidate.alive = true;
+    candidate.hostileToPlayer = false;
+    candidate.targetsPlayer = true;
+    check(isAdaptiveThreatToPlayer(candidate.hostileToPlayer, candidate.targetsPlayer),
+          "retarget candidate uses the shared hostility-or-enemy-link rule");
+}
+
 void testDeadlock() {
     DeadlockDetector d(1000);
     check(d.observe(0, 0, 40, 20, 100.0f) == 0, "first observation initializes");
@@ -199,7 +225,8 @@ void testStrings() {
 
 int main() {
     testPhases(); testDistanceBands(); testBasicDecisions(); testDefence();
-    testComboAndCounter(); testRepositioning(); testTargetSelection(); testDeadlock(); testStrings();
+    testComboAndCounter(); testRepositioning(); testTargetSelection(); testAdaptiveRetargetPolicy();
+    testDeadlock(); testStrings();
     std::printf("CombatTactics tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

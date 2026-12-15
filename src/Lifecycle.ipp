@@ -2199,7 +2199,8 @@ bool isIncomingAttackFightMove(int fightMove) {
 }
 
 bool isAdaptiveThreatToPlayer(oCNpc* npc, oCNpc* player) {
-    return npc && player && (npc->IsHostile(player) != 0 || npc->enemy == player);
+    return npc && player && devbridge::combat::isAdaptiveThreatToPlayer(
+        npc->IsHostile(player) != 0, npc->enemy == player);
 }
 
 void pruneAdaptiveThreatPool(PendingCombatController& combat, oCNpc* player) {
@@ -3094,11 +3095,14 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
     oCNpc* focus = focusVob && focusVob != player && classIsOrDerives(focusVob, oCNpc::classDef) ?
         static_cast<oCNpc*>(focusVob) : nullptr;
     const bool focusNeedsImmediateRetarget = !focus || focus->IsDead() || focus->IsUnconscious();
+    if (devbridge::combat::shouldKeepAdaptiveGuard(
+            combat.blockAttemptPending, focusNeedsImmediateRetarget)) {
+        return false;
+    }
     if (combat.blockAttemptPending) {
         // Keep the focus locked while its guard is still valid. If that focus has
         // disappeared or been neutralized, release the stale guard before picking
         // another opponent so an old EV_DEFEND/EV_PARADE cannot pin the controller.
-        if (!focusNeedsImmediateRetarget) return false;
         const std::string staleTargetId = combat.targetVobId;
         cancelQueuedCombatMessage(combat, player, "guard_target_unavailable");
         restoreCombatGuardInput(combat);
@@ -3161,7 +3165,8 @@ bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint6
         candidate.hostileToPlayer = npc->IsHostile(player) != 0;
         candidate.move = combatFightMoveKind(npc->GetCurrentFightMove(), true);
         if (id != combat.targetVobId && (!candidate.alive ||
-            (!candidate.hostileToPlayer && !candidate.targetsPlayer))) continue;
+            !devbridge::combat::isAdaptiveThreatToPlayer(candidate.hostileToPlayer, candidate.targetsPlayer)))
+            continue;
         if (id == combat.targetVobId) currentIndex = static_cast<int>(candidates.size());
         candidates.push_back(candidate);
         npcs.push_back(npc);

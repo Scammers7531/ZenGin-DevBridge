@@ -230,6 +230,14 @@ TargetSelection selectTarget(const std::vector<TargetCandidate>& candidates, int
     return result;
 }
 
+bool shouldKeepAdaptiveGuard(bool blockAttemptPending, bool focusNeedsImmediateRetarget) {
+    return blockAttemptPending && !focusNeedsImmediateRetarget;
+}
+
+bool isAdaptiveThreatToPlayer(bool hostileToPlayer, bool enemyTargetsPlayer) {
+    return hostileToPlayer || enemyTargetsPlayer;
+}
+
 void DeadlockDetector::reset(std::uint64_t nowMs, int hits, int playerHealth, int targetHealth, float distance) {
     windowStartMs_ = nowMs;
     hits_ = hits;

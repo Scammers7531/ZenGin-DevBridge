@@ -148,6 +148,11 @@ TargetSelection selectTarget(const std::vector<TargetCandidate>& candidates, int
                              std::uint64_t nowMs, std::uint64_t lastSwitchAtMs,
                              const TargetSelectionOptions& options = {});
 
+// Preserve a pending guard only while its current target is still usable.
+bool shouldKeepAdaptiveGuard(bool blockAttemptPending, bool focusNeedsImmediateRetarget);
+// Match the runtime threat policy: engine hostility OR an explicit enemy link.
+bool isAdaptiveThreatToPlayer(bool hostileToPlayer, bool enemyTargetsPlayer);
+
 // ---- Wykrywanie zakleszczenia ----
 
 // Poziomy eskalacji uzupełniają istniejący limit no_progress, nie zastępują go.
