@@ -236,6 +236,23 @@ if ($retarget.IndexOf('cancelQueuedCombatMessage(combat, player, "guard_target_u
 }
 $checks.Add('stale guard releases before empty-pool return; threat registration and pruning share hostile-or-targets-player criteria')
 
+$guardObserverStart = $lifecycle.IndexOf('void observeCombatTargetAiFrame(', [StringComparison]::Ordinal)
+$guardObserverEnd = $lifecycle.IndexOf('bool isPlayerCombatActionInProgress(', $guardObserverStart, [StringComparison]::Ordinal)
+if ($guardObserverStart -lt 0 -or $guardObserverEnd -lt 0) { throw 'Could not isolate observeCombatTargetAiFrame.' }
+$guardObserver = $lifecycle.Substring($guardObserverStart, $guardObserverEnd - $guardObserverStart)
+$canParadeAt = $guardObserver.IndexOf('const bool liveCanParade = animationController && animationController->CanParade(target) != 0', [StringComparison]::Ordinal)
+$renewThrottleAt = $guardObserver.IndexOf('if (now < combat.nextBlockMessageAtMs && !liveCanParade) return;', [StringComparison]::Ordinal)
+$promotionAt = $guardObserver.IndexOf('shouldPromoteAdaptiveDefendToParade(', [StringComparison]::Ordinal)
+$overlayCancelAt = $guardObserver.IndexOf('cancelQueuedCombatMessage(combat, player, "native_parade_window_open")', [StringComparison]::Ordinal)
+$nativeParadeAt = $guardObserver.IndexOf('oCMsgAttack::EV_PARADE,', $overlayCancelAt, [StringComparison]::Ordinal)
+if ($canParadeAt -lt 0 -or $renewThrottleAt -le $canParadeAt -or $promotionAt -lt 0 -or
+    $overlayCancelAt -le $promotionAt -or $nativeParadeAt -le $overlayCancelAt -or
+    $guardObserver -notmatch 'combat\.blockQueuedMessageSubtype == oCMsgAttack::EV_DEFEND' -or
+    $lifecycle -match 'blockAttemptMessageSource == "oCMsgAttack::EV_DEFEND"\s*&&') {
+    throw 'A live CanParade window must bypass the renew throttle and replace a queued EV_DEFEND with one native EV_PARADE; any unconfirmed active guard may arm the dodge fallback on damage.'
+}
+$checks.Add('live CanParade window promotes queued adaptive EV_DEFEND to native EV_PARADE before the target AI frame')
+
 $pruneStart = $lifecycle.IndexOf('void pruneAdaptiveThreatPool(', [StringComparison]::Ordinal)
 $pruneEnd = $lifecycle.IndexOf('float adaptiveThreatPriority(', $pruneStart, [StringComparison]::Ordinal)
 $prune = $lifecycle.Substring($pruneStart, $pruneEnd - $pruneStart)

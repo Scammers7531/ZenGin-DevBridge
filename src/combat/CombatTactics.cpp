@@ -234,6 +234,12 @@ bool shouldKeepAdaptiveGuard(bool blockAttemptPending, bool focusNeedsImmediateR
     return blockAttemptPending && !focusNeedsImmediateRetarget;
 }
 
+bool shouldPromoteAdaptiveDefendToParade(bool adaptive, bool blockAttemptPending,
+    bool liveCanParade, bool queuedDefendOverlay, bool paradeAlreadyLatched) {
+    return adaptive && blockAttemptPending && liveCanParade && queuedDefendOverlay &&
+        !paradeAlreadyLatched;
+}
+
 bool isAdaptiveThreatToPlayer(bool hostileToPlayer, bool enemyTargetsPlayer) {
     return hostileToPlayer || enemyTargetsPlayer;
 }

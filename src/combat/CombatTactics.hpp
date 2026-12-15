@@ -150,6 +150,9 @@ TargetSelection selectTarget(const std::vector<TargetCandidate>& candidates, int
 
 // Preserve a pending guard only while its current target is still usable.
 bool shouldKeepAdaptiveGuard(bool blockAttemptPending, bool focusNeedsImmediateRetarget);
+// Upgrade an adaptive defend overlay when ZenGin opens a live native-parade window.
+bool shouldPromoteAdaptiveDefendToParade(bool adaptive, bool blockAttemptPending,
+    bool liveCanParade, bool queuedDefendOverlay, bool paradeAlreadyLatched);
 // Match the runtime threat policy: engine hostility OR an explicit enemy link.
 bool isAdaptiveThreatToPlayer(bool hostileToPlayer, bool enemyTargetsPlayer);
 

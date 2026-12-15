@@ -183,6 +183,19 @@ void testAdaptiveRetargetPolicy() {
     check(!shouldKeepAdaptiveGuard(false, true),
           "unavailable focus retargets immediately without a pending guard");
 
+    check(shouldPromoteAdaptiveDefendToParade(true, true, true, true, false),
+          "adaptive defend overlay is replaced when ZenGin opens a live parade window");
+    check(!shouldPromoteAdaptiveDefendToParade(true, true, false, true, false),
+          "do not send native parade before CanParade opens");
+    check(!shouldPromoteAdaptiveDefendToParade(false, true, true, true, false),
+          "legacy guard behavior is unchanged");
+    check(!shouldPromoteAdaptiveDefendToParade(true, false, true, true, false),
+          "do not promote outside an active guard attempt");
+    check(!shouldPromoteAdaptiveDefendToParade(true, true, true, false, false),
+          "do not replace a message that is no longer a queued defend overlay");
+    check(!shouldPromoteAdaptiveDefendToParade(true, true, true, true, true),
+          "do not duplicate a native parade already submitted for this attack cycle");
+
     check(isAdaptiveThreatToPlayer(true, false),
           "engine hostility alone qualifies a threat");
     check(isAdaptiveThreatToPlayer(false, true),

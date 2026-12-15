@@ -912,7 +912,6 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     if (actualLoss > 0 && victim == pendingCombatController.player &&
         pendingCombatController.active && pendingCombatController.adaptive &&
         pendingCombatController.blockAttemptPending &&
-        pendingCombatController.blockAttemptMessageSource == "oCMsgAttack::EV_DEFEND" &&
         attackerNpc == pendingCombatController.target &&
         pendingCombatController.blockParryEffectsThisAttempt == 0) {
         pendingCombatController.adaptiveDodgeFallback = true;
@@ -2924,11 +2923,34 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     if (combat.blockAttemptPending) {
         if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
             !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove ||
-            !weaponReady || !inBlockTriggerRange || now < combat.nextBlockMessageAtMs)
+            !weaponReady || !inBlockTriggerRange)
             return;
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        const bool liveCanParade = animationController && animationController->CanParade(target) != 0;
+        if (now < combat.nextBlockMessageAtMs && !liveCanParade) return;
         observeCombatBlockMessage(combat, player);
+        const bool promoteDefendOverlay = devbridge::combat::shouldPromoteAdaptiveDefendToParade(
+            combat.adaptive, combat.blockAttemptPending, liveCanParade,
+            combat.blockQueuedMessageSubtype == oCMsgAttack::EV_DEFEND,
+            combat.adaptiveParadeMessageLatched);
+        if (promoteDefendOverlay) {
+            // EV_DEFEND can remain queued as an animation overlay after the live
+            // parade window opens. Replace it on this pre-AI frame so ZenGin can
+            // process its native EV_PARADE before resolving the incoming strike.
+            cancelQueuedCombatMessage(combat, player, "native_parade_window_open");
+            combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+            const std::string triggerPhase = combatBlockTriggerPhase(combat);
+            if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
+                "oCMsgAttack::EV_PARADE", triggerPhase.c_str(), framePhase, true)) {
+                finishCombatController(false, "event_manager_unavailable");
+                return;
+            }
+            combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
+            return;
+        }
         if (!combat.blockQueuedMessage && !combat.adaptiveParadeMessageLatched) {
-            const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+            const auto guardMessageSubtype = liveCanParade ? oCMsgAttack::EV_PARADE :
+                combatGuardMessageSubtype(combat, player, target);
             submitCombatBlockMessage(combat, player, target,
                 guardMessageSubtype, combatGuardMessageSource(guardMessageSubtype),
                 combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
