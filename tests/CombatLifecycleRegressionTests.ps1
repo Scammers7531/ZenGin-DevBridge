@@ -225,6 +225,10 @@ $checks.Add('retargeting preserves a live guard, releases a stale guard before t
 
 if ($retarget.IndexOf('cancelQueuedCombatMessage(combat, player, "guard_target_unavailable")', [StringComparison]::Ordinal) -gt
         $retarget.IndexOf('if (combat.extraTargetVobIds.empty()) return false;', [StringComparison]::Ordinal) -or
+    $retarget.IndexOf('cancelQueuedCombatMessage(combat, player, "guard_target_unavailable")', [StringComparison]::Ordinal) -gt
+        $retarget.IndexOf('restoreCombatGuardInput(combat)', [StringComparison]::Ordinal) -or
+    $retarget.IndexOf('restoreCombatGuardInput(combat)', [StringComparison]::Ordinal) -gt
+        $retarget.IndexOf('combat.blockAttemptPending = false', [StringComparison]::Ordinal) -or
     $lifecycle -notmatch 'bool isAdaptiveThreatToPlayer\(oCNpc\* npc, oCNpc\* player\)\s*\{\s*return npc && player && devbridge::combat::isAdaptiveThreatToPlayer\(' -or
     $lifecycle -notmatch 'npc->IsDead\(\) \|\| npc->IsUnconscious\(\) \|\| !isAdaptiveThreatToPlayer\(npc, player\)' -or
     $retarget -notmatch 'devbridge::combat::isAdaptiveThreatToPlayer\(candidate\.hostileToPlayer, candidate\.targetsPlayer\)') {
