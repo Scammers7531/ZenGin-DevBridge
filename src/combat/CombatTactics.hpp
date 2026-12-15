@@ -153,6 +153,10 @@ bool shouldKeepAdaptiveGuard(bool blockAttemptPending, bool focusNeedsImmediateR
 // Upgrade an adaptive defend overlay when ZenGin opens a live native-parade window.
 bool shouldPromoteAdaptiveDefendToParade(bool adaptive, bool blockAttemptPending,
     bool liveCanParade, bool queuedDefendOverlay, bool paradeAlreadyLatched);
+// Prefer movement over a passive defend overlay when an incoming attack is
+// outside the observed guard range and ZenGin has not opened CanParade.
+bool shouldDodgeOutsideGuardRange(bool adaptive, bool incomingAttack,
+    bool liveCanParade, bool inGuardRange, bool dodgeAllowed);
 // StartParadeEffects can also be observed while the opponent is parrying the
 // player's attack. Attribute the callback to player defense only when the
 // player is in a defensive state and the tracked opponent is not parading.

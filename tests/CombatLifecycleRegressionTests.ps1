@@ -263,6 +263,13 @@ if ($guardObserver -notmatch 'const bool adaptiveThreatToPlayer\s*=\s*playerMatc
 }
 $checks.Add('adaptive guard and counter use shared hostile-or-enemy-link eligibility; legacy guard criteria remain unchanged')
 
+if ($guardObserver -notmatch 'shouldDodgeOutsideGuardRange\(\s*combat\.adaptive,\s*incomingAttackMove,\s*canParade,\s*inGuardRange,\s*combat\.tacticalOptions\.allowDodge\s*\)' -or
+    $guardObserver -notmatch 'profile\.preferDodge\s*\|\|\s*dodgeOutsideGuardRange' -or
+    $guardObserver -notmatch 'attack_outside_guard_range') {
+    throw 'Adaptive combat must dodge an incoming strike outside its observed guard range when CanParade is closed, while preserving the in-range defend/parade path.'
+}
+$checks.Add('adaptive avoids a passive out-of-range guard when CanParade is closed')
+
 $paradeRecorderStart = $lifecycle.IndexOf('void recordCombatParadeEffect(', [StringComparison]::Ordinal)
 $paradeRecorderEnd = $lifecycle.IndexOf('void recordResolvedNpcDamage(', $paradeRecorderStart, [StringComparison]::Ordinal)
 if ($paradeRecorderStart -lt 0 -or $paradeRecorderEnd -lt 0) { throw 'Could not isolate recordCombatParadeEffect.' }

@@ -240,6 +240,11 @@ bool shouldPromoteAdaptiveDefendToParade(bool adaptive, bool blockAttemptPending
         !paradeAlreadyLatched;
 }
 
+bool shouldDodgeOutsideGuardRange(bool adaptive, bool incomingAttack,
+    bool liveCanParade, bool inGuardRange, bool dodgeAllowed) {
+    return adaptive && incomingAttack && !liveCanParade && !inGuardRange && dodgeAllowed;
+}
+
 bool isPlayerParadeEffectAttributableToDefense(bool playerDefendingBefore,
     bool playerParadeMoveBefore, bool playerDefendingAfter, bool playerParadeMoveAfter,
     bool targetParadeMove) {

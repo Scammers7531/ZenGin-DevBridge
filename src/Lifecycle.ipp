@@ -2839,7 +2839,11 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         // player's defense animation has started does not mean the incoming
         // enemy strike is intrinsically unparryable. Use the engine EV_DEFEND
         // overlay by default and reserve dodge for explicit enemy/weapon profiles.
-        const bool selectDodge = combat.tacticalOptions.allowDodge && profile.preferDodge;
+        const bool dodgeOutsideGuardRange = devbridge::combat::shouldDodgeOutsideGuardRange(
+            combat.adaptive, incomingAttackMove, canParade, inGuardRange,
+            combat.tacticalOptions.allowDodge);
+        const bool selectDodge = combat.tacticalOptions.allowDodge &&
+            (profile.preferDodge || dodgeOutsideGuardRange);
         const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
             now >= combat.lastLowHealthRetreatAtMs &&
             now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
@@ -2881,6 +2885,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
             const char* choice = retreat ? "retreat" : "dodge";
             const char* decisionReason = retreat ? (multipleCloseHostiles ?
                 "multiple_close_hostiles" : "low_health_under_threat") :
+                dodgeOutsideGuardRange ? "attack_outside_guard_range" :
                 "target_attack_profile_prefer_dodge";
             int queuedInputFrames = 0;
             const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?

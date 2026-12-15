@@ -196,6 +196,17 @@ void testAdaptiveRetargetPolicy() {
     check(!shouldPromoteAdaptiveDefendToParade(true, true, true, true, true),
           "do not duplicate a native parade already submitted for this attack cycle");
 
+    check(shouldDodgeOutsideGuardRange(true, true, false, false, true),
+          "dodge an incoming strike when the native parade window is closed outside guard range");
+    check(!shouldDodgeOutsideGuardRange(true, true, false, true, true),
+          "keep the defend overlay while still inside guard range and wait for CanParade");
+    check(!shouldDodgeOutsideGuardRange(true, true, true, false, true),
+          "do not replace an already-open native parade window with a dodge");
+    check(!shouldDodgeOutsideGuardRange(true, false, false, false, true),
+          "do not dodge outside guard range without an incoming attack");
+    check(!shouldDodgeOutsideGuardRange(true, true, false, false, false),
+          "respect the caller's dodge-disabled setting");
+
     check(!isPlayerParadeEffectAttributableToDefense(false, false, false, false, true),
           "opponent parade during the player's attack is not counted as player defense");
     check(!isPlayerParadeEffectAttributableToDefense(false, false, false, false, false),
