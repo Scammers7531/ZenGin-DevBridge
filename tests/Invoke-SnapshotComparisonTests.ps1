@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $compareScript = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'Compare-DevBridgeSnapshots.ps1'))
 $powerShell = (Get-Command pwsh -ErrorAction Stop).Source
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-snapshot-test-" + [Guid]::NewGuid().ToString('N'))

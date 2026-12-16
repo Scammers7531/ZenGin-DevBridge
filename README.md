@@ -4,11 +4,15 @@
 
 Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)**. Udostępnia dane działającego silnika ZenGin przez Union API, pozwalając modderom, skryptom i agentom AI obserwować świat gry oraz wykonywać kontrolowane testy rozgrywki. Komunikacja odbywa się przez lokalne pliki JSON; plugin nie otwiera portu sieciowego ani nie wysyła telemetrii.
 
-**Najnowsze wydanie: v0.4.0 (Latest) · Windows x86 · protokół 1 · 79 komend API · licencja MIT.**
+**Najnowsze wydanie: v0.4.5 (Latest) · Windows x86 · protokół 1 · 79 komend API · licencja MIT.**
 
-Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22 nowe. Operacje zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych.
+Wydanie v0.4.5 zachowuje wszystkie 79 komend v0.4.0. Operacje zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych.
 
-[Pobierz ZIP v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt)
+[Pobierz ZIP v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.5) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
+
+## v0.4.5
+
+Wydanie zachowuje protokół 1 i 79 komend API. Rozwija sterowanie walką, diagnostykę czasu wykonywania i obsługę zmian celu. Tryb adaptive pozostaje eksperymentalny. Skuteczna obrona i uniki nie są gwarantowane. Szczegóły i ograniczenia opisuje [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
 ## Możliwości
 
@@ -36,7 +40,7 @@ Przykładowe zastosowania: diagnozowanie kolizji schodów i platform, sprawdzani
 
 ## Szybki start
 
-1. Pobierz i rozpakuj [wydanie v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
+1. Pobierz i rozpakuj [wydanie v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip).
 2. Zamknij grę i wykonaj kopię zapasową konfiguracji Union oraz dotychczasowej DLL, jeśli istnieje.
 3. Skopiuj `ZenGinDevBridge.dll` do `<game-root>\System\Autorun\`.
 4. Uruchom grę i wczytaj świat. Zaczekaj na utworzenie katalogu wymiany `<game-root>\ZenGinDevBridge\`.
@@ -141,6 +145,8 @@ Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych. Test proto
 ## Kompilacja ze źródeł
 
 Wymaga Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninja i Git. Dostosuj ścieżki narzędzi:
+
+Skrypt kompilacji i testy `tests/Invoke-*.ps1` sprawdzają wcześniej wolne miejsce na używanych woluminach. Domyślny próg to 2 GiB; można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB`. Test `tests/cloud/Invoke-CombatCoreTests.sh` ma analogiczny próg w KiB przez `DEVBRIDGE_MIN_FREE_KIB`. Kontrola zatrzymuje operację przed konfiguracją/buildem lub utworzeniem fixture, jeśli przestrzeni jest za mało.
 
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git

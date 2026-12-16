@@ -41,7 +41,8 @@ if ($Execute -and -not $config.allow_player_control) {
     throw 'The local configuration must set allow_player_control=true before route execution.'
 }
 
-function Invoke-DevBridgeClient([string]$Command,[System.Collections.IDictionary]$Payload,[int]$TimeoutSeconds) {
+function Invoke-DevBridgeClient([string]$Command,[System.Collections.IDictionary]$Payload,[int]$TimeoutSeconds,
+                                [int]$MaximumWaitMs = 0) {
     $pwsh=Join-Path $PSHOME 'pwsh.exe'
     if (-not (Test-Path -LiteralPath $pwsh -PathType Leaf)) { throw "PowerShell 7 executable not found: $pwsh" }
     $startInfo=[Diagnostics.ProcessStartInfo]::new($pwsh)
@@ -59,7 +60,9 @@ function Invoke-DevBridgeClient([string]$Command,[System.Collections.IDictionary
     try {
         [void]$process.Start()
         $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
-        if (-not $process.WaitForExit(($TimeoutSeconds+8)*1000)) {
+        $waitMs=($TimeoutSeconds+8)*1000
+        if ($MaximumWaitMs -gt 0) { $waitMs=[Math]::Min($waitMs,$MaximumWaitMs) }
+        if (-not $process.WaitForExit($waitMs)) {
             try { $process.Kill($true) } catch {}
             throw "Client process timed out while running '$Command'."
         }
@@ -111,11 +114,14 @@ if ($Execute) {
     if ($startDistance -gt $Tolerance) { $executionTargets.Add([pscustomobject]@{name=$Start;kind='approach_start'}) }
     for ($index=1; $index -lt $steps.Count; $index++) { $executionTargets.Add([pscustomobject]@{name=[string]$steps[$index].name;kind='route_waypoint'}) }
     for ($index=0; $index -lt $executionTargets.Count; $index++) {
-        if (([DateTime]::UtcNow-$started).TotalSeconds -ge $MaximumDurationSeconds) { $status='TIMEOUT'; break }
+        $elapsedMs=([DateTime]::UtcNow-$started).TotalMilliseconds
+        $remainingMs=[int][Math]::Floor(($MaximumDurationSeconds*1000)-$elapsedMs)
+        if ($remainingMs -lt 100) { $status='TIMEOUT'; break }
+        $segmentDurationMs=[Math]::Min($DurationMs,$remainingMs)
         $waypoint=[string]$executionTargets[$index].name
         $response=Invoke-DevBridgeClient 'player_walk_to' ([ordered]@{
-            waypoint=$waypoint;duration_ms=$DurationMs;tolerance=$Tolerance;stagnation_ms=$StagnationMs
-        }) ([Math]::Min(40,[Math]::Ceiling($DurationMs/1000)+8))
+            waypoint=$waypoint;duration_ms=$segmentDurationMs;tolerance=$Tolerance;stagnation_ms=$StagnationMs
+        }) ([Math]::Min(40,[Math]::Ceiling($segmentDurationMs/1000)+8)) $remainingMs
         $segmentStatus=if($response.ok -and $response.target_reached){'REACHED'}
             elseif($response.error_code -in @('movement_stalled','movement_timeout','target_not_reached','combat_started','player_damaged','player_unavailable','player_dead')){'FAILED'}
             elseif($response.ok){'FAILED'}else{'ERROR'}

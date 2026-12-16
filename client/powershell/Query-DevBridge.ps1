@@ -62,6 +62,10 @@ try{
     $lockStream.Write($lockBytes,0,$lockBytes.Length)
     $lockStream.Dispose();$lockStream=$null
     if(Test-Path -LiteralPath $requestPath){throw 'Unprocessed request exists and was preserved'}
+    # A previous response is no longer needed once its client released the lock. Remove it
+    # before posting the next request so the game can publish response.json without replacing
+    # a file that this client's polling loop repeatedly opens.
+    if(Test-Path -LiteralPath $responsePath){Remove-Item -LiteralPath $responsePath -Force -ErrorAction Stop}
     $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $request=[ordered]@{
         command=$Command

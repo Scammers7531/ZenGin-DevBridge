@@ -1,5 +1,57 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## Walidacja kandydata v0.4.5 — 2026-12-16
+
+Wszystkie poniższe próby dotyczą DLL x86 Release SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Przeciwników przywołano w izolowanym testbedzie z oryginalnymi statystykami i bez flagi nieśmiertelności. Pozycję przygotowano przez WayNet. To kontrolowane próby, bez pełnego naturalnego podejścia.
+
+- Dwóch bandytów `BDT_1013_BANDIT_L` (poziom 3, 40 HP, taktyka 2) pokonano w obu próbach po 20,44 i 23,66 s. Sterowanie zwolniono.
+- W grupie trzech takich bandytów limit 25 s przerwał dwie próby po pokonaniu dwóch przeciwników. Przy limicie 45 s obie próby zakończyły się pokonaniem trzech po 27,23 i 29,58 s oraz zwolnieniem sterowania.
+- Silny `BDT_1006_BANDIT_H` miał poziom 30, 400 HP, siłę 125 i taktykę 3. Bohater z 40 HP przegrał dwie krótkie próby. Z 300 HP i siłą 60 jedna próba zakończyła się `no_progress` bez trafienia, a druga zwycięstwem po 15,20 s. Dwie kolejne próby nie rozpoczęły walki z powodu `game_state_blocked`. Wyniki nie potwierdzają niezawodności wobec silnego NPC.
+- W zapisanych decyzjach nie odnotowano `weapon_not_ready`. W ukończonych walkach odnotowano zgłoszenie dobycia i zwolnienie sterowania. Brak wpisu nie wyklucza krótkiego stanu pomiędzy próbkami.
+- Porównanie routingu z v0.4.0 wykazało 79 tych samych nazw komend. Test mock protokołu i reprezentatywne odczyty w grze sprawdzono oddzielnie. Pełnej semantyki 79 komend nie potwierdzono ponownie.
+
+## Audyt niezależny — koszty uchwytów i bezpieczeństwo — 2026-12-15
+
+Na bieżącej gałęzi, zamiast przyjmować ustalenia audytu `890f7a1` bez sprawdzenia, odtworzono i zmierzono pełny skan świata przy każdym `resolveVobHandle`. Porównanie wykonano w izolowanym Gothicu II, slocie 10, z tym samym adaptacyjnym scenariuszem na Goblinie, bez teleportacji. Wariant „przed” (`87698F73…F224`) używał starego pełnego skanu z dodaną wyłącznie instrumentacją; wariant końcowy (`FC67F890…A40A1`) używa krótkiej migawki unieważnianej przy rejestracji/usuwaniu VOB-a i zmianie świata. Nie są to oficjalne wydania.
+
+| Pomiar | Pełny skan, wariant przed | Migawka 50 ms, wariant po |
+|---|---:|---:|
+| Próbki odstępów klatek QPC | 720 | 3 360 |
+| Średni odstęp QPC / zegar silnika | 16,50 / 16,51 ms | 9,31 / 9,31 ms |
+| Maksymalny odstęp / odstępy >33 ms | 66,59 ms / 2 | 36,57 ms / 1 |
+| `resolveVobHandle` — liczba / średnia | 6 078 / 894 µs | 27 913 / 75,9 µs |
+| Rzeczywiste pełne skany świata | 6 078 | 505 |
+| Średni koszt skanu, gdy wykonywany | 893 µs | 4 159 µs |
+| `combat_controller_tick` — średnia | 5 672 µs | 429 µs |
+| `target_ai_observer` — średnia | 97,4 µs | 13,6 µs |
+
+Migawka ograniczyła liczbę pełnych enumeracji o ok. 91,7% w czasie próby, a średni koszt walidacji uchwytu o ok. 91,5%. Sam pełny skan z budową zbioru pozostaje kosztowny, dlatego dalsze ograniczenie częstotliwości jest ważniejsze niż optymalizacja pojedynczego skanu. Obie próby rozpoczęły tę samą fazę `adaptive_waynet_approach`; nie zarejestrowano obrażeń ani ataków, a runner zakończył obserwację po timeoutcie żądania API. To rzeczywisty pomiar aktywnego kontrolera i płynności podczas podejścia, **nie dowód poprawy walki**. Różny czas próbek i liczba klatek ograniczają porównanie średnich FPS; sąsiednie metryki czasów hooków/uchwytów są bardziej miarodajne.
+
+Końcowy runtime potwierdził załadowanie DLL `0.4.5` i obsługę `combat_status`; testbed przywrócił DLL `3A05247F…CA871A`, konfigurację i zapis (bez zmian SHA). Proces Gothica uruchomiony przez test zakończył się. W pierwszym podejściu runner zgłosił błąd weryfikacji pustej ścieżki procesu po jego zamknięciu; poprawiono lokalną procedurę, aby najpierw sprawdzała stan PID i nie zamykała procesu bez weryfikacji pełnej ścieżki.
+
+W tej samej zmianie przeniesiono selektywnie zabezpieczenia z gałęzi cloud: pending NPC/MOB wymusza świeżą walidację uchwytu przed dereferencją; opublikowana odpowiedź z nieusuniętym `request.json` nie pozwala wykonać mutacji drugi raz; etapy runtime pump mają osobne granice błędów. Kontroler przetwarza tylko nowe rekordy z lekkiego indeksu obrażeń zamiast kopiować całą historię JSON w każdej klatce. Przy pełnym buforze zdarzeń zachowuje najpierw obserwacje wynikowe i zdarzenia o wyższym priorytecie kosztem obserwacji okresowych.
+
+Kompilacja MSVC x86 zakończona pomyślnie. Testy: rdzeń walki 32/32, taktyka 71/71, regresje lifecycle 27/27, runner sekwencji 17/17, runner trasy 9/9, watcher 8/8 i blokada klienta 2/2. Testy te potwierdzają kompilację i logikę pomocniczą; nie weryfikują wszystkich ścieżek IPC w awarii ani nowej skuteczności walki. Uruchomienie GitHub Actions dla rewizji z tymi zmianami jest nadal wymagane.
+
+## v0.4.5 — płynność gry i opóźnienia hooków — 2026-12-13
+
+Kryterium akceptacji v0.4.5 obejmuje płynność rzeczywistej rozgrywki. W reprezentatywnych próbach trzeba mierzyć odstępy czasu QPC, czasy hooków, pompy, obsługi żądań, diagnostyki i kontrolera walki oraz odróżniać czas rzeczywisty od zegara silnika. Porównanie no-plugin, plugin-idle, legacy i adaptive powinno używać porównywalnego świata i stanu interakcji. Powtarzalne blokowanie głównego wątku przypisane DevBridge musi zostać usunięte; długi postój gry silnika poza mierzonym hookiem wymaga osobnego przypisania. Sam sukces kompilacji lub automatycznych testów nie zalicza kryterium.
+
+Kandydat x86 E407D527A5125E6872C1FBC0302B2834BBAF0F5F5674DB242B7A005D00B08FA1, wersja API 0.4.5, 79 komend. Publikacja odpowiedzi IPC, wcześniej wykonywana synchronicznie w hooku gry, działa teraz w wątku roboczym. Odczyt i wykonanie komend oraz wszystkie wywołania ZenGin pozostają na wątku gry.
+
+| Warunek | Średni odstęp QPC | p95 | Maksimum / długie odstępy |
+|---|---:|---:|---|
+| Bez pluginu, 30 s, zegar świata 67–97 s | 16,069 ms | 16,402 ms | 44,141 ms; 3 >33 ms; 0 >50 ms |
+| Plugin załadowany, bez walki, 30 s, podobny zegar świata | 19,774 ms | 31,986 ms | 42,238 ms; 2 >33 ms; 0 >50 ms |
+| Walka legacy z Goblinem, 13,649 s | 11,176 ms | ≤16,7 ms | 29,445 ms; 0 >33 ms |
+| Walka adaptive z Goblinem, 26,836 s | 12,861 ms | ≤20 ms | 37,413 ms; 2 >33 ms; 0 >50 ms |
+
+Próby bezczynne nie są kontrolą jeden-do-jednego: obserwacja bez pluginu pokazała rozmowę/scenę z Xardasem, a średni frameTimeFloatSecs wyniósł 6,236 ms wobec 19,706 ms w próbie z DLL (stosunek odstępu rzeczywistego do czasu silnika 2,577 wobec 1,003). Stan dialogu/sceny nie został potwierdzony jako identyczny. Nie można z tych średnich wywnioskować regresji ani poprawy spowodowanej pluginem.
+
+Odrębna wczesna próba z DLL odnotowała odstęp 425,886 ms przy wejściu do świata. W tym oknie maksimum czasu render hooka wyniosło 2,927 ms, oryginalnego RenderBlit 2,234 ms, a pompy runtime 0,690 ms; ich maksima nie wzrosły. Źródło tego postoju poza zmierzonym hookiem nie jest ustalone. Próba kontrolna bez DLL podczas wczesnego wejścia do świata została przerwana przed potwierdzonym wczytaniem zapisu, ponieważ wejście menu nie uruchomiło ładowania; nie włączono jej do pomiarów, a DLL bazowa została przywrócona. W dwóch walkach na kandydacie nie odnotowano odstępu ponad 50 ms.
+
+Stan kryterium: naprawiono wykazane blokowanie publikacją odpowiedzi IPC i zweryfikowano DLL w runtime, ale płynność pozostaje otwartą bramką akceptacji do czasu dalszej walidacji porównywalnych stanów oraz wyjaśnienia powtarzalnego postoju przejścia świata, jeśli wystąpi ponownie. Dokładne pomiary, limity i identyfikatory prób zapisano w lokalnym raporcie poza repozytorium.
+
 # Odizolowane środowisko testowe
 ## Końcowa weryfikacja funkcjonalna — dokładna DLL 897E0102 — 2026-12-05
 

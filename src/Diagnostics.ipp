@@ -1,3 +1,6 @@
+constexpr int kWaitForAttackDodgeAiFrames = 12;
+constexpr int kWaitForAttackBlockMaxAiFrames = 480;
+
 struct PendingPlayerControl {
     bool active = false;
     bool walkTo = false;
@@ -100,6 +103,19 @@ PendingVobInteraction pendingVobInteraction;
 struct PendingCombatAction {
     bool active = false;
     bool playerDefendingObserved = false;
+    int playerCanParadeFrames = 0;
+    bool blockMessageSubmitted = false;
+    bool blockDefendMessageSubmitted = false;
+    bool blockDefendPendingForAttackCycle = false;
+    bool blockParadeMessageSubmitted = false;
+    bool blockDefendSubmittedForAttackCycle = false;
+    bool blockParadeSubmittedForAttackCycle = false;
+    bool blockAttackCycleActive = false;
+    bool blockNextAttackCyclePending = false;
+    int blockAttackCyclesObserved = 0;
+    bool blockInputStateSaved = false;
+    bool blockGuardInputActive = false;
+    int blockInputSavedState = 0;
     bool waitForIncomingAttack = false;
     bool attackWindowValidatedForInput = false;
     bool targetHostileAtInput = false;
@@ -123,8 +139,13 @@ struct PendingCombatAction {
     std::uint64_t waitForAttackDeadlineMs = 0;
     std::uint64_t threatObservedAtMs = 0;
     std::uint64_t inputProcessedAtMs = 0;
+    std::uint64_t lastTargetAnimationSampleAtMs = 0;
+    std::string lastTargetAnimationSampleSignature;
     std::uint64_t damageEventIdBefore = 0;
+    std::uint64_t damageEventIdAtInput = 0;
     int playerHealthBefore = -1;
+    int playerHealthAtInput = -1;
+    bool preInputDamageObserved = false;
     int targetHealthBefore = -1;
     int weaponModeBefore = -1;
     float targetAttackDistanceObserved = -1.0f;
@@ -133,6 +154,7 @@ struct PendingCombatAction {
     bool playerPositionBeforeValid = false;
 };
 PendingCombatAction pendingCombatAction;
+extern std::uint64_t nextCombatDamageEventId;
 
 struct PendingCombatDodgeObservation {
     bool active = false;
@@ -152,6 +174,18 @@ std::string dialogueTopicName(oCInformationManager* manager);
 std::string dialogueViewText(oCInformationManager* manager);
 void appendRuntimeEvent(const std::string& type, json details);
 extern bool runtimeEventRecording;
+extern bool runtimeHumanCombatTraceEnabled;
+
+constexpr int kHumanCombatTraceAction = 1 << 0;
+constexpr int kHumanCombatTraceUp = 1 << 1;
+constexpr int kHumanCombatTraceDown = 1 << 2;
+constexpr int kHumanCombatTraceLeft = 1 << 3;
+constexpr int kHumanCombatTraceRight = 1 << 4;
+constexpr int kHumanCombatTraceStrafeLeft = 1 << 5;
+constexpr int kHumanCombatTraceStrafeRight = 1 << 6;
+constexpr int kHumanCombatTraceParade = 1 << 7;
+constexpr int kHumanCombatTraceSlow = 1 << 8;
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std::uint64_t inputCounter);
 
 struct PendingCombatController {
     bool active = false;
@@ -163,6 +197,11 @@ struct PendingCombatController {
     std::string previousEnemyVobId;
     bool previousEnemyWasNull = true;
     std::string stopCondition;
+    // A one-target adaptive request represents a duel and must finish when its
+    // selected opponent is neutralized. Group continuation is explicit through
+    // combat_engage.target_vob_ids; incidental AI observations must not turn a
+    // duel into an unbounded chase across the world.
+    bool continueAfterTargetNeutralized = false;
     zCWorld* world = nullptr;
     oCNpc* player = nullptr;
     oCNpc* target = nullptr;
@@ -184,6 +223,7 @@ struct PendingCombatController {
     int lastBlockAttackAttemptCount = -1;
     int blockMessageSubmissions = 0;
     int blockMessageSubmissionsThisAttempt = 0;
+    bool adaptiveParadeMessageLatched = false;
     int blockDefendOverlaySubmissions = 0;
     int blockDefendOverlaySubmissionsThisAttempt = 0;
     int blockDefendOverlayCancellations = 0;
@@ -230,9 +270,63 @@ struct PendingCombatController {
     std::string blockAttemptMessageSource;
     bool targetAiSampleValid = false;
     int targetAiFightMoveLast = -1;
+    int playerAiFightMoveLast = -1;
+    bool adaptiveDefenseActiveForAttackCycle = false;
+    bool adaptiveDodgeFallback = false;
+    std::uint64_t lastLowHealthRetreatAtMs = 0;
+    std::uint64_t lastGroupRetreatAtMs = 0;
+    bool groupRetreatHeadingValid = false;
+    zVEC3 groupRetreatHeading;
     bool targetAiSelfMatchesLast = false;
     bool targetEnemyIsPlayerLast = false;
     bool targetHostileLast = false;
+    // v0.4.5 adaptive tactics. Enabled only by combat_engage "tactics":"adaptive"; the legacy
+    // controller path is unchanged when adaptive is false. Behaviour in Gothic II is unverified.
+    bool adaptive = false;
+    devbridge::combat::TacticalOptions tacticalOptions;
+    std::string attackStyle = "forward";
+    std::vector<std::string> extraTargetVobIds;
+    // Keep a combat-scoped hit ledger independent from the bounded live threat pool.
+    // Pruning stale NPCs must not erase targets whose damage events are still pending.
+    std::unordered_set<std::string> trackedCombatTargetVobIds;
+    std::vector<zCWaypoint*> approachRouteWaypoints;
+    // Suffix length of the geometric WayNet route, precomputed once so the render hook
+    // can evaluate route progress in O(1) instead of rescanning every waypoint per frame.
+    std::vector<float> approachRouteSuffixDistances;
+    std::size_t approachRouteIndex = 0;
+    std::string approachRouteTargetVobId;
+    float approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    // Total route estimate includes the moving target's gap from the last waypoint;
+    // player-route distance is tracked separately for genuine movement progress.
+    float approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+    float approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+    float approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
+    std::uint64_t approachRouteLastEventAtMs = 0;
+    std::uint64_t approachRouteWaypointLastProgressAtMs = 0;
+    std::uint64_t approachRouteLastPlayerProgressAtMs = 0;
+    std::uint64_t approachRouteTargetDivergingSinceMs = 0;
+    int approachRouteStallSkips = 0;
+    int approachRouteReplans = 0;
+    std::uint64_t lastTargetSwitchAtMs = 0;
+    std::uint64_t lastTargetEvaluationAtMs = 0;
+    std::uint64_t lastEffectiveBlockAtMs = 0;
+    std::uint64_t lastRecoveryCounterAtMs = 0;
+    std::uint64_t lastDecisionEventAtMs = 0;
+    devbridge::combat::DeadlockDetector deadlock{4000};
+    int targetSwitches = 0;
+    int approachRecoveryLevel = 0;
+    int comboStep = 0;
+    int strafeSide = 1;
+    int styleToggle = 0;
+    int tacticalCombos = 0;
+    int tacticalCounters = 0;
+    int tacticalDodges = 0;
+    int tacticalRetreats = 0;
+    int tacticalStrafes = 0;
+    int deadlockEscalations = 0;
+    int lastDeadlockLevel = 0;
+    std::string lastDecision;
+    std::string lastDecisionReason;
     zVEC3 lastPlayerPosition;
     zVEC3 lastTargetPosition;
 };
@@ -242,9 +336,7 @@ json lastCombatResult = nullptr;
 zVEC3 vobPosition(zCVob* vob);
 bool unitHorizontalDirection(const zVEC3& direction, zVEC3& unit);
 
-void alignPlayerForCombatGuard(PendingCombatController& combat) {
-    oCNpc* player = combat.player;
-    oCNpc* target = combat.target;
+void alignPlayerForTargetNpc(oCNpc* player, oCNpc* target) {
     if (!player || !target) return;
     const zVEC3 playerPosition = vobPosition(player);
     const zVEC3 targetPosition = vobPosition(target);
@@ -255,6 +347,10 @@ void alignPlayerForCombatGuard(PendingCombatController& combat) {
         player->SetHeadingAtWorld(targetDirection);
     else
         player->TurnToEnemy();
+}
+
+void alignPlayerForCombatGuard(PendingCombatController& combat) {
+    alignPlayerForTargetNpc(combat.player, combat.target);
 }
 
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendingBeforeDamage,
@@ -294,6 +390,102 @@ void holdCombatGuardInput(PendingCombatController& combat) {
     alignPlayerForCombatGuard(combat);
 }
 
+void holdCombatActionBlockInput(PendingCombatAction& action) {
+    if (!zinput) return;
+    if (!action.blockInputStateSaved) {
+        action.blockInputSavedState = zinput->GetState(GAME_PARADE) > 0.0f ? 1 : 0;
+        action.blockInputStateSaved = true;
+    }
+    zinput->SetState(GAME_PARADE, 1);
+    action.blockGuardInputActive = true;
+}
+
+void releaseCombatActionBlockInput(PendingCombatAction& action) {
+    if (!action.blockInputStateSaved) {
+        action.blockGuardInputActive = false;
+        return;
+    }
+    if (zinput) zinput->SetState(GAME_PARADE, action.blockInputSavedState);
+    action.blockInputStateSaved = false;
+    action.blockInputSavedState = 0;
+    action.blockGuardInputActive = false;
+}
+
+bool submitCombatActionParadeIfOpen(PendingCombatAction& action, oCNpc* player,
+                                    oCNpc* target, const char* framePhase) {
+    if (!action.active || action.command != "combat_block" || !action.waitForIncomingAttack ||
+        action.inputFramesRemaining <= 0 || action.targetAttackMoveObserved < 0 ||
+        action.blockParadeSubmittedForAttackCycle || !player || !target || !zinput ||
+        currentWorld() != action.world || player != action.player || target != action.target ||
+        target->enemy != player || target->IsDead() || target->IsUnconscious() ||
+        !isIncomingAttackFightMove(target->GetCurrentFightMove()) ||
+        resolveVobHandle(action.targetVobId, action.world) != target) return false;
+
+    holdCombatActionBlockInput(action);
+    oCAniCtrl_Human* animationController = player->GetAnictrl();
+    zCEventManager* eventManager = player->GetEM();
+    const int canParade = animationController ? animationController->CanParade(target) : 0;
+    if (canParade <= 0 || !eventManager ||
+        currentWorld() != action.world || resolveVobHandle(action.targetVobId, action.world) != target)
+        return false;
+
+    const int playerFightMoveBeforeMessage = player->GetCurrentFightMove();
+    const bool playerDefendingBeforeMessage = player->isDefending != 0;
+    const float distanceBeforeMessage = player->GetDistanceToVob(*target);
+    auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+    eventManager->OnMessage(message, player);
+    action.blockMessageSubmitted = true;
+    action.blockParadeMessageSubmitted = true;
+    action.blockParadeSubmittedForAttackCycle = true;
+    appendRuntimeEvent("combat.block_parade_message_submitted", {
+        {"id", action.id}, {"command", "combat_block"},
+        {"target_vob_id", action.targetVobId}, {"source", "oCMsgAttack::EV_PARADE"},
+        {"message_submitted", true}, {"trigger_phase", "live_can_parade_window"},
+        {"frame_phase", framePhase ? framePhase : "unknown"},
+        {"target_fight_move_id", target->GetCurrentFightMove()},
+        {"player_fight_move_id_before_input", playerFightMoveBeforeMessage},
+        {"player_defending_before_input", playerDefendingBeforeMessage},
+        {"player_can_parade_attacker_before_message", canParade},
+        {"player_target_distance_before_input", std::isfinite(distanceBeforeMessage) ?
+            json(distanceBeforeMessage) : json(nullptr)}});
+    return true;
+}
+
+bool submitCombatActionDefendOnce(PendingCombatAction& action, oCNpc* player,
+                                  oCNpc* target, const char* framePhase) {
+    if (!action.active || action.command != "combat_block" || !action.waitForIncomingAttack ||
+        action.inputFramesRemaining <= 0 || !action.blockDefendPendingForAttackCycle ||
+        action.blockDefendSubmittedForAttackCycle || !framePhase ||
+        std::strcmp(framePhase, "before_player_engine_ai") != 0 ||
+        !player || !target || currentWorld() != action.world || player != action.player ||
+        target != action.target || target->IsDead() || target->IsUnconscious() ||
+        target->enemy != player || !isIncomingAttackFightMove(target->GetCurrentFightMove()) ||
+        resolveVobHandle(action.targetVobId, action.world) != target) return false;
+
+    zCEventManager* eventManager = player->GetEM();
+    if (!eventManager) return false;
+    holdCombatActionBlockInput(action);
+    const int playerFightMoveBeforeMessage = player->GetCurrentFightMove();
+    const float distanceBeforeMessage = player->GetDistanceToVob(*target);
+    auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_DEFEND, target, 0.0f));
+    eventManager->OnMessage(message, player);
+    action.blockMessageSubmitted = true;
+    action.blockDefendMessageSubmitted = true;
+    action.blockDefendPendingForAttackCycle = false;
+    action.blockDefendSubmittedForAttackCycle = true;
+    appendRuntimeEvent("combat.block_defend_message_submitted", {
+        {"id", action.id}, {"command", "combat_block"},
+        {"target_vob_id", action.targetVobId}, {"source", "oCMsgAttack::EV_DEFEND"},
+        {"message_submitted", true}, {"trigger_phase", "incoming_attack_observed"},
+        {"frame_phase", framePhase},
+        {"target_fight_move_id", target->GetCurrentFightMove()},
+        {"player_fight_move_before_input", playerFightMoveBeforeMessage},
+        {"player_defending_before_input", player->isDefending != 0},
+        {"player_target_distance_before_input", std::isfinite(distanceBeforeMessage) ?
+            json(distanceBeforeMessage) : json(nullptr)}});
+    return true;
+}
+
 void restoreCombatGuardInput(PendingCombatController& combat) {
     if (!combat.blockInputStateSaved) return;
     if (zinput) zinput->SetState(GAME_PARADE, combat.blockInputSavedState);
@@ -302,6 +494,8 @@ void restoreCombatGuardInput(PendingCombatController& combat) {
 }
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::PlayerAiHookTotal, combatFrame, combatFrame);
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
@@ -321,7 +515,14 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         player == pendingVobInteraction.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingVobInteraction.world && zinput;
+    bool waitingBlockGuardInputActive = pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.command == "combat_block" && pendingCombatAction.attackWindowValidatedForInput &&
+        pendingCombatAction.blockGuardInputActive;
+    bool waitingBlockGuardInputInactive = pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.command == "combat_block" && pendingCombatAction.attackWindowValidatedForInput &&
+        !pendingCombatAction.blockGuardInputActive;
     bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
+        !waitingBlockGuardInputInactive &&
         !pendingDialogueAdvance.active &&
         !injectMovement && !injectInteraction && !injectVobInteraction && !pendingCombatController.active &&
         self && vob && player && vob == player && player == pendingCombatAction.player &&
@@ -353,18 +554,52 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             static_cast<oCNpc*>(liveTarget) : nullptr;
         const int targetMove = target ? target->GetCurrentFightMove() : -1;
         const float targetDistance = target ? player->GetDistanceToVob(*target) : -1.0f;
-        const bool targetHostile = target && target->enemy == player && target->IsHostile(player) != 0;
+        const bool targetHostile = target && target->IsHostile(player) != 0;
+        const bool targetEngagedPlayer = target && target->enemy == player;
         const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
         const bool playerDamaged = player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
             combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore);
-        const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() && targetHostile &&
-            isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
+        const bool attackPhaseActive = target && !target->IsDead() && !target->IsUnconscious() &&
+            isIncomingAttackFightMove(targetMove);
+        const bool attackInActionRange = pendingCombatAction.command == "combat_block" ||
             targetDistance <= maximumDistance;
-        if (playerDamaged || !target || !attackStillIncoming) {
-            if (!playerDamaged && target) {
+        const bool attackStillIncoming = target && !target->IsDead() && !target->IsUnconscious() &&
+            targetEngagedPlayer && isIncomingAttackFightMove(targetMove) && std::isfinite(targetDistance) &&
+            attackInActionRange;
+        const bool playerDamagedByTarget = target && combatActionPlayerDamagedByTargetSinceSubmission(
+            player, pendingCombatAction.targetVobId, pendingCombatAction.damageEventIdBefore);
+        if (!attackPhaseActive) pendingCombatAction.lastAttackMoveRejected = -1;
+        if (playerDamaged && attackStillIncoming)
+            pendingCombatAction.preInputDamageObserved = true;
+        if (playerDamagedByTarget && attackPhaseActive &&
+            !(pendingCombatAction.command == "combat_block" && pendingCombatAction.blockParadeMessageSubmitted)) {
+            pendingCombatAction.preInputDamageObserved = true;
+            if (pendingCombatAction.lastAttackMoveRejected < 0) {
+                pendingCombatAction.lastAttackMoveRejected = targetMove;
+                ++pendingCombatAction.attackWindowsMissed;
+                appendRuntimeEvent(pendingCombatAction.command == "combat_block" ?
+                    "combat.block_attack_window_rejected" : "combat.dodge_attack_window_rejected", {
+                    {"id", pendingCombatAction.id}, {"command", pendingCombatAction.command},
+                    {"target_vob_id", pendingCombatAction.targetVobId}, {"attack_move_id", targetMove},
+                    {"attack_distance", targetDistance}, {"reason", "target_damage_resolved_before_input"},
+                    {"player_damage_before_input", true}, {"input_released", true}});
+            }
+            pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdBefore = nextCombatDamageEventId - 1;
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        } else if (!target || !attackStillIncoming) {
+            if (playerDamaged) {
+                pendingCombatAction.preInputDamageObserved = true;
+                pendingCombatAction.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+                pendingCombatAction.damageEventIdBefore = nextCombatDamageEventId - 1;
+            } else if (target) {
                 pendingCombatAction.lastAttackMoveRejected = targetMove;
                 ++pendingCombatAction.attackWindowsMissed;
             }
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        } else if (pendingCombatAction.lastAttackMoveRejected >= 0) {
             pendingCombatAction.inputFramesRemaining = 0;
             injectCombatAction = false;
         } else {
@@ -372,16 +607,39 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             pendingCombatAction.targetAttackDistanceAtInput = targetDistance;
             pendingCombatAction.targetHostileAtInput = targetHostile;
             pendingCombatAction.inputProcessedAtMs = unixTimeMs();
+            pendingCombatAction.playerHealthAtInput = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdAtInput = nextCombatDamageEventId - 1;
             pendingCombatAction.playerPositionBefore = vobPosition(player);
             pendingCombatAction.playerPositionBeforeValid = true;
             pendingCombatAction.attackWindowValidatedForInput = true;
+            waitingBlockGuardInputActive = pendingCombatAction.command == "combat_block" &&
+                pendingCombatAction.blockGuardInputActive;
+            waitingBlockGuardInputInactive = pendingCombatAction.command == "combat_block" &&
+                !pendingCombatAction.blockGuardInputActive;
         }
     } else if (injectCombatAction && pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.command == "combat_dodge" &&
         pendingCombatAction.attackWindowValidatedForInput &&
-        (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthBefore ||
-         combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdBefore))) {
-        pendingCombatAction.inputFramesRemaining = 0;
-        injectCombatAction = false;
+        (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingCombatAction.playerHealthAtInput ||
+         combatActionPlayerDamagedSinceSubmission(player, pendingCombatAction.damageEventIdAtInput))) {
+        if (pendingCombatAction.command == "combat_dodge") {
+            pendingCombatAction.inputFramesRemaining = 0;
+            injectCombatAction = false;
+        }
+    }
+    if (injectCombatAction && pendingCombatAction.command == "combat_block" &&
+        pendingCombatAction.waitForIncomingAttack && pendingCombatAction.attackWindowValidatedForInput) {
+        zCVob* liveGuardVob = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        oCNpc* guardTarget = liveGuardVob && classIsOrDerives(liveGuardVob, oCNpc::classDef) ?
+            static_cast<oCNpc*>(liveGuardVob) : nullptr;
+        if (guardTarget && pendingCombatAction.blockDefendPendingForAttackCycle) {
+            alignPlayerForTargetNpc(player, guardTarget);
+            submitCombatActionDefendOnce(pendingCombatAction, player, guardTarget, "before_player_engine_ai");
+        }
+        if (guardTarget)
+            submitCombatActionParadeIfOpen(pendingCombatAction, player, guardTarget, "before_player_engine_ai");
+        waitingBlockGuardInputActive = pendingCombatAction.blockGuardInputActive;
+        waitingBlockGuardInputInactive = !pendingCombatAction.blockGuardInputActive;
     }
     const bool combatGuardInputWindowActive = pendingCombatController.active &&
         pendingCombatController.blockAttemptPending && pendingCombatController.blockWindowUntilMs != 0 &&
@@ -394,31 +652,62 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         player == pendingCombatController.player && self == player->human_ai &&
         !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingCombatController.world && zinput;
+    int humanCombatTraceInputMask = -1;
+    std::uint64_t humanCombatTraceInputCounter = 0;
+    if (runtimeEventRecording && runtimeHumanCombatTraceEnabled && self && vob && player &&
+        player == oCNpc::player && vob == player && self == player->human_ai &&
+        currentWorld() && !player->IsDead() && !player->IsUnconscious() && zinput &&
+        !pendingPlayerControl.active && !pendingDialogueAdvance.active && !pendingNpcInteraction.active &&
+        !pendingVobInteraction.active && !pendingCombatAction.active && !pendingCombatController.active) {
+        const auto pressed = [](unsigned short key) { return zinput->GetState(key) > 0.0f; };
+        humanCombatTraceInputMask =
+            (pressed(GAME_ACTION) ? kHumanCombatTraceAction : 0) |
+            (pressed(GAME_UP) ? kHumanCombatTraceUp : 0) |
+            (pressed(GAME_DOWN) ? kHumanCombatTraceDown : 0) |
+            (pressed(GAME_LEFT) ? kHumanCombatTraceLeft : 0) |
+            (pressed(GAME_RIGHT) ? kHumanCombatTraceRight : 0) |
+            (pressed(GAME_STRAFELEFT) ? kHumanCombatTraceStrafeLeft : 0) |
+            (pressed(GAME_STRAFERIGHT) ? kHumanCombatTraceStrafeRight : 0) |
+            (pressed(GAME_PARADE) ? kHumanCombatTraceParade : 0) |
+            (pressed(GAME_SLOW) ? kHumanCombatTraceSlow : 0);
+        humanCombatTraceInputCounter = runtimePerfCounter();
+    }
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
-        PlayerHumanDoAIHook(self, edx, vob, result);
+        {
+            RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
+            PlayerHumanDoAIHook(self, edx, vob, result);
+        }
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
+        if (humanCombatTraceInputMask >= 0)
+            recordHumanCombatTrace(player, vob, humanCombatTraceInputMask, humanCombatTraceInputCounter);
         return;
     }
 
-    const unsigned short inputKey = injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
+    const unsigned short inputKey =
+        (injectCombatController && combatGuardInputWindowActive ? GAME_PARADE :
         (injectDialogueAdvance ? pendingDialogueAdvance.inputKey : injectInteraction ? pendingNpcInteraction.inputKey :
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
-        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey));
-    const unsigned short secondaryInputKey = injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
+        injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey)));
+    const unsigned short secondaryInputKey =
+        (injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
         (injectCombatAction ? pendingCombatAction.secondaryInputKey :
-        (injectCombatController ? pendingCombatController.secondaryInputKey : 0));
-    const int savedState = zinput->GetState(inputKey) > 0.0f ? 1 : 0;
+        (injectCombatController ? pendingCombatController.secondaryInputKey : 0)));
+    const int savedState = inputKey && zinput->GetState(inputKey) > 0.0f ? 1 : 0;
     const int savedSecondaryState = secondaryInputKey && zinput->GetState(secondaryInputKey) > 0.0f ? 1 : 0;
     const bool retainCombatGuardInput = injectCombatController && combatGuardInputWindowActive;
     if (retainCombatGuardInput) holdCombatGuardInput(pendingCombatController);
+    const bool retainCombatActionBlockInput = injectCombatAction && waitingBlockGuardInputActive &&
+        pendingCombatAction.command == "combat_block" && pendingCombatAction.waitForIncomingAttack &&
+        pendingCombatAction.attackWindowValidatedForInput;
+    if (retainCombatActionBlockInput) holdCombatActionBlockInput(pendingCombatAction);
     if (injectCombatAction) {
         if (!pendingCombatAction.playerPositionBeforeValid) {
             pendingCombatAction.playerPositionBefore = vobPosition(player);
             pendingCombatAction.playerPositionBeforeValid = true;
         }
     }
-    zinput->SetState(inputKey, 1);
+    if (inputKey) zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
     if (injectMovement && pendingPlayerControl.walkTo) {
         const zVEC3 currentPosition = vobPosition(player);
@@ -428,6 +717,26 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
                       pendingPlayerControl.targetPosition.n[2] - currentPosition.n[2]), targetHeading)) {
             player->SetHeadingAtWorld(targetHeading);
         }
+    }
+    if (injectCombatController && pendingCombatController.actionState == "adaptive_waynet_approach" &&
+        pendingCombatController.approachRouteTargetVobId == pendingCombatController.targetVobId &&
+        pendingCombatController.approachRouteIndex < pendingCombatController.approachRouteWaypoints.size()) {
+        zCWaypoint* waypoint = pendingCombatController.approachRouteWaypoints[
+            pendingCombatController.approachRouteIndex];
+        if (waypoint) {
+            const zVEC3 currentPosition = vobPosition(player);
+            const zVEC3 waypointPosition = waypoint->GetPositionWorld();
+            zVEC3 targetHeading;
+            if (unitHorizontalDirection(
+                    zVEC3(waypointPosition.n[0] - currentPosition.n[0], 0.0f,
+                          waypointPosition.n[2] - currentPosition.n[2]), targetHeading))
+                player->SetHeadingAtWorld(targetHeading);
+        }
+    }
+    if (injectCombatController && pendingCombatController.groupRetreatHeadingValid &&
+        (pendingCombatController.actionState == "adaptive_draw_retreat" ||
+         pendingCombatController.actionState == "adaptive_group_retreat")) {
+        player->SetHeadingAtWorld(pendingCombatController.groupRetreatHeading);
     }
     if (injectMovement) {
         ++pendingPlayerControl.controlAiFrames;
@@ -463,8 +772,11 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             if (secondary) input->SetState(secondary, secondaryState);
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
-        !retainCombatGuardInput};
-    PlayerHumanDoAIHook(self, edx, vob, result);
+        inputKey != 0 && !retainCombatGuardInput && !retainCombatActionBlockInput};
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
+        PlayerHumanDoAIHook(self, edx, vob, result);
+    }
     if (injectDialogueAdvance && restore.restorePrimary) {
         restore.input->SetState(restore.primary, restore.primaryState);
         restore.restorePrimary = false;
@@ -475,6 +787,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         unixTimeMs() < pendingCombatController.blockWindowUntilMs)
         alignPlayerForCombatGuard(pendingCombatController);
     observeCombatTargetAiFrame(self, vob, "after_engine_ai");
+    if (humanCombatTraceInputMask >= 0)
+        recordHumanCombatTrace(player, vob, humanCombatTraceInputMask, humanCombatTraceInputCounter);
     if (injectInteraction && pendingNpcInteraction.active)
         pendingNpcInteraction.inputInjected = true;
     if (injectVobInteraction && pendingVobInteraction.active)
@@ -494,8 +808,21 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             {"input_released", true}, {"engine_handled", false}});
     }
     if (injectCombatAction && pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0) {
+        if (pendingCombatAction.command == "combat_dodge" &&
+            !pendingCombatAction.waitForIncomingAttack) {
+            pendingCombatAction.playerHealthAtInput = player->GetAttribute(NPC_ATR_HITPOINTS);
+            pendingCombatAction.damageEventIdAtInput = nextCombatDamageEventId - 1;
+        }
         if (pendingCombatAction.command == "combat_block" && player->isDefending != 0)
             pendingCombatAction.playerDefendingObserved = true;
+        if (pendingCombatAction.command == "combat_block" && pendingCombatAction.waitForIncomingAttack) {
+            zCVob* liveBlockTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+            oCNpc* blockTarget = liveBlockTarget && classIsOrDerives(liveBlockTarget, oCNpc::classDef) ?
+                static_cast<oCNpc*>(liveBlockTarget) : nullptr;
+            oCAniCtrl_Human* animationController = player->GetAnictrl();
+            if (blockTarget && animationController && animationController->CanParade(blockTarget) != 0)
+                ++pendingCombatAction.playerCanParadeFrames;
+        }
         --pendingCombatAction.inputFramesRemaining;
         if (pendingCombatAction.inputFramesRemaining == 0) recordPendingCombatActionCompletion();
     }
@@ -511,6 +838,8 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
 }
 
 void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::NpcDamageHookTotal, combatFrame, combatFrame);
     const int healthBefore = self ? self->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     const bool victimDefendingBeforeDamage = self && self->isDefending != 0;
     const int victimFightMoveBeforeDamage = self ? self->GetCurrentFightMove() : -1;
@@ -520,18 +849,26 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
         if (animationController)
             victimCanParadeAttackerBeforeDamage = animationController->CanParade(damage.pNpcAttacker);
     }
-    NpcOnDamageHook(self, edx, damage);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::NpcDamageEngine, combatFrame, combatFrame);
+        NpcOnDamageHook(self, edx, damage);
+    }
     if (self) recordResolvedNpcDamage(self, healthBefore, victimDefendingBeforeDamage,
         victimFightMoveBeforeDamage, victimCanParadeAttackerBeforeDamage, damage);
 }
 
 void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker) {
+    const bool combatFrame = runtimePerfCombatActive;
+    RuntimePerfScope totalTiming(RuntimePerfMetric::ParadeHookTotal, combatFrame, combatFrame);
     oCNpc* player = oCNpc::player;
     const bool playerController = player && player->GetAnictrl() == self;
     const int playerHealthBefore = playerController ? player->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     const bool playerDefendingBefore = playerController && player->isDefending != 0;
     const int playerFightMoveBefore = playerController ? player->GetCurrentFightMove() : -1;
-    StartParadeEffectsHook(self, edx, attacker);
+    {
+        RuntimePerfScope engineTiming(RuntimePerfMetric::ParadeEngine, combatFrame, combatFrame);
+        StartParadeEffectsHook(self, edx, attacker);
+    }
     if (playerController) recordCombatParadeEffect(self, attacker,
         playerHealthBefore, playerDefendingBefore, playerFightMoveBefore);
 }
@@ -579,6 +916,7 @@ struct VobHandleRegistry {
     std::deque<std::string> insertionOrder;
 };
 VobHandleRegistry vobHandleRegistry;
+void invalidateLiveVobSnapshot();
 
 void advanceVobHandleGeneration() {
     ++vobHandleRegistry.worldGeneration;
@@ -593,6 +931,7 @@ std::string vobHandle(zCVob* vob) {
     if (!vob) return {};
     const auto existing = vobHandleRegistry.byPointer.find(vob);
     if (existing != vobHandleRegistry.byPointer.end()) return existing->second;
+    invalidateLiveVobSnapshot();
     const std::string id = "w" + std::to_string(vobHandleRegistry.worldGeneration) +
         "-v" + std::to_string(vobHandleRegistry.nextHandle++);
     vobHandleRegistry.byPointer.emplace(vob, id);
@@ -610,19 +949,79 @@ std::string vobHandle(zCVob* vob) {
     return id;
 }
 
+struct LiveVobSnapshot {
+    zCWorld* world = nullptr;
+    DWORD tick = 0;
+    std::uint64_t generation = 0;
+    bool valid = false;
+    std::unordered_set<zCVob*> pointers;
+};
+LiveVobSnapshot liveVobSnapshot;
+constexpr DWORD kLiveVobSnapshotMaxAgeMs = 50;
+
+void invalidateLiveVobSnapshot() {
+    liveVobSnapshot.valid = false;
+}
+
+const std::unordered_set<zCVob*>& liveVobPointers(zCWorld* world) {
+    const DWORD tick = GetTickCount();
+    LiveVobSnapshot& snapshot = liveVobSnapshot;
+    if (snapshot.valid && snapshot.world == world &&
+        snapshot.generation == vobHandleRegistry.worldGeneration &&
+        static_cast<DWORD>(tick - snapshot.tick) <= kLiveVobSnapshotMaxAgeMs)
+        return snapshot.pointers;
+
+    RuntimePerfScope timing(RuntimePerfMetric::VobHandleWorldScan);
+    snapshot.pointers.clear();
+    snapshot.valid = false;
+    zCArray<zCVob*> liveVobs;
+    if (zCVob::classDef) {
+        world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
+        snapshot.pointers.reserve(static_cast<size_t>(std::max(0, liveVobs.numInArray)));
+        for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
+            snapshot.pointers.insert(liveVobs[i]);
+    }
+    snapshot.world = world;
+    snapshot.generation = vobHandleRegistry.worldGeneration;
+    snapshot.tick = tick;
+    snapshot.valid = true;
+    return snapshot.pointers;
+}
+
 zCVob* resolveVobHandle(const std::string& id, zCWorld* world) {
+    RuntimePerfScope timing(RuntimePerfMetric::VobHandleResolve);
     if (!world || id.size() > 64) return nullptr;
     const auto found = vobHandleRegistry.byId.find(id);
     if (found == vobHandleRegistry.byId.end()) return nullptr;
     zCVob* candidate = found->second;
-    zCArray<zCVob*> liveVobs;
     if (!zCVob::classDef) return nullptr;
-    world->SearchVobListByBaseClass(zCVob::classDef, liveVobs, &world->globalVobTree);
-    for (int i = 0; i < std::max(0, liveVobs.numInArray); ++i)
-        if (liveVobs[i] == candidate) return candidate;
+    if (liveVobPointers(world).count(candidate) != 0) return candidate;
     vobHandleRegistry.byId.erase(found);
     vobHandleRegistry.byPointer.erase(candidate);
     return nullptr;
+}
+
+zCVob* resolveVobHandleFresh(const std::string& id, zCWorld* world) {
+    // Pending operations retain pointers across frames. Force a new world enumeration
+    // before dereferencing those pointers; the short combat snapshot is not enough here.
+    liveVobSnapshot.valid = false;
+    return resolveVobHandle(id, world);
+}
+
+void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob);
+auto WorldRemoveVobHook = Union::CreateHook(
+    SIGNATURE_OF(&oCWorld::RemoveVob), &BridgeWorldRemoveVob, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob) {
+    invalidateLiveVobSnapshot();
+    if (vob) {
+        const auto byPointer = vobHandleRegistry.byPointer.find(vob);
+        if (byPointer != vobHandleRegistry.byPointer.end()) {
+            vobHandleRegistry.byId.erase(byPointer->second);
+            vobHandleRegistry.byPointer.erase(byPointer);
+        }
+    }
+    WorldRemoveVobHook(self, edx, vob);
 }
 
 zVEC3 vobPosition(zCVob* vob) {
@@ -2293,6 +2692,97 @@ std::vector<zCWaypoint*> waypointsInWorld(zCWayNet* net) {
         if (item->data) result.push_back(item->data);
         if (result.size() >= 100000) break;
     }
+    return result;
+}
+
+struct WaynetPathSearchResult {
+    std::vector<zCWaypoint*> waypoints;
+    int expanded = 0;
+    int expansionLimit = 0;
+    bool expansionLimitReached = false;
+    std::uint64_t elapsedUs = 0;
+};
+
+WaynetPathSearchResult waynetPathBetween(zCWorld* world, const zVEC3& startPosition,
+                                         const zVEC3& targetPosition, const zCVob* mover,
+                                         int expansionLimit = 5000) {
+    WaynetPathSearchResult result;
+    const auto searchStart = std::chrono::steady_clock::now();
+    if (!world || !world->wayNet) return result;
+    zCWayNet* net = world->wayNet;
+    zCWaypoint* start = net->GetNearestWaypoint(startPosition);
+    zCWaypoint* target = net->GetNearestWaypoint(targetPosition);
+    if (!start || !target) return result;
+
+    struct Entry {
+        double estimatedTotalCost;
+        double pathCost;
+        zCWaypoint* waypoint;
+        bool operator>(const Entry& rhs) const {
+            if (estimatedTotalCost != rhs.estimatedTotalCost)
+                return estimatedTotalCost > rhs.estimatedTotalCost;
+            return pathCost > rhs.pathCost;
+        }
+    };
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
+    std::unordered_map<zCWaypoint*, double> costs;
+    std::unordered_map<zCWaypoint*, zCWaypoint*> parents;
+    costs.emplace(start, 0.0);
+    parents.emplace(start, nullptr);
+    const auto heuristic = [target](zCWaypoint* waypoint) {
+        // Use a conservative geometric estimate. WayNet edge costs include
+        // traversal penalties, while straight-line distance guides the search
+        // toward the target without scanning the entire world graph first.
+        const double distance = static_cast<double>(distanceBetween(
+            waypoint->GetPositionWorld(), target->GetPositionWorld()));
+        return std::isfinite(distance) && distance > 0.0 ? distance * 0.5 : 0.0;
+    };
+    open.push({heuristic(start), 0.0, start});
+    const int limit = std::clamp(expansionLimit, 1, 100000);
+    result.expansionLimit = limit;
+    bool found = false;
+    while (!open.empty() && result.expanded < limit) {
+        const Entry current = open.top();
+        open.pop();
+        const auto known = costs.find(current.waypoint);
+        if (known == costs.end() || current.pathCost != known->second) continue;
+        ++result.expanded;
+        if (current.waypoint == target) {
+            found = true;
+            break;
+        }
+        for (zCList<zCWay>* item = current.waypoint->wayList.next; item; item = item->next) {
+            zCWay* way = item->data;
+            if (!way) continue;
+            if (mover && !way->CanBeUsed(mover)) continue;
+            zCWaypoint* next = way->GetGoalWaypoint(current.waypoint);
+            if (!next) continue;
+            const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
+                static_cast<double>(distanceBetween(current.waypoint->GetPositionWorld(), next->GetPositionWorld()));
+            if (!std::isfinite(weight) || weight < 0.0) continue;
+            const double candidate = current.pathCost + weight;
+            const auto prior = costs.find(next);
+            if (prior == costs.end() || candidate < prior->second) {
+                costs[next] = candidate;
+                parents[next] = current.waypoint;
+                open.push({candidate + heuristic(next), candidate, next});
+            }
+        }
+    }
+    result.expansionLimitReached = !found && !open.empty() && result.expanded >= limit;
+    if (found) {
+        for (zCWaypoint* waypoint = target; waypoint; waypoint = parents[waypoint]) {
+            result.waypoints.push_back(waypoint);
+            if (waypoint == start) break;
+        }
+        if (result.waypoints.empty() || result.waypoints.back() != start)
+            result.waypoints.clear();
+        else
+            std::reverse(result.waypoints.begin(), result.waypoints.end());
+    }
+    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - searchStart).count();
+    result.elapsedUs = elapsed > 0 ? static_cast<std::uint64_t>(elapsed) : 0;
     return result;
 }
 

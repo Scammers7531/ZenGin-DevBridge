@@ -1,5 +1,57 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## v0.4.5 candidate validation — 2026-12-16
+
+All trials below use the x86 Release DLL SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Opponents were spawned in the isolated testbed with original stats and without the immortal flag. Positioning used WayNet. These are controlled trials without a full natural approach.
+
+- Two `BDT_1013_BANDIT_L` bandits (level 3, 40 HP, tactic 2) were defeated in both trials after 20.44 and 23.66 s. Control was released.
+- With three such bandits, a 25 s limit stopped two trials after two opponents were defeated. With a 45 s limit both trials defeated all three after 27.23 and 29.58 s and released control.
+- The strong `BDT_1006_BANDIT_H` had level 30, 400 HP, strength 125 and tactic 3. The 40 HP hero lost two short trials. With 300 HP and strength 60, one trial ended with `no_progress` without a hit and another won after 15.20 s. Two further attempts did not start combat because of `game_state_blocked`. These results do not establish reliability against a strong NPC.
+- No `weapon_not_ready` was recorded in the captured decisions. Completed fights recorded a draw request and control release. An absent event cannot rule out a brief state between samples.
+- Routing comparison with v0.4.0 found the same 79 command names. Protocol mock tests and representative in-game reads were checked separately. The semantics of all 79 commands were not revalidated.
+
+## Independent audit — handle cost and safety — 2026-12-15
+
+Rather than accepting the `890f7a1` audit findings without checking them, the current branch reproduced and measured a full world scan on every `resolveVobHandle` call. The comparison used an isolated Gothic II testbed, save slot 10, and the same adaptive Goblin scenario without teleportation. The “before” variant (`87698F73…F224`) used the old full scan with instrumentation added; the final variant (`FC67F890…A40A1`) uses a short-lived snapshot invalidated when a VOb is registered or removed, or the world changes. Neither DLL is an official release.
+
+| Measurement | Full scan, before | 50 ms snapshot, after |
+|---|---:|---:|
+| QPC frame-interval samples | 720 | 3,360 |
+| Average QPC interval / engine time | 16.50 / 16.51 ms | 9.31 / 9.31 ms |
+| Maximum interval / intervals >33 ms | 66.59 ms / 2 | 36.57 ms / 1 |
+| `resolveVobHandle` calls / average | 6,078 / 894 µs | 27,913 / 75.9 µs |
+| Actual full world scans | 6,078 | 505 |
+| Average cost per executed scan | 893 µs | 4,159 µs |
+| `combat_controller_tick` average | 5,672 µs | 429 µs |
+| `target_ai_observer` average | 97.4 µs | 13.6 µs |
+
+The snapshot reduced full enumerations by about 91.7% during the trials and reduced average handle-validation time by about 91.5%. Rebuilding the full scan into a set is still costly, so limiting scan frequency matters more than optimizing one scan. Both trials reached the same `adaptive_waynet_approach` phase; no attacks or damage were recorded, and the runner stopped observation after an API request timed out. This is a real measurement of the active controller and frame pacing while approaching, **not evidence of improved combat**. The different sampling duration and frame count limit comparison of average FPS; hook and handle timings are the more useful adjacent metrics.
+
+The final runtime confirmed that the `0.4.5` DLL loaded and answered `combat_status`; the testbed restored DLL `3A05247F…CA871A`, configuration, and save (no save hash changes). The test-started Gothic process exited. The first attempt reported a path-verification error for an empty process path after shutdown; the local runner was corrected to check PID state first and never close a process without verifying its full path.
+
+The same change selectively ports safety fixes from the cloud branch: pending NPC/MOB interactions refresh handle validation before dereference; a published response whose `request.json` could not be removed will not execute the mutation again; runtime-pump stages have separate error boundaries. The combat controller processes only new damage records from a lightweight index rather than copying all JSON history every frame. When the event buffer is full, result observations and higher-priority events are retained ahead of periodic observations.
+
+The MSVC x86 build succeeded. Tests: combat core 32/32, tactics 71/71, lifecycle regressions 27/27, sequence runner 17/17, route runner 9/9, watcher 8/8, and client lock 2/2. These checks cover compilation and supporting logic; they do not exercise every IPC failure path or verify improved combat. A GitHub Actions run for a revision containing these changes is still required.
+
+## v0.4.5 — gameplay frame pacing and hook latency — 2026-12-13
+
+Real gameplay frame pacing is an acceptance criterion for v0.4.5. Representative trials must measure QPC frame intervals and the time spent in hooks, the runtime pump, request handling, diagnostics, and the combat controller, while distinguishing real time from the engine clock. The no-plugin, plugin-idle, legacy, and adaptive comparison should use a comparable world and interaction state. Repeatable main-thread blocking attributed to DevBridge must be removed; a long engine stall outside the measured hook must be attributed separately. Compilation or automated tests alone do not pass this criterion.
+
+Candidate x86 DLL E407D527A5125E6872C1FBC0302B2834BBAF0F5F5674DB242B7A005D00B08FA1, API version 0.4.5, 79 commands. IPC response publication, previously synchronous inside the game hook, now runs on a worker. Command reads and execution and all ZenGin calls remain on the game thread.
+
+| Condition | Average QPC interval | p95 | Maximum / long intervals |
+|---|---:|---:|---|
+| No plugin, 30 s, world clock 67–97 s | 16.069 ms | 16.402 ms | 44.141 ms; 3 >33 ms; 0 >50 ms |
+| Plugin loaded, idle, 30 s, similar world clock | 19.774 ms | 31.986 ms | 42.238 ms; 2 >33 ms; 0 >50 ms |
+| Legacy Goblin fight, 13.649 s | 11.176 ms | ≤16.7 ms | 29.445 ms; 0 >33 ms |
+| Adaptive Goblin fight, 26.836 s | 12.861 ms | ≤20 ms | 37.413 ms; 2 >33 ms; 0 >50 ms |
+
+The idle runs are not a one-to-one control: the no-plugin observation showed Xardas dialogue/cutscene, and average frameTimeFloatSecs was 6.236 ms versus 19.706 ms with the DLL (real-interval-to-engine-time ratio 2.577 versus 1.003). The dialogue/scene state was not confirmed identical. These averages do not establish a plugin-caused regression or improvement.
+
+A separate early-world trial with the DLL recorded a 425.886 ms gap during world entry. In that window the render-hook maximum was 2.927 ms, original RenderBlit 2.234 ms, and runtime-pump maximum 0.690 ms; none increased. The source of this stall outside the measured hook is unknown. A no-DLL control attempt during early world entry ended before a save load was confirmed because menu input did not start loading; it was excluded from measurements, and the baseline DLL was restored. Neither of the two combat trials recorded a gap above 50 ms.
+
+Criterion status: the measured IPC-response blocking was fixed and the DLL was verified at runtime, but frame pacing remains an open acceptance gate until comparable states receive further validation and the world-transition stall is explained if it recurs. Exact measurements, limits, and trial identifiers are in a local report kept outside the repository.
+
 # Isolated Runtime Testbed
 ## Final functional verification — exact DLL 897E0102 — 2026-12-05
 

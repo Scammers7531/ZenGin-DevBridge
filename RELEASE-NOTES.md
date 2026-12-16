@@ -1,3 +1,33 @@
+[🇵🇱 Polski](#polski-v045) | [🇬🇧 English](RELEASE-NOTES.en.md)
+
+<a id="polski-v045"></a>
+# ZenGin DevBridge v0.4.5
+
+**Wydanie publiczne · Windows x86 · protokół 1 · 79 komend API**
+
+## Zmiany
+
+- Kontroler adaptive obsługuje grupy przeciwników, zmianę celu, odzyskiwanie inicjatywy i podstawowe działania obronne. Tryb legacy pozostaje dostępny.
+- Rozszerzono obserwację obrażeń, stanów walki i czasu pracy pluginu. Obsługę plików przeniesiono poza główny wątek gry, zachowując wywołania ZenGin na wątku gry.
+- Poprawiono wznowienie oceny sytuacji po zgłoszeniu uniku oraz rozróżnianie zakończenia pojedynku i walki grupowej.
+- Zachowano nazwy 79 komend v0.4.0 i protokół 1. Nowe pola diagnostyczne są dodatkami do odpowiedzi.
+
+## Ograniczenia
+
+Adaptive jest eksperymentalny. Skuteczność blokowania, parowania i uników zależy od stanu animacji i nie została potwierdzona we wszystkich sytuacjach. Nawigacja zależy od geometrii świata i WayNetu. Natywny strafing pozostaje niepotwierdzony, dostępny jest fallback. Wyniki testów dotyczą wskazanych kompilacji i warunków.
+
+## Wyniki i ograniczenia v0.4.5
+
+W izolowanym Gothic II przetestowano DLL wskazaną poniżej. W kontrolowanych próbach grupy dwóch i trzech śmiertelnych bandytów pokonano po dwa razy. Przy grupie trzech limit 25 s przerywał walkę po pokonaniu dwóch, a limit 45 s pozwolił ukończyć obie próby. To próby ze sterowanym przygotowaniem sceny.
+
+Silny śmiertelny NPC dał mieszane wyniki. Z bohaterem o 300 HP i sile 60 jedna próba zakończyła się zwycięstwem, a druga przez `no_progress`. Dwie dalsze próby zablokował stan gry. Nie potwierdzono niezawodnej skuteczności przeciwko silnym NPC.
+
+Blokowanie, parowanie i uniki pozostają eksperymentalne. Nie potwierdzono ich niezawodnego działania. Nawigacja zależy od geometrii i WayNetu, a natywny strafing pozostaje niepotwierdzony. W zapisanych decyzjach nie zaobserwowano `weapon_not_ready`. Szczegóły znajdują się w [raporcie testbedu](docs/TESTBED-STATUS.md).
+## Kompilacja wydania
+
+SHA-256 DLL x86 Release `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Instalację i konfigurację opisuje [README.md](README.md). Pozostałe prace są w [planie rozwoju](docs/ROADMAP.md).
+
+---
 [🇵🇱 Polski](#polski-v040) | [🇬🇧 English](#english-v040)
 
 <a id="polski-v040"></a>

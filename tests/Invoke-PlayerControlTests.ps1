@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
+    [string]$ExpectedPluginVersion = '0.4.0',
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20,
     [ValidateRange(100,30000)][int]$MoveDurationMs = 800,
     [switch]$IncludeDeadlineProbe
@@ -8,6 +9,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath(), $GameRoot) -Operation 'runtime test'
+& (Join-Path $PSScriptRoot '..\scripts\Backup-DevBridgeTestState.ps1') `
+    -GameRoot $GameRoot -Label 'player-control'
 $client = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\client\powershell\Query-DevBridge.ps1'))
 $configPath = Join-Path $GameRoot 'ZenGinDevBridge.config.json'
 if (-not (Test-Path -LiteralPath $client -PathType Leaf)) { throw "Client not found: $client" }
@@ -301,7 +306,7 @@ function Invoke-DeadlineDuringSettlement([string]$Direction, [int]$DurationMs = 
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.4.0') "Expected plugin 0.4.0; got $($ping.plugin_version)."
+Assert-True ($ping.plugin_version -eq $ExpectedPluginVersion) "Expected plugin $ExpectedPluginVersion; got $($ping.plugin_version)."
 Assert-True ($ping.capabilities.mutating.player_control -eq $true) 'The running plugin does not report player control as enabled.'
 
 $before = Invoke-Bridge 'player_state'

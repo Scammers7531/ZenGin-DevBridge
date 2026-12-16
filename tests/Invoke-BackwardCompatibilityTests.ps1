@@ -1,11 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$GameRoot,
+    [string]$ExpectedPluginVersion = '0.4.0',
     [ValidateRange(5,120)][int]$TimeoutSeconds = 20
 )
 
 $ErrorActionPreference = 'Stop'
 $GameRoot = [IO.Path]::GetFullPath($GameRoot)
+& (Join-Path $PSScriptRoot '..\scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($PSScriptRoot, [IO.Path]::GetTempPath(), $GameRoot) -Operation 'runtime test'
+& (Join-Path $PSScriptRoot '..\scripts\Backup-DevBridgeTestState.ps1') `
+    -GameRoot $GameRoot -Label 'backward-compatibility'
 $client = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\client\powershell\Query-DevBridge.ps1'))
 if (-not (Test-Path -LiteralPath $client -PathType Leaf)) { throw "Client not found: $client" }
 $powerShell = (Get-Command pwsh -ErrorAction Stop).Source
@@ -68,7 +73,7 @@ function ConvertTo-PsLiteral([string]$Value) {
 }
 
 $ping = Invoke-Bridge 'ping'
-Assert-True ($ping.plugin_version -eq '0.4.0' -and $ping.world_ready -eq $true) 'The v0.4.0 plugin or loaded world was not detected.'
+Assert-True ($ping.plugin_version -eq $ExpectedPluginVersion -and $ping.world_ready -eq $true) "Expected plugin $ExpectedPluginVersion and a loaded world; got $($ping.plugin_version)."
 'PASS: ping and loaded world'
 
 $vob = Invoke-Bridge -Command 'vob' -Name 'PC_HERO'

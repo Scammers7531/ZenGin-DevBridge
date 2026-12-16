@@ -1,3 +1,33 @@
+[🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v045)
+
+<a id="english-v045"></a>
+# ZenGin DevBridge v0.4.5
+
+**Public release · Windows x86 · protocol 1 · 79 API commands**
+
+## Changes
+
+- The adaptive controller supports groups, target changes, recovery of initiative and basic defensive actions. Legacy mode remains available.
+- Damage, combat-state and plugin timing observations were expanded. File operations moved off the game thread while ZenGin calls remain on it.
+- Situation evaluation resumes sooner after a dodge request, and duel completion is distinguished from group combat.
+- All 79 v0.4.0 command names and protocol 1 are retained. New diagnostic fields are additive response fields.
+
+## Limitations
+
+Adaptive is experimental. Blocking, parrying and dodging depend on animation state and have not been confirmed in every situation. Navigation depends on world geometry and WayNet. Native strafing remains unconfirmed and a fallback is available. Test results apply to the specified builds and conditions.
+
+## v0.4.5 results and limitations
+
+The DLL identified below was tested in isolated Gothic II. Controlled groups of two and three mortal bandits were defeated twice each. A 25 s limit stopped three-opponent fights after two defeats, while a 45 s limit allowed both trials to finish. These trials used controlled scene preparation.
+
+A strong mortal NPC produced mixed results. With a 300 HP, 60 strength hero, one trial won and another ended with `no_progress`. Two further attempts were blocked by game state. Reliable success against strong NPCs has not been established.
+
+Blocking, parrying and dodging remain experimental. Reliable behavior has not been established. Navigation depends on geometry and WayNet, and native strafing remains unconfirmed. No `weapon_not_ready` was observed in recorded decisions. See the [testbed report](docs/TESTBED-STATUS.en.md) for details.
+## Release build
+
+x86 Release DLL SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Installation and configuration are described in [README.en.md](README.en.md). Remaining work is listed in the [roadmap](docs/ROADMAP.en.md).
+
+---
 [🇵🇱 Polski](RELEASE-NOTES.md#polski-v040) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v040)
 
 <a id="english-v040"></a>

@@ -3,6 +3,8 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+& (Join-Path $repoRoot 'scripts\Assert-DevBridgeDiskSpace.ps1') `
+    -Path @($repoRoot, [IO.Path]::GetTempPath()) -Operation 'test'
 $routeScript = Join-Path $repoRoot 'client\powershell\Invoke-DevBridgeRoute.ps1'
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ("DevBridgeRouteValidation-" + [guid]::NewGuid().ToString('N'))
@@ -40,11 +42,15 @@ $response = switch ($Command) {
     'menu_state' { @{ok=$true;active=$false} }
     'waypoint_inspect' { @{ok=$true;name='WP_START';position=@(0,0,0)} }
     'waynet_route' {
-        @{ok=$true;found=$true;algorithm='Dijkstra over WayNet edges';cost=10;physical_walkability_verified=$false;steps=@(@{name='WP_START'},@{name='WP_TARGET'})}
+        $steps=if($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'remaining-budget') {@(@{name='WP_START'},@{name='WP_MID'},@{name='WP_TARGET'})} else {@(@{name='WP_START'},@{name='WP_TARGET'})}
+        @{ok=$true;found=$true;algorithm='Dijkstra over WayNet edges';cost=10;physical_walkability_verified=$false;steps=$steps}
     }
     'player_walk_to' {
         $movePayload = $PayloadJson | ConvertFrom-Json
-        [IO.File]::WriteAllText($env:DEVBRIDGE_ROUTE_VALIDATION_DURATION, [string][int]$movePayload.duration_ms)
+        [IO.File]::AppendAllText($env:DEVBRIDGE_ROUTE_VALIDATION_DURATION, ([string][int]$movePayload.duration_ms + [Environment]::NewLine))
+        if ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'remaining-budget' -and (Get-Content -LiteralPath $env:DEVBRIDGE_ROUTE_VALIDATION_DURATION).Count -eq 1) {
+            Start-Sleep -Milliseconds 1200
+        }
         if ($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -in @('death-during-segment','explicit-player-dead')) {
             $deathCode=if($env:DEVBRIDGE_ROUTE_VALIDATION_MODE -eq 'explicit-player-dead'){'player_dead'}else{'player_unavailable'}
             @{ok=$false;error_code=$deathCode;reason=$deathCode;start_position=@(0,0,0);end_position=@(10,0,0);distance_moved=10;target_distance=0;target_reached=$false;input_released=$true;control_ai_frames=5;elapsed_ms=100;player_health_start=40;player_health_end=0;combat_interrupted=$false}
@@ -70,6 +76,7 @@ $oldDurationPath = $env:DEVBRIDGE_ROUTE_VALIDATION_DURATION
 try {
     $results = [Collections.Generic.List[object]]::new()
     foreach ($case in @(
+        @{name='subsequent segment is capped by remaining route budget';mode='remaining-budget';expectedExit=0;expectedStatus='COMPLETED';expectedDead=$false;expectedComplete=$true;expectedReason=$null;expectedDuration=10000;maxDuration=8;segmentCount=2},
         @{name='death detected with zero observation window';mode='dead';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
         @{name='unconscious state after apparent target arrival fails route';mode='unconscious';expectedExit=1;expectedStatus='FAILED';expectedDead=$false;expectedUnconscious=$true;expectedComplete=$false;expectedReason='player_unconscious'},
         @{name='zero health in target-reached response overrides stale alive sample';mode='response-zero-health';expectedExit=1;expectedStatus='FAILED';expectedDead=$true;expectedComplete=$false;expectedReason='player_dead'},
@@ -91,9 +98,11 @@ try {
         $startInfo.UseShellExecute = $false
         $startInfo.RedirectStandardOutput = $true
         $startInfo.RedirectStandardError = $true
-        foreach ($argument in @('-NoProfile','-File',$routeScript,'-Start','WP_START','-Target','WP_TARGET',
+        $routeArguments=@('-NoProfile','-File',$routeScript,'-Start','WP_START','-Target','WP_TARGET',
             '-GameRoot',$gameRoot,'-Execute','-AllowControl','-ObservationWindowMs','0','-ReportPath',$reportPath,
-            '-ClientScript',$mockClient)) { [void]$startInfo.ArgumentList.Add($argument) }
+            '-ClientScript',$mockClient)
+        if ($case.ContainsKey('maxDuration')) { $routeArguments += @('-MaximumDurationSeconds',[string]$case.maxDuration,'-DurationMs','10000') }
+        foreach ($argument in $routeArguments) { [void]$startInfo.ArgumentList.Add($argument) }
         $process = [Diagnostics.Process]::new()
         $process.StartInfo = $startInfo
         [void]$process.Start()
@@ -126,11 +135,22 @@ try {
         if ($case.mode -in @('stalled','death-during-segment','explicit-player-dead','unconscious') -and $report.executed_segments[0].input_released -ne $true) {
             throw "Failed movement did not report released input for '$($case.name)'"
         }
-        $expectedStateReads = if ($case.mode -in @('death-during-segment','explicit-player-dead','stalled')) { 1 } else { 2 }
+        $expectedStateReads = if ($case.mode -in @('death-during-segment','explicit-player-dead','stalled')) { 1 } elseif ($case.ContainsKey('segmentCount')) { 1 + [int]$case.segmentCount } else { 2 }
         if ([int](Get-Content -LiteralPath $statePath -Raw) -ne $expectedStateReads) { throw "Unexpected player_state read count for '$($case.name)'" }
-        $requestedDuration = [int](Get-Content -LiteralPath $durationPath -Raw)
-        if ($requestedDuration -ne 15000) { throw "Route runner did not pass the default 15000 ms segment limit for '$($case.name)': $requestedDuration" }
-        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;player_unconscious=$report.player_unconscious;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released;duration_ms=$requestedDuration})
+        $requestedDurations=@(Get-Content -LiteralPath $durationPath | ForEach-Object {[int]$_})
+        if ($case.ContainsKey('segmentCount') -and $requestedDurations.Count -ne $case.segmentCount) { throw "Expected $($case.segmentCount) requested segments for '$($case.name)', got $($requestedDurations.Count)" }
+        $expectedDuration=if($case.ContainsKey('expectedDuration')) {[int]$case.expectedDuration} else {15000}
+        if ($case.mode -eq 'remaining-budget') {
+            if ($requestedDurations[0] -gt $expectedDuration -or $requestedDurations[0] -lt 100) {
+                throw "Unexpected first segment duration for '$($case.name)': $($requestedDurations[0])"
+            }
+        } elseif ($requestedDurations[0] -ne $expectedDuration) {
+            throw "Unexpected first segment duration for '$($case.name)': $($requestedDurations[0])"
+        }
+        if ($case.mode -eq 'remaining-budget' -and ($requestedDurations[1] -ge $requestedDurations[0] -or $requestedDurations[1] -lt 100)) {
+            throw "Second segment was not bounded by the remaining route budget: $($requestedDurations[1]) ms"
+        }
+        $results.Add([pscustomobject]@{test=$case.name;status='PASS';route_status=$report.status;player_died=$report.player_died;player_unconscious=$report.player_unconscious;all_waypoints_reached=$report.all_waypoints_reached;segment_reason=$report.executed_segments[0].reason;input_released=$report.executed_segments[0].input_released;duration_ms=$requestedDurations})
     }
     [pscustomobject]@{status='PASS';tests=$results.ToArray();passed=$results.Count;failed=0} | ConvertTo-Json -Depth 6
 } finally {

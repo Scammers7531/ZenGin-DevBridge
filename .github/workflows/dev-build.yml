@@ -1,0 +1,56 @@
+# Development-only build. Produces a CI artifact; never publishes a release or a tag.
+name: dev-build
+
+on:
+  push:
+    branches: ['development/**', 'codex/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable combat core unit tests (no Gothic, no Union API)
+        run: bash tests/cloud/Invoke-CombatCoreTests.sh
+
+  windows-x86-dll:
+    runs-on: windows-2022
+    needs: portable-tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # pinned commits from .gitmodules / gitlinks, never updated to latest
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Configure (Ninja, Release, Gothic II NoTR x86)
+        run: cmake --preset g2a-release
+      - name: Build
+        run: cmake --build --preset g2a-release
+      - name: Source and client regression tests
+        shell: pwsh
+        run: |
+          ./tests/CombatLifecycleRegressionTests.ps1
+          ./tests/Invoke-SequenceRunnerValidationTests.ps1
+          ./tests/Invoke-RouteRunnerValidationTests.ps1
+          ./tests/Invoke-SessionWatcherTests.ps1
+          ./tests/Invoke-ClientLockTests.ps1
+      - name: Record DLL SHA-256
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem -Recurse build/g2a-release -Filter ZenGinDevBridge.dll | Select-Object -First 1
+          if (-not $dll) { throw 'ZenGinDevBridge.dll was not produced' }
+          $hash = (Get-FileHash $dll.FullName -Algorithm SHA256).Hash
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item $dll.FullName dist/ZenGinDevBridge.dll
+          "$hash  ZenGinDevBridge.dll`nsource=$env:GITHUB_SHA" | Set-Content dist/BUILD-INFO.txt
+          Write-Host "SHA-256 $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZenGinDevBridge-dev-${{ github.sha }}
+          path: dist/
+          retention-days: 14

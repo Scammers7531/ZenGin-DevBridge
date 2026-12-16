@@ -3,14 +3,33 @@ constexpr size_t kMinimumRuntimeEventCapacity = 32;
 constexpr size_t kMaximumRuntimeEventCapacity = 2048;
 constexpr int kMenuItemLimit = 150;
 constexpr int kSaveSlotLimit = 100;
-constexpr int kWaitForAttackDodgeAiFrames = 32;
+constexpr int kAdaptiveDodgeAiFrames = 12;
+constexpr std::uint64_t kAdaptivePostDodgeActionDelayMs = 150;
+constexpr int kAdaptiveGroupRetreatAiFrames = 20;
+constexpr int kAdaptiveDrawRetreatAiFrames = 10;
+constexpr std::uint64_t kLowHealthRetreatCooldownMs = 3000;
+constexpr std::uint64_t kAdaptiveTargetSwitchCooldownMs = 500;
+constexpr std::uint64_t kAdaptiveTargetEvaluationIntervalMs = 150;
+constexpr std::uint64_t kAdaptiveRouteWaypointStallMs = 5000;
+constexpr std::uint64_t kAdaptiveRouteTargetDivergenceGraceMs = 8000;
+constexpr std::uint64_t kAdaptiveGroupRetreatCooldownMs = 1200;
+constexpr float kAdaptiveRouteWaypointTolerance = 220.0f;
+constexpr float kAdaptiveRouteWaypointMinimumTolerance = 90.0f;
+constexpr float kAdaptiveRouteTargetDivergenceDistance = 200.0f;
+constexpr float kAdaptiveGroupRetreatRange = 360.0f;
 
 const char* combatDodgeMovementMethod(const PendingCombatAction& action) {
     return action.direction == "backward" ? "engine_direction_input" : "diagonal_backward_strafe_input";
 }
 
+const char* combatActionInputMethod(const PendingCombatAction& action) {
+    return action.command == "combat_block" ? "game_parade_input" : combatDodgeMovementMethod(action);
+}
+
 bool classIsOrDerives(zCVob* vob, zCClassDef* expected);
 void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player, const char* reason);
+devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player);
+devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target);
 
 struct LifecycleSample {
     bool initialized = false;
@@ -55,6 +74,7 @@ struct PendingTradeTransfer {
 std::deque<json> runtimeEvents;
 std::uint64_t nextRuntimeEventId = 1;
 std::deque<json> combatDamageHistory;
+std::deque<devbridge::combat::DamageRecord> combatDamageIndex;
 std::uint64_t nextCombatDamageEventId = 1;
 std::unordered_map<std::string, json> npcAiObservationSnapshots;
 std::deque<std::string> npcAiObservationOrder;
@@ -66,8 +86,32 @@ json lastCombatActionResult = nullptr;
 LifecycleSample lastLifecycleSample;
 DWORD lastLifecycleSampleTick = 0;
 bool runtimeEventRecording = false;
+bool runtimeHumanCombatTraceEnabled = false;
 size_t runtimeEventCapacity = kRuntimeEventCapacity;
 std::uint64_t runtimeEventsDropped = 0;
+struct HumanCombatTraceBaseline {
+    bool valid = false;
+    zCWorld* world = nullptr;
+    oCNpc* player = nullptr;
+    oCNpc* target = nullptr;
+    std::string targetSelectionSource;
+    bool playerEnemyMatchesTarget = false;
+    bool targetEnemyMatchesPlayer = false;
+    int targetHostileToPlayer = -1;
+    int inputMask = -1;
+    int playerFightMove = -1;
+    int targetFightMove = -1;
+    int playerHealth = -1;
+    int targetHealth = -1;
+    int playerWeaponMode = -1;
+    int targetWeaponMode = -1;
+    bool playerDefending = false;
+    bool targetDefending = false;
+    bool playerDead = false;
+    bool targetDead = false;
+    std::uint64_t lastSampleMs = 0;
+};
+HumanCombatTraceBaseline humanCombatTraceBaseline;
 json lastSaveOperation = nullptr;
 std::unordered_map<std::string, json> saveOperationResults;
 std::deque<std::string> saveOperationOrder;
@@ -82,6 +126,19 @@ bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t da
     for (const json& damage : combatDamageHistory) {
         if (damage.value("event_id", std::uint64_t{0}) > damageEventIdBefore &&
             damage.value("victim_vob_id", std::string{}) == playerId)
+            return true;
+    }
+    return false;
+}
+bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
+    const std::string& targetVobId, std::uint64_t damageEventIdBefore) {
+    if (!playerNpc || targetVobId.empty()) return false;
+    const std::string playerId = vobHandle(playerNpc);
+    for (const json& damage : combatDamageHistory) {
+        if (damage.value("event_id", std::uint64_t{0}) > damageEventIdBefore &&
+            damage.value("victim_vob_id", std::string{}) == playerId &&
+            damage.value("attacker_vob_id", std::string{}) == targetVobId &&
+            damage.value("actual_hp_loss", 0) > 0)
             return true;
     }
     return false;
@@ -444,7 +501,8 @@ std::string runtimeEventCaptureMode(const std::string& type) {
         type == "world.trigger_callback" || type == "world.mover_callback" ||
         type == "world.trigger_message" || type == "world.mover_message" || type == "world.codemaster_callback" ||
         type == "world.mob_trigger_callback" || type == "world.mob_untrigger_callback") return "engine_hook";
-    if (type == "dialogue.advance_input_dispatched" || type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
+    if (type == "dialogue.advance_input_dispatched" || type == "combat.human_trace" ||
+        type == "combat.action_input_processed" || type == "combat.action_effect_observed" ||
         type == "combat.block_observed" || type == "combat.target_ai_frame_observed")
         return "engine_frame_observation";
     if (type == "combat.attack_submitted" || type == "combat.block_submitted")
@@ -478,13 +536,224 @@ void appendRuntimeEvent(const std::string& type, json details = json::object()) 
                   {"context", {{"world_ready", currentWorld() != nullptr},
                                 {"world_generation", vobHandleRegistry.worldGeneration}}},
                   {"capture_mode", runtimeEventCaptureMode(type)}};
+    if (runtimeHumanCombatTraceEnabled) {
+        event["qpc_ticks"] = runtimePerfCounter();
+        event["qpc_frequency"] = runtimePerfFrequency();
+    }
     const std::string menuId = activeMenuName();
     if (!menuId.empty()) event["context"]["menu_id"] = menuId;
     if (details.is_object() && !details.empty()) event["details"] = std::move(details);
+
+    auto isLowPriority = [](const json& candidate) {
+        const std::string mode = candidate.value("capture_mode", std::string{});
+        return mode == "periodic_state_observation" || mode == "plugin_observation" ||
+            mode == "api_submission";
+    };
+    const bool incomingImportant = !isLowPriority(event);
+    if (runtimeEvents.size() >= runtimeEventCapacity) {
+        const auto replaceable = std::find_if(runtimeEvents.begin(), runtimeEvents.end(), isLowPriority);
+        if (replaceable != runtimeEvents.end()) {
+            runtimeEvents.erase(replaceable);
+            ++runtimeEventsDropped;
+        } else if (incomingImportant) {
+            runtimeEvents.pop_front();
+            ++runtimeEventsDropped;
+        } else {
+            ++runtimeEventsDropped;
+            return;
+        }
+    }
     runtimeEvents.push_back(std::move(event));
-    while (runtimeEvents.size() > runtimeEventCapacity) {
-        runtimeEvents.pop_front();
-        ++runtimeEventsDropped;
+}
+
+void resetHumanCombatTraceBaseline() {
+    humanCombatTraceBaseline = HumanCombatTraceBaseline{};
+}
+
+json humanCombatAnimations(oCNpc* npc) {
+    json animations = json::array();
+    zCModel* model = npc ? npc->GetModel() : nullptr;
+    if (!model) return animations;
+    for (int channel = 0; channel < zMDL_MAX_ANIS_PARALLEL; ++channel) {
+        zCModelAniActive* active = model->aniChannels[channel];
+        if (!active || !active->protoAni) continue;
+        const zSTRING& name = active->protoAni->GetAniName();
+        animations.push_back({{"channel", channel},
+            {"name", transcode(name.ToChar(), 1250, CP_UTF8)},
+            {"frame", std::isfinite(active->actFrame) ? json(active->actFrame) : json(nullptr)},
+            {"frame_count", static_cast<int>(active->protoAni->numFrames)},
+            {"fading_out", active->isFadingOut != 0}});
+    }
+    return animations;
+}
+
+void recordPendingBlockAnimationPhase(PendingCombatAction& action, oCNpc* player, oCNpc* target,
+                                     const char* framePhase) {
+    if (!action.active || action.command != "combat_block" || !action.waitForIncomingAttack ||
+        !runtimeEventRecording || !player || !target || !framePhase) return;
+    const std::uint64_t now = unixTimeMs();
+    if (action.lastTargetAnimationSampleAtMs != 0 &&
+        now >= action.lastTargetAnimationSampleAtMs &&
+        now - action.lastTargetAnimationSampleAtMs < 120) return;
+    const json targetAnimations = humanCombatAnimations(target);
+    const json playerAnimations = humanCombatAnimations(player);
+    oCAniCtrl_Human* animationController = player->GetAnictrl();
+    const int canParade = animationController ? animationController->CanParade(target) : -1;
+    json sample = {
+        {"combat_action_id", action.id}, {"frame_phase", framePhase},
+        {"sample_time_unix_ms", now}, {"elapsed_since_threat_ms", action.threatObservedAtMs != 0 && now >= action.threatObservedAtMs ?
+            json(now - action.threatObservedAtMs) : json(nullptr)},
+        {"target_vob_id", action.targetVobId},
+        {"target_fight_move_id", target->GetCurrentFightMove()},
+        {"target_enemy_is_player", target->enemy == player},
+        {"target_distance", player->GetDistanceToVob(*target)},
+        {"player_fight_move_id", player->GetCurrentFightMove()},
+        {"player_defending", player->isDefending != 0}, {"player_can_parade_frames", canParade},
+        {"target_animations", targetAnimations}, {"player_animations", playerAnimations}
+    };
+    const std::string signature = sample.dump();
+    action.lastTargetAnimationSampleAtMs = now;
+    action.lastTargetAnimationSampleSignature = signature;
+    appendRuntimeEvent("combat.block_animation_phase", std::move(sample));
+}
+
+void recordHumanCombatTrace(oCNpc* player, zCVob* playerVob, int inputMask, std::uint64_t inputCounter) {
+    try {
+        if (!runtimeEventRecording || !runtimeHumanCombatTraceEnabled || inputMask < 0 || !player ||
+            playerVob != player || player != oCNpc::player || !currentWorld() ||
+            player->IsDead() || player->IsUnconscious()) return;
+
+        oCNpc* target = player->enemy;
+        const char* targetSelectionSource = "player_enemy";
+        if (!target || target == player) {
+            target = nullptr;
+            zCVob* focus = player->GetFocusVob();
+            target = focus && classIsOrDerives(focus, oCNpc::classDef) ? static_cast<oCNpc*>(focus) : nullptr;
+            targetSelectionSource = "focus_vob";
+        }
+        if (!target || target == player) {
+            resetHumanCombatTraceBaseline();
+            return;
+        }
+        const bool targetDead = target->IsDead() != 0 || target->IsUnconscious() != 0;
+        const HumanCombatTraceBaseline& priorBaseline = humanCombatTraceBaseline;
+        if (targetDead && priorBaseline.valid && priorBaseline.world == currentWorld() &&
+            priorBaseline.player == player && priorBaseline.target == target && priorBaseline.targetDead)
+            return;
+        const bool playerEnemyMatchesTarget = player->enemy == target;
+        const bool targetEnemyMatchesPlayer = target->enemy == player;
+        const int targetHostileToPlayer = target->IsHostile(player);
+        if (!playerEnemyMatchesTarget && !targetEnemyMatchesPlayer && targetHostileToPlayer == 0) {
+            resetHumanCombatTraceBaseline();
+            return;
+        }
+
+        const int playerFightMove = player->GetCurrentFightMove();
+        const int targetFightMove = target->GetCurrentFightMove();
+        const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+        const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+        const int playerWeaponMode = player->GetWeaponMode();
+        const int targetWeaponMode = target->GetWeaponMode();
+        const bool playerDefending = player->isDefending != 0;
+        const bool targetDefending = target->isDefending != 0;
+        const bool playerDead = player->IsDead() != 0 || player->IsUnconscious() != 0;
+        zCWorld* world = currentWorld();
+        HumanCombatTraceBaseline& baseline = humanCombatTraceBaseline;
+        const bool firstSample = !baseline.valid || baseline.world != world || baseline.player != player ||
+            baseline.target != target;
+        const bool inputChanged = firstSample || baseline.inputMask != inputMask;
+        const bool targetRelationChanged = firstSample || baseline.targetSelectionSource != targetSelectionSource ||
+            baseline.playerEnemyMatchesTarget != playerEnemyMatchesTarget ||
+            baseline.targetEnemyMatchesPlayer != targetEnemyMatchesPlayer ||
+            baseline.targetHostileToPlayer != targetHostileToPlayer;
+        const bool stateChanged = firstSample || targetRelationChanged || baseline.playerFightMove != playerFightMove ||
+            baseline.targetFightMove != targetFightMove || baseline.playerHealth != playerHealth ||
+            baseline.targetHealth != targetHealth || baseline.playerWeaponMode != playerWeaponMode ||
+            baseline.targetWeaponMode != targetWeaponMode || baseline.playerDefending != playerDefending ||
+            baseline.targetDefending != targetDefending || baseline.playerDead != playerDead ||
+            baseline.targetDead != targetDead;
+        const std::uint64_t now = unixTimeMs();
+        const bool periodicSample = firstSample || now < baseline.lastSampleMs || now - baseline.lastSampleMs >= 100;
+        if (!inputChanged && !stateChanged && !periodicSample) return;
+
+        json reasons = json::array();
+        if (firstSample) reasons.push_back("baseline");
+        else {
+            if (inputChanged) reasons.push_back("input_transition");
+            if (stateChanged) reasons.push_back("engine_state_transition");
+            if (periodicSample) reasons.push_back("periodic_sample");
+        }
+        const auto held = [inputMask](int mask) { return (inputMask & mask) != 0; };
+        const zSTRING playerBodyState = player->GetBodyStateName();
+        const zSTRING targetBodyState = target->GetBodyStateName();
+        oCAniCtrl_Human* playerAnimation = player->GetAnictrl();
+        oCAniCtrl_Human* targetAnimation = target->GetAnictrl();
+        const int playerCanParadeTargetRaw = !targetDead && playerAnimation ?
+            playerAnimation->CanParade(target) : -1;
+        const float distance = player->GetDistanceToVob(*target);
+        appendRuntimeEvent("combat.human_trace", {
+            {"source", "oCAIHuman::DoAI"},
+            {"input_qpc_ticks", inputCounter},
+            {"sample_reasons", std::move(reasons)},
+            {"input_mask", inputMask},
+            {"input_source", "zCInput::GetState mapped game actions; physical key identity is not available"},
+            {"input", {{"GAME_ACTION", held(kHumanCombatTraceAction)},
+                {"GAME_UP", held(kHumanCombatTraceUp)}, {"GAME_DOWN", held(kHumanCombatTraceDown)},
+                {"GAME_LEFT", held(kHumanCombatTraceLeft)}, {"GAME_RIGHT", held(kHumanCombatTraceRight)},
+                {"GAME_STRAFELEFT", held(kHumanCombatTraceStrafeLeft)},
+                {"GAME_STRAFERIGHT", held(kHumanCombatTraceStrafeRight)},
+                {"GAME_PARADE", held(kHumanCombatTraceParade)}, {"GAME_SLOW", held(kHumanCombatTraceSlow)}}},
+            {"player", {{"vob_id", vobHandle(player)}, {"position", vec(vobPosition(player))},
+                {"forward_world", vec(player->GetAtVectorWorld())}, {"fight_range", player->GetFightRange()},
+                {"health", playerHealth}, {"dead_or_unconscious", playerDead},
+                {"fight_move_id", playerFightMove}, {"defending", playerDefending},
+                {"weapon_mode_raw", playerWeaponMode},
+                {"animation_weapon_mode_raw", playerAnimation ? json(playerAnimation->wmode) : json(nullptr)},
+                {"body_state", transcode(playerBodyState.ToChar(), 1250, CP_UTF8)},
+                {"movement_locked", player->IsMovLock() != 0}, {"animations", humanCombatAnimations(player)}}},
+            {"target_selection", {{"source", targetSelectionSource},
+                {"player_enemy_matches_target", playerEnemyMatchesTarget},
+                {"target_enemy_matches_player", targetEnemyMatchesPlayer},
+                {"target_is_hostile_to_player", targetHostileToPlayer != 0},
+                {"target_is_hostile_to_player_raw", targetHostileToPlayer}}},
+            {"target", {{"vob_id", vobHandle(target)}, {"name", vobNameUtf8(target)},
+                {"position", vec(vobPosition(target))}, {"forward_world", vec(target->GetAtVectorWorld())},
+                {"fight_range", target->GetFightRange()}, {"health", targetHealth},
+                {"dead_or_unconscious", targetDead}, {"fight_move_id", targetFightMove},
+                {"defending", targetDefending}, {"weapon_mode_raw", targetWeaponMode},
+                {"animation_weapon_mode_raw", targetAnimation ? json(targetAnimation->wmode) : json(nullptr)},
+                {"body_state", transcode(targetBodyState.ToChar(), 1250, CP_UTF8)},
+                {"animations", humanCombatAnimations(target)}}},
+            {"distance", std::isfinite(distance) ? json(distance) : json(nullptr)},
+            {"player_can_parade_target", playerCanParadeTargetRaw >= 0 ?
+                json(playerCanParadeTargetRaw != 0) : json(nullptr)},
+            {"player_can_parade_target_raw", playerCanParadeTargetRaw >= 0 ?
+                json(playerCanParadeTargetRaw) : json(nullptr)},
+            {"sample_interval_ms", 100}});
+
+        baseline.valid = true;
+        baseline.world = world;
+        baseline.player = player;
+        baseline.target = target;
+        baseline.targetSelectionSource = targetSelectionSource;
+        baseline.playerEnemyMatchesTarget = playerEnemyMatchesTarget;
+        baseline.targetEnemyMatchesPlayer = targetEnemyMatchesPlayer;
+        baseline.targetHostileToPlayer = targetHostileToPlayer;
+        baseline.inputMask = inputMask;
+        baseline.playerFightMove = playerFightMove;
+        baseline.targetFightMove = targetFightMove;
+        baseline.playerHealth = playerHealth;
+        baseline.targetHealth = targetHealth;
+        baseline.playerWeaponMode = playerWeaponMode;
+        baseline.targetWeaponMode = targetWeaponMode;
+        baseline.playerDefending = playerDefending;
+        baseline.targetDefending = targetDefending;
+        baseline.playerDead = playerDead;
+        baseline.targetDead = targetDead;
+        baseline.lastSampleMs = now;
+    } catch (...) {
+        runtimeHumanCombatTraceEnabled = false;
+        resetHumanCombatTraceBaseline();
     }
 }
 
@@ -607,11 +876,20 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
                               int playerFightMoveBefore) {
     oCNpc* player = oCNpc::player;
     if (!player || !animationController || player->GetAnictrl() != animationController) return;
+    const int playerFightMoveAfter = player->GetCurrentFightMove();
+    const bool playerDefendingAfter = player->isDefending != 0;
+    const int attackerFightMove = attacker ? attacker->GetCurrentFightMove() : -1;
+    const bool playerParadeEffectAttributedToDefense =
+        devbridge::combat::isPlayerParadeEffectAttributableToDefense(
+            playerDefendingBefore, playerFightMoveBefore == oCNpc::NPC_FIGHTMOVE_PARADE,
+            playerDefendingAfter, playerFightMoveAfter == oCNpc::NPC_FIGHTMOVE_PARADE,
+            attackerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE);
     const bool targetMatchesController = pendingCombatController.active &&
         pendingCombatController.player == player && pendingCombatController.world == currentWorld() &&
         pendingCombatController.target == attacker;
-    if (targetMatchesController) {
+    if (targetMatchesController && playerParadeEffectAttributedToDefense) {
         ++pendingCombatController.blockParryEffects;
+        pendingCombatController.lastEffectiveBlockAtMs = unixTimeMs();
         if (pendingCombatController.blockAttemptPending)
             ++pendingCombatController.blockParryEffectsThisAttempt;
     }
@@ -619,16 +897,18 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
     appendRuntimeEvent("combat.parry_effect", {
         {"source", "oCAniCtrl_Human::StartParadeEffects"},
         {"controller_active", targetMatchesController},
+        {"player_defensive_attribution_confirmed", playerParadeEffectAttributedToDefense},
         {"combat_id", targetMatchesController ? json(pendingCombatController.combatId) : json(nullptr)},
         {"target_vob_id", attacker ? json(vobHandle(attacker)) : json(nullptr)},
         {"attacker_name", attacker ? json(vobNameUtf8(attacker)) : json(nullptr)},
-        {"attacker_fight_move_id", attacker ? json(attacker->GetCurrentFightMove()) : json(nullptr)},
+        {"attacker_fight_move_id", attacker ? json(attackerFightMove) : json(nullptr)},
+        {"attacker_in_parade_move", attackerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE},
         {"distance", attacker ? json(player->GetDistanceToVob(*attacker)) : json(nullptr)},
         {"player_health_before", playerHealthBefore}, {"player_health_after", playerHealthAfter},
         {"player_defending_before", playerDefendingBefore},
-        {"player_defending_after", player->isDefending != 0},
+        {"player_defending_after", playerDefendingAfter},
         {"player_fight_move_before", playerFightMoveBefore},
-        {"player_fight_move_after", player->GetCurrentFightMove()}});
+        {"player_fight_move_after", playerFightMoveAfter}});
 }
 
 void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendingBeforeDamage,
@@ -640,6 +920,25 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     const int maximumHealth = victim->GetAttribute(NPC_ATR_HITPOINTSMAX);
     const std::uint64_t eventId = nextCombatDamageEventId++;
     oCNpc* attackerNpc = damage.pNpcAttacker;
+    if (actualLoss > 0 && victim == pendingCombatController.player &&
+        pendingCombatController.active && pendingCombatController.adaptive &&
+        pendingCombatController.blockAttemptPending &&
+        attackerNpc == pendingCombatController.target &&
+        pendingCombatController.blockParryEffectsThisAttempt == 0) {
+        pendingCombatController.adaptiveDodgeFallback = true;
+        pendingCombatController.adaptiveDefenseActiveForAttackCycle = false;
+        appendRuntimeEvent("combat.adaptive_guard_failed", {
+            {"combat_id", pendingCombatController.combatId},
+            {"target_vob_id", pendingCombatController.targetVobId},
+            {"attacker_fight_move_id", attackerNpc->GetCurrentFightMove()},
+            {"player_fight_move_id", victimFightMoveBeforeDamage},
+            {"distance", victim->GetDistanceToVob(*attackerNpc)},
+            {"actual_hp_loss", actualLoss},
+            {"defending_before_damage", victimDefendingBeforeDamage},
+            {"parry_effects_this_attempt", pendingCombatController.blockParryEffectsThisAttempt},
+            {"fallback_reason", "damage_during_active_defend_attempt_without_parry_effect"},
+            {"next_cycle_action", "dodge"}});
+    }
     oCItem* weapon = damage.pItemWeapon;
     json victimFacingHorizontal = nullptr;
     json victimFacingDotToAttacker = nullptr;
@@ -690,7 +989,14 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
         record["weapon"] = nullptr;
     }
     combatDamageHistory.push_back(record);
+    devbridge::combat::DamageRecord indexedRecord;
+    indexedRecord.eventId = eventId;
+    indexedRecord.victimVobId = record.value("victim_vob_id", std::string{});
+    if (attackerNpc) indexedRecord.attackerVobId = record.value("attacker_vob_id", std::string{});
+    indexedRecord.actualHpLoss = actualLoss;
+    combatDamageIndex.push_back(std::move(indexedRecord));
     while (combatDamageHistory.size() > 128) combatDamageHistory.pop_front();
+    while (combatDamageIndex.size() > 128) combatDamageIndex.pop_front();
     appendRuntimeEvent("combat.damage_resolved", record);
 }
 
@@ -716,8 +1022,8 @@ void recordPendingCombatActionCompletion() {
                 targetHealthAfter = static_cast<oCNpc*>(live)->GetAttribute(NPC_ATR_HITPOINTS);
         }
     }
-    const bool playerDamagedSinceSubmission = action.command == "combat_dodge" &&
-        combatActionPlayerDamagedSinceSubmission(action.player, action.damageEventIdBefore);
+    const bool playerDamagedAfterInput = action.command == "combat_dodge" &&
+        combatActionPlayerDamagedSinceSubmission(action.player, action.damageEventIdAtInput);
     lastCombatActionResult = {
         {"id", action.id}, {"command", action.command}, {"status", "input_processed"},
         {"target_vob_id", action.targetVobId.empty() ? json(nullptr) : json(action.targetVobId)},
@@ -727,8 +1033,9 @@ void recordPendingCombatActionCompletion() {
         {"target_health_after", targetHealthAfter}, {"weapon_mode_before", action.weaponModeBefore},
         {"weapon_mode_after", weaponModeAfter}, {"damage_event_id_before", action.damageEventIdBefore},
         {"input_released", true}, {"player_defending_observed", action.playerDefendingObserved},
+        {"message_submitted", action.command == "combat_block" ? json(action.blockMessageSubmitted) : json(nullptr)},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"wait_for_attack", action.waitForIncomingAttack},
         {"effect_confirmed", false}
     };
@@ -755,7 +1062,14 @@ void recordPendingCombatActionCompletion() {
     else if (action.command == "combat_attack")
         lastCombatActionResult["effect_confirmed"] = targetHealthAfter >= 0 &&
             action.targetHealthBefore > targetHealthAfter;
-    else if (action.command == "combat_dodge") {
+    else if (action.command == "combat_block")
+        lastCombatActionResult["defense_state_observed"] = action.playerDefendingObserved;
+    if (action.command == "combat_block" && action.waitForIncomingAttack) {
+        lastCombatActionResult["defend_message_submitted"] = action.blockDefendMessageSubmitted;
+        lastCombatActionResult["parade_message_submitted"] = action.blockParadeMessageSubmitted;
+        lastCombatActionResult["player_can_parade_frames"] = action.playerCanParadeFrames;
+        lastCombatActionResult["attack_cycles_observed"] = action.blockAttackCyclesObserved;
+    } else if (action.command == "combat_dodge") {
         const bool movementObserved = std::isfinite(playerPositionDelta) && playerPositionDelta > 1.0f;
         const std::uint64_t inputProcessedAtMs = action.waitForIncomingAttack ?
             action.inputProcessedAtMs : unixTimeMs();
@@ -766,16 +1080,25 @@ void recordPendingCombatActionCompletion() {
         lastCombatActionResult["player_position_delta"] = playerPositionDelta >= 0.0f ?
             json(playerPositionDelta) : json(nullptr);
         lastCombatActionResult["movement_observed"] = movementObserved;
-        lastCombatActionResult["player_damage_since_submission"] = playerDamagedSinceSubmission;
+        lastCombatActionResult["player_damage_before_input"] = action.preInputDamageObserved;
+        lastCombatActionResult["player_damage_after_input"] = playerDamagedAfterInput;
+        lastCombatActionResult["player_health_at_input"] = action.playerHealthAtInput;
+        lastCombatActionResult["player_damage_since_submission"] =
+            action.preInputDamageObserved || playerDamagedAfterInput;
         lastCombatActionResult["effect_confirmation_basis"] =
             "player_position_delta_over_1_without_player_damage_within_observation_window";
-        lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamagedSinceSubmission;
+        // Movement and absence of damage are provisional until the full post-release
+        // observation window has elapsed.
+        lastCombatActionResult["effect_confirmed"] = false;
         lastCombatActionResult["input_processed_at_unix_ms"] = inputProcessedAtMs;
         lastCombatActionResult["effect_observation_window_ms"] = 250;
-        if (lastCombatActionResult["effect_confirmed"] == true ||
-            playerDamagedSinceSubmission) {
+        const std::uint64_t observationStartedAtMs = unixTimeMs();
+        lastCombatActionResult["input_released_at_unix_ms"] = observationStartedAtMs;
+        lastCombatActionResult["effect_observation_started_at_unix_ms"] = observationStartedAtMs;
+        if (playerDamagedAfterInput) {
             lastCombatActionResult["effect_observation_status"] = "complete";
-            lastCombatActionResult["effect_observation_completed_at_unix_ms"] = inputProcessedAtMs;
+            lastCombatActionResult["effect_observation_reason"] = "player_damaged_during_input";
+            lastCombatActionResult["effect_observation_completed_at_unix_ms"] = observationStartedAtMs;
         } else {
             lastCombatActionResult["effect_observation_status"] = "pending";
             pendingCombatDodgeObservation.active = true;
@@ -783,11 +1106,12 @@ void recordPendingCombatActionCompletion() {
             pendingCombatDodgeObservation.world = action.world;
             pendingCombatDodgeObservation.player = action.player;
             pendingCombatDodgeObservation.playerPositionBefore = action.playerPositionBefore;
-            pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdBefore;
-            pendingCombatDodgeObservation.deadlineMs = inputProcessedAtMs + 250;
+            pendingCombatDodgeObservation.damageEventIdBefore = action.damageEventIdAtInput;
+            pendingCombatDodgeObservation.deadlineMs = observationStartedAtMs + 250;
         }
     }
     appendRuntimeEvent("combat.action_input_processed", lastCombatActionResult);
+    releaseCombatActionBlockInput(pendingCombatAction);
     pendingCombatAction = PendingCombatAction{};
 }
 
@@ -814,7 +1138,7 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
     const zVEC3 positionAfter = vobPosition(observation.player);
     const float positionDelta = distanceBetween(observation.playerPositionBefore, positionAfter);
     const bool withinWindow = now <= observation.deadlineMs;
-    const bool movementObserved = withinWindow && std::isfinite(positionDelta) && positionDelta > 1.0f;
+    const bool movementObserved = std::isfinite(positionDelta) && positionDelta > 1.0f;
     const std::string playerId = vobHandle(observation.player);
     bool playerDamaged = false;
     for (const json& damage : combatDamageHistory) {
@@ -830,21 +1154,24 @@ void updatePendingCombatDodgeObservation(bool forceFinalize) {
     lastCombatActionResult["player_position_delta"] = positionDelta >= 0.0f ?
         json(positionDelta) : json(nullptr);
     lastCombatActionResult["movement_observed"] = movementObserved;
-    lastCombatActionResult["player_damage_since_submission"] = playerDamaged;
-    lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged;
-
-    const bool complete = movementObserved || playerDamaged || now >= observation.deadlineMs || forceFinalize;
+    const bool playerDamagedBeforeInput = lastCombatActionResult.value("player_damage_before_input", false);
+    lastCombatActionResult["player_damage_after_input"] = playerDamaged;
+    lastCombatActionResult["player_damage_since_submission"] = playerDamagedBeforeInput || playerDamaged;
+    const bool complete = now >= observation.deadlineMs || forceFinalize;
     if (!complete) {
+        lastCombatActionResult["effect_confirmed"] = false;
         lastCombatActionResult["effect_observation_status"] = "pending";
         return;
     }
 
     lastCombatActionResult["effect_observation_status"] =
         forceFinalize && now < observation.deadlineMs ? "interrupted" : "complete";
-    if (forceFinalize && now < observation.deadlineMs && !movementObserved && !playerDamaged)
+    if (forceFinalize && now < observation.deadlineMs)
         lastCombatActionResult["effect_observation_reason"] = "a_new_action_interrupted_observation";
     else if (!withinWindow && !movementObserved)
         lastCombatActionResult["effect_observation_reason"] = "observation_window_elapsed";
+    lastCombatActionResult["effect_confirmed"] = movementObserved && !playerDamaged &&
+        (!forceFinalize || now >= observation.deadlineMs);
     lastCombatActionResult["effect_observation_completed_at_unix_ms"] = now;
     appendRuntimeEvent("combat.action_effect_observed", lastCombatActionResult);
     observation = PendingCombatDodgeObservation{};
@@ -987,6 +1314,16 @@ json combatStateResponse(const json& request, zCWorld* world) {
     return result;
 }
 
+json combatTacticsSummary(const PendingCombatController& combat) {
+    return {{"mode", "adaptive"}, {"status", "experimental_unverified"},
+        {"last_decision", combat.lastDecision}, {"last_decision_reason", combat.lastDecisionReason},
+        {"attack_style", combat.attackStyle}, {"extra_targets", combat.extraTargetVobIds.size()},
+        {"target_switches", combat.targetSwitches}, {"combo_attacks", combat.tacticalCombos},
+        {"counterattacks", combat.tacticalCounters}, {"dodges", combat.tacticalDodges},
+        {"retreats", combat.tacticalRetreats}, {"strafes", combat.tacticalStrafes},
+        {"deadlock_escalations", combat.deadlockEscalations}, {"deadlock_level", combat.lastDeadlockLevel}};
+}
+
 json combatControllerSnapshot() {
     if (!pendingCombatController.active) return lastCombatResult;
     const std::uint64_t now = unixTimeMs();
@@ -1010,6 +1347,7 @@ json combatControllerSnapshot() {
         {"block_incoming_attack_frames_while_defending", pendingCombatController.blockIncomingAttackFramesWhileDefending},
         {"block_incoming_attack_frames_in_guard_range", pendingCombatController.blockIncomingAttackFramesInGuardRange},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
+        {"tactics", pendingCombatController.adaptive ? combatTacticsSummary(pendingCombatController) : json("legacy")},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
         {"action_state", pendingCombatController.actionState},
         {"input_released", pendingCombatController.inputFramesRemaining == 0 &&
@@ -1022,8 +1360,18 @@ constexpr std::uint64_t kCombatOpeningGuardWaitMs = 8000;
 // Damage can resolve after the target leaves its attack move, so keep a bounded recovery guard.
 constexpr std::uint64_t kCombatGuardRecoveryQuietMs = 3000;
 constexpr std::uint64_t kCombatPostGuardActionDelayMs = 50;
+constexpr std::uint64_t kAdaptiveGuardWindowMs = 1800;
+constexpr std::uint64_t kAdaptiveGuardRecoveryQuietMs = 500;
 constexpr int kCombatOpeningObservationMs = 1500;
 constexpr float kCombatEarlyGuardRangeMargin = 100.0f;
+// Some Gothic II creatures resolve their lunge well beyond GetFightRange(). The
+// retained Wolf trace reported a 200-unit engine range, yet damage resolved at
+// 269.6 units; PREHIT was already observable at about 303 units. A 50-unit
+// margin therefore began adaptive defense after the first hit. Keep this margin
+// defensive-only (attack range is unchanged) so the controller can react during
+// the observed windup instead of treating CanParade as a static attack property.
+constexpr float kAdaptiveThreatRangeMargin = 120.0f;
+constexpr float kAdaptiveThreatTrackDistance = 1800.0f;
 
 std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
     if (!combat.blockAttemptTriggerPhase.empty()) return combat.blockAttemptTriggerPhase;
@@ -1112,8 +1460,189 @@ void finishCombatController(bool success, const std::string& reason) {
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
+    if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
     appendRuntimeEvent("combat.controller_finished", lastCombatResult);
+    runtimePerfCombatActive = false;
     pendingCombatController = PendingCombatController{};
+}
+
+void planAdaptiveApproachRoute(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                               std::uint64_t now, bool boundedReplan = false,
+                               bool allowSameLevelReplan = false) {
+    if (!combat.adaptive || !combat.world || !player || !target) return;
+    const zVEC3 playerPosition = vobPosition(player);
+    const zVEC3 targetPosition = vobPosition(target);
+    const float verticalGap = std::abs(playerPosition.n[1] - targetPosition.n[1]);
+    const float distance = distanceBetween(playerPosition, targetPosition);
+    if (!combat.approachRouteTargetVobId.empty() &&
+        combat.approachRouteTargetVobId != combat.targetVobId) {
+        combat.approachRouteWaypoints.clear();
+        combat.approachRouteSuffixDistances.clear();
+        combat.approachRouteIndex = 0;
+        combat.approachRouteTargetVobId.clear();
+        combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteWaypointLastProgressAtMs = 0;
+        combat.approachRouteLastPlayerProgressAtMs = 0;
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        combat.approachRouteStallSkips = 0;
+    }
+    const bool oldRouteMatchesTarget = combat.approachRouteTargetVobId == combat.targetVobId &&
+        combat.approachRouteIndex < combat.approachRouteWaypoints.size() &&
+        combat.approachRouteSuffixDistances.size() == combat.approachRouteWaypoints.size() &&
+        std::all_of(combat.approachRouteWaypoints.begin(), combat.approachRouteWaypoints.end(),
+            [](zCWaypoint* waypoint) { return waypoint != nullptr; }) &&
+        std::all_of(combat.approachRouteSuffixDistances.begin(), combat.approachRouteSuffixDistances.end(),
+            [](float suffix) { return std::isfinite(suffix) && suffix >= 0.0f; });
+    if (boundedReplan && oldRouteMatchesTarget && (distance <= 500.0f ||
+        (verticalGap <= 250.0f && !allowSameLevelReplan))) {
+        // A route that brought the player near the target or onto its level remains
+        // useful while it is making progress. A confirmed waypoint stall may opt in
+        // to replanning on the same level because a wall or a bad turn can still block it.
+        combat.approachRouteReplans = std::max(combat.approachRouteReplans, 1);
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        appendRuntimeEvent("combat.waynet_approach_replan_skipped", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"reason", distance <= 500.0f ? "target_nearby" : "vertical_gap_below_route_threshold"},
+            {"distance", distance}, {"vertical_gap", verticalGap},
+            {"route_index", combat.approachRouteIndex},
+            {"route_waypoints", combat.approachRouteWaypoints.size()},
+            {"replan_count", combat.approachRouteReplans}});
+        return;
+    }
+    const int nextReplanCount = boundedReplan ? combat.approachRouteReplans + 1 : 0;
+    combat.approachRouteReplans = nextReplanCount;
+    auto clearRoute = [&combat, nextReplanCount]() {
+        combat.approachRouteWaypoints.clear();
+        combat.approachRouteSuffixDistances.clear();
+        combat.approachRouteIndex = 0;
+        combat.approachRouteTargetVobId.clear();
+        combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteBestTargetDistance = std::numeric_limits<float>::infinity();
+        combat.approachRouteWaypointLastProgressAtMs = 0;
+        combat.approachRouteLastPlayerProgressAtMs = 0;
+        combat.approachRouteTargetDivergingSinceMs = 0;
+        combat.approachRouteStallSkips = 0;
+        combat.approachRouteReplans = nextReplanCount;
+    };
+    if (distance <= 500.0f || (verticalGap <= 250.0f && !allowSameLevelReplan)) {
+        if (!oldRouteMatchesTarget) clearRoute();
+        return;
+    }
+
+    const WaynetPathSearchResult routeSearch = waynetPathBetween(
+        combat.world, playerPosition, targetPosition, player);
+    std::vector<zCWaypoint*> replacementWaypoints;
+    std::vector<float> replacementSuffixDistances;
+    float replacementFirstWaypointDistance = std::numeric_limits<float>::infinity();
+    float replacementPlayerRouteRemaining = std::numeric_limits<float>::infinity();
+    float replacementTotalRemaining = std::numeric_limits<float>::infinity();
+    bool replacementUsable = routeSearch.waypoints.size() > 1 &&
+        std::all_of(routeSearch.waypoints.begin(), routeSearch.waypoints.end(),
+            [](zCWaypoint* waypoint) { return waypoint != nullptr; });
+    if (replacementUsable) {
+        replacementWaypoints = routeSearch.waypoints;
+        replacementSuffixDistances.resize(replacementWaypoints.size(), 0.0f);
+        for (std::size_t i = replacementWaypoints.size() - 1; i > 0; --i) {
+            const float edgeLength = distanceBetween(
+                replacementWaypoints[i - 1]->GetPositionWorld(),
+                replacementWaypoints[i]->GetPositionWorld());
+            if (!std::isfinite(edgeLength)) { replacementUsable = false; break; }
+            replacementSuffixDistances[i - 1] = replacementSuffixDistances[i] + edgeLength;
+        }
+        if (replacementSuffixDistances.front() <= 0.0f) replacementUsable = false;
+    }
+    if (replacementUsable) {
+        replacementFirstWaypointDistance = distanceBetween(playerPosition,
+            replacementWaypoints.front()->GetPositionWorld());
+        const float routeToTarget = distanceBetween(
+            replacementWaypoints.back()->GetPositionWorld(), targetPosition);
+        replacementPlayerRouteRemaining = replacementFirstWaypointDistance + replacementSuffixDistances.front();
+        replacementTotalRemaining = replacementPlayerRouteRemaining + routeToTarget;
+        if (!std::isfinite(replacementFirstWaypointDistance) || !std::isfinite(routeToTarget) ||
+            !std::isfinite(replacementPlayerRouteRemaining) || !std::isfinite(replacementTotalRemaining) ||
+            replacementSuffixDistances.front() <= 0.0f)
+            replacementUsable = false;
+    }
+    if (replacementUsable) {
+        clearRoute();
+        combat.approachRouteWaypoints.swap(replacementWaypoints);
+        combat.approachRouteSuffixDistances.swap(replacementSuffixDistances);
+        combat.approachRouteIndex = 0;
+        combat.approachRouteTargetVobId = combat.targetVobId;
+        combat.approachRouteLastDistance = replacementFirstWaypointDistance;
+        combat.approachRouteBestRemainingDistance = replacementTotalRemaining;
+        combat.approachRouteProgressBaselineDistance = replacementPlayerRouteRemaining;
+        combat.approachRouteBestTargetDistance = distance;
+        combat.approachRouteWaypointLastProgressAtMs = now;
+        combat.approachRouteLastPlayerProgressAtMs = now;
+        appendRuntimeEvent("combat.waynet_approach_planned", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"vertical_gap", verticalGap}, {"route_waypoints", routeSearch.waypoints.size()},
+            {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+            {"expansion_limit_reached", routeSearch.expansionLimitReached},
+            {"search_elapsed_us", routeSearch.elapsedUs},
+            {"bounded_replan", boundedReplan}, {"replan_count", combat.approachRouteReplans},
+            {"estimated_remaining_distance", replacementTotalRemaining},
+            {"estimated_player_route_distance", combat.approachRouteProgressBaselineDistance},
+            {"first_waypoint", transcode(combat.approachRouteWaypoints.front()->name.ToChar(), 1250, CP_UTF8)},
+            {"target_waypoint", transcode(combat.approachRouteWaypoints.back()->name.ToChar(), 1250, CP_UTF8)},
+            {"physical_walkability_verified", false}});
+    } else {
+        if (!oldRouteMatchesTarget) clearRoute();
+        appendRuntimeEvent("combat.waynet_approach_search_failed", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"expanded_nodes", routeSearch.expanded}, {"expansion_limit", routeSearch.expansionLimit},
+            {"expansion_limit_reached", routeSearch.expansionLimitReached},
+            {"search_elapsed_us", routeSearch.elapsedUs},
+            {"reason", routeSearch.waypoints.size() > 1 ? "replacement_route_invalid" : "no_route_found"},
+            {"previous_route_preserved", oldRouteMatchesTarget}});
+    }
+}
+
+float adaptivePlayerRouteRemainingDistance(const PendingCombatController& combat,
+                                           const zVEC3& playerPosition) {
+    if (combat.approachRouteIndex >= combat.approachRouteWaypoints.size() ||
+        combat.approachRouteSuffixDistances.size() != combat.approachRouteWaypoints.size())
+        return std::numeric_limits<float>::infinity();
+    zCWaypoint* current = combat.approachRouteWaypoints[combat.approachRouteIndex];
+    if (!current) return std::numeric_limits<float>::infinity();
+    const float toCurrent = distanceBetween(playerPosition, current->GetPositionWorld());
+    const float remaining = toCurrent + combat.approachRouteSuffixDistances[combat.approachRouteIndex];
+    return std::isfinite(remaining) ? remaining : std::numeric_limits<float>::infinity();
+}
+
+float adaptiveRouteRemainingDistance(const PendingCombatController& combat,
+                                     const zVEC3& playerPosition,
+                                     const zVEC3& targetPosition) {
+    if (combat.approachRouteIndex >= combat.approachRouteWaypoints.size())
+        return std::numeric_limits<float>::infinity();
+    zCWaypoint* last = combat.approachRouteWaypoints.back();
+    if (!last) return std::numeric_limits<float>::infinity();
+    const float playerRoute = adaptivePlayerRouteRemainingDistance(combat, playerPosition);
+    const float targetGap = distanceBetween(last->GetPositionWorld(), targetPosition);
+    const float remaining = playerRoute + targetGap;
+    return std::isfinite(remaining) ? remaining : std::numeric_limits<float>::infinity();
+}
+
+float adaptiveRouteWaypointTolerance(const PendingCombatController& combat) {
+    const std::size_t index = combat.approachRouteIndex;
+    if (index + 1 >= combat.approachRouteWaypoints.size())
+        return kAdaptiveRouteWaypointTolerance;
+    zCWaypoint* current = combat.approachRouteWaypoints[index];
+    zCWaypoint* next = combat.approachRouteWaypoints[index + 1];
+    if (!current || !next) return kAdaptiveRouteWaypointTolerance;
+    const float segmentLength = distanceBetween(current->GetPositionWorld(), next->GetPositionWorld());
+    if (!std::isfinite(segmentLength) || segmentLength <= 0.0f)
+        return kAdaptiveRouteWaypointTolerance;
+    // Do not cut a corner by advancing to the next waypoint while still far from
+    // a short WayNet segment. The old fixed 220-unit radius can skip a turn node.
+    return std::clamp(segmentLength * 0.25f,
+        kAdaptiveRouteWaypointMinimumTolerance, kAdaptiveRouteWaypointTolerance);
 }
 
 json combatEngageResponse(const json& request, zCWorld* world) {
@@ -1147,7 +1676,60 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         fail("invalid_request", "stop_condition must be first_hit, hit_count, target_neutralized, or target_defeated");
     if (stopCondition == "target_defeated") stopCondition = "target_neutralized";
 
+    const std::string tactics = request.value("tactics", std::string("legacy"));
+    if (tactics != "legacy" && tactics != "adaptive")
+        fail("invalid_request", "tactics must be legacy or adaptive");
+    const bool adaptive = tactics == "adaptive";
+    devbridge::combat::TacticalOptions tacticalOptions;
+    std::string attackStyle = "forward";
+    std::vector<std::string> extraTargetIds;
+    int comboMaxSteps = 2;
+    if (adaptive) {
+        const auto readFlag = [&request](const char* key, bool& value) {
+            if (!request.contains(key)) return;
+            if (!request[key].is_boolean()) fail("invalid_request", std::string(key) + " must be a boolean");
+            value = request[key].get<bool>();
+        };
+        readFlag("allow_block", tacticalOptions.allowBlock);
+        readFlag("allow_dodge", tacticalOptions.allowDodge);
+        readFlag("allow_retreat", tacticalOptions.allowRetreat);
+        readFlag("allow_strafe", tacticalOptions.allowStrafe);
+        readFlag("allow_combo", tacticalOptions.allowCombo);
+        readFlag("allow_counterattack", tacticalOptions.allowCounterattack);
+        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", 2, 1, 4);
+        tacticalOptions.comboMaxSteps = comboMaxSteps;
+        attackStyle = request.value("attack_style", std::string("forward"));
+        if (attackStyle != "forward" && attackStyle != "left" && attackStyle != "right" && attackStyle != "alternate")
+            fail("invalid_request", "attack_style must be forward, left, right, or alternate");
+        if (request.contains("target_vob_ids")) {
+            if (!request["target_vob_ids"].is_array() || request["target_vob_ids"].size() > 8)
+                fail("invalid_request", "target_vob_ids must be an array of at most 8 strings");
+            for (const json& entry : request["target_vob_ids"]) {
+                if (!entry.is_string()) fail("invalid_request", "target_vob_ids must contain only strings");
+                const std::string extraId = entry.get<std::string>();
+                if (extraId == targetId) continue;
+                zCVob* extraVob = resolveVobHandle(extraId, world);
+                if (!extraVob || !classIsOrDerives(extraVob, oCNpc::classDef) || extraVob == player)
+                    fail("combat_target_unavailable", "target_vob_ids entry does not identify another live NPC in the active world");
+                if (std::find(extraTargetIds.begin(), extraTargetIds.end(), extraId) == extraTargetIds.end())
+                    extraTargetIds.push_back(extraId);
+            }
+        }
+    } else {
+        for (const char* key : {"allow_block", "allow_dodge", "allow_retreat", "allow_strafe", "allow_combo",
+                                "allow_counterattack", "combo_max_steps", "attack_style", "target_vob_ids"})
+            if (request.contains(key)) fail("invalid_request", std::string(key) + " requires tactics=adaptive");
+    }
+
     PendingCombatController controller;
+    controller.adaptive = adaptive;
+    controller.tacticalOptions = tacticalOptions;
+    controller.attackStyle = attackStyle;
+    controller.extraTargetVobIds = extraTargetIds;
+    controller.trackedCombatTargetVobIds.insert(targetId);
+    controller.trackedCombatTargetVobIds.insert(extraTargetIds.begin(), extraTargetIds.end());
+    controller.deadlock = devbridge::combat::DeadlockDetector(
+        static_cast<std::uint64_t>(std::max(noProgress, 3)) * 1000ULL / 3ULL);
     controller.active = true;
     controller.combatId = "combat-" + requestState.id;
     controller.requestId = requestState.id;
@@ -1158,6 +1740,7 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.previousEnemyWasNull = player->enemy == nullptr;
     controller.previousEnemyVobId = player->enemy ? vobHandle(player->enemy) : std::string{};
     controller.stopCondition = stopCondition;
+    controller.continueAfterTargetNeutralized = !extraTargetIds.empty();
     controller.world = world;
     controller.player = player;
     controller.target = target;
@@ -1173,43 +1756,68 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     controller.requiredHits = hitCount;
     controller.minimumPlayerHealth = healthFloor;
     controller.noProgressLimitMs = noProgress * 1000;
-    const int openingObservationMs = std::min(kCombatOpeningObservationMs, noProgress * 500);
+    // Adaptive must start weapon handling on its first controller tick. Waiting through the
+    // legacy observation delay left an equipped but sheathed hero exposed before drawing.
+    const int openingObservationMs = adaptive ? 0 : std::min(kCombatOpeningObservationMs, noProgress * 500);
     controller.nextActionAtMs = controller.startedAtMs + static_cast<std::uint64_t>(openingObservationMs);
     controller.lastDistance = player->GetDistanceToVob(*target);
     controller.lastPlayerPosition = vobPosition(player);
     controller.lastTargetPosition = vobPosition(target);
     controller.lastDamageEventId = nextCombatDamageEventId - 1;
+    // Plan the initial adaptive approach as well as later target changes. Without this,
+    // the controller could walk directly toward a vertically separated target, reach a
+    // cave/height obstruction, and exhaust no_progress before any route was ever planned.
+    planAdaptiveApproachRoute(controller, player, target, controller.startedAtMs);
     // Select the requested NPC through the engine's normal combat-target methods.
     player->SetEnemy(target);
     player->SetFocusVob(target);
     player->TurnToEnemy();
+    resetRuntimePerfFight();
+    runtimePerfCombatActive = true;
     pendingCombatController = controller;
     lastCombatResult = nullptr;
     appendRuntimeEvent("combat.controller_started", {{"combat_id", controller.combatId},
         {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
         {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
         {"opening_observation_ms", openingObservationMs},
-        {"stop_condition", stopCondition}});
+        {"stop_condition", stopCondition}, {"tactics", tactics},
+        {"extra_targets", extraTargetIds.size()}});
     return {{"ok", true}, {"combat_id", controller.combatId}, {"status", "running"},
         {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
         {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
         {"opening_observation_ms", openingObservationMs},
-        {"stop_condition", stopCondition}, {"control_ai_frames", 0}, {"result_confirmed", false}};
+        {"stop_condition", stopCondition}, {"tactics", tactics}, {"tactics_status", adaptive ? "experimental_unverified" : "legacy"},
+        {"control_ai_frames", 0}, {"result_confirmed", false}};
 }
 
 json combatStatusResponse(const json& request) {
     if (request.contains("combat_id")) {
         if (!request["combat_id"].is_string()) fail("invalid_request", "combat_id must be a string");
         const std::string id = request["combat_id"].get<std::string>();
-        if (pendingCombatController.active && pendingCombatController.combatId == id)
-            return combatControllerSnapshot();
-        if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id)
-            return lastCombatResult;
+        if (pendingCombatController.active && pendingCombatController.combatId == id) {
+            json response = combatControllerSnapshot();
+            response["performance"] = runtimePerformanceSnapshot();
+            return response;
+        }
+        if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id) {
+            json response = lastCombatResult;
+            response["performance"] = runtimePerformanceSnapshot();
+            return response;
+        }
         fail("combat_not_found", "combat_id does not identify the active or most recent combat");
     }
-    if (pendingCombatController.active) return combatControllerSnapshot();
-    if (lastCombatResult.is_object()) return lastCombatResult;
-    return {{"ok", true}, {"status", "idle"}, {"active", false}};
+    if (pendingCombatController.active) {
+        json response = combatControllerSnapshot();
+        response["performance"] = runtimePerformanceSnapshot();
+        return response;
+    }
+    if (lastCombatResult.is_object()) {
+        json response = lastCombatResult;
+        response["performance"] = runtimePerformanceSnapshot();
+        return response;
+    }
+    return {{"ok", true}, {"status", "idle"}, {"active", false},
+        {"performance", runtimePerformanceSnapshot()}};
 }
 
 json combatCancelResponse(const json& request) {
@@ -1222,6 +1830,9 @@ json combatCancelResponse(const json& request) {
     return {{"ok", true}, {"combat_id", id}, {"status", "cancelled"},
         {"cancelled", true}, {"input_released", true}, {"result", lastCombatResult}};
 }
+
+bool isIncomingAttackFightMove(int fightMove);
+devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget);
 
 json combatActionResponse(const json& request, const std::string& command, zCWorld* world) {
     loadBridgeSettings();
@@ -1244,8 +1855,8 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
             fail("invalid_request", "wait_for_attack must be a boolean");
         waitForIncomingAttack = request["wait_for_attack"].get<bool>();
     }
-    if (waitForIncomingAttack && command != "combat_dodge")
-        fail("invalid_request", "wait_for_attack is supported only by combat_dodge");
+    if (waitForIncomingAttack && command != "combat_dodge" && command != "combat_block")
+        fail("invalid_request", "wait_for_attack is supported only by combat_block and combat_dodge");
     if (request.contains("direction")) {
         if (command != "combat_dodge" || !waitForIncomingAttack || !request["direction"].is_string())
             fail("invalid_request", "direction is supported only as a string by combat_dodge with wait_for_attack:true");
@@ -1285,6 +1896,7 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     }
     unsigned short key = 0;
     unsigned short secondaryKey = 0;
+    bool combatBlockMessageSubmitted = false;
     if (command == "weapon_draw" || command == "weapon_sheath") {
         oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
         if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
@@ -1318,19 +1930,21 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         key = GAME_ACTION; secondaryKey = GAME_UP;
     } else if (command == "combat_block") {
         player->TurnToEnemy();
-        zCEventManager* eventManager = player->GetEM();
-        if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
-        auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
-        eventManager->OnMessage(message, player);
-        lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
-            {"source", "oCMsgAttack::EV_PARADE"}, {"target_vob_id", targetId},
-            {"target_fight_move_id", target->GetCurrentFightMove()}, {"message_submitted", true},
-            {"input_released", true}, {"effect_confirmed", false}};
-        appendRuntimeEvent("combat.block_message_submitted", lastCombatActionResult);
-        return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
-            {"status", "submitted"}, {"source", "oCMsgAttack::EV_PARADE"},
-            {"message_submitted", true}, {"input_released", true},
-            {"result_confirmed", false}, {"result_requires_observation", true}};
+        if (!waitForIncomingAttack) {
+            zCEventManager* eventManager = player->GetEM();
+            if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
+            auto* message = zNEW(oCMsgAttack(oCMsgAttack::EV_PARADE, target, 0.0f));
+            eventManager->OnMessage(message, player);
+            combatBlockMessageSubmitted = true;
+            appendRuntimeEvent("combat.block_message_submitted", {
+                {"id", requestState.id}, {"command", command}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"target_vob_id", targetId}, {"target_fight_move_id", target->GetCurrentFightMove()},
+                {"message_submitted", true}, {"input_released", true},
+                {"trigger_phase", "single_action"}});
+        }
+        // EV_PARADE alone only queues the animation. Also provide the normal
+        // gameplay guard key through the PendingCombatAction window below.
+        key = GAME_PARADE;
     } else if (command == "combat_dodge") {
         key = GAME_DOWN;
         if (dodgeDirection == "strafe_left") secondaryKey = GAME_STRAFELEFT;
@@ -1343,12 +1957,16 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     action.id = requestState.id;
     action.command = command;
     action.targetVobId = targetId;
-    action.direction = command == "combat_dodge" ? dodgeDirection : "backward";
+    action.direction = command == "combat_dodge" ? dodgeDirection : command == "combat_block" ? "guard" : "backward";
     action.world = world;
     action.player = player;
     action.target = target;
+    action.blockAttackCycleActive = command == "combat_block" && waitForIncomingAttack && target &&
+        isIncomingAttackFightMove(target->GetCurrentFightMove());
+    action.blockAttackCyclesObserved = action.blockAttackCycleActive ? 1 : 0;
     action.inputKey = key;
     action.secondaryInputKey = secondaryKey;
+    action.blockMessageSubmitted = combatBlockMessageSubmitted;
     action.waitForIncomingAttack = waitForIncomingAttack;
     action.inputFramesRemaining = waitForIncomingAttack ? 0 : command == "combat_block" ? 4 : 1;
     action.submittedAtMs = unixTimeMs();
@@ -1366,21 +1984,36 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"input", key}, {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
         {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
-        {"input_released", true}, {"result_confirmed", false}};
+        {"input_released", !pendingCombatAction.blockInputStateSaved}, {"result_confirmed", false}};
+    if (command == "combat_block") {
+        lastCombatActionResult["message_submitted"] = combatBlockMessageSubmitted;
+        lastCombatActionResult["defend_message_submitted"] = pendingCombatAction.blockDefendMessageSubmitted;
+        lastCombatActionResult["input_frames"] = waitForIncomingAttack ? 0 : action.inputFramesRemaining;
+    }
     appendRuntimeEvent("combat.action_submitted", lastCombatActionResult);
-    return {{"ok", true}, {"action_id", action.id}, {"command", command},
+    json response = {{"ok", true}, {"action_id", action.id}, {"command", command},
         {"status", waitForIncomingAttack ? "waiting_for_target_attack" : "submitted"},
         {"target_vob_id", targetId.empty() ? json(nullptr) : json(targetId)},
         {"weapon_mode_before", action.weaponModeBefore}, {"input", key},
         {"direction", action.direction},
-        {"movement_method", combatDodgeMovementMethod(action)},
+        {"movement_method", combatActionInputMethod(action)},
         {"secondary_input", secondaryKey ? json(secondaryKey) : json(nullptr)},
         {"control_ai_frames", 0}, {"wait_for_attack", waitForIncomingAttack},
         {"wait_for_attack_timeout_ms", waitForIncomingAttack ? waitForAttackTimeoutMs : 0},
-        {"input_released", true}, {"result_confirmed", false}};
+        {"input_released", !pendingCombatAction.blockInputStateSaved}, {"result_confirmed", false}};
+    if (command == "combat_block") {
+        response["source"] = "oCMsgAttack::EV_PARADE";
+        response["message_submitted"] = combatBlockMessageSubmitted;
+        response["defend_message_submitted"] = pendingCombatAction.blockDefendMessageSubmitted;
+        response["input_frames"] = action.inputFramesRemaining;
+        response["input_key"] = "GAME_PARADE";
+        response["wait_for_attack_timeout_ms"] = waitForIncomingAttack ? waitForAttackTimeoutMs : 0;
+        response["result_requires_observation"] = true;
+    }
+    return response;
 }
 
 bool isIncomingAttackFightMove(int fightMove);
@@ -1394,9 +2027,19 @@ void processPendingCombatAction() {
             {"status", "input_not_processed"}, {"reason", reason},
             {"control_ai_frames", action.controlAiFrames}, {"input_released", true},
             {"direction", action.direction},
-            {"movement_method", combatDodgeMovementMethod(action)},
+            {"movement_method", combatActionInputMethod(action)},
             {"effect_confirmed", false}, {"wait_for_attack", action.waitForIncomingAttack}};
+        if (action.command == "combat_block") {
+            lastCombatActionResult["message_submitted"] = action.blockMessageSubmitted;
+            lastCombatActionResult["defend_message_submitted"] = action.blockDefendMessageSubmitted;
+            lastCombatActionResult["parade_message_submitted"] = action.blockParadeMessageSubmitted;
+            lastCombatActionResult["defense_state_observed"] = action.playerDefendingObserved;
+            lastCombatActionResult["attack_cycles_observed"] = action.blockAttackCyclesObserved;
+            if (action.waitForIncomingAttack)
+                lastCombatActionResult["player_can_parade_frames"] = action.playerCanParadeFrames;
+        }
         if (action.waitForIncomingAttack) {
+            lastCombatActionResult["player_damage_before_input"] = action.preInputDamageObserved;
             lastCombatActionResult["attack_move_observed"] = action.targetAttackMoveObserved;
             lastCombatActionResult["attack_distance_observed"] = action.targetAttackDistanceObserved >= 0.0f ?
                 json(action.targetAttackDistanceObserved) : json(nullptr);
@@ -1409,8 +2052,46 @@ void processPendingCombatAction() {
             lastCombatActionResult["player_health_after"] = playerHealthAfter;
         }
         appendRuntimeEvent("combat.action_unconfirmed", lastCombatActionResult);
+        releaseCombatActionBlockInput(pendingCombatAction);
         pendingCombatAction = PendingCombatAction{};
     };
+
+    if (pendingCombatAction.waitForIncomingAttack) {
+        oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        const bool playerUnavailable = currentWorld() != pendingCombatAction.world ||
+            !activePlayer || activePlayer != pendingCombatAction.player ||
+            activePlayer->IsDead() || activePlayer->IsUnconscious();
+        if (playerUnavailable) {
+            const int healthAfter = activePlayer && activePlayer == pendingCombatAction.player ?
+                activePlayer->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+            finishUnconfirmed("player_unavailable", healthAfter);
+            return;
+        }
+        zCVob* liveTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        if (!liveTarget || liveTarget != pendingCombatAction.target ||
+            !classIsOrDerives(liveTarget, oCNpc::classDef)) {
+            finishUnconfirmed("target_unavailable");
+            return;
+        }
+        auto* activeTarget = static_cast<oCNpc*>(liveTarget);
+        if (activeTarget->IsDead() || activeTarget->IsUnconscious()) {
+            finishUnconfirmed("target_unavailable");
+            return;
+        }
+        if (pendingCombatAction.command == "combat_block" &&
+            pendingCombatAction.attackWindowValidatedForInput && pendingCombatAction.blockGuardInputActive) {
+            const bool attackStillIncoming = activeTarget->enemy == activePlayer &&
+                isIncomingAttackFightMove(activeTarget->GetCurrentFightMove());
+            if (!attackStillIncoming) {
+                releaseCombatActionBlockInput(pendingCombatAction);
+                appendRuntimeEvent("combat.block_guard_input_released", {
+                    {"id", pendingCombatAction.id}, {"target_vob_id", pendingCombatAction.targetVobId},
+                    {"reason", "target_attack_cycle_ended"}, {"guard_was_active", true},
+                    {"target_fight_move_id", activeTarget->GetCurrentFightMove()},
+                    {"input_released", !pendingCombatAction.blockInputStateSaved}});
+            }
+        }
+    }
 
     if (pendingCombatAction.waitForIncomingAttack && pendingCombatAction.inputFramesRemaining == 0) {
         PendingCombatAction& action = pendingCombatAction;
@@ -1434,35 +2115,76 @@ void processPendingCombatAction() {
             finishUnconfirmed("target_unavailable");
             return;
         }
+        const int targetMove = target->GetCurrentFightMove();
+        const bool targetHostile = target->IsHostile(player) != 0;
+        // Some scripted humanoids retaliate with the player as their current
+        // enemy while IsHostile(player) is still false (for example, guards
+        // enforcing a trespass rule). The live enemy link plus an attack move
+        // is direct evidence of an incoming strike; do not reject it using the
+        // tactical hostility predicate or a smaller player-centered range
+        // estimate than the engine's own authored attack/parry windows.
+        const bool targetEngagedPlayer = target->enemy == player;
+        const float distance = player->GetDistanceToVob(*target);
+        const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
+        const bool incomingAttackMove = isIncomingAttackFightMove(targetMove);
+        if (!incomingAttackMove) action.lastAttackMoveRejected = -1;
+        const bool playerDamagedByTarget = combatActionPlayerDamagedByTargetSinceSubmission(
+            player, action.targetVobId, action.damageEventIdBefore);
+        if (playerDamagedByTarget) {
+            action.preInputDamageObserved = true;
+            action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            action.damageEventIdBefore = nextCombatDamageEventId - 1;
+        }
+        if (playerDamagedByTarget && incomingAttackMove && action.lastAttackMoveRejected < 0) {
+            // A long lunge may resolve outside the player's current input range. Treat
+            // that hit as consuming the whole active attack phase, so the same move
+            // cannot become a late dodge window when the NPC closes the distance again.
+            action.lastAttackMoveRejected = targetMove;
+            ++action.attackWindowsMissed;
+            lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+                {"status", "waiting_for_next_attack"}, {"reason", "target_damage_resolved_before_input"},
+                {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
+                {"attack_distance", distance}, {"player_damage_before_input", true},
+                {"direction", action.direction}, {"wait_for_attack", true},
+                {"input_released", true}};
+            appendRuntimeEvent(action.command == "combat_block" ?
+                "combat.block_attack_window_rejected" : "combat.dodge_attack_window_rejected", lastCombatActionResult);
+        }
+        const bool attackInActionRange = action.command == "combat_block" || distance <= maximumDistance;
+        if (targetEngagedPlayer && incomingAttackMove && std::isfinite(distance) && attackInActionRange &&
+            action.lastAttackMoveRejected < 0) {
+            action.targetAttackMoveObserved = targetMove;
+            action.targetAttackDistanceObserved = distance;
+            action.targetHostileAtInput = targetHostile;
+            action.threatObservedAtMs = now;
+            action.attackWindowValidatedForInput = false;
+            // The input is set once here, after the target's attack window has been
+            // validated. Keeping the budget out of the per-frame hook avoids resetting
+            // the counter on every AI frame and holding movement until timeout.
+            action.inputFramesRemaining = action.command == "combat_block" ?
+                kWaitForAttackBlockMaxAiFrames : kWaitForAttackDodgeAiFrames;
+            lastCombatActionResult = {{"id", action.id}, {"command", action.command},
+                {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
+                {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
+                {"attack_distance", distance}, {"target_hostile", targetHostile},
+                {"target_engaged_player", targetEngagedPlayer},
+                {"player_damage_before_input", action.preInputDamageObserved},
+                {"direction", action.direction},
+                {"movement_method", combatActionInputMethod(action)},
+                {"threat_wait_ms", now - action.submittedAtMs}, {"wait_for_attack", true},
+                {"control_ai_frames", action.controlAiFrames},
+                {"input_released", !action.blockInputStateSaved}};
+            appendRuntimeEvent(action.command == "combat_block" ?
+                "combat.block_threat_observed" : "combat.dodge_threat_observed", lastCombatActionResult);
+            return;
+        }
         const bool playerDamagedWhileWaiting =
             player->GetAttribute(NPC_ATR_HITPOINTS) < action.playerHealthBefore ||
             combatActionPlayerDamagedSinceSubmission(player, action.damageEventIdBefore);
         if (playerDamagedWhileWaiting) {
-            finishUnconfirmed("player_damaged_before_attack_input", player->GetAttribute(NPC_ATR_HITPOINTS));
-            return;
-        }
-        const int targetMove = target->GetCurrentFightMove();
-        const bool targetHostile = target->enemy == player && target->IsHostile(player) != 0;
-        const float distance = player->GetDistanceToVob(*target);
-        const float maximumDistance = static_cast<float>(std::max(player->GetFightRange(), 100) + 50);
-        if (targetHostile && isIncomingAttackFightMove(targetMove) && std::isfinite(distance) &&
-            distance <= maximumDistance) {
-            action.targetAttackMoveObserved = targetMove;
-            action.targetAttackDistanceObserved = distance;
-            action.targetHostileAtInput = true;
-            action.threatObservedAtMs = now;
-            action.attackWindowValidatedForInput = false;
-            action.inputFramesRemaining = kWaitForAttackDodgeAiFrames;
-            lastCombatActionResult = {{"id", action.id}, {"command", action.command},
-                {"status", "attack_window_observed"}, {"reason", "incoming_attack_observed"},
-                {"target_vob_id", action.targetVobId}, {"attack_move_id", targetMove},
-                {"attack_distance", distance}, {"target_hostile", true},
-                {"direction", action.direction},
-                {"movement_method", combatDodgeMovementMethod(action)},
-                {"threat_wait_ms", now - action.submittedAtMs}, {"wait_for_attack", true},
-                {"control_ai_frames", action.controlAiFrames}, {"input_released", true}};
-            appendRuntimeEvent("combat.dodge_threat_observed", lastCombatActionResult);
-            return;
+            action.preInputDamageObserved = true;
+            action.playerHealthBefore = player->GetAttribute(NPC_ATR_HITPOINTS);
+            action.damageEventIdBefore = nextCombatDamageEventId - 1;
         }
         if (now < action.waitForAttackDeadlineMs) return;
         finishUnconfirmed(action.attackWindowsMissed > 0 ?
@@ -1484,6 +2206,143 @@ bool isIncomingAttackFightMove(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
         fightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE ||
         fightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT;
+}
+
+bool isAdaptiveThreatToPlayer(oCNpc* npc, oCNpc* player) {
+    return npc && player && devbridge::combat::isAdaptiveThreatToPlayer(
+        npc->IsHostile(player) != 0, npc->enemy == player);
+}
+
+void pruneAdaptiveThreatPool(PendingCombatController& combat, oCNpc* player) {
+    if (!player || !combat.world || currentWorld() != combat.world) return;
+    std::vector<std::string> live;
+    live.reserve(combat.extraTargetVobIds.size());
+    std::unordered_set<std::string> seen;
+    seen.reserve(combat.extraTargetVobIds.size());
+    for (const std::string& id : combat.extraTargetVobIds) {
+        if (id.empty() || id == combat.targetVobId || !seen.insert(id).second) continue;
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
+        auto* npc = static_cast<oCNpc*>(vob);
+        if (npc->IsDead() || npc->IsUnconscious() || !isAdaptiveThreatToPlayer(npc, player)) continue;
+        live.push_back(id);
+    }
+    combat.extraTargetVobIds.swap(live);
+}
+
+float adaptiveThreatPriority(oCNpc* candidate, oCNpc* player) {
+    if (!candidate || !player) return std::numeric_limits<float>::infinity();
+    const float distance = player->GetDistanceToVob(*candidate);
+    if (!std::isfinite(distance)) return std::numeric_limits<float>::infinity();
+    float score = distance;
+    if (candidate->enemy == player) score -= 300.0f;
+    if (isIncomingAttackFightMove(candidate->GetCurrentFightMove())) score -= 700.0f;
+    return score;
+}
+
+bool registerAdaptiveThreatTarget(PendingCombatController& combat, oCNpc* player,
+                                  const std::string& id, const char* source) {
+    if (id.empty()) return false;
+    combat.trackedCombatTargetVobIds.insert(id);
+    if (!player || !combat.world || currentWorld() != combat.world || id == combat.targetVobId)
+        return false;
+
+    pruneAdaptiveThreatPool(combat, player);
+    if (std::find(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end(), id) !=
+        combat.extraTargetVobIds.end()) return false;
+
+    zCVob* vob = resolveVobHandle(id, combat.world);
+    if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) return false;
+    auto* candidate = static_cast<oCNpc*>(vob);
+    if (candidate->IsDead() || candidate->IsUnconscious() || !isAdaptiveThreatToPlayer(candidate, player))
+        return false;
+
+    std::string evictedId;
+    if (combat.extraTargetVobIds.size() >= 16) {
+        std::size_t worstIndex = combat.extraTargetVobIds.size();
+        float worstScore = -std::numeric_limits<float>::infinity();
+        for (std::size_t index = 0; index < combat.extraTargetVobIds.size(); ++index) {
+            const std::string& activeId = combat.extraTargetVobIds[index];
+            if (activeId == combat.targetVobId) continue;
+            zCVob* activeVob = resolveVobHandle(activeId, combat.world);
+            if (!activeVob || activeVob == player || !classIsOrDerives(activeVob, oCNpc::classDef)) continue;
+            const float score = adaptiveThreatPriority(static_cast<oCNpc*>(activeVob), player);
+            if (score > worstScore) {
+                worstScore = score;
+                worstIndex = index;
+            }
+        }
+        if (worstIndex >= combat.extraTargetVobIds.size() ||
+            adaptiveThreatPriority(candidate, player) >= worstScore) {
+            appendRuntimeEvent("combat.threat_pool_full", {
+                {"combat_id", combat.combatId}, {"target_vob_id", id},
+                {"pool_size", combat.extraTargetVobIds.size()},
+                {"source", source ? source : "unknown"}, {"status", "history_retained_not_active"}});
+            return false;
+        }
+        evictedId = combat.extraTargetVobIds[worstIndex];
+        combat.extraTargetVobIds.erase(combat.extraTargetVobIds.begin() +
+                                       static_cast<std::ptrdiff_t>(worstIndex));
+    }
+
+    combat.extraTargetVobIds.push_back(id);
+    appendRuntimeEvent("combat.threat_registered", {
+        {"combat_id", combat.combatId}, {"target_vob_id", id},
+        {"distance", player->GetDistanceToVob(*candidate)},
+        {"fight_move_id", candidate->GetCurrentFightMove()},
+        {"targets_player", candidate->enemy == player},
+        {"source", source ? source : "unknown"}, {"pool_size", combat.extraTargetVobIds.size()},
+        {"evicted_target_vob_id", evictedId.empty() ? json(nullptr) : json(evictedId)},
+        {"status", "observed"}});
+    return true;
+}
+
+int countNearbyHostileAttackers(PendingCombatController& combat, oCNpc* player, float maxDistance) {
+    if (!player || !combat.world || currentWorld() != combat.world) return 0;
+    std::vector<std::string> ids;
+    ids.reserve(combat.extraTargetVobIds.size() + 1);
+    ids.push_back(combat.targetVobId);
+    ids.insert(ids.end(), combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());
+    std::unordered_set<std::string> seen;
+    int count = 0;
+    for (const std::string& id : ids) {
+        if (id.empty() || !seen.insert(id).second) continue;
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
+        auto* npc = static_cast<oCNpc*>(vob);
+        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player) continue;
+        const float distance = player->GetDistanceToVob(*npc);
+        if (std::isfinite(distance) && distance <= maxDistance) ++count;
+    }
+    return count;
+}
+
+bool calculateGroupRetreatHeading(PendingCombatController& combat, oCNpc* player, float maxDistance,
+                                  zVEC3& heading) {
+    if (!player || !combat.world || currentWorld() != combat.world) return false;
+    const zVEC3 playerPosition = vobPosition(player);
+    float towardX = 0.0f;
+    float towardZ = 0.0f;
+    std::vector<std::string> ids;
+    ids.reserve(combat.extraTargetVobIds.size() + 1);
+    ids.push_back(combat.targetVobId);
+    ids.insert(ids.end(), combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());
+    std::unordered_set<std::string> seen;
+    for (const std::string& id : ids) {
+        if (id.empty() || !seen.insert(id).second) continue;
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || vob == player || !classIsOrDerives(vob, oCNpc::classDef)) continue;
+        auto* npc = static_cast<oCNpc*>(vob);
+        if (npc->IsDead() || npc->IsUnconscious() || npc->enemy != player) continue;
+        const float distance = player->GetDistanceToVob(*npc);
+        if (!std::isfinite(distance) || distance > maxDistance) continue;
+        const zVEC3 position = vobPosition(npc);
+        towardX += position.n[0] - playerPosition.n[0];
+        towardZ += position.n[2] - playerPosition.n[2];
+    }
+    // GAME_DOWN moves backward relative to the facing vector, so face the mean
+    // threat direction to move physically away from the group.
+    return unitHorizontalDirection(zVEC3(towardX, 0.0f, towardZ), heading);
 }
 
 bool eventManagerOwnsCombatBlockMessage(zCEventManager* eventManager,
@@ -1527,13 +2386,18 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
     zCEventManager* eventManager = player->GetEM();
     if (!eventManager) return false;
 
-    // Arm the held player input before the target's current AI frame can resolve its attack.
+    // Both attack messages describe a defense attempt; the player's ordinary
+    // GAME_PARADE input must remain held for ZenGin to resolve the actual guard.
+    // EV_DEFEND may select the overlay animation, but the overlay alone did not
+    // prevent damage in the retained runtime trace.
     holdCombatGuardInput(combat);
 
     auto* message = zNEW(oCMsgAttack(messageSubtype, target, 0.0f));
     eventManager->OnMessage(message, player);
     ++combat.blockMessageSubmissions;
     ++combat.blockMessageSubmissionsThisAttempt;
+    if (combat.adaptive && messageSubtype == oCMsgAttack::EV_PARADE)
+        combat.adaptiveParadeMessageLatched = true;
     const bool isDefendOverlay = messageSubtype == oCMsgAttack::EV_DEFEND;
     if (isDefendOverlay) {
         ++combat.blockDefendOverlaySubmissions;
@@ -1560,6 +2424,21 @@ bool submitCombatBlockMessage(PendingCombatController& combat, oCNpc* player,
         {"queued_message_tracked", queued}, {"is_defend_overlay", isDefendOverlay},
         {"renewal", renewal}});
     return true;
+}
+
+oCMsgAttack::TAttackSubType combatGuardMessageSubtype(const PendingCombatController& combat,
+                                                       oCNpc* player, oCNpc* target) {
+    if (!combat.adaptive) return oCMsgAttack::EV_PARADE;
+    oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
+    // EV_PARADE is only sent when ZenGin's live window query says the target can be
+    // parried. Otherwise retain the adaptive EV_DEFEND overlay and its safe fallback.
+    return animationController && target && animationController->CanParade(target) != 0 ?
+        oCMsgAttack::EV_PARADE : oCMsgAttack::EV_DEFEND;
+}
+
+const char* combatGuardMessageSource(oCMsgAttack::TAttackSubType subtype) {
+    return subtype == oCMsgAttack::EV_PARADE ?
+        "oCMsgAttack::EV_PARADE" : "oCMsgAttack::EV_DEFEND";
 }
 
 void observeCombatBlockMessage(PendingCombatController& combat, oCNpc* player) {
@@ -1616,20 +2495,227 @@ void cancelQueuedCombatMessage(PendingCombatController& combat, oCNpc* player,
     combat.blockQueuedMessageSource.clear();
 }
 
+void startAdaptiveDodge(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
+    const bool left = combat.strafeSide < 0;
+    oCAniCtrl_Human* animationController = player ? player->GetAnictrl() : nullptr;
+    const int playerFightMoveBefore = player ? player->GetCurrentFightMove() : -1;
+    const bool canStrafe = player && animationController && player->CanStrafe(left ? 1 : 0, -1) != 0;
+    // Strafe animation alone did not move the hero in open runtime tests. Keep
+    // the previously observed physical back-and-side input for the complete AI
+    // frame budget; CanStrafe remains recorded for later refinement.
+    combat.inputKey = GAME_DOWN;
+    combat.secondaryInputKey = left ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+    combat.inputFramesRemaining = kAdaptiveDodgeAiFrames;
+    combat.actionState = "adaptive_dodge_diagonal_input";
+    // Let the dodge input finish, then re-evaluate. The existing fight-move
+    // check prevents a new attack while the player's animation is still active.
+    combat.nextActionAtMs = now + kAdaptivePostDodgeActionDelayMs;
+    combat.strafeSide = -combat.strafeSide;
+    ++combat.tacticalDodges;
+    appendRuntimeEvent("combat.adaptive_dodge_dispatched", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"direction", left ? "left" : "right"},
+        {"movement_method", "diagonal_backward_strafe_input"},
+        {"can_strafe", canStrafe}, {"player_fight_move_before", playerFightMoveBefore},
+        {"player_fight_move_after", player ? player->GetCurrentFightMove() : -1},
+        {"input_frames", combat.inputFramesRemaining},
+        {"player_position", player ? vec(vobPosition(player)) : json(nullptr)}});
+}
+
+bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                                             float distance, int targetFightMove, int playerFightMove,
+                                             bool playerAlive, bool weaponReady, bool stateChanged,
+                                             const char* framePhase, std::uint64_t now);
+bool isPlayerCombatActionInProgress(int fightMove);
+
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
-    if (!pendingCombatController.active || !self || !vob) return;
+    if (!self || !vob) return;
+    RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
+    // The target list passed to combat_engage is an initial snapshot. During an adaptive
+    // fight, learn about nearby hostile NPCs as ZenGin updates their AI, so an attacker
+    // approaching from outside the initial list can enter the controller's target pool.
+    if (pendingCombatController.active && pendingCombatController.adaptive &&
+        framePhase && std::strcmp(framePhase, "before_engine_ai") == 0 &&
+        currentWorld() == pendingCombatController.world) {
+        oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+        if (player && player == pendingCombatController.player && vob != player &&
+            classIsOrDerives(vob, oCNpc::classDef)) {
+            auto* candidate = static_cast<oCNpc*>(vob);
+            if (!candidate->IsDead() && !candidate->IsUnconscious() &&
+                isAdaptiveThreatToPlayer(candidate, player)) {
+                const float threatDistance = player->GetDistanceToVob(*candidate);
+                if (std::isfinite(threatDistance) && threatDistance <= kAdaptiveThreatTrackDistance) {
+                    registerAdaptiveThreatTarget(pendingCombatController, player,
+                        vobHandle(candidate), "engine_ai_hostility_observation");
+                }
+            }
+        }
+    }
+    const bool waitingCombatTargetFrame = pendingCombatAction.active &&
+        pendingCombatAction.waitForIncomingAttack &&
+        vob == pendingCombatAction.target && currentWorld() == pendingCombatAction.world;
+    if (!pendingCombatController.active && !waitingCombatTargetFrame) return;
+    // A standalone Wait-for-attack dodge used to notice the enemy phase only from the
+    // render pump. React in the selected enemy's pre-AI hook so the player input can
+    // be queued before that same engine attack frame is allowed to advance.
+    if (waitingCombatTargetFrame && pendingCombatAction.inputFramesRemaining == 0 &&
+        framePhase && std::strcmp(framePhase, "before_engine_ai") == 0)
+        processPendingCombatAction();
+    if (waitingCombatTargetFrame && pendingCombatAction.command == "combat_block" &&
+        pendingCombatAction.inputFramesRemaining > 0 && framePhase &&
+        std::strcmp(framePhase, "before_engine_ai") == 0) {
+        oCNpc* actionPlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        zCVob* liveActionTarget = resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world);
+        oCNpc* actionTarget = liveActionTarget && classIsOrDerives(liveActionTarget, oCNpc::classDef) ?
+            static_cast<oCNpc*>(liveActionTarget) : nullptr;
+        if (actionPlayer == pendingCombatAction.player && actionTarget == vob &&
+            self == actionTarget->human_ai) {
+            PendingCombatAction& action = pendingCombatAction;
+            const int targetMove = actionTarget->GetCurrentFightMove();
+            const bool attackMoveActive = isIncomingAttackFightMove(targetMove);
+            if (!attackMoveActive && action.blockAttackCycleActive) {
+                action.blockAttackCycleActive = false;
+                action.blockNextAttackCyclePending = true;
+                const bool guardWasActive = action.blockGuardInputActive;
+                releaseCombatActionBlockInput(action);
+                action.blockDefendPendingForAttackCycle = false;
+                appendRuntimeEvent("combat.block_guard_input_released", {
+                    {"id", action.id}, {"target_vob_id", action.targetVobId},
+                    {"reason", "target_attack_cycle_ended"},
+                    {"guard_was_active", guardWasActive},
+                    {"target_fight_move_id", targetMove},
+                    {"input_released", !action.blockInputStateSaved}});
+            } else if (attackMoveActive && !action.blockAttackCycleActive) {
+                action.blockAttackCycleActive = true;
+                if (action.blockNextAttackCyclePending) {
+                    ++action.blockAttackCyclesObserved;
+                    action.blockDefendSubmittedForAttackCycle = false;
+                    action.blockParadeSubmittedForAttackCycle = false;
+                    action.blockDefendPendingForAttackCycle = false;
+                    action.blockNextAttackCyclePending = false;
+                    appendRuntimeEvent("combat.block_attack_cycle", {
+                        {"id", action.id}, {"target_vob_id", action.targetVobId},
+                        {"attack_cycle", action.blockAttackCyclesObserved},
+                        {"attack_move_id", targetMove}, {"frame_phase", framePhase},
+                        {"action", "rearm_guard_after_previous_attack_cycle"}});
+                }
+            }
+            recordPendingBlockAnimationPhase(pendingCombatAction, actionPlayer, actionTarget, framePhase);
+            if (attackMoveActive && !action.blockDefendSubmittedForAttackCycle) {
+                action.blockDefendPendingForAttackCycle = true;
+                action.blockGuardInputActive = true;
+            }
+        }
+    }
+    if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    // In a group fight, the selected victim is not necessarily the NPC that is
+    // currently attacking the player. Promote a tracked attacker before that
+    // NPC's engine AI frame is allowed to resolve its wind-up, so the existing
+    // same-frame defense path can react to it instead of observing only the
+    // current focus target.
+    if (combat.adaptive && player && player == combat.player && vob != player &&
+        classIsOrDerives(vob, oCNpc::classDef) &&
+        (!framePhase || std::strcmp(framePhase, "before_engine_ai") == 0) &&
+        !combat.blockAttemptPending && !combat.adaptiveDefenseActiveForAttackCycle) {
+        auto* attacker = static_cast<oCNpc*>(vob);
+        const int attackerMove = attacker->GetCurrentFightMove();
+        const float attackerDistance = player->GetDistanceToVob(*attacker);
+        const bool attackerIsTracked = vobHandle(attacker) == combat.targetVobId ||
+            std::find(combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end(),
+                      vobHandle(attacker)) != combat.extraTargetVobIds.end();
+        const int defenseRange = std::max(100, player->GetFightRange()) + kCombatEarlyGuardRangeMargin;
+        const bool incomingAttack = attackerMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
+            attackerMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
+            attackerMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
+        if (attackerIsTracked && attacker != combat.target && !attacker->IsDead() &&
+            !attacker->IsUnconscious() && attacker->enemy == player && incomingAttack &&
+            std::isfinite(attackerDistance) &&
+            attackerDistance <= static_cast<float>(defenseRange)) {
+            const std::uint64_t observedAt = unixTimeMs();
+            const bool recentTargetSwitch = combat.lastTargetSwitchAtMs != 0 &&
+                observedAt >= combat.lastTargetSwitchAtMs &&
+                observedAt - combat.lastTargetSwitchAtMs < kAdaptiveTargetSwitchCooldownMs;
+            if (recentTargetSwitch) {
+                const int nearbyHostiles = countNearbyHostileAttackers(
+                    combat, player, kAdaptiveGroupRetreatRange);
+                bool retreatQueued = false;
+                if (nearbyHostiles >= 2 && combat.tacticalOptions.allowRetreat &&
+                    combat.inputFramesRemaining == 0 &&
+                    (combat.lastGroupRetreatAtMs == 0 || observedAt < combat.lastGroupRetreatAtMs ||
+                        observedAt - combat.lastGroupRetreatAtMs >= kAdaptiveGroupRetreatCooldownMs)) {
+                    combat.groupRetreatHeadingValid = calculateGroupRetreatHeading(
+                        combat, player, kAdaptiveGroupRetreatRange, combat.groupRetreatHeading);
+                    combat.inputKey = GAME_DOWN;
+                    combat.secondaryInputKey = 0;
+                    combat.inputFramesRemaining = kAdaptiveGroupRetreatAiFrames;
+                    combat.actionState = "adaptive_group_retreat";
+                    combat.nextActionAtMs = observedAt + 800;
+                    combat.lastGroupRetreatAtMs = observedAt;
+                    combat.adaptiveDefenseActiveForAttackCycle = true;
+                    combat.lastDecision = "retreat";
+                    combat.lastDecisionReason = "group_threat_during_target_lock";
+                    combat.lastDecisionEventAtMs = observedAt;
+                    ++combat.tacticalRetreats;
+                    retreatQueued = true;
+                }
+                appendRuntimeEvent("combat.target_switch_deferred", {
+                    {"combat_id", combat.combatId}, {"current_target_vob_id", combat.targetVobId},
+                    {"incoming_target_vob_id", vobHandle(attacker)},
+                    {"attacker_fight_move_id", attackerMove}, {"distance", attackerDistance},
+                    {"target_switch_cooldown_ms", kAdaptiveTargetSwitchCooldownMs},
+                    {"recent_target_switch_at_ms", combat.lastTargetSwitchAtMs},
+                    {"nearby_hostile_attackers", nearbyHostiles},
+                    {"group_retreat_queued", retreatQueued},
+                {"retreat_input_frames", retreatQueued ? kAdaptiveGroupRetreatAiFrames : 0},
+                    {"reason", "preserve_focus_during_group_attack"}});
+                return;
+            }
+            const std::string previousTargetId = combat.targetVobId;
+            combat.targetVobId = vobHandle(attacker);
+            combat.target = attacker;
+            registerAdaptiveThreatTarget(combat, player, previousTargetId, "target_switch_history");
+            combat.lastTargetSwitchAtMs = observedAt;
+            combat.lastTargetEvaluationAtMs = observedAt;
+            ++combat.targetSwitches;
+            combat.lastTargetHealth = attacker->GetAttribute(NPC_ATR_HITPOINTS);
+            combat.lastDistance = attackerDistance;
+            combat.lastProgressAtMs = combat.lastTargetSwitchAtMs;
+            combat.deadlock.reset(combat.lastTargetSwitchAtMs, combat.targetHits,
+                player->GetAttribute(NPC_ATR_HITPOINTS), combat.lastTargetHealth, attackerDistance);
+            combat.targetAiSampleValid = false;
+            combat.adaptiveDefenseActiveForAttackCycle = false;
+            combat.approachRecoveryLevel = 0;
+            combat.approachRouteWaypoints.clear();
+            combat.approachRouteSuffixDistances.clear();
+            combat.approachRouteIndex = 0;
+            combat.approachRouteTargetVobId.clear();
+            player->SetEnemy(attacker);
+            player->SetFocusVob(attacker);
+            appendRuntimeEvent("combat.target_switched", {
+                {"combat_id", combat.combatId}, {"from_target_vob_id", previousTargetId},
+                {"to_target_vob_id", combat.targetVobId},
+                {"reason", "tracked_incoming_attacker"}, {"distance", attackerDistance},
+                {"attacker_fight_move_id", attackerMove}, {"frame_phase", "before_engine_ai"},
+                {"status", "runtime_observed"}});
+        }
+    }
     oCNpc* target = combat.target;
     if (!target || vob != target || currentWorld() != combat.world) return;
-    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
     const int targetFightMove = target->GetCurrentFightMove();
     const bool playerMatches = player && player == combat.player;
     const bool aiMatches = self == target->human_ai;
     const bool enemyIsPlayer = playerMatches && target->enemy == player;
     const bool hostileToPlayer = playerMatches && target->IsHostile(player) != 0;
+    const bool adaptiveThreatToPlayer = playerMatches && isAdaptiveThreatToPlayer(target, player);
     const bool incomingAttackMove = targetFightMove == oCNpc::NPC_FIGHTMOVE_PREHIT ||
         targetFightMove == oCNpc::NPC_FIGHTMOVE_STORMPREHIT ||
         targetFightMove == oCNpc::NPC_FIGHTMOVE_COMBOZONE;
+    if (combat.adaptive && !isIncomingAttackFightMove(targetFightMove)) {
+        combat.adaptiveDefenseActiveForAttackCycle = false;
+        combat.adaptiveParadeMessageLatched = false;
+    }
     const bool playerAlive = playerMatches && !player->IsDead() && !player->IsUnconscious();
     const int playerFightMove = playerMatches ? player->GetCurrentFightMove() : -1;
     const bool playerDefending = playerMatches &&
@@ -1641,17 +2727,23 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     const bool weaponReady = meleeWeaponAvailable && playerWeaponMode == WMODE_STAND;
     const float distance = playerMatches ? player->GetDistanceToVob(*target) : 0.0f;
     const int guardRange = playerMatches ? std::max(100, player->GetFightRange()) : 0;
+    const int targetFightRange = playerMatches ? std::max(100, target->GetFightRange()) : 0;
     const bool inGuardRange = playerMatches && std::isfinite(distance) &&
         distance <= static_cast<float>(guardRange + 50);
     const float blockTriggerRangeLimit = static_cast<float>(guardRange) + kCombatEarlyGuardRangeMargin;
+    const float adaptiveDefenseRangeLimit = static_cast<float>(std::max(guardRange, targetFightRange)) +
+        kAdaptiveThreatRangeMargin;
     const bool inBlockTriggerRange = playerMatches && std::isfinite(distance) &&
         distance <= blockTriggerRangeLimit;
+    const bool inAdaptiveDefenseRange = playerMatches && std::isfinite(distance) &&
+        distance <= adaptiveDefenseRangeLimit;
     if (combat.blockAttemptPending && playerDefending && incomingAttackMove) {
         ++combat.blockIncomingAttackFramesWhileDefending;
         if (inGuardRange) ++combat.blockIncomingAttackFramesInGuardRange;
     }
     const bool stateChanged = !combat.targetAiSampleValid ||
         targetFightMove != combat.targetAiFightMoveLast ||
+        playerFightMove != combat.playerAiFightMoveLast ||
         aiMatches != combat.targetAiSelfMatchesLast ||
         enemyIsPlayer != combat.targetEnemyIsPlayerLast ||
         hostileToPlayer != combat.targetHostileLast;
@@ -1664,6 +2756,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"incoming_attack_move", incomingAttackMove}, {"block_attempt_pending", combat.blockAttemptPending},
         {"player_alive", playerAlive}, {"player_defending", playerDefending},
         {"player_fight_move_id", playerMatches ? json(playerFightMove) : json(nullptr)},
+        {"player_position", playerMatches ? vec(vobPosition(player)) : json(nullptr)},
         {"player_health", playerMatches ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr)},
         {"melee_weapon_available", meleeWeaponAvailable},
         {"player_weapon_mode_raw", playerWeaponMode}, {"weapon_ready", weaponReady},
@@ -1671,38 +2764,233 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         {"guard_range_limit", playerMatches ? json(guardRange + 50) : json(nullptr)},
         {"in_guard_range", inGuardRange},
         {"block_trigger_range_limit", playerMatches ? json(blockTriggerRangeLimit) : json(nullptr)},
-        {"in_block_trigger_range", inBlockTriggerRange}});
+        {"in_block_trigger_range", inBlockTriggerRange},
+        {"adaptive_defense_range_limit", playerMatches ? json(adaptiveDefenseRangeLimit) : json(nullptr)},
+        {"in_adaptive_defense_range", inAdaptiveDefenseRange}});
     combat.targetAiSampleValid = true;
     combat.targetAiFightMoveLast = targetFightMove;
+    combat.playerAiFightMoveLast = playerFightMove;
     combat.targetAiSelfMatchesLast = aiMatches;
     combat.targetEnemyIsPlayerLast = enemyIsPlayer;
     combat.targetHostileLast = hostileToPlayer;
 
     const std::uint64_t now = unixTimeMs();
-    if (combat.blockAttemptPending) {
-        if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
-            !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove ||
-            !weaponReady || !inBlockTriggerRange || now < combat.nextBlockMessageAtMs)
+    // A hostile can interrupt the weapon draw before the normal adaptive decision path
+    // considers defense (which requires WMODE_STAND). Retreat on this same pre-AI frame
+    // while the engine continues its ordinary draw animation. This is movement only;
+    // it does not alter combat state. The independent cooldown prevents repeated input.
+    if (framePhase && std::strcmp(framePhase, "before_engine_ai") == 0 &&
+        combat.active && combat.adaptive && combat.tacticalOptions.allowRetreat &&
+        playerMatches && aiMatches && playerAlive && !target->IsDead() && !target->IsUnconscious() &&
+        adaptiveThreatToPlayer && incomingAttackMove && !weaponReady &&
+        (combat.lastGroupRetreatAtMs == 0 || now < combat.lastGroupRetreatAtMs ||
+            now - combat.lastGroupRetreatAtMs >= kAdaptiveGroupRetreatCooldownMs)) {
+        const int nearbyHostiles = countNearbyHostileAttackers(
+            combat, player, kAdaptiveGroupRetreatRange);
+        if (combat.inputFramesRemaining == 0) {
+            combat.groupRetreatHeadingValid = calculateGroupRetreatHeading(
+                combat, player, kAdaptiveGroupRetreatRange, combat.groupRetreatHeading);
+            if (!combat.groupRetreatHeadingValid) {
+                const zVEC3 playerPosition = vobPosition(player);
+                const zVEC3 attackerPosition = vobPosition(target);
+                combat.groupRetreatHeadingValid = unitHorizontalDirection(
+                    zVEC3(attackerPosition.n[0] - playerPosition.n[0], 0.0f,
+                          attackerPosition.n[2] - playerPosition.n[2]), combat.groupRetreatHeading);
+            }
+            combat.inputKey = GAME_DOWN;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = nearbyHostiles >= 2 ?
+                kAdaptiveGroupRetreatAiFrames : kAdaptiveDrawRetreatAiFrames;
+            combat.actionState = "adaptive_draw_retreat";
+            combat.nextActionAtMs = now + (nearbyHostiles >= 2 ? 800 : 500);
+            combat.lastGroupRetreatAtMs = now;
+            combat.adaptiveDefenseActiveForAttackCycle = true;
+            combat.lastDecision = "retreat";
+            combat.lastDecisionReason = "attack_during_weapon_draw";
+            combat.lastDecisionEventAtMs = now;
+            ++combat.tacticalRetreats;
+            appendRuntimeEvent("combat.draw_retreat_routed", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"incoming_target_vob_id", vobHandle(target)},
+                {"target_fight_move_id", targetFightMove},
+                {"player_fight_move_id", playerFightMove},
+                {"player_weapon_mode_raw", playerWeaponMode}, {"nearby_hostile_attackers", nearbyHostiles},
+                {"retreat_range", kAdaptiveGroupRetreatRange}, {"input", "GAME_DOWN"},
+                {"input_frames", combat.inputFramesRemaining},
+                {"group_retreat", nearbyHostiles >= 2},
+                {"weapon_draw_continues", true}, {"damage_synthesized", false}});
             return;
+        }
+    }
+    // POSTHIT can last less than one render-pump interval. On the observed Wolf
+    // trace the normal controller woke ~125 ms after the AI hook and saw WAIT.
+    // Submit one ordinary attack input on this target's pre-AI frame instead.
+    if (dispatchRecoveryCounterAtTargetAiFrame(combat, player, target, distance, targetFightMove,
+            playerFightMove, playerAlive, weaponReady, stateChanged, framePhase, now))
+        return;
+    // Keep the same-frame guard for legacy. Adaptive selects native EV_PARADE
+    // only inside ZenGin's live parade window; otherwise it retains EV_DEFEND.
+    if (combat.adaptive && playerMatches && aiMatches && playerAlive && !target->IsDead() &&
+        adaptiveThreatToPlayer && incomingAttackMove && weaponReady && inAdaptiveDefenseRange) {
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        const bool canParade = !animationController || animationController->CanParade(target) != 0;
+        auto profile = devbridge::combat::profileFor(
+            combatPlayerWeaponClass(player), combatEnemyClass(target));
+        profile.preferDodge = profile.preferDodge || combat.adaptiveDodgeFallback;
+        const int lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
+        // CanParade is a live animation/window query; a false value before the
+        // player's defense animation has started does not mean the incoming
+        // enemy strike is intrinsically unparryable. Use the engine EV_DEFEND
+        // overlay by default and reserve dodge for explicit enemy/weapon profiles.
+        const bool dodgeOutsideGuardRange = devbridge::combat::shouldDodgeOutsideGuardRange(
+            combat.adaptive, incomingAttackMove, canParade, inGuardRange,
+            combat.tacticalOptions.allowDodge);
+        const bool selectDodge = combat.tacticalOptions.allowDodge &&
+            (profile.preferDodge || dodgeOutsideGuardRange);
+        const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
+            now >= combat.lastLowHealthRetreatAtMs &&
+            now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
+        const bool groupRetreatCoolingDown = combat.lastGroupRetreatAtMs != 0 &&
+            now >= combat.lastGroupRetreatAtMs &&
+            now - combat.lastGroupRetreatAtMs < kAdaptiveGroupRetreatCooldownMs;
+        const int closeHostileAttackers = countNearbyHostileAttackers(
+            combat, player, kAdaptiveGroupRetreatRange);
+        const bool multipleCloseHostiles = closeHostileAttackers >= 2;
+        const bool selectRetreat = combat.tacticalOptions.allowRetreat &&
+            ((multipleCloseHostiles && !groupRetreatCoolingDown) ||
+             (player->GetAttribute(NPC_ATR_HITPOINTS) <= lowHealthThreshold &&
+              !lowHealthRetreatCoolingDown));
+        if (selectDodge || selectRetreat) {
+            if (combat.blockAttemptPending) {
+                cancelQueuedCombatMessage(combat, player, "adaptive_defense_routed_away_from_guard");
+                restoreCombatGuardInput(combat);
+                combat.blockAttemptPending = false;
+                combat.blockWindowUntilMs = 0;
+                combat.nextBlockMessageAtMs = 0;
+                combat.nextActionAtMs = std::min(combat.nextActionAtMs, now);
+                combat.blockWindowReleaseReason = "adaptive_defense_routed_away_from_guard";
+            }
+
+            // Dispatch the defensive input from the target-AI observation hook. Waiting for the
+            // next controller-pump tick can miss the remaining PREHIT/COMBOZONE window. Do not
+            // restart an already queued defensive input on every AI frame while that move persists.
+            const bool defensiveInputAlreadyActive =
+                (combat.actionState == "adaptive_dodge" ||
+                    combat.actionState == "adaptive_dodge_engine_strafe" ||
+                    combat.actionState == "adaptive_dodge_engine_strafe_input" ||
+                    combat.actionState == "adaptive_retreat" ||
+                    combat.actionState == "adaptive_group_retreat" ||
+                    combat.actionState == "adaptive_draw_retreat") &&
+                (combat.inputFramesRemaining > 0 || now < combat.nextActionAtMs);
+            const bool attackMoveAlreadyHandled = combat.adaptiveDefenseActiveForAttackCycle;
+            const bool queueDefenseNow = !defensiveInputAlreadyActive && !attackMoveAlreadyHandled;
+            const bool retreat = selectRetreat;
+            const char* choice = retreat ? "retreat" : "dodge";
+            const char* decisionReason = retreat ? (multipleCloseHostiles ?
+                "multiple_close_hostiles" : "low_health_under_threat") :
+                dodgeOutsideGuardRange ? "attack_outside_guard_range" :
+                "target_attack_profile_prefer_dodge";
+            int queuedInputFrames = 0;
+            const char* queuedAction = queueDefenseNow ? choice : attackMoveAlreadyHandled ?
+                "already_defended" : combat.actionState.c_str();
+            if (queueDefenseNow) {
+                combat.postAttackGuardAtMs = 0;
+                combat.inputKey = GAME_DOWN;
+                if (retreat) {
+                    combat.groupRetreatHeadingValid = multipleCloseHostiles &&
+                        calculateGroupRetreatHeading(combat, player, kAdaptiveGroupRetreatRange,
+                            combat.groupRetreatHeading);
+                    combat.secondaryInputKey = 0;
+                    combat.inputFramesRemaining = multipleCloseHostiles ?
+                        kAdaptiveGroupRetreatAiFrames : 10;
+                    combat.actionState = multipleCloseHostiles ? "adaptive_group_retreat" : "adaptive_retreat";
+                    combat.nextActionAtMs = now + (multipleCloseHostiles ? 800 : 500);
+                    if (multipleCloseHostiles) combat.lastGroupRetreatAtMs = now;
+                    else combat.lastLowHealthRetreatAtMs = now;
+                    ++combat.tacticalRetreats;
+                } else {
+                    startAdaptiveDodge(combat, player, now);
+                }
+                combat.adaptiveDefenseActiveForAttackCycle = true;
+                queuedInputFrames = combat.inputFramesRemaining;
+                combat.lastDecision = choice;
+                combat.lastDecisionReason = decisionReason;
+                combat.lastDecisionEventAtMs = now;
+            } else if (!attackMoveAlreadyHandled) {
+                // The active dodge/retreat covers the newly observed phase. Remember it so the
+                // controller tick cannot issue a second defensive input after this one expires.
+                combat.adaptiveDefenseActiveForAttackCycle = true;
+            }
+            if (stateChanged) appendRuntimeEvent("combat.adaptive_defense_routed", {
+                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                {"target_fight_move_id", targetFightMove}, {"distance", distance},
+                {"adaptive_defense_range_limit", adaptiveDefenseRangeLimit},
+                {"target_can_be_parried", canParade}, {"choice", choice},
+                {"decision_reason", decisionReason}, {"input_queued", queueDefenseNow},
+                {"close_hostile_attackers", closeHostileAttackers},
+                {"group_retreat_range", kAdaptiveGroupRetreatRange},
+                {"low_health_retreat_cooldown_active", lowHealthRetreatCoolingDown},
+                {"input_suppressed_reason", attackMoveAlreadyHandled ? "attack_move_already_defended" :
+                    defensiveInputAlreadyActive ? "defensive_input_active" : ""},
+                {"queued_action", queuedAction}, {"queued_input_frames", queuedInputFrames},
+                {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)}});
+            return;
+        }
+    }
+    if (combat.blockAttemptPending) {
+        const bool targetStillThreatening = combat.adaptive ? adaptiveThreatToPlayer :
+            (enemyIsPlayer && hostileToPlayer);
+        if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
+            !targetStillThreatening || !incomingAttackMove ||
+            !weaponReady || !inBlockTriggerRange)
+            return;
+        oCAniCtrl_Human* animationController = player->GetAnictrl();
+        const bool liveCanParade = animationController && animationController->CanParade(target) != 0;
+        if (now < combat.nextBlockMessageAtMs && !liveCanParade) return;
         observeCombatBlockMessage(combat, player);
-        if (!combat.blockQueuedMessage) {
-            submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-                "oCMsgAttack::EV_PARADE", combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
+        const bool promoteDefendOverlay = devbridge::combat::shouldPromoteAdaptiveDefendToParade(
+            combat.adaptive, combat.blockAttemptPending, liveCanParade,
+            combat.blockQueuedMessageSubtype == oCMsgAttack::EV_DEFEND,
+            combat.adaptiveParadeMessageLatched);
+        if (promoteDefendOverlay) {
+            // EV_DEFEND can remain queued as an animation overlay after the live
+            // parade window opens. Replace it on this pre-AI frame so ZenGin can
+            // process its native EV_PARADE before resolving the incoming strike.
+            cancelQueuedCombatMessage(combat, player, "native_parade_window_open");
+            combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+            const std::string triggerPhase = combatBlockTriggerPhase(combat);
+            if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
+                "oCMsgAttack::EV_PARADE", triggerPhase.c_str(), framePhase, true)) {
+                finishCombatController(false, "event_manager_unavailable");
+                return;
+            }
+            combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
+            return;
+        }
+        if (!combat.blockQueuedMessage && !combat.adaptiveParadeMessageLatched) {
+            const auto guardMessageSubtype = liveCanParade ? oCMsgAttack::EV_PARADE :
+                combatGuardMessageSubtype(combat, player, target);
+            submitCombatBlockMessage(combat, player, target,
+                guardMessageSubtype, combatGuardMessageSource(guardMessageSubtype),
+                combat.blockAttemptTriggerPhase.c_str(), framePhase, true);
         }
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
         return;
     }
+    if (combat.adaptive && combat.adaptiveDefenseActiveForAttackCycle)
+        return;
+    const bool targetCanTriggerGuard = combat.adaptive ? adaptiveThreatToPlayer :
+        (enemyIsPlayer && hostileToPlayer);
     if (!playerMatches || !aiMatches || !playerAlive || target->IsDead() ||
-        !enemyIsPlayer || !hostileToPlayer || !incomingAttackMove)
+        !targetCanTriggerGuard || !incomingAttackMove)
         return;
 
     // Keep an enemy's repeated windups from trapping the controller in guard mode.
     // A fresh automatic guard becomes available after the next player attack attempt.
-    if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount)
+    if (!combat.adaptive && combat.attackAttempts <= combat.lastBlockAttackAttemptCount)
         return;
 
-    // EV_PARADE must reach the player before the target's next AI frame resolves its hit.
-    // The render-pump observer can see the same move only after that frame has completed.
+    // Deliver the selected guard message before the target's next AI frame can resolve its hit.
     if (!weaponReady || !inBlockTriggerRange)
         return;
 
@@ -1711,6 +2999,7 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     ++combat.blockAttempts;
     combat.lastBlockAttackAttemptCount = combat.attackAttempts;
     combat.blockMessageSubmissionsThisAttempt = 0;
+    combat.adaptiveParadeMessageLatched = false;
     combat.blockDefendOverlaySubmissionsThisAttempt = 0;
     combat.blockParryEffectsThisAttempt = 0;
     combat.blockDefendOverlayCancellationsThisAttempt = 0;
@@ -1718,22 +3007,25 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
     combat.blockAttemptPending = true;
     combat.blockAttemptDefendingObserved = false;
     combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-    combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+    const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+    const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+    combat.blockAttemptMessageSource = guardMessageSource;
     combat.blockInputFramesObserved = 0;
     combat.blockInputStateFrames = 0;
     combat.blockDefendingFrames = 0;
     combat.blockPlayerFightMoveStart = -1;
     combat.blockPlayerFightMoveLast = -1;
     combat.blockParadeFightMoveFrames = 0;
-    combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-    combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+    const std::uint64_t guardWindowMs = combat.adaptive ? kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+    combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+    combat.blockWindowUntilMs = now + guardWindowMs;
     combat.blockTargetLastIncomingAttackAtMs = now;
     combat.blockWindowReleaseReason = "guard_window_elapsed";
     combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
     combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
     combat.postAttackGuardAtMs = 0;
-    if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-        "oCMsgAttack::EV_PARADE", "incoming_attack_or_windup", framePhase)) {
+    if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+        guardMessageSource, "incoming_attack_or_windup", framePhase)) {
         combat.blockAttemptPending = false;
         combat.blockWindowUntilMs = 0;
         combat.nextBlockMessageAtMs = 0;
@@ -1741,9 +3033,10 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         combat.blockAttemptMessageSource.clear();
         return;
     }
+    if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
     if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
         {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-        {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+        {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
         {"trigger_phase", "incoming_attack_or_windup"}, {"detection_hook", "target_ai_frame"},
         {"frame_phase", framePhase ? framePhase : "unknown"},
         {"target_fight_move_id", targetFightMove}, {"distance", distance},
@@ -1775,7 +3068,583 @@ bool isPlayerCombatActionInProgress(int fightMove) {
         fightMove == oCNpc::NPC_FIGHTMOVE_STUMBLE;
 }
 
+// ---- v0.4.5 adaptive tactics adapter (experimental, enabled only by tactics=adaptive) ----
+// Maps oCNpc::NPC_FIGHTMOVE_* to portable categories. Runtime damage hooks observed Goblin and
+// Wolf damage resolving while the attacker reports COMBOZONE, so targets map that move to Strike.
+devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget) {
+    using Kind = devbridge::combat::FightMoveKind;
+    switch (move) {
+        case oCNpc::NPC_FIGHTMOVE_RUN:
+        case oCNpc::NPC_FIGHTMOVE_RUNBACK:
+        case oCNpc::NPC_FIGHTMOVE_JUMPBACK:
+        case oCNpc::NPC_FIGHTMOVE_TURN:
+        case oCNpc::NPC_FIGHTMOVE_STRAFE: return Kind::Locomotion;
+        case oCNpc::NPC_FIGHTMOVE_TURNTOHIT:
+        case oCNpc::NPC_FIGHTMOVE_PREHIT:
+        case oCNpc::NPC_FIGHTMOVE_STORMPREHIT: return Kind::Windup;
+        case oCNpc::NPC_FIGHTMOVE_ATTACK:
+        case oCNpc::NPC_FIGHTMOVE_SIDEATTACK:
+        case oCNpc::NPC_FIGHTMOVE_FRONTATTACK:
+        case oCNpc::NPC_FIGHTMOVE_TRIPLEATTACK:
+        case oCNpc::NPC_FIGHTMOVE_WHIRLATTACK:
+        case oCNpc::NPC_FIGHTMOVE_MASTERATTACK: return Kind::Strike;
+        case oCNpc::NPC_FIGHTMOVE_COMBOZONE: return forTarget ? Kind::Strike : Kind::ComboWindow;
+        case oCNpc::NPC_FIGHTMOVE_POSTHIT: return Kind::Recovery;
+        case oCNpc::NPC_FIGHTMOVE_PARADE: return Kind::Parade;
+        case oCNpc::NPC_FIGHTMOVE_STUMBLE: return Kind::Stumble;
+        case oCNpc::NPC_FIGHTMOVE_STANDUP:
+        case oCNpc::NPC_FIGHTMOVE_ONGROUND: return Kind::Downed;
+        case oCNpc::NPC_FIGHTMOVE_WAIT:
+        case oCNpc::NPC_FIGHTMOVE_WAIT_LONG:
+        case oCNpc::NPC_FIGHTMOVE_WAIT_EXT:
+        case oCNpc::NPC_FIGHTMOVE_SKIP: return Kind::Wait;
+        default: return Kind::Unknown;
+    }
+}
+
+devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player) {
+    using Weapon = devbridge::combat::WeaponClass;
+    oCItem* melee = player->GetEquippedMeleeWeapon();
+    if (!melee && player->GetWeaponMode() == WMODE_STAND) melee = npcHeldMeleeWeapon(player);
+    if (melee) {
+        return (melee->flags & (ITM_FLAG_2HD_SWD | ITM_FLAG_2HD_AXE)) != 0 ? Weapon::TwoHanded : Weapon::OneHanded;
+    }
+    if (player->GetEquippedRangedWeapon()) return Weapon::Ranged;
+    return Weapon::None;
+}
+
+devbridge::combat::EnemyClass combatEnemyClass(oCNpc* target) {
+    using Enemy = devbridge::combat::EnemyClass;
+    if (target->IsMonster()) return Enemy::Beast;
+    if (target->IsHuman()) return Enemy::Humanoid;
+    return Enemy::Other;
+}
+
+unsigned short combatAdaptiveAttackKey(PendingCombatController& combat) {
+    if (!combat.adaptive || combat.attackStyle == "forward") return GAME_UP;
+    if (combat.attackStyle == "left") return GAME_LEFT;
+    if (combat.attackStyle == "right") return GAME_RIGHT;
+    combat.styleToggle ^= 1;  // alternate
+    return combat.styleToggle ? GAME_LEFT : GAME_RIGHT;
+}
+
+// Switches the controller to a better live candidate. Returns true when the target changed.
+bool adaptiveRetarget(PendingCombatController& combat, oCNpc* player, std::uint64_t now) {
+    if (!player || !combat.world || currentWorld() != combat.world) return false;
+    pruneAdaptiveThreatPool(combat, player);
+    // Never inspect the cached raw combat.target pointer here: its Vob may already have
+    // been removed. Resolve the generation-checked handle before reading NPC state.
+    zCVob* focusVob = resolveVobHandle(combat.targetVobId, combat.world);
+    oCNpc* focus = focusVob && focusVob != player && classIsOrDerives(focusVob, oCNpc::classDef) ?
+        static_cast<oCNpc*>(focusVob) : nullptr;
+    const bool focusNeedsImmediateRetarget = !focus || focus->IsDead() || focus->IsUnconscious();
+    if (devbridge::combat::shouldKeepAdaptiveGuard(
+            combat.blockAttemptPending, focusNeedsImmediateRetarget)) {
+        return false;
+    }
+    if (combat.blockAttemptPending) {
+        // Keep the focus locked while its guard is still valid. If that focus has
+        // disappeared or been neutralized, release the stale guard before picking
+        // another opponent so an old EV_DEFEND/EV_PARADE cannot pin the controller.
+        const std::string staleTargetId = combat.targetVobId;
+        cancelQueuedCombatMessage(combat, player, "guard_target_unavailable");
+        restoreCombatGuardInput(combat);
+        appendRuntimeEvent("combat.block_unconfirmed", { {"combat_id", combat.combatId},
+            {"target_vob_id", staleTargetId}, {"reason", "guard_target_unavailable"},
+            {"block_message_source", combat.blockAttemptMessageSource},
+            {"trigger_phase", combatBlockTriggerPhase(combat)},
+            {"player_health", player->GetAttribute(NPC_ATR_HITPOINTS)},
+            {"target_fight_move_id", nullptr},
+            {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
+            {"parry_effects", combat.blockParryEffectsThisAttempt},
+            {"defend_overlay_submissions", combat.blockDefendOverlaySubmissionsThisAttempt},
+            {"defend_overlay_cancellations", combat.blockDefendOverlayCancellationsThisAttempt},
+            {"input_submissions", combat.blockInputSubmissionsThisAttempt},
+            {"input_released", !combat.blockInputStateSaved}});
+        combat.blockAttemptPending = false;
+        combat.blockAttemptDefendingObserved = false;
+        combat.blockWindowUntilMs = 0;
+        combat.nextBlockMessageAtMs = 0;
+        combat.blockTargetLastIncomingAttackAtMs = 0;
+        combat.blockWindowDurationMs = 0;
+        combat.blockWindowReleaseReason = "guard_target_unavailable";
+        combat.blockAttemptTriggerPhase.clear();
+        combat.blockAttemptMessageSource.clear();
+        combat.postAttackGuardAtMs = 0;
+        combat.adaptiveDefenseActiveForAttackCycle = false;
+        combat.adaptiveDodgeFallback = false;
+        combat.nextActionAtMs = std::min(combat.nextActionAtMs, now);
+        if (combat.actionState == "block_attempt") {
+            combat.inputKey = 0;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 0;
+        }
+        appendRuntimeEvent("combat.block_abandoned", { {"combat_id", combat.combatId},
+            {"target_vob_id", staleTargetId}, {"reason", "guard_target_unavailable"},
+            {"input_released", !combat.blockInputStateSaved}});
+    }
+    if (combat.extraTargetVobIds.empty()) return false;
+    if (!focusNeedsImmediateRetarget && combat.lastTargetEvaluationAtMs != 0 &&
+        now >= combat.lastTargetEvaluationAtMs &&
+        now - combat.lastTargetEvaluationAtMs < kAdaptiveTargetEvaluationIntervalMs)
+        return false;
+    combat.lastTargetEvaluationAtMs = now;
+    std::vector<std::string> ids;
+    ids.push_back(combat.targetVobId);
+    ids.insert(ids.end(), combat.extraTargetVobIds.begin(), combat.extraTargetVobIds.end());
+    std::vector<devbridge::combat::TargetCandidate> candidates;
+    std::vector<oCNpc*> npcs;
+    int currentIndex = -1;
+    for (const std::string& id : ids) {
+        zCVob* vob = resolveVobHandle(id, combat.world);
+        if (!vob || !classIsOrDerives(vob, oCNpc::classDef) || vob == player) continue;
+        oCNpc* npc = static_cast<oCNpc*>(vob);
+        devbridge::combat::TargetCandidate candidate;
+        candidate.id = id;
+        candidate.distance = player->GetDistanceToVob(*npc);
+        candidate.health = npc->GetAttribute(NPC_ATR_HITPOINTS);
+        candidate.alive = !npc->IsDead() && !npc->IsUnconscious();
+        candidate.targetsPlayer = npc->enemy == player;
+        candidate.hostileToPlayer = npc->IsHostile(player) != 0;
+        candidate.move = combatFightMoveKind(npc->GetCurrentFightMove(), true);
+        if (id != combat.targetVobId && (!candidate.alive ||
+            !devbridge::combat::isAdaptiveThreatToPlayer(candidate.hostileToPlayer, candidate.targetsPlayer)))
+            continue;
+        if (id == combat.targetVobId) currentIndex = static_cast<int>(candidates.size());
+        candidates.push_back(candidate);
+        npcs.push_back(npc);
+    }
+    const devbridge::combat::TargetSelection selection =
+        devbridge::combat::selectTarget(candidates, currentIndex, now, combat.lastTargetSwitchAtMs);
+    if (selection.index < 0 || !selection.switched) return false;
+    oCNpc* next = npcs[static_cast<std::size_t>(selection.index)];
+    const std::string previousTargetId = combat.targetVobId;
+    appendRuntimeEvent("combat.target_switched", {{"combat_id", combat.combatId},
+        {"from_target_vob_id", previousTargetId},
+        {"to_target_vob_id", candidates[static_cast<std::size_t>(selection.index)].id},
+        {"reason", std::string(selection.reason)}, {"candidates", candidates.size()},
+        {"status", "experimental_unverified"}});
+    // Keep the former focus in the live threat pool. Otherwise a once-selected
+    // attacker disappears as soon as the controller changes focus, so its next
+    // wind-up is invisible to the group-defense observer.
+    combat.targetVobId = candidates[static_cast<std::size_t>(selection.index)].id;
+    combat.target = next;
+    registerAdaptiveThreatTarget(combat, player, previousTargetId, "target_switch_history");
+    combat.lastTargetSwitchAtMs = now;
+    ++combat.targetSwitches;
+    combat.lastTargetHealth = next->GetAttribute(NPC_ATR_HITPOINTS);
+    combat.lastDistance = player->GetDistanceToVob(*next);
+    combat.lastProgressAtMs = now;
+    combat.deadlock.reset(now, combat.targetHits, player->GetAttribute(NPC_ATR_HITPOINTS),
+                          combat.lastTargetHealth, combat.lastDistance);
+    combat.targetAiSampleValid = false;
+    combat.adaptiveDefenseActiveForAttackCycle = false;
+    combat.adaptiveDodgeFallback = false;
+    combat.approachRecoveryLevel = 0;
+    combat.approachRouteWaypoints.clear();
+    combat.approachRouteSuffixDistances.clear();
+    combat.approachRouteIndex = 0;
+    combat.approachRouteTargetVobId.clear();
+    combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+    combat.approachRouteBestRemainingDistance = std::numeric_limits<float>::infinity();
+    combat.approachRouteProgressBaselineDistance = std::numeric_limits<float>::infinity();
+    planAdaptiveApproachRoute(combat, player, next, now);
+    player->SetEnemy(next);
+    player->SetFocusVob(next);
+    return true;
+}
+
+void submitAdaptiveAttack(PendingCombatController& combat, oCNpc* player, oCNpc* target, const char* label,
+                          int delayMs, float distance, int playerHealth, int targetHealth, std::uint64_t now) {
+    combat.inputKey = GAME_ACTION;
+    combat.secondaryInputKey = combatAdaptiveAttackKey(combat);
+    combat.inputFramesRemaining = 1;
+    combat.actionState = label;
+    ++combat.attackAttempts;
+    appendRuntimeEvent("combat.attack_submitted", {{"combat_id", combat.combatId},
+        {"target_vob_id", combat.targetVobId}, {"attempt", combat.attackAttempts},
+        {"source", "GAME_ACTION+direction"}, {"tactical_action", label}, {"attack_style", combat.attackStyle},
+        {"player_fight_move_id", player->GetCurrentFightMove()},
+        {"target_fight_move_id", target->GetCurrentFightMove()}, {"distance", distance},
+        {"player_health", playerHealth}, {"target_health", targetHealth},
+        {"weapon_mode", player->GetWeaponMode()}, {"input_frames", 1}});
+    combat.nextActionAtMs = now + static_cast<std::uint64_t>(combat.attackAttempts >= combat.maxAttackAttempts ?
+        kCombatGuardWindowMs : static_cast<std::uint64_t>(delayMs));
+    combat.postAttackGuardAtMs = now + 300;
+}
+
+bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCNpc* player, oCNpc* target,
+                                             float distance, int targetFightMove, int playerFightMove,
+                                             bool playerAlive, bool weaponReady, bool stateChanged,
+                                             const char* framePhase, std::uint64_t now) {
+    if (!framePhase || std::strcmp(framePhase, "before_engine_ai") != 0) return false;
+
+    const int fightRange = player ? std::max(0, player->GetFightRange()) : 0;
+    if (!combat.active || !combat.adaptive || !player || !target || !playerAlive ||
+        target->IsDead() || target->IsUnconscious() || !isAdaptiveThreatToPlayer(target, player))
+        return false;
+
+    namespace dc = devbridge::combat;
+    dc::TacticalInput tactical;
+    tactical.nowMs = now;
+    tactical.distance = distance;
+    tactical.fightRange = fightRange;
+    tactical.weaponReady = weaponReady;
+    tactical.playerMove = combatFightMoveKind(playerFightMove, false);
+    tactical.targetMove = combatFightMoveKind(targetFightMove, true);
+    tactical.playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+    tactical.guardActive = combat.blockAttemptPending || combat.adaptiveDefenseActiveForAttackCycle;
+    tactical.options = combat.tacticalOptions;
+    tactical.profile = dc::profileFor(combatPlayerWeaponClass(player), combatEnemyClass(target));
+    const dc::Decision decision = dc::decide(tactical);
+    const bool runtimeBlocked = combat.inputFramesRemaining > 0 ||
+        (combat.lastRecoveryCounterAtMs != 0 && now >= combat.lastRecoveryCounterAtMs &&
+         now - combat.lastRecoveryCounterAtMs < 900) ||
+        combat.attackAttempts >= combat.maxAttackAttempts;
+    if (decision.action != dc::Action::Counterattack || runtimeBlocked) {
+        const char* rejected = decision.action != dc::Action::Counterattack ?
+            decision.reason.data() : combat.inputFramesRemaining > 0 ? "controller_input_pending" :
+            combat.lastRecoveryCounterAtMs != 0 && now >= combat.lastRecoveryCounterAtMs &&
+                now - combat.lastRecoveryCounterAtMs < 900 ? "counter_cooldown" : "attack_budget_exhausted";
+        if (stateChanged) appendRuntimeEvent("combat.counter_window_rejected", {
+            {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+            {"frame_phase", framePhase}, {"target_fight_move_id", targetFightMove},
+            {"player_fight_move_id", playerFightMove}, {"distance", distance},
+            {"fight_range", fightRange}, {"counter_envelope", static_cast<float>(fightRange) + 200.0f},
+            {"attack_attempts", combat.attackAttempts},
+            {"input_frames_remaining", combat.inputFramesRemaining},
+            {"next_action_in_ms", now < combat.nextActionAtMs ? combat.nextActionAtMs - now : 0},
+            {"reason", rejected ? rejected : "counter_not_selected"}});
+        return false;
+    }
+
+    const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
+    const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
+    combat.comboStep = 1;
+    combat.lastRecoveryCounterAtMs = now;
+    ++combat.tacticalCounters;
+    submitAdaptiveAttack(combat, player, target, "counterattack", 750,
+                         distance, playerHealth, targetHealth, now);
+    appendRuntimeEvent("combat.counter_window_attack_routed", {
+        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+        {"target_fight_move_id", targetFightMove}, {"player_fight_move_id", playerFightMove},
+        {"frame_phase", framePhase}, {"distance", distance}, {"fight_range", fightRange},
+        {"counter_envelope", static_cast<float>(fightRange) + 200.0f}, {"attack_attempt", combat.attackAttempts},
+        {"ordinary_engine_input", true}, {"damage_synthesized", false}});
+    return true;
+}
+
+// Applies the portable tactical decision. Approach/block/wait retain the existing controller
+// path; movement and chain actions are handled here, and adaptive attacks are submitted directly
+// so they cannot fall through to the legacy opening-guard wait.
+bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc* target, float distance,
+                           int fightRange, int playerHealth, int targetHealth, std::uint64_t now) {
+    namespace dc = devbridge::combat;
+    dc::TacticalInput input;
+    input.nowMs = now;
+    input.distance = distance;
+    input.fightRange = fightRange;
+    const int targetFightMove = target->GetCurrentFightMove();
+    if (!isIncomingAttackFightMove(targetFightMove)) {
+        combat.adaptiveDefenseActiveForAttackCycle = false;
+        combat.adaptiveParadeMessageLatched = false;
+    }
+    const int targetFightRange = std::max(100, target->GetFightRange());
+    input.threatRange = static_cast<float>(std::max(fightRange, targetFightRange) +
+        static_cast<int>(kAdaptiveThreatRangeMargin));
+    input.weaponReady = player->GetWeaponMode() == WMODE_STAND;
+    input.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
+    input.targetMove = combatFightMoveKind(targetFightMove, true);
+    if (oCAniCtrl_Human* animationController = player->GetAnictrl())
+        input.targetCanBeParried = animationController->CanParade(target) != 0;
+    input.playerHealth = playerHealth;
+    input.guardActive = combat.blockAttemptPending || combat.adaptiveDefenseActiveForAttackCycle;
+    input.comboStep = combat.comboStep;
+    input.deadlockLevel = combat.lastDeadlockLevel;
+    input.strafeSide = combat.strafeSide;
+    input.profile = dc::profileFor(combatPlayerWeaponClass(player), combatEnemyClass(target));
+    input.profile.preferDodge = input.profile.preferDodge || combat.adaptiveDodgeFallback;
+    input.profile.lowHealthThreshold = std::max(1, player->GetAttribute(NPC_ATR_HITPOINTSMAX) / 4);
+    const bool lowHealthRetreatCoolingDown = combat.lastLowHealthRetreatAtMs != 0 &&
+        now >= combat.lastLowHealthRetreatAtMs &&
+        now - combat.lastLowHealthRetreatAtMs < kLowHealthRetreatCooldownMs;
+    if (lowHealthRetreatCoolingDown) input.profile.lowHealthThreshold = 0;
+    input.options = combat.tacticalOptions;
+    dc::Decision decision = dc::decide(input);
+    if ((decision.action == dc::Action::Dodge || decision.action == dc::Action::Retreat) &&
+        combat.adaptiveDefenseActiveForAttackCycle)
+        decision = {dc::Action::Wait, "target_attack_move_already_defended"};
+    const std::string action(dc::toString(decision.action));
+    const std::string reason(decision.reason);
+    if (action != combat.lastDecision || reason != combat.lastDecisionReason) {
+        combat.lastDecision = action;
+        combat.lastDecisionReason = reason;
+        if (now - combat.lastDecisionEventAtMs >= 100) {
+            combat.lastDecisionEventAtMs = now;
+            appendRuntimeEvent("combat.tactical_decision", {{"combat_id", combat.combatId},
+                {"action", action}, {"reason", reason}, {"distance", distance},
+                {"player_fight_range", fightRange}, {"target_fight_range", targetFightRange},
+                {"threat_range", input.threatRange},
+                {"player_move", std::string(dc::toString(input.playerMove))},
+                {"target_move", std::string(dc::toString(input.targetMove))},
+                {"target_can_be_parried", input.targetCanBeParried},
+                {"low_health_retreat_cooldown_active", lowHealthRetreatCoolingDown},
+                {"deadlock_level", combat.lastDeadlockLevel}, {"status", "experimental_unverified"}});
+        }
+    }
+    switch (decision.action) {
+        case dc::Action::Approach:
+            if (combat.approachRouteTargetVobId == combat.targetVobId) {
+                const zVEC3 playerPosition = vobPosition(player);
+                while (combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
+                    zCWaypoint* waypoint = combat.approachRouteWaypoints[combat.approachRouteIndex];
+                    const float waypointTolerance = adaptiveRouteWaypointTolerance(combat);
+                    if (!waypoint || distanceBetween(playerPosition, waypoint->GetPositionWorld()) >
+                        waypointTolerance) break;
+                    ++combat.approachRouteIndex;
+                    combat.approachRouteLastDistance = std::numeric_limits<float>::infinity();
+                    combat.approachRouteWaypointLastProgressAtMs = now;
+                    combat.approachRouteLastPlayerProgressAtMs = now;
+                    combat.lastProgressAtMs = now;
+                }
+                if (combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
+                    zCWaypoint* waypoint = combat.approachRouteWaypoints[combat.approachRouteIndex];
+                    const float waypointDistance = waypoint ?
+                        distanceBetween(playerPosition, waypoint->GetPositionWorld()) :
+                        std::numeric_limits<float>::infinity();
+                    const float playerRouteRemainingDistance =
+                        adaptivePlayerRouteRemainingDistance(combat, playerPosition);
+                    const float totalRemainingDistance = adaptiveRouteRemainingDistance(
+                        combat, playerPosition, vobPosition(target));
+                    if (std::isfinite(totalRemainingDistance) &&
+                        totalRemainingDistance + 20.0f < combat.approachRouteBestRemainingDistance)
+                        combat.approachRouteBestRemainingDistance = totalRemainingDistance;
+                    if (std::isfinite(playerRouteRemainingDistance) &&
+                        (!std::isfinite(combat.approachRouteProgressBaselineDistance) ||
+                         playerRouteRemainingDistance + 20.0f < combat.approachRouteProgressBaselineDistance)) {
+                        combat.approachRouteProgressBaselineDistance = playerRouteRemainingDistance;
+                        combat.approachRouteWaypointLastProgressAtMs = now;
+                        combat.approachRouteLastPlayerProgressAtMs = now;
+                        combat.lastProgressAtMs = now;
+                        // Only the player's route distance resets the movement watchdog.
+                        // Target distance is tracked separately because a moving NPC can
+                        // make that value improve or worsen without player movement.
+                        combat.approachRouteTargetDivergingSinceMs = 0;
+                    }
+                    if (std::isfinite(waypointDistance)) {
+                        if (combat.approachRouteWaypointLastProgressAtMs == 0)
+                            combat.approachRouteWaypointLastProgressAtMs = now;
+                        if (combat.approachRouteLastDistance == std::numeric_limits<float>::infinity()) {
+                            combat.approachRouteLastDistance = waypointDistance;
+                            combat.approachRouteWaypointLastProgressAtMs = now;
+                        } else if (waypointDistance + 10.0f < combat.approachRouteLastDistance) {
+                            combat.approachRouteLastDistance = waypointDistance;
+                            combat.approachRouteWaypointLastProgressAtMs = now;
+                            combat.approachRouteLastPlayerProgressAtMs = now;
+                            combat.lastProgressAtMs = now;
+                        } else if (now >= combat.approachRouteWaypointLastProgressAtMs &&
+                            now - combat.approachRouteWaypointLastProgressAtMs >=
+                                kAdaptiveRouteWaypointStallMs) {
+                            const std::string waypointName = waypoint ?
+                                transcode(waypoint->name.ToChar(), 1250, CP_UTF8) : std::string{};
+                            if (combat.approachRouteStallSkips == 0 &&
+                                combat.approachRouteIndex + 1 < combat.approachRouteWaypoints.size()) {
+                                appendRuntimeEvent("combat.waynet_waypoint_skipped", {
+                                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                    {"waypoint", waypointName}, {"waypoint_index", combat.approachRouteIndex},
+                                    {"distance_to_waypoint", waypointDistance},
+                                    {"waypoint_tolerance", adaptiveRouteWaypointTolerance(combat)},
+                                    {"reason", "waypoint_stalled"}, {"skips_for_route", 1},
+                                    {"counts_as_movement_progress", false}});
+                                ++combat.approachRouteIndex;
+                                ++combat.approachRouteStallSkips;
+                                combat.approachRouteLastDistance =
+                                    std::numeric_limits<float>::infinity();
+                                // Skipping a blocked node is a recovery action, not movement.
+                                // Rebase telemetry after the route index change so its shorter
+                                // suffix cannot be mistaken for player progress on the next tick.
+                                const float rebasedPlayerRouteDistance =
+                                    adaptivePlayerRouteRemainingDistance(combat, playerPosition);
+                                if (std::isfinite(rebasedPlayerRouteDistance))
+                                    combat.approachRouteProgressBaselineDistance = rebasedPlayerRouteDistance;
+                                combat.approachRouteWaypointLastProgressAtMs = now;
+                                return true;
+                            }
+                            const float targetDistance = distanceBetween(playerPosition, vobPosition(target));
+                            const float targetVerticalGap =
+                                std::abs(playerPosition.n[1] - vobPosition(target).n[1]);
+                            if (combat.approachRouteReplans == 0 && targetDistance > 500.0f) {
+                                const std::string stalledRouteWaypoint = waypointName;
+                                const std::size_t stalledRouteIndex = combat.approachRouteIndex;
+                                appendRuntimeEvent("combat.waynet_approach_replan_requested", {
+                                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                    {"reason", "waypoint_stalled_after_skip"},
+                                    {"waypoint", stalledRouteWaypoint}, {"route_index", stalledRouteIndex},
+                                    {"distance_to_waypoint", waypointDistance},
+                                    {"distance_to_target", targetDistance}, {"replan_limit", 1}});
+                                planAdaptiveApproachRoute(combat, player, target, now, true, true);
+                                if (combat.approachRouteTargetVobId == combat.targetVobId &&
+                                    combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
+                                    combat.lastProgressAtMs = now;
+                                    const zCWaypoint* newFirstWaypoint =
+                                        combat.approachRouteWaypoints[combat.approachRouteIndex];
+                                    appendRuntimeEvent("combat.waynet_approach_replan_result", {
+                                        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                        {"reason", "waypoint_stalled_after_skip"}, {"replanned", true},
+                                        {"previous_waypoint", stalledRouteWaypoint},
+                                        {"previous_route_index", stalledRouteIndex},
+                                        {"route_waypoints", combat.approachRouteWaypoints.size()},
+                                        {"new_first_waypoint", newFirstWaypoint ? transcode(
+                                            newFirstWaypoint->name.ToChar(), 1250, CP_UTF8) : std::string{}}});
+                                    return true;
+                                }
+                                appendRuntimeEvent("combat.waynet_approach_replan_result", {
+                                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                    {"reason", "waypoint_stalled_after_skip"}, {"replanned", false},
+                                    {"previous_waypoint", stalledRouteWaypoint},
+                                    {"previous_route_index", stalledRouteIndex},
+                                    {"fallback", "direct_approach"}});
+                            }
+                            appendRuntimeEvent("combat.waynet_approach_abandoned", {
+                                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                {"waypoint", waypointName}, {"waypoint_index", combat.approachRouteIndex},
+                                {"distance_to_waypoint", waypointDistance},
+                                {"reason", "route_stalled_after_bounded_recovery"}});
+                            combat.approachRouteWaypoints.clear();
+                            combat.approachRouteSuffixDistances.clear();
+                            combat.approachRouteIndex = 0;
+                            combat.approachRouteTargetVobId.clear();
+                        }
+                    }
+                    if (combat.approachRouteTargetVobId != combat.targetVobId) {
+                        // The bounded route recovery was exhausted; fall through to the
+                        // existing normal/diagonal approach and its no-progress deadline.
+                    } else {
+                    zVEC3 heading;
+                    if (waypoint && unitHorizontalDirection(
+                        zVEC3(waypoint->GetPositionWorld().n[0] - playerPosition.n[0], 0.0f,
+                              waypoint->GetPositionWorld().n[2] - playerPosition.n[2]), heading)) {
+                        player->SetHeadingAtWorld(heading);
+                        combat.inputKey = GAME_UP;
+                        combat.secondaryInputKey = 0;
+                        combat.inputFramesRemaining = 8;
+                        combat.actionState = "adaptive_waynet_approach";
+                        combat.nextActionAtMs = now + 150;
+                        if (combat.approachRouteLastEventAtMs == 0 ||
+                            now - combat.approachRouteLastEventAtMs >= 500) {
+                            combat.approachRouteLastEventAtMs = now;
+                            appendRuntimeEvent("combat.waynet_approach_step", {
+                                {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                                {"waypoint", transcode(waypoint->name.ToChar(), 1250, CP_UTF8)},
+                                {"waypoint_index", combat.approachRouteIndex},
+                                {"waypoint_count", combat.approachRouteWaypoints.size()},
+                                {"distance_to_waypoint", distanceBetween(playerPosition, waypoint->GetPositionWorld())},
+                                {"distance_to_target", distance},
+                                {"estimated_remaining_route_distance", totalRemainingDistance},
+                                {"estimated_player_route_distance", playerRouteRemainingDistance},
+                                {"best_remaining_route_distance", combat.approachRouteBestRemainingDistance},
+                                {"player_route_progress_baseline", combat.approachRouteProgressBaselineDistance},
+                                {"waypoint_tolerance", adaptiveRouteWaypointTolerance(combat)},
+                                {"movement", "normal_forward_input"}});
+                        }
+                        return true;
+                    }
+                    }
+                }
+            }
+            // A straight approach can stall against a wall or a bad angle after a target
+            // switch. Use one bounded forward+side input at each deadlock escalation, then
+            // let the normal distance/progress detector decide whether it helped.
+            if (combat.lastDeadlockLevel > 0 && combat.tacticalOptions.allowStrafe &&
+                combat.approachRecoveryLevel < combat.lastDeadlockLevel) {
+                combat.approachRecoveryLevel = combat.lastDeadlockLevel;
+                combat.inputKey = GAME_UP;
+                combat.secondaryInputKey = combat.strafeSide < 0 ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+                combat.inputFramesRemaining = 12;
+                combat.actionState = "adaptive_diagonal_approach";
+                combat.nextActionAtMs = now + 450;
+                ++combat.tacticalStrafes;
+                appendRuntimeEvent("combat.diagonal_approach_dispatched", {
+                    {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                    {"deadlock_level", combat.lastDeadlockLevel}, {"distance", distance},
+                    {"side", combat.strafeSide < 0 ? "left" : "right"}, {"input_frames", 12},
+                    {"movement", "forward_plus_strafe"}, {"status", "experimental_unverified"}});
+                combat.strafeSide = -combat.strafeSide;
+                return true;
+            }
+            combat.inputKey = GAME_UP;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 8;
+            combat.actionState = "adaptive_approaching";
+            combat.nextActionAtMs = now + 150;
+            return true;
+        case dc::Action::ComboAttack:
+            ++combat.comboStep;
+            ++combat.tacticalCombos;
+            submitAdaptiveAttack(combat, player, target, "combo_attack", 250, distance, playerHealth, targetHealth, now);
+            return true;
+        case dc::Action::Counterattack:
+            ++combat.tacticalCounters;
+            combat.comboStep = 1;
+            combat.lastEffectiveBlockAtMs = 0;
+            submitAdaptiveAttack(combat, player, target, "counterattack", input.profile.attackDelayMs, distance,
+                                 playerHealth, targetHealth, now);
+            return true;
+        case dc::Action::Dodge:
+            startAdaptiveDodge(combat, player, now);
+            combat.adaptiveDefenseActiveForAttackCycle = true;
+            return true;
+        case dc::Action::Retreat:
+            combat.inputKey = GAME_DOWN;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 10;
+            combat.actionState = "adaptive_retreat";
+            combat.nextActionAtMs = now + 500;
+            if (reason == "low_health_under_threat") combat.lastLowHealthRetreatAtMs = now;
+            combat.adaptiveDefenseActiveForAttackCycle = true;
+            ++combat.tacticalRetreats;
+            return true;
+        case dc::Action::Wait:
+            if (reason == "target_attack_move_already_defended") {
+                combat.actionState = "waiting_for_target_recovery";
+                combat.nextActionAtMs = now + 50;
+                return true;
+            }
+            if (reason == "waiting_for_player_recovery")
+                combat.actionState = "waiting_for_player_recovery";
+            else if (reason == "waiting_for_target_recovery" || reason == "block_disabled_waiting")
+                combat.actionState = "waiting_for_target_recovery";
+            else if (reason == "weapon_not_ready")
+                combat.actionState = "waiting_for_weapon_ready";
+            else
+                combat.actionState = "adaptive_waiting";
+            // Adaptive owns its Wait decisions. Falling through to the legacy branch could start
+            // the 8-second opening windup wait before checking whether the player was recovering.
+            combat.nextActionAtMs = now + 50;
+            return true;
+        case dc::Action::StrafeLeft:
+        case dc::Action::StrafeRight:
+            combat.inputKey = decision.action == dc::Action::StrafeLeft ? GAME_STRAFELEFT : GAME_STRAFERIGHT;
+            combat.secondaryInputKey = 0;
+            combat.inputFramesRemaining = 10;
+            combat.actionState = "adaptive_strafe";
+            combat.nextActionAtMs = now + 400;
+            ++combat.tacticalStrafes;
+            if (combat.tacticalStrafes % 4 == 0) combat.strafeSide = -combat.strafeSide;
+            return true;
+        case dc::Action::Attack:
+            // Handle adaptive attack decisions here so they do not fall through into the legacy
+            // opening-guard wait. That wait caused adaptive to signal "attack" then idle 8 seconds.
+            submitAdaptiveAttack(combat, player, target, "attack", input.profile.attackDelayMs,
+                                 distance, playerHealth, targetHealth, now);
+            return true;
+        default:
+            return false;
+    }
+}
+
 void processPendingCombatController() {
+    RuntimePerfScope timing(RuntimePerfMetric::CombatController, pendingCombatController.active);
     if (!pendingCombatController.active) return;
     PendingCombatController& combat = pendingCombatController;
     const std::uint64_t now = unixTimeMs();
@@ -1790,34 +3659,139 @@ void processPendingCombatController() {
         finishCombatController(false, "game_state_blocked"); return;
     }
     zCVob* targetVob = resolveVobHandle(combat.targetVobId, combat.world);
-    if (!targetVob || !classIsOrDerives(targetVob, oCNpc::classDef) || targetVob == player) {
-        finishCombatController(false, "target_lost"); return;
+    const bool targetHandleValid = targetVob && targetVob != player &&
+        classIsOrDerives(targetVob, oCNpc::classDef);
+    if (targetHandleValid && combat.adaptive && !combat.continueAfterTargetNeutralized) {
+        // Check the selected duel target before adaptiveRetarget() can replace it
+        // with an incidental nearby threat. Explicit target_vob_ids opt into
+        // group continuation; automatically observed threats alone do not.
+        auto* currentTarget = static_cast<oCNpc*>(targetVob);
+        if (currentTarget->IsDead() ||
+            (combat.stopCondition == "target_neutralized" && currentTarget->IsUnconscious())) {
+            finishCombatController(true, currentTarget->IsDead() ? "target_dead" : "target_unconscious");
+            return;
+        }
     }
+    if (!targetHandleValid && combat.adaptive && adaptiveRetarget(combat, player, now)) return;
+    if (!targetHandleValid) { finishCombatController(false, "target_lost"); return; }
     oCNpc* target = static_cast<oCNpc*>(targetVob);
     combat.target = target;
+    if (combat.adaptive && adaptiveRetarget(combat, player, now)) return;
     const int playerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
     const int targetHealth = target->GetAttribute(NPC_ATR_HITPOINTS);
     const std::string playerId = vobHandle(player);
-    for (const json& damage : combatDamageHistory) {
-        const std::uint64_t eventId = damage.value("event_id", std::uint64_t{0});
-        if (eventId <= combat.lastDamageEventId) continue;
-        if (damage.value("victim_vob_id", std::string{}) == combat.targetVobId &&
-            damage.contains("attacker_vob_id") && damage["attacker_vob_id"].is_string() &&
-            damage["attacker_vob_id"].get<std::string>() == playerId &&
-            damage.value("actual_hp_loss", 0) > 0) {
-            ++combat.targetHits;
-            combat.lastProgressAtMs = now;
+    // Hit counting and progress rules live in the portable core (src/combat/CombatControllerCore).
+    std::vector<devbridge::combat::DamageRecord> damageRecords;
+    const auto firstUnprocessedDamage = std::upper_bound(combatDamageIndex.begin(), combatDamageIndex.end(),
+        combat.lastDamageEventId, [](std::uint64_t eventId, const devbridge::combat::DamageRecord& record) {
+            return eventId < record.eventId;
+        });
+    damageRecords.reserve(static_cast<size_t>(std::distance(firstUnprocessedDamage, combatDamageIndex.end())));
+    for (auto damage = firstUnprocessedDamage; damage != combatDamageIndex.end(); ++damage)
+        damageRecords.push_back(*damage);
+    devbridge::combat::HitScan hitScan;
+    if (combat.adaptive && !combat.trackedCombatTargetVobIds.empty()) {
+        std::unordered_set<std::string> trackedTargets;
+        trackedTargets.reserve(combat.trackedCombatTargetVobIds.size() + 1);
+        trackedTargets.insert(combat.trackedCombatTargetVobIds.begin(),
+                              combat.trackedCombatTargetVobIds.end());
+        trackedTargets.insert(combat.targetVobId);
+        for (const auto& record : damageRecords) {
+            if (record.eventId <= combat.lastDamageEventId || !record.attackerVobId ||
+                *record.attackerVobId != playerId || record.actualHpLoss <= 0)
+                continue;
+            if (trackedTargets.count(record.victimVobId)) ++hitScan.newHits;
         }
+        hitScan.lastEventId = nextCombatDamageEventId > 0 ? nextCombatDamageEventId - 1 : 0;
+    } else {
+        hitScan = devbridge::combat::scanPlayerHits(
+            damageRecords.data(), damageRecords.size(), combat.lastDamageEventId, nextCombatDamageEventId,
+            combat.targetVobId, playerId);
     }
-    combat.lastDamageEventId = nextCombatDamageEventId - 1;
-    const float distance = player->GetDistanceToVob(*target);
-    if (std::isfinite(distance) && combat.lastDistance - distance >= 20.0f) {
-        combat.lastDistance = distance;
+    if (hitScan.newHits > 0) {
+        combat.targetHits += hitScan.newHits;
         combat.lastProgressAtMs = now;
     }
-    if (targetHealth < combat.lastTargetHealth) combat.lastProgressAtMs = now;
+    combat.lastDamageEventId = hitScan.lastEventId;
+    const float distance = player->GetDistanceToVob(*target);
+    const bool followingWayNetRoute = combat.adaptive &&
+        combat.approachRouteTargetVobId == combat.targetVobId &&
+        combat.approachRouteIndex < combat.approachRouteWaypoints.size();
+    if (devbridge::combat::registerDistanceProgress(combat.lastDistance, distance) && !followingWayNetRoute)
+        combat.lastProgressAtMs = now;
+    if (devbridge::combat::isTargetHealthProgress(combat.lastTargetHealth, targetHealth)) combat.lastProgressAtMs = now;
+    if (combat.adaptive && combat.approachRouteTargetVobId == combat.targetVobId &&
+        combat.approachRouteIndex < combat.approachRouteWaypoints.size()) {
+        const float playerRouteRemainingDistance = adaptivePlayerRouteRemainingDistance(
+            combat, vobPosition(player));
+        const float totalRouteRemainingDistance = adaptiveRouteRemainingDistance(
+            combat, vobPosition(player), vobPosition(target));
+        bool routeProgressedThisTick = false;
+        if (std::isfinite(totalRouteRemainingDistance) &&
+            totalRouteRemainingDistance + 20.0f < combat.approachRouteBestRemainingDistance)
+            combat.approachRouteBestRemainingDistance = totalRouteRemainingDistance;
+        if (std::isfinite(playerRouteRemainingDistance) &&
+            (!std::isfinite(combat.approachRouteProgressBaselineDistance) ||
+             playerRouteRemainingDistance + 20.0f < combat.approachRouteProgressBaselineDistance)) {
+            combat.approachRouteProgressBaselineDistance = playerRouteRemainingDistance;
+            combat.lastProgressAtMs = now;
+            combat.approachRouteWaypointLastProgressAtMs = now;
+            combat.approachRouteLastPlayerProgressAtMs = now;
+            combat.approachRouteTargetDivergingSinceMs = 0;
+            routeProgressedThisTick = true;
+        }
+        if (std::isfinite(distance)) {
+            if (!std::isfinite(combat.approachRouteBestTargetDistance)) {
+                combat.approachRouteBestTargetDistance = distance;
+            } else if (distance + 40.0f < combat.approachRouteBestTargetDistance) {
+                combat.approachRouteBestTargetDistance = distance;
+                combat.approachRouteTargetDivergingSinceMs = 0;
+            } else if (distance >= combat.approachRouteBestTargetDistance +
+                                      kAdaptiveRouteTargetDivergenceDistance) {
+                if (combat.approachRouteTargetDivergingSinceMs == 0)
+                    combat.approachRouteTargetDivergingSinceMs = now;
+                const bool routeRecentlyProgressed = routeProgressedThisTick ||
+                    (combat.approachRouteLastPlayerProgressAtMs != 0 &&
+                     now >= combat.approachRouteLastPlayerProgressAtMs &&
+                     now - combat.approachRouteLastPlayerProgressAtMs <
+                         kAdaptiveRouteWaypointStallMs);
+                if (!routeRecentlyProgressed && combat.approachRouteReplans == 0 &&
+                    now >= combat.approachRouteTargetDivergingSinceMs &&
+                    now - combat.approachRouteTargetDivergingSinceMs >=
+                        kAdaptiveRouteTargetDivergenceGraceMs) {
+                    appendRuntimeEvent("combat.waynet_approach_replan_requested", {
+                        {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
+                        {"reason", "target_distance_diverging"},
+                        {"best_target_distance", combat.approachRouteBestTargetDistance},
+                        {"current_target_distance", distance},
+                        {"estimated_remaining_route_distance", totalRouteRemainingDistance},
+                        {"estimated_player_route_distance", playerRouteRemainingDistance},
+                        {"best_remaining_route_distance", combat.approachRouteBestRemainingDistance},
+                        {"player_route_progress_baseline", combat.approachRouteProgressBaselineDistance},
+                        {"route_index", combat.approachRouteIndex},
+                        {"route_waypoints", combat.approachRouteWaypoints.size()},
+                        {"replan_limit", 1}});
+                    planAdaptiveApproachRoute(combat, player, target, now, true);
+                }
+            } else if (distance <= combat.approachRouteBestTargetDistance + 100.0f) {
+                combat.approachRouteTargetDivergingSinceMs = 0;
+            }
+        }
+    }
     combat.lastPlayerHealth = playerHealth;
     combat.lastTargetHealth = targetHealth;
+    if (combat.adaptive) {
+        const int deadlockLevel = combat.deadlock.observe(now, combat.targetHits, playerHealth, targetHealth, distance);
+        if (deadlockLevel == 0) combat.approachRecoveryLevel = 0;
+        if (deadlockLevel > combat.lastDeadlockLevel) {
+            ++combat.deadlockEscalations;
+            appendRuntimeEvent("combat.deadlock_suspected", {{"combat_id", combat.combatId},
+                {"level", deadlockLevel}, {"distance", distance}, {"player_health", playerHealth},
+                {"target_health", targetHealth}, {"target_hits", combat.targetHits},
+                {"action_state", combat.actionState}, {"status", "experimental_unverified"}});
+        }
+        combat.lastDeadlockLevel = deadlockLevel;
+    }
     if (combat.blockAttemptPending) {
         observeCombatBlockMessage(combat, player);
         const int playerFightMove = player->GetCurrentFightMove();
@@ -1826,7 +3800,8 @@ void processPendingCombatController() {
             combat.blockTargetLastIncomingAttackAtMs = now;
         } else if (combat.blockTargetLastIncomingAttackAtMs != 0 &&
             now >= combat.blockTargetLastIncomingAttackAtMs &&
-            now - combat.blockTargetLastIncomingAttackAtMs >= kCombatGuardRecoveryQuietMs &&
+            now - combat.blockTargetLastIncomingAttackAtMs >= (combat.adaptive ?
+                kAdaptiveGuardRecoveryQuietMs : kCombatGuardRecoveryQuietMs) &&
             now < combat.blockWindowUntilMs) {
             cancelQueuedCombatMessage(combat, player, "target_attack_recovered");
             combat.blockWindowUntilMs = now;
@@ -1903,18 +3878,25 @@ void processPendingCombatController() {
             combat.blockInputSubmissionsThisAttempt = 0;
         }
     }
-    if (target->IsDead()) { finishCombatController(true, "target_dead"); return; }
-    if (combat.stopCondition == "target_neutralized" && target->IsUnconscious()) {
-        finishCombatController(true, "target_unconscious"); return;
-    }
-    if ((combat.stopCondition == "first_hit" && combat.targetHits >= 1) ||
-        (combat.stopCondition == "hit_count" && combat.targetHits >= combat.requiredHits)) {
-        finishCombatController(true, combat.stopCondition == "first_hit" ? "first_hit" : "hit_count_reached"); return;
-    }
-    if (playerHealth <= combat.minimumPlayerHealth) { finishCombatController(false, "minimum_player_health_reached"); return; }
-    if (now >= combat.deadlineMs) { finishCombatController(false, "timed_out"); return; }
-    if (now - combat.lastProgressAtMs >= static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
-        finishCombatController(false, "no_progress"); return;
+    {
+        devbridge::combat::TerminalInputs terminalInputs;
+        terminalInputs.targetDead = target->IsDead();
+        terminalInputs.targetUnconscious = target->IsUnconscious();
+        terminalInputs.stopCondition = combat.stopCondition;
+        terminalInputs.targetHits = combat.targetHits;
+        terminalInputs.requiredHits = combat.requiredHits;
+        terminalInputs.playerHealth = playerHealth;
+        terminalInputs.minimumPlayerHealth = combat.minimumPlayerHealth;
+        terminalInputs.nowMs = now;
+        terminalInputs.deadlineMs = combat.deadlineMs;
+        terminalInputs.lastProgressAtMs = combat.lastProgressAtMs;
+        terminalInputs.noProgressLimitMs = combat.noProgressLimitMs;
+        const devbridge::combat::TerminalReason terminalReason = devbridge::combat::evaluateTerminal(terminalInputs);
+        if (terminalReason != devbridge::combat::TerminalReason::None) {
+            finishCombatController(devbridge::combat::isSuccessfulTerminal(terminalReason),
+                std::string(devbridge::combat::toReasonString(terminalReason)));
+            return;
+        }
     }
     if (combat.postAttackGuardAtMs != 0 && now >= combat.postAttackGuardAtMs) {
         const int guardRange = std::max(100, player->GetFightRange());
@@ -1929,33 +3911,39 @@ void processPendingCombatController() {
             ++combat.blockAttempts;
             combat.lastBlockAttackAttemptCount = combat.attackAttempts;
             combat.blockMessageSubmissionsThisAttempt = 0;
+            combat.adaptiveParadeMessageLatched = false;
             combat.blockDefendOverlaySubmissionsThisAttempt = 0;
             combat.blockParryEffectsThisAttempt = 0;
             combat.blockDefendOverlayCancellationsThisAttempt = 0;
             combat.blockAttemptPending = true;
             combat.blockAttemptDefendingObserved = false;
             combat.blockAttemptTriggerPhase = "post_attack_guard";
-            combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+            const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+            const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+            combat.blockAttemptMessageSource = guardMessageSource;
             combat.blockInputFramesObserved = 0;
             combat.blockInputStateFrames = 0;
             combat.blockDefendingFrames = 0;
             combat.blockPlayerFightMoveStart = -1;
             combat.blockPlayerFightMoveLast = -1;
             combat.blockParadeFightMoveFrames = 0;
-            combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-            combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+            const std::uint64_t guardWindowMs = combat.adaptive ?
+                kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+            combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+            combat.blockWindowUntilMs = now + guardWindowMs;
             combat.blockTargetLastIncomingAttackAtMs = now;
             combat.blockWindowReleaseReason = "guard_window_elapsed";
             combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
             combat.nextActionAtMs = std::max(combat.nextActionAtMs, combat.blockWindowUntilMs);
-            if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-                "oCMsgAttack::EV_PARADE", "post_attack_guard", "combat_controller_tick")) {
+            if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+                guardMessageSource, "post_attack_guard", "combat_controller_tick")) {
                 finishCombatController(false, "event_manager_unavailable");
                 return;
             }
+            if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
             if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
                 {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-                {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+                {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
                 {"target_fight_move_id", targetFightMove}, {"trigger_phase", "post_attack_guard"},
                 {"distance", distance}, {"player_health", playerHealth}, {"message_submitted", true},
                 {"input_frames", 0}, {"message_submissions", combat.blockMessageSubmissionsThisAttempt},
@@ -2005,6 +3993,10 @@ void processPendingCombatController() {
     }
     const int fightRange = std::max(100, player->GetFightRange());
     if (!std::isfinite(distance)) { finishCombatController(false, "target_distance_unavailable"); return; }
+    // Let adaptive observe a live incoming move before the legacy approach branch. Its separate
+    // threatRange can trigger defense without treating the enemy's reach as the player's range.
+    if (combat.adaptive && runAdaptiveCombatTick(combat, player, target, distance, fightRange, playerHealth, targetHealth, now))
+        return;
     if (distance > static_cast<float>(fightRange + 50)) {
         combat.inputKey = GAME_UP;
         combat.secondaryInputKey = 0;
@@ -2015,7 +4007,7 @@ void processPendingCombatController() {
     }
     const int targetFightMove = target->GetCurrentFightMove();
     if (isIncomingAttackFightMove(targetFightMove)) {
-        if (combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
+        if (!combat.adaptive && combat.attackAttempts <= combat.lastBlockAttackAttemptCount) {
             combat.actionState = "waiting_for_target_recovery";
             combat.nextActionAtMs = now + 50;
             return;
@@ -2023,32 +4015,38 @@ void processPendingCombatController() {
         ++combat.blockAttempts;
         combat.lastBlockAttackAttemptCount = combat.attackAttempts;
         combat.blockMessageSubmissionsThisAttempt = 0;
+        combat.adaptiveParadeMessageLatched = false;
         combat.blockDefendOverlaySubmissionsThisAttempt = 0;
         combat.blockParryEffectsThisAttempt = 0;
         combat.blockDefendOverlayCancellationsThisAttempt = 0;
         combat.blockAttemptPending = true;
         combat.blockAttemptDefendingObserved = false;
         combat.blockAttemptTriggerPhase = "incoming_attack_or_windup";
-        combat.blockAttemptMessageSource = "oCMsgAttack::EV_PARADE";
+        const auto guardMessageSubtype = combatGuardMessageSubtype(combat, player, target);
+        const char* guardMessageSource = combatGuardMessageSource(guardMessageSubtype);
+        combat.blockAttemptMessageSource = guardMessageSource;
         combat.blockInputFramesObserved = 0;
         combat.blockInputStateFrames = 0;
         combat.blockDefendingFrames = 0;
         combat.blockPlayerFightMoveStart = -1;
         combat.blockPlayerFightMoveLast = -1;
         combat.blockParadeFightMoveFrames = 0;
-        combat.blockWindowDurationMs = static_cast<int>(kCombatGuardWindowMs);
-        combat.blockWindowUntilMs = now + kCombatGuardWindowMs;
+        const std::uint64_t guardWindowMs = combat.adaptive ?
+            kAdaptiveGuardWindowMs : kCombatGuardWindowMs;
+        combat.blockWindowDurationMs = static_cast<int>(guardWindowMs);
+        combat.blockWindowUntilMs = now + guardWindowMs;
         combat.blockTargetLastIncomingAttackAtMs = now;
         combat.blockWindowReleaseReason = "guard_window_elapsed";
         combat.nextBlockMessageAtMs = now + kCombatBlockRenewIntervalMs;
-        if (!submitCombatBlockMessage(combat, player, target, oCMsgAttack::EV_PARADE,
-            "oCMsgAttack::EV_PARADE", "incoming_attack_or_windup", "combat_controller_tick")) {
+        if (!submitCombatBlockMessage(combat, player, target, guardMessageSubtype,
+            guardMessageSource, "incoming_attack_or_windup", "combat_controller_tick")) {
             finishCombatController(false, "event_manager_unavailable");
             return;
         }
+        if (combat.adaptive) combat.adaptiveDefenseActiveForAttackCycle = true;
         if (combat.blockAttempts <= 64) appendRuntimeEvent("combat.block_submitted", {
             {"combat_id", combat.combatId}, {"target_vob_id", combat.targetVobId},
-            {"attempt", combat.blockAttempts}, {"source", "oCMsgAttack::EV_PARADE"},
+            {"attempt", combat.blockAttempts}, {"source", guardMessageSource},
             {"target_fight_move_id", targetFightMove}, {"trigger_phase", "incoming_attack_or_windup"},
             {"distance", distance},
             {"player_health", playerHealth}, {"message_submitted", true}, {"input_frames", 0},
@@ -2093,8 +4091,9 @@ void processPendingCombatController() {
         return;
     }
     combat.inputKey = GAME_ACTION;
-    combat.secondaryInputKey = GAME_UP;
+    combat.secondaryInputKey = combatAdaptiveAttackKey(combat);
     combat.inputFramesRemaining = 1;
+    if (combat.adaptive) combat.comboStep = 1;
     combat.actionState = "attack_attempt";
     ++combat.attackAttempts;
     appendRuntimeEvent("combat.attack_submitted", {{"combat_id", combat.combatId},
@@ -2259,17 +4258,26 @@ void processPendingNpcInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingNpcInteraction.world &&
+    bool sameContext = world == pendingNpcInteraction.world &&
         activePlayer == pendingNpcInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
 
+    oCNpc* liveTarget = nullptr;
+    if (sameContext && pendingNpcInteraction.target) {
+        zCVob* resolved = resolveVobHandleFresh(pendingNpcInteraction.targetVobId, world);
+        if (resolved != pendingNpcInteraction.target || !classIsOrDerives(resolved, oCNpc::classDef))
+            sameContext = false;
+        else
+            liveTarget = static_cast<oCNpc*>(resolved);
+    }
+
     if (sameContext) {
         oCInformationManager* manager = activeInformationManager();
-        const bool managerParticipants = manager && manager->Npc == pendingNpcInteraction.target &&
+        const bool managerParticipants = manager && manager->Npc == liveTarget &&
             (!manager->Player || manager->Player == pendingNpcInteraction.player);
-        const bool targetInTalkState = pendingNpcInteraction.target &&
-            (pendingNpcInteraction.target->state.parOther == pendingNpcInteraction.player ||
-             pendingNpcInteraction.target->talkOther == pendingNpcInteraction.player);
+        const bool targetInTalkState = liveTarget &&
+            (liveTarget->state.parOther == pendingNpcInteraction.player ||
+             liveTarget->talkOther == pendingNpcInteraction.player);
         if (dialogueIsActive(manager) && (managerParticipants || targetInTalkState)) {
             appendRuntimeEvent("dialogue.interaction_confirmed", {
                 {"interaction_id", pendingNpcInteraction.interactionId},
@@ -2384,12 +4392,22 @@ void processPendingVobInteraction() {
     const std::uint64_t now = unixTimeMs();
     zCWorld* world = currentWorld();
     oCNpc* activePlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
-    const bool sameContext = world == pendingVobInteraction.world &&
+    bool sameContext = world == pendingVobInteraction.world &&
         activePlayer == pendingVobInteraction.player && activePlayer &&
         !activePlayer->IsDead() && !activePlayer->IsUnconscious();
 
+    oCMobInter* liveTarget = nullptr;
     if (sameContext && pendingVobInteraction.target) {
-        oCMobInter* target = pendingVobInteraction.target;
+        zCVob* resolved = resolveVobHandleFresh(pendingVobInteraction.targetVobId, world);
+        if (resolved != static_cast<zCVob*>(pendingVobInteraction.target) ||
+            !classIsOrDerives(resolved, oCMobInter::classDef))
+            sameContext = false;
+        else
+            liveTarget = static_cast<oCMobInter*>(resolved);
+    }
+
+    if (sameContext && liveTarget) {
+        oCMobInter* target = liveTarget;
         const int mobState = target->GetState();
         const int mobStateTarget = target->state_target;
         const int bodyState = activePlayer->GetBodyState();
@@ -3949,7 +5967,8 @@ json eventsReadResponse(const json& request, bool dialogueOnly = false) {
         rows.push_back(event);
         if (rows.size() >= static_cast<size_t>(limit)) break;
     }
-    return {{"ok", true}, {"recording", runtimeEventRecording}, {"after_id", after},
+    return {{"ok", true}, {"recording", runtimeEventRecording},
+            {"combat_trace_enabled", runtimeHumanCombatTraceEnabled}, {"after_id", after},
             {"oldest_event_id", oldest}, {"latest_event_id", latest},
             {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
             {"overflow", after != std::numeric_limits<std::uint64_t>::max() && oldest > after + 1},
@@ -3961,6 +5980,8 @@ json dialogueHistoryResponse(const json& request) {
 }
 
 json eventsStartResponse(const json& request) {
+    if (request.contains("combat_trace") && !request["combat_trace"].is_boolean())
+        fail("invalid_request", "combat_trace must be a boolean");
     if (request.contains("capacity")) {
         const int requested = boundedRequestInt(request, "capacity", static_cast<int>(runtimeEventCapacity),
             static_cast<int>(kMinimumRuntimeEventCapacity), static_cast<int>(kMaximumRuntimeEventCapacity));
@@ -3971,12 +5992,15 @@ json eventsStartResponse(const json& request) {
         }
     }
     runtimeEventRecording = true;
+    runtimeHumanCombatTraceEnabled = request.value("combat_trace", false);
+    resetHumanCombatTraceBaseline();
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
     journalObservationSnapshots.clear();
     journalObservationOrder.clear();
     lastLifecycleSample.initialized = false;
     return {{"ok", true}, {"recording", true}, {"cursor", nextRuntimeEventId - 1},
+        {"combat_trace_enabled", runtimeHumanCombatTraceEnabled},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped},
         {"capture_modes", json::array({"engine_hook", "engine_frame_observation",
             "controller_action_submission", "periodic_state_observation", "api_submission",
@@ -3984,15 +6008,19 @@ json eventsStartResponse(const json& request) {
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
             "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
             "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission", "npc_ai_observation",
-            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation"})}};
+            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation",
+            "human_combat_trace"})}};
 }
 
 json eventsStopResponse() {
     runtimeEventRecording = false;
+    runtimeHumanCombatTraceEnabled = false;
+    resetHumanCombatTraceBaseline();
     npcAiObservationSnapshots.clear();
     npcAiObservationOrder.clear();
     journalObservationSnapshots.clear();
     journalObservationOrder.clear();
-    return {{"ok", true}, {"recording", false}, {"latest_event_id", nextRuntimeEventId - 1},
+    return {{"ok", true}, {"recording", false}, {"combat_trace_enabled", false},
+        {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }
