@@ -4,15 +4,15 @@
 
 A local diagnostics and automation plugin for **Gothic II: Night of the Raven (x86)**. It exposes live ZenGin engine data through Union API so modders, scripts and AI agents can inspect the game world and run controlled gameplay tests. Communication uses local JSON files; the plugin opens no network listener and sends no telemetry.
 
-**Latest release: v0.4.0 (Latest) · Windows x86 · protocol 1 · 79 API commands · MIT license.**
+**Latest release: v0.4.5 (Latest) · Windows x86 · protocol 1 · 79 API commands · MIT license.**
 
-Release v0.4.0 preserves the 57 v0.3.0 commands and adds 22. State-changing operations require separate permissions, disabled by default.
+Release v0.4.5 preserves all 79 v0.4.0 commands. State-changing operations require separate permissions, disabled by default.
 
-[Download v0.4.0 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt)
+[Download v0.4.5 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.5) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
 
-## v0.4.5 candidate
+## v0.4.5
 
-The local candidate retains protocol 1 and 79 API commands. It develops combat control, execution timing diagnostics and target changes. Adaptive mode remains experimental. Effective defense and dodges are not guaranteed. v0.4.5 has not been published. See [RELEASE-NOTES.en.md](RELEASE-NOTES.en.md) for details and limitations.
+The release retains protocol 1 and 79 API commands. It develops combat control, execution timing diagnostics and target changes. Adaptive mode remains experimental. Effective defense and dodges are not guaranteed. See [RELEASE-NOTES.en.md](RELEASE-NOTES.en.md) for details and limitations.
 
 ## Capabilities
 
@@ -40,7 +40,7 @@ Example uses include diagnosing stair and platform collisions, inspecting NPC an
 
 ## Quick start
 
-1. Download and extract [v0.4.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip).
+1. Download and extract [v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip).
 2. Close the game and back up the Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `<game-root>\System\Autorun\`.
 4. Start the game and load a world. Wait for the exchange folder `<game-root>\ZenGinDevBridge\` to appear.
