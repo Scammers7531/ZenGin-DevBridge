@@ -1,5 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## v0.4.5 candidate validation — 2026-12-16
+
+All trials below use the x86 Release DLL SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Opponents were spawned in the isolated testbed with original stats and without the immortal flag. Positioning used WayNet. These are controlled trials without a full natural approach.
+
+- Two `BDT_1013_BANDIT_L` bandits (level 3, 40 HP, tactic 2) were defeated in both trials after 20.44 and 23.66 s. Control was released.
+- With three such bandits, a 25 s limit stopped two trials after two opponents were defeated. With a 45 s limit both trials defeated all three after 27.23 and 29.58 s and released control.
+- The strong `BDT_1006_BANDIT_H` had level 30, 400 HP, strength 125 and tactic 3. The 40 HP hero lost two short trials. With 300 HP and strength 60, one trial ended with `no_progress` without a hit and another won after 15.20 s. Two further attempts did not start combat because of `game_state_blocked`. These results do not establish reliability against a strong NPC.
+- No `weapon_not_ready` was recorded in the captured decisions. Completed fights recorded a draw request and control release. An absent event cannot rule out a brief state between samples.
+- Routing comparison with v0.4.0 found the same 79 command names. Protocol mock tests and representative in-game reads were checked separately. The semantics of all 79 commands were not revalidated.
+
 ## Independent audit — handle cost and safety — 2026-12-15
 
 Rather than accepting the `890f7a1` audit findings without checking them, the current branch reproduced and measured a full world scan on every `resolveVobHandle` call. The comparison used an isolated Gothic II testbed, save slot 10, and the same adaptive Goblin scenario without teleportation. The “before” variant (`87698F73…F224`) used the old full scan with instrumentation added; the final variant (`FC67F890…A40A1`) uses a short-lived snapshot invalidated when a VOb is registered or removed, or the world changes. Neither DLL is an official release.

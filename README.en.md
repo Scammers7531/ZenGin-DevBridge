@@ -10,6 +10,10 @@ Release v0.4.0 preserves the 57 v0.3.0 commands and adds 22. State-changing oper
 
 [Download v0.4.0 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/ZenGinDevBridge-0.4.0-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.0) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.0/SHA256SUMS-v0.4.0.txt)
 
+## v0.4.5 candidate
+
+The local candidate retains protocol 1 and 79 API commands. It develops combat control, execution timing diagnostics and target changes. Adaptive mode remains experimental. Effective defense and dodges are not guaranteed. v0.4.5 has not been published. See [RELEASE-NOTES.en.md](RELEASE-NOTES.en.md) for details and limitations.
+
 ## Capabilities
 
 | Area | What it provides |

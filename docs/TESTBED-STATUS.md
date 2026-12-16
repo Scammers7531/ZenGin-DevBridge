@@ -1,5 +1,15 @@
 [🇵🇱 Polski](TESTBED-STATUS.md) | [🇬🇧 English](TESTBED-STATUS.en.md)
 
+## Walidacja kandydata v0.4.5 — 2026-12-16
+
+Wszystkie poniższe próby dotyczą DLL x86 Release SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Przeciwników przywołano w izolowanym testbedzie z oryginalnymi statystykami i bez flagi nieśmiertelności. Pozycję przygotowano przez WayNet. To kontrolowane próby, bez pełnego naturalnego podejścia.
+
+- Dwóch bandytów `BDT_1013_BANDIT_L` (poziom 3, 40 HP, taktyka 2) pokonano w obu próbach po 20,44 i 23,66 s. Sterowanie zwolniono.
+- W grupie trzech takich bandytów limit 25 s przerwał dwie próby po pokonaniu dwóch przeciwników. Przy limicie 45 s obie próby zakończyły się pokonaniem trzech po 27,23 i 29,58 s oraz zwolnieniem sterowania.
+- Silny `BDT_1006_BANDIT_H` miał poziom 30, 400 HP, siłę 125 i taktykę 3. Bohater z 40 HP przegrał dwie krótkie próby. Z 300 HP i siłą 60 jedna próba zakończyła się `no_progress` bez trafienia, a druga zwycięstwem po 15,20 s. Dwie kolejne próby nie rozpoczęły walki z powodu `game_state_blocked`. Wyniki nie potwierdzają niezawodności wobec silnego NPC.
+- W zapisanych decyzjach nie odnotowano `weapon_not_ready`. W ukończonych walkach odnotowano zgłoszenie dobycia i zwolnienie sterowania. Brak wpisu nie wyklucza krótkiego stanu pomiędzy próbkami.
+- Porównanie routingu z v0.4.0 wykazało 79 tych samych nazw komend. Test mock protokołu i reprezentatywne odczyty w grze sprawdzono oddzielnie. Pełnej semantyki 79 komend nie potwierdzono ponownie.
+
 ## Audyt niezależny — koszty uchwytów i bezpieczeństwo — 2026-12-15
 
 Na bieżącej gałęzi, zamiast przyjmować ustalenia audytu `890f7a1` bez sprawdzenia, odtworzono i zmierzono pełny skan świata przy każdym `resolveVobHandle`. Porównanie wykonano w izolowanym Gothicu II, slocie 10, z tym samym adaptacyjnym scenariuszem na Goblinie, bez teleportacji. Wariant „przed” (`87698F73…F224`) używał starego pełnego skanu z dodaną wyłącznie instrumentacją; wariant końcowy (`FC67F890…A40A1`) używa krótkiej migawki unieważnianej przy rejestracji/usuwaniu VOB-a i zmianie świata. Nie są to oficjalne wydania.

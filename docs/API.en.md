@@ -743,3 +743,7 @@ When `scenario_start` needs to enqueue a new request, the plugin resolves the co
 6. After camera movement, call camera_restore and check its restored result.
 
 For a current expiry value, calculate the Unix time in milliseconds at request creation and add the chosen timeout duration. Do not reuse the example timestamp from this document.
+
+## v0.4.5 compatibility with v0.4.0
+
+The candidate retains all 79 command names from v0.4.0 and protocol 1. Requests without `protocol_version` still mean version 1. Additional diagnostic response fields describe controller state and execution time. Clients should ignore unknown fields. Adaptive mode in `combat_engage` is experimental. State changes require the corresponding permissions, disabled by default.

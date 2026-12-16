@@ -1,3 +1,26 @@
+[🇵🇱 Polski](#polski-v045) | [🇬🇧 English](RELEASE-NOTES.en.md)
+
+<a id="polski-v045"></a>
+# ZenGin DevBridge v0.4.5
+
+**Lokalny kandydat do wydania · Windows x86 · protokół 1 · 79 komend API**
+
+## Zmiany
+
+- Kontroler adaptive obsługuje grupy przeciwników, zmianę celu, odzyskiwanie inicjatywy i podstawowe działania obronne. Tryb legacy pozostaje dostępny.
+- Rozszerzono obserwację obrażeń, stanów walki i czasu pracy pluginu. Obsługę plików przeniesiono poza główny wątek gry, zachowując wywołania ZenGin na wątku gry.
+- Poprawiono wznowienie oceny sytuacji po zgłoszeniu uniku oraz rozróżnianie zakończenia pojedynku i walki grupowej.
+- Zachowano nazwy 79 komend v0.4.0 i protokół 1. Nowe pola diagnostyczne są dodatkami do odpowiedzi.
+
+## Ograniczenia
+
+Adaptive jest eksperymentalny. Skuteczność blokowania, parowania i uników zależy od stanu animacji i nie została potwierdzona we wszystkich sytuacjach. Nawigacja zależy od geometrii świata i WayNetu. Natywny strafing pozostaje niepotwierdzony, dostępny jest fallback. Wyniki testów dotyczą wskazanych kompilacji i warunków.
+
+## Kompilacja kandydata
+
+SHA-256 DLL x86 Release `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Instalację i konfigurację opisuje [README.md](README.md). Pozostałe prace są w [planie rozwoju](docs/ROADMAP.md).
+
+---
 [🇵🇱 Polski](#polski-v040) | [🇬🇧 English](#english-v040)
 
 <a id="polski-v040"></a>

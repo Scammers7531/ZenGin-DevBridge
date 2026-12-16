@@ -743,3 +743,7 @@ Gdy `scenario_start` ma umieścić nowe żądanie w kolejce, plugin wyszukuje sk
 6. Po zmianie kamery wywołaj `camera_restore` i sprawdź wynik w polu `restored`.
 
 Aby ustawić aktualny termin, w chwili tworzenia żądania oblicz czas Unix w milisekundach i dodaj do niego wybrany limit czasu. Nie używaj ponownie przykładowego terminu z tej dokumentacji.
+
+## Zgodność v0.4.5 z v0.4.0
+
+Kandydat zachowuje wszystkie 79 nazw komend z v0.4.0 i protokół 1. Żądania bez `protocol_version` nadal oznaczają wersję 1. Dodatkowe pola diagnostyczne odpowiedzi opisują stan kontrolera i czas wykonywania. Klienci powinni ignorować nieznane pola. Tryb adaptive w `combat_engage` jest eksperymentalny. Zmiany stanu wymagają odpowiednich uprawnień, domyślnie wyłączonych.
