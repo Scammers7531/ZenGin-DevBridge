@@ -1,7 +1,50 @@
+// The portable body-state table must match the engine constants exactly.
+static_assert(devbridge::gameplay::kBsStand == BS_STAND && devbridge::gameplay::kBsWalk == BS_WALK &&
+    devbridge::gameplay::kBsSneak == BS_SNEAK && devbridge::gameplay::kBsRun == BS_RUN &&
+    devbridge::gameplay::kBsSprint == BS_SPRINT && devbridge::gameplay::kBsSwim == BS_SWIM &&
+    devbridge::gameplay::kBsCrawl == BS_CRAWL && devbridge::gameplay::kBsDive == BS_DIVE &&
+    devbridge::gameplay::kBsJump == BS_JUMP && devbridge::gameplay::kBsClimb == BS_CLIMB &&
+    devbridge::gameplay::kBsFall == BS_FALL && devbridge::gameplay::kBsSit == BS_SIT &&
+    devbridge::gameplay::kBsLie == BS_LIE && devbridge::gameplay::kBsInventory == BS_INVENTORY &&
+    devbridge::gameplay::kBsItemInteract == BS_ITEMINTERACT &&
+    devbridge::gameplay::kBsMobInteract == BS_MOBINTERACT &&
+    devbridge::gameplay::kBsMobInteractInterrupt == BS_MOBINTERACT_INTERRUPT &&
+    devbridge::gameplay::kBsTakeItem == BS_TAKEITEM && devbridge::gameplay::kBsDropItem == BS_DROPITEM &&
+    devbridge::gameplay::kBsThrowItem == BS_THROWITEM && devbridge::gameplay::kBsPickPocket == BS_PICKPOCKET &&
+    devbridge::gameplay::kBsStumble == BS_STUMBLE && devbridge::gameplay::kBsUnconscious == BS_UNCONSCIOUS &&
+    devbridge::gameplay::kBsDead == BS_DEAD && devbridge::gameplay::kBsAimNear == BS_AIMNEAR &&
+    devbridge::gameplay::kBsAimFar == BS_AIMFAR && devbridge::gameplay::kBsHit == BS_HIT &&
+    devbridge::gameplay::kBsParade == BS_PARADE && devbridge::gameplay::kBsCasting == BS_CASTING &&
+    devbridge::gameplay::kBsPetrified == BS_PETRIFIED && devbridge::gameplay::kBsControlling == BS_CONTROLLING &&
+    devbridge::gameplay::kBsMax == BS_MAX && devbridge::gameplay::kBsModHidden == BS_MOD_HIDDEN &&
+    devbridge::gameplay::kBsModDrunk == BS_MOD_DRUNK && devbridge::gameplay::kBsModNuts == BS_MOD_NUTS &&
+    devbridge::gameplay::kBsModBurning == BS_MOD_BURNING && devbridge::gameplay::kBsModControlled == BS_MOD_CONTROLLED &&
+    devbridge::gameplay::kBsModTransformed == BS_MOD_TRANSFORMED &&
+    devbridge::gameplay::kBsModControlling == BS_MOD_CONTROLLING &&
+    devbridge::gameplay::kBsFlagInterruptable == BS_FLAG_INTERRUPTABLE &&
+    devbridge::gameplay::kBsFlagFreeHands == BS_FLAG_FREEHANDS &&
+    devbridge::gameplay::kBsOnlyState == BS_ONLY_STATE,
+    "src/gameplay/BodyState.hpp is out of sync with BS_* constants");
+
+json bodyStateJson(int rawId) {
+    const devbridge::gameplay::BodyStateInfo info = devbridge::gameplay::describeBodyState(rawId);
+    json modifiers = json::array();
+    for (const std::string_view modifier : info.modifiers) modifiers.push_back(std::string(modifier));
+    return {{"raw_id", info.rawId}, {"base_id", info.baseId}, {"name", std::string(info.name)},
+        {"category", std::string(info.category)}, {"interruptable", info.interruptable},
+        {"free_hands", info.freeHands}, {"modifiers", modifiers}};
+}
+
 constexpr int kWaitForAttackDodgeAiFrames = 12;
 constexpr int kWaitForAttackBlockMaxAiFrames = 480;
 
 struct PendingPlayerControl {
+    unsigned short secondaryInputKey = 0;
+    std::string expectedBodyState;
+    std::string modifierKeyName;
+    int bodyStateBefore = -1;
+    bool modifierEffectObserved = false;
+    std::vector<int> observedBodyStates;
     bool active = false;
     bool walkTo = false;
     bool settling = false;
@@ -18,6 +61,7 @@ struct PendingPlayerControl {
     oCNpc* player = nullptr;
     unsigned short inputKey = 0;
     int savedInputState = 0;
+    int savedSecondaryInputState = 0;
     int initialPlayerHealth = -1;
     std::uint64_t controlAiFrames = 0;
     std::uint64_t inputStateFrames = 0;
@@ -690,7 +734,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         (injectVobInteraction ? pendingVobInteraction.inputKey : injectCombatAction ? pendingCombatAction.inputKey :
         injectCombatController ? pendingCombatController.inputKey : pendingPlayerControl.inputKey)));
     const unsigned short secondaryInputKey =
-        (injectMovement && pendingPlayerControl.walkTo ? GAME_SLOW :
+        (injectMovement ? pendingPlayerControl.secondaryInputKey :
         (injectCombatAction ? pendingCombatAction.secondaryInputKey :
         (injectCombatController ? pendingCombatController.secondaryInputKey : 0)));
     const int savedState = inputKey && zinput->GetState(inputKey) > 0.0f ? 1 : 0;
@@ -1999,11 +2043,74 @@ json npcSearch(const json& request, zCWorld* world) {
         {"offset", offset}, {"limit", limit}};
 }
 
+// Read-only progression, magic and ranged-combat diagnostics for the player (v0.5.0).
+json playerProgressionJson(oCNpc* player) {
+    struct TalentName { int id; const char* name; };
+    static const TalentName talentNames[] = {
+        {oCNpcTalent::NPC_TAL_1H, "one_handed"}, {oCNpcTalent::NPC_TAL_2H, "two_handed"},
+        {oCNpcTalent::NPC_TAL_BOW, "bow"}, {oCNpcTalent::NPC_TAL_CROSSBOW, "crossbow"},
+        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {oCNpcTalent::NPC_TAL_PICKPOCKET, "pickpocket"},
+        {oCNpcTalent::NPC_TAL_MAGE, "mage"}, {oCNpcTalent::NPC_TAL_SNEAK, "sneak"},
+        {oCNpcTalent::NPC_TAL_REGENERATE, "regenerate"}, {oCNpcTalent::NPC_TAL_FIREMASTER, "firemaster"},
+        {oCNpcTalent::NPC_TAL_ACROBAT, "acrobat"}, {oCNpcTalent::NPC_TAL_SMITH, "smith"},
+        {oCNpcTalent::NPC_TAL_RUNES, "runes"}, {oCNpcTalent::NPC_TAL_ALCHEMY, "alchemy"},
+        {oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY, "take_animal_trophy"},
+    };
+    json talents = json::array();
+    for (const TalentName& talent : talentNames)
+        talents.push_back({{"id", talent.id}, {"name", talent.name},
+            {"skill", player->GetTalentSkill(talent.id)}, {"value", player->GetTalentValue(talent.id)}});
+    json magic = {{"mana", player->GetAttribute(NPC_ATR_MANA)}, {"mana_max", player->GetAttribute(NPC_ATR_MANAMAX)},
+        {"active_spell_nr", player->GetActiveSpellNr()}, {"active_spell_category", player->GetActiveSpellCategory()},
+        {"active_spell_level", player->GetActiveSpellLevel()},
+        {"active_spell_is_scroll", player->GetActiveSpellIsScroll() != 0}, {"spell_book_available", false},
+        {"selected_spell_nr", nullptr}};
+    if (oCMag_Book* book = player->GetSpellBook()) {
+        magic["spell_book_available"] = true;
+        magic["selected_spell_nr"] = book->GetSelectedSpellNr();
+        magic["book_active"] = book->IsActive() != 0;
+        magic["book_in_movement"] = book->IsInMovement() != 0;
+        magic["in_cast"] = book->Spell_InCast() != 0;
+        json spells = json::array();
+        const int spellCount = std::min(std::max(0, book->spells.numInArray), 32);
+        for (int i = 0; i < spellCount; ++i) {
+            oCSpell* spell = book->spells[i];
+            if (!spell) continue;
+            json row = {{"index", i}, {"key_no", spell->keyNo}, {"spell_id", spell->spellID},
+                {"level", spell->spellLevel}, {"status", spell->spellStatus}, {"enabled", spell->spellEnabled != 0},
+                {"mana_invested", spell->manaInvested}, {"damage_type", spell->damageType},
+                {"spell_type", spell->spellType}, {"target_collect_range", spell->targetCollectRange}};
+            if (i < book->spellitems.numInArray && book->spellitems[i])
+                row["item"] = vobNameUtf8(book->spellitems[i]);
+            spells.push_back(std::move(row));
+        }
+        magic["spells"] = spells;
+        magic["spell_count"] = std::max(0, book->spells.numInArray);
+    }
+    oCItem* ranged = player->GetEquippedRangedWeapon();
+    json rangedInfo = {{"weapon_equipped", ranged != nullptr}, {"weapon", ranged ? json(vobNameUtf8(ranged)) : json(nullptr)},
+        {"munition_available", ranged ? json(player->IsMunitionAvailable(ranged) != 0) : json(nullptr)},
+        {"munition_in_hand", ranged ? json(player->HasMunitionInHand(ranged) != 0) : json(nullptr)},
+        {"weapon_mode", player->GetWeaponMode()}};
+    json guild = {{"guild", player->GetGuild()}, {"true_guild", player->GetTrueGuild()},
+        {"name", transcode(player->GetGuildName().ToChar(), 1250, CP_UTF8)}};
+    return {{"level", player->level}, {"experience_points", player->experience_points}, {"guild", guild},
+        {"experience_points_next_level", player->experience_points_next_level},
+        {"learn_points", player->learn_points},
+        {"attributes", {{"strength", player->GetAttribute(NPC_ATR_STRENGTH)},
+            {"dexterity", player->GetAttribute(NPC_ATR_DEXTERITY)},
+            {"hitpoints", player->GetAttribute(NPC_ATR_HITPOINTS)},
+            {"hitpoints_max", player->GetAttribute(NPC_ATR_HITPOINTSMAX)}}},
+        {"talents", talents}, {"magic", magic}, {"ranged", rangedInfo}, {"status", "experimental_unverified"}};
+}
+
 json playerState(zCWorld* world) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     json result = inspectNpc(player, world);
     result["player"] = true;
+    result["body_state"] = bodyStateJson(player->GetBodyState());
+    result["progression"] = playerProgressionJson(player);
     result["movement"] = nullptr;
     if (player->human_ai) {
         result["movement"] = json{{"state_id", static_cast<int>(player->human_ai->state)},
@@ -2070,8 +2177,11 @@ json playerCollision(zCWorld* world) {
 }
 
 void restorePlayerInput() {
-    if (pendingPlayerControl.inputStateSaved && zinput)
+    if (pendingPlayerControl.inputStateSaved && zinput) {
         zinput->SetState(pendingPlayerControl.inputKey, pendingPlayerControl.savedInputState);
+        if (pendingPlayerControl.secondaryInputKey)
+            zinput->SetState(pendingPlayerControl.secondaryInputKey, pendingPlayerControl.savedSecondaryInputState);
+    }
     pendingPlayerControl.inputStateSaved = false;
 }
 
@@ -2101,6 +2211,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason = positionSettled ? "target_overshot" : "movement_unsettled";
         }
     }
+    if (success && !finished.expectedBodyState.empty() && !finished.modifierEffectObserved) {
+        success = false;
+        finalReason = "expected_body_state_not_observed";
+    }
     json response = {{"ok", success}, {"reason", finalReason}, {"start_position", vec(finished.startPosition)},
         {"end_position", vec(finalPosition)}, {"distance_moved", moved},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
@@ -2112,6 +2226,18 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         {"movement_modifier", finished.walkTo ? json("GAME_SLOW") : json(nullptr)},
         {"orientation_restored", orientationRestored},
         {"world_matched", world == finished.world}, {"player_available", player != nullptr}};
+    if (!finished.expectedBodyState.empty()) {
+        json observedStates = json::array();
+        for (const int bodyState : finished.observedBodyStates)
+            observedStates.push_back(std::string(devbridge::gameplay::describeBodyState(bodyState).name));
+        response["movement_modifier"] = finished.modifierKeyName;
+        response["experimental"] = true;
+        response["expected_body_state"] = finished.expectedBodyState;
+        response["modifier_effect_observed"] = finished.modifierEffectObserved;
+        response["body_state_before"] = bodyStateJson(finished.bodyStateBefore);
+        response["body_state_after"] = player ? bodyStateJson(player->GetBodyState()) : json(nullptr);
+        response["body_states_observed"] = observedStates;
+    }
     if (finished.walkTo) {
         response["target_position"] = vec(finished.targetPosition);
         response["target_distance"] = player ? json(targetDistance) : json(nullptr);
@@ -2132,6 +2258,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "world_changed" ? "loaded world changed during player control" :
             finalReason == "player_unavailable" ? "player became unavailable or dead" :
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
+            finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
         writeDiagnostic(finalReason, finished.id, finished.command);
@@ -2294,13 +2421,28 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             player->SetHeadingAtWorld(unitHeading);
         }
         operation.inputKey = GAME_UP;
+        operation.secondaryInputKey = GAME_SLOW;
     } else {
         if (!request.contains("direction") || !request["direction"].is_string())
-            fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, or strafe_right");
+            fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, strafe_right, jump_forward, or sneak_forward");
         const std::string direction = request["direction"].get<std::string>();
         operation.direction = direction;
         if (direction == "forward") operation.inputKey = GAME_UP;
         else if (direction == "backward") operation.inputKey = GAME_DOWN;
+        else if (direction == "jump_forward" || direction == "sneak_forward") {
+            // Experimental: the modifier keys are engine input assumptions (GAME_SMOVE / GAME_SNEAK).
+            operation.inputKey = GAME_UP;
+            if (direction == "jump_forward") {
+                operation.secondaryInputKey = GAME_SMOVE;
+                operation.expectedBodyState = "jump";
+                operation.modifierKeyName = "GAME_SMOVE";
+            } else {
+                operation.secondaryInputKey = GAME_SNEAK;
+                operation.expectedBodyState = "sneak";
+                operation.modifierKeyName = "GAME_SNEAK";
+            }
+            operation.bodyStateBefore = player->GetBodyState();
+        }
         else if (direction == "strafe_left" || direction == "strafe_right") {
             operation.headingBasedStrafe = true;
             operation.inputKey = GAME_UP;
@@ -2315,10 +2457,51 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             }
             operation.movementHeading = lateralHeading;
         }
+        else if (direction == "keys") {
+            // Experimental: up to two movement keys from a fixed allowlist, so a local agent can try
+            // swim/dive/climb inputs without a rebuild. Success needs an observed body state.
+            static const std::pair<const char*, unsigned short> allowedKeys[] = {
+                {"GAME_UP", GAME_UP}, {"GAME_DOWN", GAME_DOWN}, {"GAME_STRAFELEFT", GAME_STRAFELEFT},
+                {"GAME_STRAFERIGHT", GAME_STRAFERIGHT}, {"GAME_SMOVE", GAME_SMOVE}, {"GAME_SNEAK", GAME_SNEAK},
+                {"GAME_SLOW", GAME_SLOW}};
+            if (!request.contains("keys") || !request["keys"].is_array() || request["keys"].empty() || request["keys"].size() > 2)
+                fail("invalid_request", "direction keys requires keys: one or two names from the movement key allowlist");
+            std::string joined;
+            unsigned short resolved[2] = {0, 0};
+            std::size_t index = 0;
+            for (const json& entry : request["keys"]) {
+                bool known = false;
+                if (entry.is_string())
+                    for (const auto& allowed : allowedKeys)
+                        if (entry.get<std::string>() == allowed.first) { resolved[index] = allowed.second; known = true; }
+                if (!known) fail("invalid_request", "key is not in the movement key allowlist");
+                joined += (index ? "+" : "") + entry.get<std::string>();
+                ++index;
+            }
+            operation.inputKey = resolved[0];
+            operation.secondaryInputKey = resolved[1];
+            operation.modifierKeyName = joined;
+            if (!request.contains("expect_body_state"))
+                fail("invalid_request", "direction keys requires expect_body_state, because completion alone does not prove the effect");
+        }
         else fail("invalid_request", "unsupported player movement direction");
+        if (request.contains("expect_body_state")) {
+            if (!request["expect_body_state"].is_string())
+                fail("invalid_request", "expect_body_state must be a body state name");
+            const std::string wanted = request["expect_body_state"].get<std::string>();
+            bool knownState = false;
+            for (int id = 0; id < devbridge::gameplay::kBsMax; ++id)
+                if (devbridge::gameplay::describeBodyState(id).name == wanted) knownState = true;
+            if (!knownState) fail("invalid_request", "expect_body_state is not a known body state name");
+            operation.expectedBodyState = wanted;
+            if (operation.modifierKeyName.empty()) operation.modifierKeyName = "none";
+            operation.bodyStateBefore = player->GetBodyState();
+        }
     }
     checkRequestControl(id, requestState.deadlineMs);
     operation.savedInputState = zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
+    operation.savedSecondaryInputState = operation.secondaryInputKey &&
+        zinput->GetState(operation.secondaryInputKey) > 0.0f ? 1 : 0;
     operation.inputStateSaved = true;
     pendingPlayerControl = operation;
     if (operation.headingBasedStrafe) player->SetHeadingAtWorld(operation.movementHeading);
@@ -2355,6 +2538,14 @@ void processPendingPlayerControl() {
             }
         }
         const std::uint64_t now = unixTimeMs();
+        if (!pendingPlayerControl.expectedBodyState.empty()) {
+            const int bodyState = player->GetBodyState();
+            std::vector<int>& observed = pendingPlayerControl.observedBodyStates;
+            if (observed.size() < 16 && std::find(observed.begin(), observed.end(), bodyState) == observed.end())
+                observed.push_back(bodyState);
+            if (devbridge::gameplay::bodyStateMatchesExpectation(bodyState, pendingPlayerControl.expectedBodyState))
+                pendingPlayerControl.modifierEffectObserved = true;
+        }
         if (pendingPlayerControl.walkTo) {
             const float distance = distanceBetween(vobPosition(player), pendingPlayerControl.targetPosition);
             if (distance <= pendingPlayerControl.tolerance) {

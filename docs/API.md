@@ -6,6 +6,18 @@ Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno
 
 Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
 
+## Rozszerzenia v0.5.0
+
+`player_state` dodaje `body_state` z identyfikatorem, nazwą, kategorią, flagami i modyfikatorami stanu ciała. `progression` zawiera odczyty poziomu, doświadczenia, atrybutów, talentów, gildii, magii i wyposażenia. Dane magii i wyposażenia wymagają weryfikacji w grze.
+
+Eksperymentalne `player_move` przyjmuje `jump_forward` i `sneak_forward`. Wynik obejmuje `modifier_effect_observed`, `body_state_before`, `body_state_after` i `body_states_observed`. Brak oczekiwanego stanu zwraca `expected_body_state_not_observed`. Sprawdzaj również `distance_moved`.
+
+Kierunek `keys` wymaga tablicy `keys` z jednym lub dwoma nazwami z listy GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW oraz pola `expect_body_state` z nazwą znanego stanu. Sterowanie wymaga `allow_player_control:true`. Przykładowe żądanie
+
+~~~json
+{"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}
+~~~
+
 ## Pliki wymiany
 
 Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfiguracja może wskazać inną pojedynczą nazwę katalogu względem katalogu głównego gry.

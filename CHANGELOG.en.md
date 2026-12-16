@@ -2,6 +2,11 @@
 
 # Changelog
 
+## v0.5.0 — in development
+
+- Added body-state and character-progression reads and experimental movement directions with observed-state checks.
+- Protocol 1 and existing commands are preserved. See the [integration plan](docs/V0.5.0-INTEGRATION.en.md) for scope and limitations.
+
 ## v0.4.5
 
 - Released the package with DLL FC889DF9. Controlled trials defeated groups of two and three mortal bandits. Results against the strong opponent were mixed. See the [testbed report](docs/TESTBED-STATUS.en.md).

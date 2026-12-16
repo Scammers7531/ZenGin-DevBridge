@@ -2,6 +2,11 @@
 
 # Dziennik zmian
 
+## v0.5.0 — w przygotowaniu
+
+- Dodano odczyt stanu ciała i postępów postaci oraz eksperymentalne kierunki ruchu z kontrolą obserwowanego stanu.
+- Zachowano protokół 1 i istniejące komendy. Szczegóły integracji i ograniczenia opisuje [plan integracji](docs/V0.5.0-INTEGRATION.md).
+
 ## v0.4.5
 
 - Wydano paczkę z DLL FC889DF9. W kontrolowanych próbach pokonano grupy dwóch i trzech śmiertelnych bandytów. Wyniki silnego przeciwnika były mieszane. Szczegóły zawiera [raport testbedu](docs/TESTBED-STATUS.md).

@@ -6,6 +6,18 @@ Protocol version: **1**. This is a local, single-request-at-a-time file protocol
 
 Release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](TESTBED-STATUS.en.md).
 
+## v0.5.0 extensions
+
+`player_state` adds `body_state` with the body state identifier, name, category, flags and modifiers. `progression` contains reads of level, experience, attributes, talents, guild, magic and equipment. Magic and equipment data require in-game verification.
+
+Experimental `player_move` accepts `jump_forward` and `sneak_forward`. The result includes `modifier_effect_observed`, `body_state_before`, `body_state_after` and `body_states_observed`. An unobserved expected state returns `expected_body_state_not_observed`. Check `distance_moved` too.
+
+Direction `keys` requires a `keys` array with one or two names from GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW and an `expect_body_state` field with a known state name. Control requires `allow_player_control:true`. Example request
+
+~~~json
+{"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}
+~~~
+
 ## Exchange files
 
 The default exchange folder is <game-root>\ZenGinDevBridge. A local configuration may choose a different single folder name, relative to the game root.
