@@ -6279,13 +6279,21 @@ json testSetupResponse(const json& request, zCWorld* world) {
         const std::string instance = request.value("instance", std::string{});
         testSetupItemSymbol(instance);
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+        const int before = testSetupInvAmount(player, instance);
         oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
         if (!item) fail("item_creation_failed", "the engine did not create the item");
+        const int after = testSetupInvAmount(player, instance);
         record["instance"] = instance;
         record["amount_requested"] = amount;
+        record["amount_before"] = before;
+        record["amount_after"] = after;
+        record["confirmed"] = after >= before && after - before == amount;
         record["item_name"] = vobNameUtf8(item);
         record["target"] = "player";
-        record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", amount}};
+        if (after > before)
+            record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", after - before}};
+        if (!record["confirmed"].get<bool>())
+            record["note"] = "Inventory change was not fully observed; reload the baseline save if needed";
     } else if (action == "remove_item") {
         // Uses the engine's own inventory removal; the removed item is not dropped into the world.
         const std::string instance = request.value("instance", std::string{});
@@ -6333,6 +6341,11 @@ json testSetupResponse(const json& request, zCWorld* world) {
     appendRuntimeEvent("testsetup.applied", record);
     json result = record;
     result["ok"] = true;
+    if (action == "give_item" && !record.value("confirmed", false)) {
+        result["ok"] = false;
+        result["error_code"] = "item_addition_unconfirmed";
+        result["error"] = "The requested inventory change was not fully observed";
+    }
     result["test_setup"] = true;
     result["natural_gameplay"] = false;
     return result;

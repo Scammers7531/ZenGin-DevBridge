@@ -24,6 +24,9 @@ if ($plugin -notmatch 'allowTestSetup = false' -or $plugin -notmatch 'command ==
 foreach ($action in @('status','set_attribute','set_progression','set_talent','give_item','remove_item','spawn_npc','restore')) {
     if ($lifecycle -notmatch ('action == "' + $action + '"')) { throw "Missing action $action" }
 }
+foreach ($marker in @('amount_before','amount_after','item_addition_unconfirmed')) {
+    if (-not $lifecycle.Contains($marker)) { throw "Missing item readback marker $marker" }
+}
 $script = Join-Path $root 'client/powershell/Invoke-DevBridgeTestProfile.ps1'
 $tokens = $null; $errors = $null
 [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)

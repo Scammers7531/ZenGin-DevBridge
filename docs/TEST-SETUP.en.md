@@ -23,6 +23,8 @@ Requests retain protocol 1. Examples
 
 The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. At 128 entries further changes are rejected. Item changes apply to instances, and restoring a removed item creates a new object.
 
+`give_item` returns `item_addition_unconfirmed` when the inventory readback does not confirm the requested quantity. The response includes `amount_before`, `amount_after` and `confirmed`. An unconfirmed entry may require reloading the baseline save.
+
 ## Profiles
 
 The beginner, intermediate, advanced, archer, mage and utility profiles are in `tests/profiles/test-setup-profiles.json`. These are example test values. The script requires an empty ledger and explicit `-AllowMutations`. It reads `player_state` after applying the profile and attempts to undo entries on failure. Profiles do not select equipment or teach through dialogue.
