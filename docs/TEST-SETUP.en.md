@@ -1,0 +1,34 @@
+[🇵🇱 Polski](TEST-SETUP.md) | [🇬🇧 English](TEST-SETUP.en.md)
+
+# Test scenario setup
+
+`test_setup` changes the state of an isolated testbed. It is disabled by default. Set `allow_test_setup:true` in the local `ZenGinDevBridge.config.json` and restart the game. Keep this option disabled in normal installations. `ping` reports availability in capabilities.
+
+Requests retain protocol 1. Examples
+
+```json
+{"command":"test_setup","action":"status"}
+{"command":"test_setup","action":"set_attribute","attribute":"hitpoints","value":80}
+{"command":"test_setup","action":"set_talent","talent":"sneak","skill":1,"value":1}
+{"command":"test_setup","action":"set_progression","level":10,"experience_points":27500,"experience_points_next_level":33000,"learn_points":10}
+{"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10}
+{"command":"test_setup","action":"remove_item","instance":"ITMI_GOLD","amount":10}
+{"command":"test_setup","action":"spawn_npc","instance":"<NPC_INSTANCE>","waypoint":"<WAYPOINT>","confirm_spawn":true}
+{"command":"test_setup","action":"restore"}
+```
+
+`set_attribute` supports hitpoints, hitpoints_max, mana, mana_max, strength and dexterity. Set maxima before current values. `set_talent` supports one_handed, two_handed, bow, crossbow, sneak, picklock, smith, alchemy, mage, pickpocket, runes, acrobat, firemaster, regenerate and take_animal_trophy. `skill` ranges from 0 to 6 and `value` from 0 to 100. Setting values does not reproduce teacher dialogue. `set_progression` accepts the fields shown above and retains omitted values.
+
+`set_time` accepts hour, minute and optionally day. `set_daedalus_int` accepts symbol and value. The symbol must be in the local `test_setup_symbols` list and be a scalar integer variable without const or classvar flags. `spawn_npc` requires a C_NPC instance, an existing WayNet waypoint and explicit confirmation. The engine may queue the spawn.
+
+The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. At 128 entries further changes are rejected. Item changes apply to instances, and restoring a removed item creates a new object.
+
+## Profiles
+
+The beginner, intermediate, advanced, archer, mage and utility profiles are in `tests/profiles/test-setup-profiles.json`. These are example test values. The script requires an empty ledger and explicit `-AllowMutations`. It reads `player_state` after applying the profile and attempts to undo entries on failure. Profiles do not select equipment or teach through dialogue.
+
+```powershell
+& .\client\powershell\Invoke-DevBridgeTestProfile.ps1 -GameRoot $gameRoot -Profile utility -AllowMutations
+```
+
+Add items with `give_item`, and select equipment through `inventory_list` and `inventory_equip` after separately enabling `allow_world_interactions`. Confirm the state with a subsequent read. Natural learning and crafting require the appropriate dialogue and world objects.

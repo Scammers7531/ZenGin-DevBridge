@@ -10,6 +10,10 @@ Release v0.4.5 preserves all 79 v0.4.0 commands. State-changing operations requi
 
 [Download v0.4.5 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip) · [Release notes](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.5) · [ZIP SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
 
+## v0.5.0 development
+
+The local candidate adds default-off test setup and character profiles. See [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) for in-game evidence and limitations, and [test setup](docs/TEST-SETUP.en.md) for configuration.
+
 ## v0.4.5
 
 The release retains protocol 1 and 79 API commands. It develops combat control, execution timing diagnostics and target changes. Adaptive mode remains experimental. Effective defense and dodges are not guaranteed. See [RELEASE-NOTES.en.md](RELEASE-NOTES.en.md) for details and limitations.

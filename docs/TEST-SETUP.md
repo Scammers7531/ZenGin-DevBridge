@@ -1,0 +1,34 @@
+[🇵🇱 Polski](TEST-SETUP.md) | [🇬🇧 English](TEST-SETUP.en.md)
+
+# Konfiguracja scenariuszy testowych
+
+`test_setup` zmienia stan izolowanego testbedu. Domyślnie jest wyłączone. W lokalnym pliku `ZenGinDevBridge.config.json` ustaw `allow_test_setup:true` i uruchom grę ponownie. Nie włączaj tej opcji w instalacji używanej do zwykłej rozgrywki. Stan dostępności zwraca `ping` w sekcji capabilities.
+
+Żądanie zachowuje protokół 1. Przykłady
+
+```json
+{"command":"test_setup","action":"status"}
+{"command":"test_setup","action":"set_attribute","attribute":"hitpoints","value":80}
+{"command":"test_setup","action":"set_talent","talent":"sneak","skill":1,"value":1}
+{"command":"test_setup","action":"set_progression","level":10,"experience_points":27500,"experience_points_next_level":33000,"learn_points":10}
+{"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10}
+{"command":"test_setup","action":"remove_item","instance":"ITMI_GOLD","amount":10}
+{"command":"test_setup","action":"spawn_npc","instance":"<NPC_INSTANCE>","waypoint":"<WAYPOINT>","confirm_spawn":true}
+{"command":"test_setup","action":"restore"}
+```
+
+`set_attribute` obsługuje hitpoints, hitpoints_max, mana, mana_max, strength i dexterity. Zmieniaj maksima przed wartościami bieżącymi. `set_talent` obsługuje one_handed, two_handed, bow, crossbow, sneak, picklock, smith, alchemy, mage, pickpocket, runes, acrobat, firemaster, regenerate i take_animal_trophy. `skill` mieści się w zakresie 0–6, a `value` 0–100. Ustawienie wartości nie odtwarza dialogu nauczyciela. `set_progression` przyjmuje pola pokazane powyżej, a pominięte zachowuje.
+
+`set_time` przyjmuje hour, minute i opcjonalnie day. `set_daedalus_int` przyjmuje symbol i value, a symbol musi należeć do lokalnej listy `test_setup_symbols` i być skalarną zmienną całkowitą bez flag const i classvar. `spawn_npc` wymaga instancji C_NPC, istniejącego punktu WayNet i jawnego potwierdzenia. Silnik może zakolejkować pojawienie się NPC.
+
+Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore` cofa odwracalne wpisy od najnowszego, usuwa przywrócone wpisy z dziennika, pomija wpisy z innego świata i zgłasza wpisy nieodwracalne. Nie cofa pojawienia się NPC ani skutków dalszej rozgrywki. Po takich zmianach wczytaj bazowy zapis i uruchom ponownie grę, aby wyczyścić dziennik. Przy 128 wpisach kolejne zmiany są odrzucane. Zmiany przedmiotów dotyczą instancji, a odtworzenie usuniętego przedmiotu tworzy nowy obiekt.
+
+## Profile
+
+Profile beginner, intermediate, advanced, archer, mage i utility znajdują się w `tests/profiles/test-setup-profiles.json`. To wartości przykładowe do testów. Skrypt wymaga pustego dziennika i jawnego `-AllowMutations`. Po zastosowaniu odczytuje `player_state`. W przypadku błędu próbuje cofnąć wpisy. Profil nie dobiera wyposażenia ani nie uczy przez dialog.
+
+```powershell
+& .\client\powershell\Invoke-DevBridgeTestProfile.ps1 -GameRoot $gameRoot -Profile utility -AllowMutations
+```
+
+Przedmioty dodawaj przez `give_item`, a wyposażenie wybieraj przez `inventory_list` i `inventory_equip` po osobnym włączeniu `allow_world_interactions`. Potwierdź stan ponownym odczytem. Do nauki i rzemiosła w naturalnej rozgrywce potrzebne są właściwe dialogi i obiekty świata.

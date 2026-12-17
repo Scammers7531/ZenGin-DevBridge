@@ -6024,3 +6024,316 @@ json eventsStopResponse() {
         {"latest_event_id", nextRuntimeEventId - 1},
         {"capacity", runtimeEventCapacity}, {"dropped_total", runtimeEventsDropped}};
 }
+
+std::deque<json> testSetupLedger;
+std::uint64_t nextTestSetupId = 1;
+
+json testSetupLedgerJson() {
+    json rows = json::array();
+    for (const json& row : testSetupLedger) rows.push_back(row);
+    return rows;
+}
+
+// Undo information is stored in the ledger row as "undo"; restore applies it newest-first.
+// Only conditions that the engine API can set back are undone; everything else is reported as irreversible.
+oCItem* testSetupInvItem(oCNpc* player, const std::string& instance) {
+    return player->IsInInv(zSTRING(instance.c_str()), 1);
+}
+
+int testSetupInvAmount(oCNpc* player, const std::string& instance) {
+    oCItem* item = testSetupInvItem(player, instance);
+    return item ? std::max(0, item->amount) : 0;
+}
+
+zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
+    if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+    if (!validSymbolName(instance)) fail("invalid_request", "instance must be a printable ASCII Daedalus symbol name");
+    const int index = parser->GetIndex(zSTRING(instance.c_str()));
+    zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+    if (!symbol) fail("configured_symbol_missing", "item instance was not found");
+    // An instance may derive from a prototype that derives from C_ITEM: walk the parent chain (bounded).
+    bool derivesFromItem = false;
+    int depth = 0;
+    for (zCPar_Symbol* parent = symbol->parent; parent && depth < 8; parent = parent->parent, ++depth) {
+        if (_stricmp(parent->name.ToChar(), "C_ITEM") == 0) { derivesFromItem = true; break; }
+    }
+    if (symbol->type != zPAR_TYPE_INSTANCE || !derivesFromItem)
+        fail("invalid_request", "instance is not a C_ITEM instance");
+    return symbol;
+}
+
+zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name) {
+    if (std::find(settings.testSetupSymbols.begin(), settings.testSetupSymbols.end(), name) == settings.testSetupSymbols.end())
+        fail("symbol_not_allowed", "symbol is not listed in test_setup_symbols in the local configuration");
+    if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+    const int index = parser->GetIndex(zSTRING(name.c_str()));
+    zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+    if (!symbol) fail("configured_symbol_missing", "symbol was not found");
+    if (symbol->type != zPAR_TYPE_INT || symbol->ele != 1 ||
+        (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
+        fail("invalid_request", "only scalar, non-const, non-class integer Daedalus variables can be set");
+    return symbol;
+}
+
+json testSetupRestore(oCNpc* player) {
+    json restored = json::array(), irreversible = json::array(), stale = json::array();
+    for (auto it = testSetupLedger.rbegin(); it != testSetupLedger.rend(); ++it) {
+        json& row = *it;
+        if (row.value("restored", false) || !row.contains("undo")) {
+            if (!row.contains("undo") && !row.value("restored", false)) irreversible.push_back(row["setup_id"]);
+            continue;
+        }
+        // Rows from another world / loaded save must never be applied to the current one (audit A1 P2).
+        if (row.value("world_generation", std::uint64_t{0}) != vobHandleRegistry.worldGeneration) {
+            row["restored"] = false;
+            row["restore_skipped"] = "world_changed";
+            stale.push_back(row["setup_id"]);
+            continue;
+        }
+        const json& undo = row["undo"];
+        const std::string kind = undo.value("kind", std::string{});
+        bool ok = false;
+        try {
+        if (kind == "time") {
+            oCWorldTimer* timer = ogame ? ogame->GetWorldTimer() : nullptr;
+            if (timer) {
+                timer->SetDay(undo.value("day", 0));
+                timer->SetTime(undo.value("hour", 0), undo.value("minute", 0));
+                ok = true;
+            }
+        } else if (kind == "attribute") {
+            player->SetAttribute(undo.value("attribute_id", 0), undo.value("value", 0));
+            ok = player->GetAttribute(undo.value("attribute_id", 0)) == undo.value("value", 0);
+        } else if (kind == "talent") {
+            const int id = undo.at("id").get<int>();
+            player->SetTalentSkill(id, undo.at("skill").get<int>());
+            player->SetTalentValue(id, undo.at("value").get<int>());
+            ok = player->GetTalentSkill(id) == undo.at("skill").get<int>() &&
+                 player->GetTalentValue(id) == undo.at("value").get<int>();
+        } else if (kind == "progression") {
+            player->level = undo.at("level").get<int>();
+            player->experience_points = undo.at("experience_points").get<unsigned long>();
+            player->experience_points_next_level = undo.at("experience_points_next_level").get<unsigned long>();
+            player->learn_points = undo.at("learn_points").get<unsigned long>();
+            ok = player->level == undo.at("level").get<int>() &&
+                 player->experience_points == undo.at("experience_points").get<unsigned long>() &&
+                 player->experience_points_next_level == undo.at("experience_points_next_level").get<unsigned long>() &&
+                 player->learn_points == undo.at("learn_points").get<unsigned long>();
+        } else if (kind == "remove_item") {
+            const std::string instance = undo.value("instance", std::string{});
+            const int amount = undo.value("amount", 0);
+            if (amount > 0 && player->PutInInv(zSTRING(instance.c_str()), amount)) ok = true;
+        } else if (kind == "give_item") {
+            const std::string instance = undo.value("instance", std::string{});
+            const int amount = undo.value("amount", 0);
+            if (amount > 0 && testSetupInvAmount(player, instance) >= amount) {
+                player->RemoveFromInv(zSTRING(instance.c_str()), amount);
+                ok = true;
+            }
+        } else if (kind == "daedalus_int") {
+            zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}));
+            symbol->SetValue(undo.value("value", 0), 0);
+            int now = 0; symbol->GetValue(now, 0);
+            ok = now == undo.value("value", 0);
+        }
+        } catch (const std::exception& error) {
+            // One failing row (e.g. symbol no longer allowed) must not abandon the remaining undo steps.
+            row["restore_error"] = safeErrorText(error.what());
+            ok = false;
+        } catch (...) {
+            row["restore_error"] = "unknown";
+            ok = false;
+        }
+        row["restored"] = ok;
+        (ok ? restored : irreversible).push_back(row["setup_id"]);
+    }
+    // Successful entries are reported to the caller and removed so profiles can be reused.
+    testSetupLedger.erase(std::remove_if(testSetupLedger.begin(), testSetupLedger.end(),
+        [](const json& row) { return row.value("restored", false); }), testSetupLedger.end());
+    return json{{"restored_setup_ids", restored}, {"not_restored_setup_ids", irreversible},
+                {"skipped_world_changed_setup_ids", stale}};
+}
+
+json testSetupResponse(const json& request, zCWorld* world) {
+    const BridgeSettings& settings = bridgeSettings();
+    if (!request.contains("action") || !request["action"].is_string())
+        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+    const std::string action = request["action"].get<std::string>();
+    if (action == "status") {
+        return {{"ok", true}, {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
+            {"ledger_size", testSetupLedger.size()}, {"ledger", testSetupLedgerJson()},
+            {"allowed_daedalus_symbols", settings.testSetupSymbols},
+            {"natural_gameplay_confirmed", false}};
+    }
+    if (!settings.configValid || !settings.allowTestSetup)
+        fail("capability_disabled", "test setup is disabled in local configuration");
+    if (action != "restore" && testSetupLedger.size() >= 128)
+        fail("setup_ledger_full", "restore or reload the test world before applying more changes");
+    if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
+    oCNpc* player = ogame->GetSelfPlayerVob();
+    if (!player || player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is unavailable, dead, or unconscious");
+    json record = {{"setup_id", nextTestSetupId}, {"action", action}, {"applied_at_unix_ms", unixTimeMs()}};
+    if (action == "set_time") {
+        if (!request.contains("hour") || !request.contains("minute"))
+            fail("invalid_request", "set_time requires hour (0-23) and minute (0-59); day is optional");
+        const int hour = boundedRequestInt(request, "hour", 0, 0, 23);
+        const int minute = boundedRequestInt(request, "minute", 0, 0, 59);
+        const int day = boundedRequestInt(request, "day", -1, -1, 100000);
+        oCWorldTimer* timer = ogame->GetWorldTimer();
+        if (!timer) fail("timer_unavailable", "world timer is unavailable");
+        int hourBefore = 0, minuteBefore = 0;
+        timer->GetTime(hourBefore, minuteBefore);
+        const int dayBefore = timer->GetDay();
+        if (day >= 0) timer->SetDay(day);
+        timer->SetTime(hour, minute);
+        int hourAfter = 0, minuteAfter = 0;
+        timer->GetTime(hourAfter, minuteAfter);
+        record["before"] = {{"day", dayBefore}, {"hour", hourBefore}, {"minute", minuteBefore}};
+        record["after"] = {{"day", timer->GetDay()}, {"hour", hourAfter}, {"minute", minuteAfter}};
+        record["note"] = "NPC routines react on later timer ticks; confirm with npc_inspect or monitor";
+        record["undo"] = {{"kind", "time"}, {"day", dayBefore}, {"hour", hourBefore}, {"minute", minuteBefore}};
+    } else if (action == "set_attribute") {
+        static const std::pair<const char*, int> attributes[] = {
+            {"hitpoints", NPC_ATR_HITPOINTS}, {"hitpoints_max", NPC_ATR_HITPOINTSMAX}, {"mana", NPC_ATR_MANA},
+            {"mana_max", NPC_ATR_MANAMAX}, {"strength", NPC_ATR_STRENGTH}, {"dexterity", NPC_ATR_DEXTERITY}};
+        const std::string name = request.value("attribute", std::string{});
+        int attributeId = -1;
+        for (const auto& entry : attributes) if (name == entry.first) attributeId = entry.second;
+        if (attributeId < 0)
+            fail("invalid_request", "attribute must be hitpoints, hitpoints_max, mana, mana_max, strength, or dexterity");
+        if (!request.contains("value")) fail("invalid_request", "set_attribute requires value");
+        const int value = boundedRequestInt(request, "value", 0, (name == "hitpoints" || name == "hitpoints_max") ? 1 : 0, 100000);
+        const int before = player->GetAttribute(attributeId);
+        player->SetAttribute(attributeId, value);
+        record["attribute"] = name;
+        record["before"] = before;
+        record["after"] = player->GetAttribute(attributeId);
+        record["target"] = "player";
+        record["confirmed"] = player->GetAttribute(attributeId) == value;
+        record["undo"] = {{"kind", "attribute"}, {"attribute_id", attributeId}, {"value", before}};
+    } else if (action == "set_progression") {
+        const int level = boundedRequestInt(request, "level", player->level, 0, 1000);
+        const int xp = boundedRequestInt(request, "experience_points", static_cast<int>(player->experience_points), 0, 1000000000);
+        const int next = boundedRequestInt(request, "experience_points_next_level", static_cast<int>(player->experience_points_next_level), 0, 1000000000);
+        const int lp = boundedRequestInt(request, "learn_points", static_cast<int>(player->learn_points), 0, 1000000);
+        record["undo"] = {{"kind", "progression"}, {"level", player->level},
+            {"experience_points", player->experience_points}, {"experience_points_next_level", player->experience_points_next_level},
+            {"learn_points", player->learn_points}};
+        player->level = level;
+        player->experience_points = static_cast<unsigned long>(xp);
+        player->experience_points_next_level = static_cast<unsigned long>(next);
+        player->learn_points = static_cast<unsigned long>(lp);
+        record["after"] = {{"level", player->level}, {"experience_points", player->experience_points},
+            {"experience_points_next_level", player->experience_points_next_level}, {"learn_points", player->learn_points}};
+    } else if (action == "set_talent") {
+        static const std::pair<const char*, int> talents[] = {
+            {"one_handed", oCNpcTalent::NPC_TAL_1H}, {"two_handed", oCNpcTalent::NPC_TAL_2H},
+            {"bow", oCNpcTalent::NPC_TAL_BOW}, {"crossbow", oCNpcTalent::NPC_TAL_CROSSBOW},
+            {"sneak", oCNpcTalent::NPC_TAL_SNEAK}, {"picklock", oCNpcTalent::NPC_TAL_PICKLOCK},
+            {"smith", oCNpcTalent::NPC_TAL_SMITH}, {"alchemy", oCNpcTalent::NPC_TAL_ALCHEMY},
+            {"mage", oCNpcTalent::NPC_TAL_MAGE},
+            {"pickpocket", oCNpcTalent::NPC_TAL_PICKPOCKET}, {"runes", oCNpcTalent::NPC_TAL_RUNES},
+            {"acrobat", oCNpcTalent::NPC_TAL_ACROBAT}, {"firemaster", oCNpcTalent::NPC_TAL_FIREMASTER},
+            {"regenerate", oCNpcTalent::NPC_TAL_REGENERATE}, {"take_animal_trophy", oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY}
+        };
+        const std::string name = request.value("talent", std::string{});
+        int id = -1;
+        for (const auto& entry : talents) if (name == entry.first) id = entry.second;
+        if (id < 0 || !request.contains("skill") || !request.contains("value"))
+            fail("invalid_request", "set_talent requires a known talent, skill and value");
+        const int skill = boundedRequestInt(request, "skill", 0, 0, 6);
+        const int value = boundedRequestInt(request, "value", 0, 0, 100);
+        record["undo"] = {{"kind", "talent"}, {"id", id}, {"skill", player->GetTalentSkill(id)},
+            {"value", player->GetTalentValue(id)}};
+        player->SetTalentSkill(id, skill);
+        player->SetTalentValue(id, value);
+        record["talent"] = name;
+        record["after"] = {{"skill", player->GetTalentSkill(id)}, {"value", player->GetTalentValue(id)}};
+        record["confirmed"] = player->GetTalentSkill(id) == skill && player->GetTalentValue(id) == value;
+    } else if (action == "spawn_npc") {
+        if (!request.value("confirm_spawn", false))
+            fail("confirmation_required", "spawn_npc requires confirm_spawn:true; reload the test world to undo");
+        const std::string instance = request.value("instance", std::string{});
+        const std::string waypoint = request.value("waypoint", std::string{});
+        if (!parser || !validSymbolName(instance) || !validSymbolName(waypoint))
+            fail("invalid_request", "spawn_npc requires valid instance and waypoint names");
+        const int index = parser->GetIndex(zSTRING(instance.c_str()));
+        zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
+        bool isNpc = false;
+        int depth = 0;
+        for (zCPar_Symbol* parent = symbol ? symbol->parent : nullptr; parent && !isNpc && depth < 8; parent = parent->parent, ++depth) {
+            if (_stricmp(parent->name.ToChar(), "C_NPC") == 0) isNpc = true;
+        }
+        if (!symbol || symbol->type != zPAR_TYPE_INSTANCE || !isNpc)
+            fail("invalid_request", "instance must be a C_NPC instance");
+        if (!world->wayNet || !world->wayNet->GetWaypoint(zSTRING(waypoint.c_str())))
+            fail("waypoint_not_found", "spawn waypoint was not found");
+        oCSpawnManager* manager = ogame->GetSpawnManager();
+        if (!manager) fail("spawn_unavailable", "spawn manager is unavailable");
+        oCNpc* npc = manager->SpawnNpc(index, zSTRING(waypoint.c_str()), 0.0f);
+        if (!npc) fail("spawn_unconfirmed", "engine did not return a spawned NPC");
+        record["instance"] = instance;
+        record["waypoint"] = waypoint;
+        record["note"] = "Spawn may be queued by the engine; reload the test world to undo";
+    } else if (action == "give_item") {
+        const std::string instance = request.value("instance", std::string{});
+        testSetupItemSymbol(instance);
+        const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+        oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
+        if (!item) fail("item_creation_failed", "the engine did not create the item");
+        record["instance"] = instance;
+        record["amount_requested"] = amount;
+        record["item_name"] = vobNameUtf8(item);
+        record["target"] = "player";
+        record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", amount}};
+    } else if (action == "remove_item") {
+        // Uses the engine's own inventory removal; the removed item is not dropped into the world.
+        const std::string instance = request.value("instance", std::string{});
+        testSetupItemSymbol(instance);
+        const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+        const int before = testSetupInvAmount(player, instance);
+        if (before < amount) fail("insufficient_items", "the player does not carry the requested amount");
+        player->RemoveFromInv(zSTRING(instance.c_str()), amount);
+        const int after = testSetupInvAmount(player, instance);
+        if (after != before - amount) fail("item_removal_unconfirmed", "inventory amount did not change as requested");
+        record["instance"] = instance;
+        record["amount_removed"] = amount;
+        record["amount_before"] = before;
+        record["amount_after"] = after;
+        record["target"] = "player";
+        record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}};
+        record["note"] = "restore creates a new item of the same instance, not the original object";
+    } else if (action == "set_daedalus_int") {
+        const std::string name = request.value("symbol", std::string{});
+        zCPar_Symbol* symbol = testSetupAllowedIntSymbol(settings, name);
+        if (!request.contains("value")) fail("invalid_request", "set_daedalus_int requires value");
+        const int value = boundedRequestInt(request, "value", 0, -1000000000, 1000000000);
+        int before = 0; symbol->GetValue(before, 0);
+        symbol->SetValue(value, 0);
+        int after = 0; symbol->GetValue(after, 0);
+        if (after != value) fail("symbol_write_unconfirmed", "the variable did not take the requested value");
+        record["symbol"] = name;
+        record["before"] = before;
+        record["after"] = after;
+        record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}};
+        record["note"] = "script variable written directly; scripts that already read it keep their own state";
+    } else if (action == "restore") {
+        json outcome = testSetupRestore(player);
+        outcome["ok"] = true;
+        outcome["test_setup"] = true;
+        outcome["natural_gameplay"] = false;
+        appendRuntimeEvent("testsetup.restored", outcome);
+        return outcome;
+    } else {
+        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+    }
+    record["world_generation"] = vobHandleRegistry.worldGeneration;
+    testSetupLedger.push_back(record);
+    ++nextTestSetupId;
+    appendRuntimeEvent("testsetup.applied", record);
+    json result = record;
+    result["ok"] = true;
+    result["test_setup"] = true;
+    result["natural_gameplay"] = false;
+    return result;
+}

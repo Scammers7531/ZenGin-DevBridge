@@ -6,6 +6,10 @@ Protocol version: **1**. This is a local, single-request-at-a-time file protocol
 
 Release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](TESTBED-STATUS.en.md).
 
+## v0.5.0 test setup
+
+The new 	est_setup command is disabled by default. See [Test scenario setup](TEST-SETUP.en.md) for actions, safeguards and profiles. Protocol 1 remains unchanged. There are 80 commands in total.
+
 ## v0.5.0 extensions
 
 `player_state` adds `body_state` with the body state identifier, name, category, flags and modifiers. `progression` contains reads of level, experience, attributes, talents, guild, magic and equipment. Magic and equipment data require in-game verification.

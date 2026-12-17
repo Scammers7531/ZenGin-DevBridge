@@ -1,0 +1,80 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$ExpectedDllSha256,
+    [string]$DllPath = (Join-Path $PSScriptRoot '..\build\g2a-release\ZenGinDevBridge.dll'),
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\build\candidates\v0.5.0')
+)
+
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$output = [IO.Path]::GetFullPath($OutputDirectory)
+$buildRoot = [IO.Path]::GetFullPath((Join-Path $root 'build')) + [IO.Path]::DirectorySeparatorChar
+if (-not ($output + [IO.Path]::DirectorySeparatorChar).StartsWith($buildRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Candidate output must be under the local build directory.'
+}
+& (Join-Path $PSScriptRoot 'Assert-DevBridgeDiskSpace.ps1') -Path @($output, [IO.Path]::GetTempPath()) -Operation 'candidate packaging'
+$dll = [IO.Path]::GetFullPath($DllPath)
+$dllHash = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
+if ($dllHash -ne $ExpectedDllSha256.ToUpperInvariant()) { throw 'DLL hash mismatch.' }
+$reader = [IO.BinaryReader]::new([IO.File]::OpenRead($dll))
+try {
+    $reader.BaseStream.Position = 0x3c
+    $pe = $reader.ReadInt32()
+    $reader.BaseStream.Position = $pe
+    if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x14c) { throw 'DLL must be x86 PE.' }
+} finally { $reader.Dispose() }
+
+$files = [ordered]@{ 'ZenGinDevBridge.dll' = $dll }
+foreach ($relative in @(
+    'README.md','README.en.md','CHANGELOG.md','CHANGELOG.en.md','LICENSE',
+    'THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.en.md',
+    'RELEASE-NOTES.md','RELEASE-NOTES.en.md',
+    'docs/API.md','docs/API.en.md','docs/TEST-SETUP.md','docs/TEST-SETUP.en.md',
+    'docs/TESTBED-STATUS.md','docs/TESTBED-STATUS.en.md','docs/ROADMAP.md','docs/ROADMAP.en.md',
+    'docs/V0.5.0-INTEGRATION.md','docs/V0.5.0-INTEGRATION.en.md',
+    'docs/V0.5.0-RUNTIME-VALIDATION.md','docs/V0.5.0-RUNTIME-VALIDATION.en.md',
+    'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeTestProfile.ps1',
+    'client/powershell/Invoke-DevBridgeTestSequence.ps1','client/powershell/Invoke-DevBridgeRoute.ps1',
+    'client/powershell/Watch-DevBridgeSession.ps1','scripts/Assert-DevBridgeDiskSpace.ps1',
+    'tests/profiles/test-setup-profiles.json'
+)) { $files[$relative] = Join-Path $root $relative }
+foreach ($license in Get-ChildItem -LiteralPath (Join-Path $root 'LICENSES') -File | Sort-Object Name) {
+    $files['LICENSES/' + $license.Name] = $license.FullName
+}
+foreach ($file in $files.Values) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing candidate file: $file" }
+}
+$zip = Join-Path $output 'ZenGinDevBridge-0.5.0-candidate-win32.zip'
+$sums = Join-Path $output 'SHA256SUMS-v0.5.0-candidate.txt'
+if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $sums)) { throw 'Candidate output already exists.' }
+[void][IO.Directory]::CreateDirectory($output)
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$stream = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
+try {
+    $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $true)
+    try {
+        foreach ($entry in $files.GetEnumerator()) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $entry.Value, $entry.Key, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $archive.Dispose() }
+} finally { $stream.Dispose() }
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    if ($archive.Entries.Count -ne $files.Count) { throw 'Candidate file count mismatch.' }
+    foreach ($entry in $files.GetEnumerator()) {
+        $item = $archive.GetEntry($entry.Key)
+        if (-not $item) { throw "Missing archive entry: $($entry.Key)" }
+        $input = $item.Open()
+        try { $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($input)) }
+        finally { $input.Dispose() }
+        if ($actual -ne (Get-FileHash -LiteralPath $entry.Value -Algorithm SHA256).Hash) { throw "Archive mismatch: $($entry.Key)" }
+    }
+} finally { $archive.Dispose() }
+$zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+$text = "$zipHash  $([IO.Path]::GetFileName($zip))`r`n$dllHash  ZenGinDevBridge.dll`r`n"
+$sumStream = [IO.File]::Open($sums, [IO.FileMode]::CreateNew)
+try {
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
+    $sumStream.Write($bytes, 0, $bytes.Length)
+} finally { $sumStream.Dispose() }
+[pscustomobject]@{ zip = $zip; zip_sha256 = $zipHash; dll_sha256 = $dllHash; file_count = $files.Count } | ConvertTo-Json -Compress

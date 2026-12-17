@@ -6,6 +6,10 @@ Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno
 
 Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
 
+## Konfiguracja testowa v0.5.0
+
+Nowa komenda 	est_setup jest domyślnie wyłączona. Opis działań, zabezpieczeń i profili zawiera [Konfiguracja scenariuszy](TEST-SETUP.md). Protokół pozostaje w wersji 1. Łącznie dostępnych jest 80 komend.
+
 ## Rozszerzenia v0.5.0
 
 `player_state` dodaje `body_state` z identyfikatorem, nazwą, kategorią, flagami i modyfikatorami stanu ciała. `progression` zawiera odczyty poziomu, doświadczenia, atrybutów, talentów, gildii, magii i wyposażenia. Dane magii i wyposażenia wymagają weryfikacji w grze.

@@ -39,6 +39,7 @@ jobs:
           ./tests/Invoke-RouteRunnerValidationTests.ps1
           ./tests/Invoke-SessionWatcherTests.ps1
           ./tests/Invoke-ClientLockTests.ps1
+          ./tests/Invoke-TestSetupValidationTests.ps1
       - name: Record DLL SHA-256
         shell: pwsh
         run: |

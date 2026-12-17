@@ -10,6 +10,10 @@ Wydanie v0.4.5 zachowuje wszystkie 79 komend v0.4.0. Operacje zmieniające stan 
 
 [Pobierz ZIP v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.5) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
 
+## Rozwój v0.5.0
+
+Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Zakres potwierdzony w grze oraz ograniczenia opisuje [walidacja v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
+
 ## v0.4.5
 
 Wydanie zachowuje protokół 1 i 79 komend API. Rozwija sterowanie walką, diagnostykę czasu wykonywania i obsługę zmian celu. Tryb adaptive pozostaje eksperymentalny. Skuteczna obrona i uniki nie są gwarantowane. Szczegóły i ograniczenia opisuje [RELEASE-NOTES.md](RELEASE-NOTES.md).
