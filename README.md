@@ -1,8 +1,10 @@
 [🇵🇱 Polski](README.md) · [🇬🇧 English](README.en.md)
 
-# ZenGin DevBridge
+# ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-**Połącz Gothic II z automatyzacją, narzędziami modderskimi i sztuczną inteligencją.**
+**Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
+
+*Gothic 2 AI game control and automated mod testing.*
 
 [![Wydanie](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=wydanie)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE) ![Platforma](https://img.shields.io/badge/Windows-x86-lightgrey)
 
@@ -84,6 +86,28 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 **W rozwoju:** v0.5.0 — rozszerzenie podstawowych mechanik rozgrywki i narzędzi testowych.
 
 DevBridge nie gwarantuje wygrania każdej walki, skutecznej obrony ani automatycznego omijania przeszkód. Pełna autonomiczna rozgrywka wymaga zewnętrznego agenta i dalszego rozwoju. Zobacz [informacje o wydaniu](RELEASE-NOTES.md) oraz [plan rozwoju](docs/ROADMAP.md).
+
+## Najczęściej zadawane pytania (FAQ)
+
+### Czy AI może grać w Gothic II?
+
+Tak, zewnętrzny agent AI może korzystać z DevBridge, aby odczytywać stan gry Gothic II: Noc Kruka i sterować bohaterem. Plugin udostępnia ruch, walkę, dialogi i ekwipunek przez lokalne API JSON. Nie jest jednak gotowym botem przechodzącym całą grę samodzielnie.
+
+### Jak sterować Gothic 2 przez sztuczną inteligencję?
+
+Zainstaluj DevBridge według instrukcji szybkiego startu i udostępnij klienta PowerShell agentowi, np. Claude Code lub Codex. Zacznij od poleceń `ping` i `player_state`, a sterowanie włącz świadomie w konfiguracji osobnej instalacji testowej. Nie jest wymagany konkretny model językowy.
+
+### Jak automatycznie testować mody do Gothica?
+
+DevBridge pozwala uruchamiać powtarzalne testy rozgrywki, sprawdzać stan NPC, dialogów, waypointów, triggerów, kolizji i zmiennych Daedalusa oraz porównywać wyniki. Sterowanie walką i nawigacja mają ograniczenia opisane w raporcie testów; nie zastępuje to wszystkich testów wykonywanych przez człowieka.
+
+### Czy DevBridge to edytor map, kompilator modów lub bot oparty na klawiaturze?
+
+Nie. DevBridge jest natywną wtyczką Union dla silnika ZenGin i udostępnia dane oraz polecenia działającej gry. Nie jest edytorem plików ZEN ani narzędziem do kompilowania lub pakowania modów. Nie wymaga polegania wyłącznie na symulowaniu klawiatury czy analizie obrazu.
+
+## Powiązany projekt
+
+[ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge) to osobny edytor światów Gothic II dla agentów AI, z API do edycji ZEN i podglądem w oryginalnym silniku. ZenBridge służy do tworzenia i edycji świata, a DevBridge do sterowania rozgrywką i testowania modów. Oba projekty można stosować niezależnie.
 
 ## Dokumentacja
 
