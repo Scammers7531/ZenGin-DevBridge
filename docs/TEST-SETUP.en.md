@@ -25,6 +25,8 @@ The response includes a ledger ID and observed values. `restore` reverses eligib
 
 `give_item` returns `item_addition_unconfirmed` when the inventory readback does not confirm the requested quantity. The response includes `amount_before`, `amount_after` and `confirmed`. An unconfirmed entry may require reloading the baseline save.
 
+For a single item previously absent from the inventory, the API may retry insertion through the engine object. `insertion_fallback_used` indicates that this path was used.
+
 ## Profiles
 
 The beginner, intermediate, advanced, archer, mage and utility profiles are in `tests/profiles/test-setup-profiles.json`. These are example test values. The script requires an empty ledger and explicit `-AllowMutations`. It reads `player_state` after applying the profile and attempts to undo entries on failure. Profiles do not select equipment or teach through dialogue.

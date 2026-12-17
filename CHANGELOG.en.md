@@ -5,6 +5,7 @@
 ## v0.5.0 — in development
 
 - `give_item` now checks inventory readback and reports unobserved changes.
+- Added alternative insertion for a single item when readback finds no new entry.
 - Added the default-off test_setup command for preparing attributes, talents, items and NPCs, plus six test profiles.
 - Added body-state and character-progression reads and experimental movement directions with observed-state checks.
 - Protocol 1 and existing commands are preserved. See the [integration plan](docs/V0.5.0-INTEGRATION.en.md) for scope and limitations.

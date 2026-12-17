@@ -5,6 +5,7 @@
 ## v0.5.0 — w przygotowaniu
 
 - Potwierdzanie `give_item` na podstawie ponownego odczytu ekwipunku wykrywa niezaobserwowane zmiany.
+- Dodano alternatywne wstawianie pojedynczych przedmiotów, gdy odczyt nie wykrywa nowego wpisu.
 - Dodano domyślnie wyłączoną komendę test_setup do przygotowania statystyk, talentów, przedmiotów i NPC oraz sześć profili testowych.
 - Dodano odczyt stanu ciała i postępów postaci oraz eksperymentalne kierunki ruchu z kontrolą obserwowanego stanu.
 - Zachowano protokół 1 i istniejące komendy. Szczegóły integracji i ograniczenia opisuje [plan integracji](docs/V0.5.0-INTEGRATION.md).

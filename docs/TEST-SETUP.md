@@ -25,6 +25,8 @@ Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore
 
 `give_item` zwraca `item_addition_unconfirmed`, gdy ponowny odczyt ekwipunku nie potwierdzi żądanej liczby. Odpowiedź zawiera `amount_before`, `amount_after` i `confirmed`. Niepotwierdzony wpis może wymagać ponownego wczytania bazowego zapisu.
 
+Przy dodawaniu pojedynczego przedmiotu, którego wcześniej nie było w ekwipunku, API może ponowić wstawienie przez obiekt silnika. Pole `insertion_fallback_used` wskazuje użycie tej ścieżki.
+
 ## Profile
 
 Profile beginner, intermediate, advanced, archer, mage i utility znajdują się w `tests/profiles/test-setup-profiles.json`. To wartości przykładowe do testów. Skrypt wymaga pustego dziennika i jawnego `-AllowMutations`. Po zastosowaniu odczytuje `player_state`. W przypadku błędu próbuje cofnąć wpisy. Profil nie dobiera wyposażenia ani nie uczy przez dialog.

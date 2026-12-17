@@ -6282,13 +6282,20 @@ json testSetupResponse(const json& request, zCWorld* world) {
         const int before = testSetupInvAmount(player, instance);
         oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
         if (!item) fail("item_creation_failed", "the engine did not create the item");
-        const int after = testSetupInvAmount(player, instance);
+        const std::string itemName = vobNameUtf8(item);
+        int after = testSetupInvAmount(player, instance);
+        if (before == 0 && after == 0 && amount == 1) {
+            // Try the object overload only when the inventory readback found no change.
+            player->PutInInv(item);
+            after = testSetupInvAmount(player, instance);
+            record["insertion_fallback_used"] = true;
+        }
         record["instance"] = instance;
         record["amount_requested"] = amount;
         record["amount_before"] = before;
         record["amount_after"] = after;
         record["confirmed"] = after >= before && after - before == amount;
-        record["item_name"] = vobNameUtf8(item);
+        record["item_name"] = itemName;
         record["target"] = "player";
         if (after > before)
             record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", after - before}};
