@@ -85,7 +85,7 @@ foreach ($capability in @('inventory_equip','inventory_unequip','item_drop','com
 }
 Record-Pass 'ping, world identity, v0.4 diagnostics and explicitly enabled test capabilities'
 
-$vobSearch = Invoke-Bridge 'vob_search' ([ordered]@{ limit = 3; scan_limit = 20000 })
+$vobSearch = Invoke-Bridge 'vob_search' ([ordered]@{ visual_contains = '.'; limit = 3; scan_limit = 20000 })
 Assert-True ($vobSearch.results.Count -gt 0) 'VOb search returned no rows.'
 Assert-True ($null -ne $vobSearch.results[0].visual) 'VOb summary omitted visual metadata.'
 $npcSearch = Invoke-Bridge 'npc_search' ([ordered]@{ limit = 3; scan_limit = 20000 })
