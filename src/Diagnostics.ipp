@@ -1,3 +1,5 @@
+zCVob* resolveVobHandleFresh(const std::string& id, zCWorld* world);
+
 // The portable body-state table must match the engine constants exactly.
 static_assert(devbridge::gameplay::kBsStand == BS_STAND && devbridge::gameplay::kBsWalk == BS_WALK &&
     devbridge::gameplay::kBsSneak == BS_SNEAK && devbridge::gameplay::kBsRun == BS_RUN &&
@@ -551,12 +553,12 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingPlayerControl.world && zinput;
-    const bool injectInteraction = pendingNpcInteraction.active && !pendingNpcInteraction.inputInjected &&
+    bool injectInteraction = pendingNpcInteraction.active && !pendingNpcInteraction.inputInjected &&
         !pendingDialogueAdvance.active &&
         !injectMovement && self && vob && player && vob == player && player == pendingNpcInteraction.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
         currentWorld() == pendingNpcInteraction.world && zinput;
-    const bool injectVobInteraction = pendingVobInteraction.active && !pendingVobInteraction.inputInjected &&
+    bool injectVobInteraction = pendingVobInteraction.active && !pendingVobInteraction.inputInjected &&
         !pendingDialogueAdvance.active &&
         !injectMovement && !injectInteraction && self && vob && player && vob == player &&
         player == pendingVobInteraction.player && self == player->human_ai &&
@@ -719,6 +721,38 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             (pressed(GAME_SLOW) ? kHumanCombatTraceSlow : 0);
         humanCombatTraceInputCounter = runtimePerfCounter();
     }
+    // The engine can change focus between request dispatch and the next player AI frame.
+    // Re-resolve the requested object before setting focus for this input frame.
+    zCVob* interactionFocus = nullptr;
+    if (injectInteraction) {
+        zCVob* live = resolveVobHandleFresh(pendingNpcInteraction.targetVobId, pendingNpcInteraction.world);
+        if (live == static_cast<zCVob*>(pendingNpcInteraction.target) &&
+            classIsOrDerives(live, oCNpc::classDef)) {
+            oCNpc* npc = static_cast<oCNpc*>(live);
+            const float distance = player->GetDistanceToVob(*npc);
+            if (std::isfinite(distance) && distance <= 300.0f && npc->CanBeTalkedTo() &&
+                npc->CanTalk() && player->FreeLineOfSight(npc))
+                interactionFocus = live;
+        }
+        if (!interactionFocus) {
+            injectInteraction = false;
+            pendingNpcInteraction.resultDeadlineMs = unixTimeMs();
+        }
+    }
+    if (injectVobInteraction) {
+        zCVob* live = resolveVobHandleFresh(pendingVobInteraction.targetVobId, pendingVobInteraction.world);
+        if (live == static_cast<zCVob*>(pendingVobInteraction.target) &&
+            classIsOrDerives(live, oCMobInter::classDef)) {
+            oCMobInter* mob = static_cast<oCMobInter*>(live);
+            const float distance = player->GetDistanceToVob(*mob);
+            if (std::isfinite(distance) && distance <= 300.0f && mob->CanInteractWith(player))
+                interactionFocus = live;
+        }
+        if (!interactionFocus) {
+            injectVobInteraction = false;
+            pendingVobInteraction.resultDeadlineMs = unixTimeMs();
+        }
+    }
     if (!injectMovement && !injectInteraction && !injectVobInteraction &&
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
         {
@@ -820,6 +854,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         }
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
         inputKey != 0 && !retainCombatGuardInput && !retainCombatActionBlockInput};
+    if (interactionFocus) player->SetFocusVob(interactionFocus);
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);
@@ -3583,6 +3618,8 @@ json triggerInspect(const json& request, zCWorld* world) {
 
 json mobInspect(const json& request, zCWorld* world, bool requireLockable) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
+    if (request.contains("include_interaction_position") && !request["include_interaction_position"].is_boolean())
+        fail("invalid_request", "include_interaction_position must be a boolean");
     const bool hasName = request.contains("name");
     const bool hasId = request.contains("vob_id");
     if (hasName == hasId) fail("invalid_request", "provide exactly one of name or vob_id");
@@ -3621,6 +3658,13 @@ json mobInspect(const json& request, zCWorld* world, bool requireLockable) {
         {"occupied", mob->IsOccupied() != 0}, {"in_use_by", vobReference(mob->inUseVob)},
         {"available_for_player", player ? json(mob->IsAvailable(player) != 0) : json(nullptr)},
         {"interaction_history_available", false}};
+    if (request.value("include_interaction_position", false)) {
+        zVEC3 position;
+        const bool found = player && mob->GetFreePosition(player, position) != 0;
+        const bool canInteract = player && mob->CanInteractWith(player) != 0;
+        result["interaction_position"] = found ? vec(position) : json(nullptr);
+        result["can_interact_now"] = canInteract;
+    }
     result["users"]["current"] = static_cast<int>(mob->npcsCurrent);
     result["users"]["required"] = static_cast<int>(mob->npcsNeeded);
     result["users"]["maximum"] = static_cast<int>(mob->npcsMax);

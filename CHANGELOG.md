@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Inspekcja mobów może opcjonalnie zwrócić pozycję interakcji i ocenę CanInteractWith. Przed podaniem wejścia interakcji ponownie sprawdzany jest cel i jego dostępność.
+
 - test_setup pozwala zmieniać pojedyncze elementy dozwolonych tablic całkowitych Daedalusa i przywracać je według indeksu.
 
 - Obserwacja spadku many obejmuje stabilizację pozycji, co zapobiega fałszywemu wynikowi ujemnemu, gdy efekt zaklęcia następuje po zwolnieniu wejścia.
