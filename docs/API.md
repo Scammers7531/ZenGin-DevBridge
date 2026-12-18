@@ -40,6 +40,16 @@ Opcjonalne `ladder_reverse_after_ms` zmienia kierunek w trakcie tej samej operac
 {"command":"player_move","direction":"keys","keys":["GAME_ACTION","GAME_UP"],"expect_body_state":"climb","duration_ms":4000,"ladder_vob_id":"w2-v43"}
 ~~~
 
+Podczas wejścia plugin ustawia fokus na wskazanej drabinie. `ladder_interaction_observed` oznacza, że silnik zgłosił interakcję właśnie z nią, a `other_mob_interaction_observed` wykrywa inny obiekt. Zmiana na inny obiekt przerywa operację. Sprawdzaj także pozycję i `input_released`.
+
+`ladder_interaction_frames`, `ladder_min_y` i `ladder_max_y` opisują klatki oraz zakres wysokości podczas interakcji ze wskazaną drabiną. Opcjonalne `ladder_pause_after_ms` i `ladder_pause_ms` wstrzymują kierunek przy zachowaniu GAME_ACTION, po czym go wznawiają. Oba pola są wymagane razem i nie można ich łączyć z `ladder_reverse_after_ms`. Flagi `ladder_pause_observed` i `ladder_resumed` opisują wysłane zmiany wejścia. Rzeczywiste zatrzymanie sprawdzaj na podstawie pozycji.
+
+Opcjonalny `player_state.include_ledge_probe:true` udostępnia w `ledge_probe` wynik kontroli silnika, rodzaj skoku, geometrię krawędzi i progi wysokości. Sam wynik kontroli nie potwierdza wejścia. Eksperymentalne `player_move` z `direction:"jump_forward"` i `native_jump:"standing"` lub `"forward"` wywołuje normalną akcję skoku silnika. Pole `ledge_animations_observed` pokazuje zaobserwowane animacje, a `native_jump_ledge_kind` zawiera wynik kontroli silnika. Opcjonalne `include_ledge_animation:true` obserwuje animacje bez wywoływania skoku. Sprawdzaj końcową pozycję i powierzchnię, ponieważ animacja nie dowodzi dotarcia na górę.
+
+~~~json
+{"command":"player_move","direction":"jump_forward","native_jump":"standing","duration_ms":2000}
+~~~
+
 ## Pliki wymiany
 
 Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfiguracja może wskazać inną pojedynczą nazwę katalogu względem katalogu głównego gry.

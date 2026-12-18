@@ -40,6 +40,16 @@ Optional `ladder_reverse_after_ms` changes direction within the same operation w
 {"command":"player_move","direction":"keys","keys":["GAME_ACTION","GAME_UP"],"expect_body_state":"climb","duration_ms":4000,"ladder_vob_id":"w2-v43"}
 ~~~
 
+During input the plugin focuses the specified ladder. `ladder_interaction_observed` means the engine reported interaction with that ladder, while `other_mob_interaction_observed` detects another object. Switching to another object interrupts the operation. Also check position and `input_released`.
+
+`ladder_interaction_frames`, `ladder_min_y` and `ladder_max_y` describe frames and the height range during interaction with the specified ladder. Optional `ladder_pause_after_ms` and `ladder_pause_ms` pause directional input while retaining GAME_ACTION, then resume it. Both fields are required together and cannot be combined with `ladder_reverse_after_ms`. The `ladder_pause_observed` and `ladder_resumed` flags describe submitted input changes. Verify actual stopping from position.
+
+Optional `player_state.include_ledge_probe:true` provides the engine check, jump kind, ledge geometry and height thresholds in `ledge_probe`. The check alone does not confirm traversal. Experimental `player_move` with `direction:"jump_forward"` and `native_jump:"standing"` or `"forward"` invokes the engine's normal jump action. `ledge_animations_observed` lists observed animations and `native_jump_ledge_kind` contains the engine check result. Optional `include_ledge_animation:true` observes animations without invoking a jump. Check the final position and surface because an animation does not establish arrival at the top.
+
+~~~json
+{"command":"player_move","direction":"jump_forward","native_jump":"standing","duration_ms":2000}
+~~~
+
 ## Exchange files
 
 The default exchange folder is <game-root>\ZenGinDevBridge. A local configuration may choose a different single folder name, relative to the game root.

@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Ladder control focuses the specified object, reports the actual interaction and interrupts input when the object changes. Added optional ledge geometry and animation observations and native jump invocation.
+
 - Optional `player_state.include_ledge_probe` exposes the engine ledge check.
 - Ladder input through `player_move` requires an explicit ladder handle and enabled world interactions.
 

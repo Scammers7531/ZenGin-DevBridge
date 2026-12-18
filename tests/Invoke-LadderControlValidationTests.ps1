@@ -32,3 +32,17 @@ if ($result.ok -or $result.error_code -ne 'invalid_request') {
     throw "Unexpected ledge probe validation result: $raw"
 }
 Write-Output 'PASS invalid ledge probe flag'
+
+foreach ($case in @(
+    @{ name='invalid animation flag'; command='player_move'; payload=@{direction='forward';include_ledge_animation='yes'} },
+    @{ name='invalid native jump mode'; command='player_move'; payload=@{direction='jump_forward';native_jump='invalid'} },
+    @{ name='native jump on another direction'; command='player_move'; payload=@{direction='forward';native_jump='standing'} }
+    @{ name='pause without ladder'; command='player_move'; payload=@{direction='forward';ladder_pause_after_ms=200;ladder_pause_ms=200} }
+)) {
+    $raw = & $client -GameRoot $root -Command $case.command -PayloadJson ($case.payload | ConvertTo-Json -Compress) -TimeoutSeconds 10
+    $result = $raw | ConvertFrom-Json
+    if ($result.ok -or $result.error_code -ne 'invalid_request') {
+        throw "Unexpected result for $($case.name): $raw"
+    }
+    Write-Output "PASS $($case.name)"
+}

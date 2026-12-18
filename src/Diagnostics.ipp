@@ -1,4 +1,5 @@
 zCVob* resolveVobHandleFresh(const std::string& id, zCWorld* world);
+zCVob* resolveTrackedVobHandle(const std::string& id, zCWorld* world);
 
 // The portable body-state table must match the engine constants exactly.
 static_assert(devbridge::gameplay::kBsStand == BS_STAND && devbridge::gameplay::kBsWalk == BS_WALK &&
@@ -41,7 +42,23 @@ constexpr int kWaitForAttackDodgeAiFrames = 12;
 constexpr int kWaitForAttackBlockMaxAiFrames = 480;
 
 struct PendingPlayerControl {
+    bool nativeJump = false;
+    bool nativeJumpSubmitted = false;
+    int nativeJumpLedgeKind = 0;
+    bool includeLedgeAnimation = false;
+    std::vector<std::string> ledgeAnimationsObserved;
     std::string ladderVobId;
+    bool ladderInteractionObserved = false;
+    bool otherMobInteractionObserved = false;
+    int ladderInteractionFrames = 0;
+    float ladderMinY = 0.0f;
+    float ladderMaxY = 0.0f;
+    std::uint64_t ladderPauseAtMs = 0;
+    std::uint64_t ladderResumeAtMs = 0;
+    unsigned short ladderPausedKey = 0;
+    bool ladderPaused = false;
+    bool ladderPauseObserved = false;
+    bool ladderResumed = false;
     std::uint64_t ladderReverseAtMs = 0;
     bool ladderReversed = false;
     unsigned short secondaryInputKey = 0;
@@ -547,13 +564,17 @@ void restoreCombatGuardInput(PendingCombatController& combat) {
     combat.blockInputSavedState = 0;
 }
 
+void sampleLedgeAnimations(oCNpc* player, std::vector<std::string>& observed);
+void samplePlayerControlFrame(oCNpc* player);
+void finishPlayerControl(bool success, const std::string& reason);
+
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     const bool combatFrame = runtimePerfCombatActive;
     RuntimePerfScope totalTiming(RuntimePerfMetric::PlayerAiHookTotal, combatFrame, combatFrame);
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
-    const bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
+    bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
         !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
@@ -752,6 +773,20 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     // The engine can change focus between request dispatch and the next player AI frame.
     // Re-resolve the requested object before setting focus for this input frame.
     zCVob* interactionFocus = nullptr;
+    if (injectMovement && !pendingPlayerControl.ladderVobId.empty()) {
+        zCVob* live = resolveTrackedVobHandle(pendingPlayerControl.ladderVobId, pendingPlayerControl.world);
+        const auto* interacting = player->GetInteractMob();
+        if (!live || !classIsOrDerives(live, oCMobLadder::classDef)) {
+            injectMovement = false;
+            finishPlayerControl(false, "stale_vob");
+        } else if (interacting && static_cast<const zCVob*>(interacting) != live) {
+            pendingPlayerControl.otherMobInteractionObserved = true;
+            injectMovement = false;
+            finishPlayerControl(false, "ladder_target_mismatch");
+        } else {
+            interactionFocus = live;
+        }
+    }
     if (injectInteraction) {
         zCVob* live = resolveVobHandleFresh(pendingNpcInteraction.targetVobId, pendingNpcInteraction.world);
         if (live == static_cast<zCVob*>(pendingNpcInteraction.target) &&
@@ -816,7 +851,9 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             pendingCombatAction.playerPositionBeforeValid = true;
         }
     }
-    if (inputKey) zinput->SetState(inputKey, 1);
+    const bool deferNativeJumpInput = injectMovement && pendingPlayerControl.nativeJump &&
+        !pendingPlayerControl.nativeJumpSubmitted;
+    if (inputKey && !deferNativeJumpInput) zinput->SetState(inputKey, 1);
     if (secondaryInputKey) zinput->SetState(secondaryInputKey, 1);
     if (injectMovement && pendingPlayerControl.walkTo) {
         const zVEC3 currentPosition = vobPosition(player);
@@ -849,7 +886,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     }
     if (injectMovement) {
         ++pendingPlayerControl.controlAiFrames;
-        if (zinput->GetState(inputKey) > 0.0f) ++pendingPlayerControl.inputStateFrames;
+        if (inputKey && zinput->GetState(inputKey) > 0.0f) ++pendingPlayerControl.inputStateFrames;
     }
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
@@ -883,10 +920,20 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     } restore{zinput, inputKey, secondaryInputKey, savedState, savedSecondaryState,
         inputKey != 0 && !retainCombatGuardInput && !retainCombatActionBlockInput};
     if (interactionFocus) player->SetFocusVob(interactionFocus);
+    if (injectMovement && pendingPlayerControl.nativeJump && !pendingPlayerControl.nativeJumpSubmitted) {
+        if (oCAniCtrl_Human* controller = player->GetAnictrl()) {
+            pendingPlayerControl.nativeJumpLedgeKind = controller->CanJumpLedge();
+            pendingPlayerControl.nativeJumpSubmitted = true;
+            controller->PC_JumpForward();
+            sampleLedgeAnimations(player, pendingPlayerControl.ledgeAnimationsObserved);
+            if (inputKey) zinput->SetState(inputKey, 1);
+        }
+    }
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);
     }
+    if (injectMovement && pendingPlayerControl.active) samplePlayerControlFrame(player);
     if (injectDialogueAdvance && restore.restorePrimary) {
         restore.input->SetState(restore.primary, restore.primaryState);
         restore.restorePrimary = false;
@@ -1116,6 +1163,14 @@ zCVob* resolveVobHandleFresh(const std::string& id, zCWorld* world) {
     // before dereferencing those pointers; the short combat snapshot is not enough here.
     liveVobSnapshot.valid = false;
     return resolveVobHandle(id, world);
+}
+
+zCVob* resolveTrackedVobHandle(const std::string& id, zCWorld* world) {
+    // The operation validates the handle freshly at entry. World removal and
+    // world changes invalidate this registry before the next input frame.
+    if (!world || world != currentWorld() || id.size() > 64) return nullptr;
+    const auto found = vobHandleRegistry.byId.find(id);
+    return found == vobHandleRegistry.byId.end() ? nullptr : found->second;
 }
 
 void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob);
@@ -2226,6 +2281,53 @@ json playerProgressionJson(oCNpc* player) {
         {"talents", talents}, {"magic", magic}, {"ranged", rangedInfo}, {"status", "experimental_unverified"}};
 }
 
+void sampleLedgeAnimations(oCNpc* player, std::vector<std::string>& observed) {
+    if (!player) return;
+    oCAniCtrl_Human* controller = player->GetAnictrl();
+    zCModel* model = controller ? controller->GetModel() : nullptr;
+    if (!model) return;
+    const std::pair<const char*, int> animations[] = {
+        {"stand_to_jumpuplow", controller->t_stand_2_jumpuplow}, {"jumpuplow", controller->s_jumpuplow},
+        {"stand_to_jumpupmid", controller->t_stand_2_jumpupmid}, {"jumpupmid", controller->s_jumpupmid},
+        {"stand_to_jumpup", controller->_t_stand_2_jumpup}, {"jumpup", controller->_s_jumpup},
+        {"jumpup_to_falldn", controller->_t_jumpup_2_falldn}
+    };
+    for (const auto& entry : animations) {
+        if (entry.second < 0 || std::find(observed.begin(), observed.end(), entry.first) != observed.end()) continue;
+        zCModelAni* ani = model->GetAniFromAniID(entry.second);
+        if (ani && model->IsAniActive(ani)) observed.emplace_back(entry.first);
+    }
+}
+
+void samplePlayerControlFrame(oCNpc* player) {
+    if (!player || !pendingPlayerControl.active || pendingPlayerControl.settling) return;
+    if (pendingPlayerControl.includeLedgeAnimation)
+        sampleLedgeAnimations(player, pendingPlayerControl.ledgeAnimationsObserved);
+    if (!pendingPlayerControl.expectedBodyState.empty()) {
+        const int state = player->GetBodyState();
+        auto& observed = pendingPlayerControl.observedBodyStates;
+        if (observed.size() < 16 && std::find(observed.begin(), observed.end(), state) == observed.end())
+            observed.push_back(state);
+        if (devbridge::gameplay::bodyStateMatchesExpectation(state, pendingPlayerControl.expectedBodyState))
+            pendingPlayerControl.modifierEffectObserved = true;
+    }
+    if (!pendingPlayerControl.ladderVobId.empty()) {
+        const auto* interacting = player->GetInteractMob();
+        const zCVob* selected = resolveTrackedVobHandle(pendingPlayerControl.ladderVobId, pendingPlayerControl.world);
+        if (interacting && static_cast<const zCVob*>(interacting) == selected) {
+            const float y = vobPosition(player).n[1];
+            if (!pendingPlayerControl.ladderInteractionFrames) {
+                pendingPlayerControl.ladderMinY = y;
+                pendingPlayerControl.ladderMaxY = y;
+            } else {
+                pendingPlayerControl.ladderMinY = std::min(pendingPlayerControl.ladderMinY, y);
+                pendingPlayerControl.ladderMaxY = std::max(pendingPlayerControl.ladderMaxY, y);
+            }
+            ++pendingPlayerControl.ladderInteractionFrames;
+            pendingPlayerControl.ladderInteractionObserved = true;
+        }
+    }
+}
 json playerState(const json& request, zCWorld* world) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
     if (!player) fail("player_unavailable", "player NPC is unavailable");
@@ -2241,7 +2343,18 @@ json playerState(const json& request, zCWorld* world) {
             json probe = {{"available", controller != nullptr}, {"can_jump_ledge", nullptr},
                 {"climb_range", nullptr}, {"jump_range", nullptr}};
             if (controller) {
-                probe["can_jump_ledge"] = controller->CanJumpLedge() != 0;
+                const int kind = controller->CanJumpLedge();
+                probe["can_jump_ledge"] = kind != 0;
+                probe["jump_ledge_kind"] = kind;
+                probe["found_ledge"] = controller->GetFoundLedge() != 0;
+                probe["ledge"] = nullptr;
+                if (controller->GetFoundLedge()) {
+                    if (const auto* ledge = controller->GetLedgeInfo())
+                        probe["ledge"] = json{{"point", vec(ledge->point)}, {"normal", vec(ledge->normal)},
+                            {"contact", vec(ledge->cont)}, {"max_move_forward", ledge->maxMoveForward}};
+                }
+                probe["jump_low_height"] = controller->config.zMV_YMAX_JUMPLOW;
+                probe["jump_mid_height"] = controller->config.zMV_YMAX_JUMPMID;
                 probe["climb_range"] = player->GetClimbRange();
                 probe["jump_range"] = player->GetJumpRange();
             }
@@ -2318,6 +2431,8 @@ void restorePlayerInput() {
         zinput->SetState(pendingPlayerControl.inputKey, pendingPlayerControl.savedInputState);
         if (pendingPlayerControl.secondaryInputKey)
             zinput->SetState(pendingPlayerControl.secondaryInputKey, pendingPlayerControl.savedSecondaryInputState);
+        else if (pendingPlayerControl.ladderPausedKey)
+            zinput->SetState(pendingPlayerControl.ladderPausedKey, pendingPlayerControl.savedSecondaryInputState);
     }
     pendingPlayerControl.inputStateSaved = false;
 }
@@ -2387,9 +2502,21 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["body_state_after"] = player ? bodyStateJson(player->GetBodyState()) : json(nullptr);
         response["body_states_observed"] = observedStates;
     }
+    if (finished.includeLedgeAnimation) response["ledge_animations_observed"] = finished.ledgeAnimationsObserved;
+    if (finished.nativeJump) {
+        response["native_jump_submitted"] = finished.nativeJumpSubmitted;
+        response["native_jump_ledge_kind"] = finished.nativeJumpLedgeKind;
+    }
     if (!finished.ladderVobId.empty()) {
         response["ladder_vob_id"] = finished.ladderVobId;
         response["ladder_reversed"] = finished.ladderReversed;
+        response["ladder_interaction_observed"] = finished.ladderInteractionObserved;
+        response["other_mob_interaction_observed"] = finished.otherMobInteractionObserved;
+        response["ladder_interaction_frames"] = finished.ladderInteractionFrames;
+        response["ladder_min_y"] = finished.ladderInteractionFrames ? json(finished.ladderMinY) : json(nullptr);
+        response["ladder_max_y"] = finished.ladderInteractionFrames ? json(finished.ladderMaxY) : json(nullptr);
+        response["ladder_pause_observed"] = finished.ladderPauseObserved;
+        response["ladder_resumed"] = finished.ladderResumed;
     }
     if (finished.expectManaDecrease) {
         response["experimental"] = true;
@@ -2544,6 +2671,11 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     PendingPlayerControl operation;
     operation.active = true;
     operation.walkTo = walkTo;
+    if (request.contains("include_ledge_animation")) {
+        if (!request["include_ledge_animation"].is_boolean())
+            fail("invalid_request", "include_ledge_animation must be a boolean");
+        operation.includeLedgeAnimation = request["include_ledge_animation"].get<bool>();
+    }
     operation.id = id;
     operation.command = command;
     operation.world = world;
@@ -2596,6 +2728,18 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
                 operation.secondaryInputKey = GAME_SMOVE;
                 operation.expectedBodyState = "jump";
                 operation.modifierKeyName = "GAME_SMOVE";
+                if (request.contains("native_jump")) {
+                    if (!request["native_jump"].is_string())
+                        fail("invalid_request", "native_jump must be standing or forward");
+                    const std::string mode = request["native_jump"].get<std::string>();
+                    if (mode != "standing" && mode != "forward")
+                        fail("invalid_request", "native_jump must be standing or forward");
+                    operation.nativeJump = true;
+                    operation.includeLedgeAnimation = true;
+                    operation.inputKey = mode == "forward" ? GAME_UP : 0;
+                    operation.secondaryInputKey = 0;
+                    operation.modifierKeyName = "native_jump";
+                }
             } else {
                 operation.secondaryInputKey = GAME_SNEAK;
                 operation.expectedBodyState = "sneak";
@@ -2656,6 +2800,17 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
                     if (duration < 200) fail("invalid_request", "ladder reversal requires at least 200 ms");
                     reverseAfter = boundedRequestInt(request, "ladder_reverse_after_ms", 0, 100, duration - 100);
                 }
+                const bool pauseAfter = request.contains("ladder_pause_after_ms");
+                const bool pauseDuration = request.contains("ladder_pause_ms");
+                if (pauseAfter != pauseDuration || (pauseAfter && reverseAfter))
+                    fail("invalid_request", "ladder pause requires both timing fields and cannot be combined with reversal");
+                if (pauseAfter) {
+                    if (duration < 400) fail("invalid_request", "ladder pause requires at least 400 ms");
+                    const int after = boundedRequestInt(request, "ladder_pause_after_ms", 0, 100, duration - 200);
+                    const int pause = boundedRequestInt(request, "ladder_pause_ms", 0, 100, duration - after - 100);
+                    operation.ladderPauseAtMs = operation.startMs + static_cast<std::uint64_t>(after);
+                    operation.ladderResumeAtMs = operation.ladderPauseAtMs + static_cast<std::uint64_t>(pause);
+                }
                 operation.ladderVobId = request["ladder_vob_id"].get<std::string>();
                 zCVob* ladder = resolveVobHandleFresh(operation.ladderVobId, world);
                 if (!ladder || !classIsOrDerives(ladder, oCMobLadder::classDef))
@@ -2710,13 +2865,20 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
         }
     }
     checkRequestControl(id, requestState.deadlineMs);
-    operation.savedInputState = zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
+    if (request.contains("native_jump") && !operation.nativeJump)
+        fail("invalid_request", "native_jump requires jump_forward");
+    if ((request.contains("ladder_pause_after_ms") || request.contains("ladder_pause_ms")) &&
+        operation.ladderVobId.empty())
+        fail("invalid_request", "ladder pause requires a ladder handle");
+    operation.savedInputState = operation.inputKey && zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
     operation.savedSecondaryInputState = operation.secondaryInputKey &&
         zinput->GetState(operation.secondaryInputKey) > 0.0f ? 1 : 0;
-    operation.inputStateSaved = true;
+    operation.inputStateSaved = operation.inputKey != 0;
     pendingPlayerControl = operation;
     if (operation.headingBasedStrafe) player->SetHeadingAtWorld(operation.movementHeading);
-    zinput->SetState(operation.inputKey, 1);
+    if (operation.inputKey && !operation.nativeJump) zinput->SetState(operation.inputKey, 1);
+    if (!operation.ladderVobId.empty() && operation.secondaryInputKey)
+        zinput->SetState(operation.secondaryInputKey, 1);
 }
 
 void processPendingPlayerControl() {
@@ -2743,6 +2905,16 @@ void processPendingPlayerControl() {
             finishPlayerControl(false, "stale_vob");
             return;
         }
+        if (!pendingPlayerControl.ladderVobId.empty()) {
+            const auto selected = vobHandleRegistry.byId.find(pendingPlayerControl.ladderVobId);
+            const auto* interacting = player->GetInteractMob();
+            if (interacting && selected != vobHandleRegistry.byId.end()) {
+                if (static_cast<const zCVob*>(interacting) == selected->second)
+                    pendingPlayerControl.ladderInteractionObserved = true;
+                else
+                    pendingPlayerControl.otherMobInteractionObserved = true;
+            }
+        }
         if (pendingPlayerControl.walkTo) {
             if (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingPlayerControl.initialPlayerHealth) {
                 finishPlayerControl(false, "player_damaged");
@@ -2754,6 +2926,20 @@ void processPendingPlayerControl() {
             }
         }
         const std::uint64_t now = unixTimeMs();
+        if (pendingPlayerControl.ladderPauseAtMs && !pendingPlayerControl.ladderPauseObserved &&
+            now >= pendingPlayerControl.ladderPauseAtMs && now < pendingPlayerControl.ladderResumeAtMs && zinput) {
+            pendingPlayerControl.ladderPausedKey = pendingPlayerControl.secondaryInputKey;
+            zinput->SetState(pendingPlayerControl.ladderPausedKey, pendingPlayerControl.savedSecondaryInputState);
+            pendingPlayerControl.secondaryInputKey = 0;
+            pendingPlayerControl.ladderPaused = true;
+            pendingPlayerControl.ladderPauseObserved = true;
+        }
+        if (pendingPlayerControl.ladderPaused && now >= pendingPlayerControl.ladderResumeAtMs && zinput) {
+            pendingPlayerControl.secondaryInputKey = pendingPlayerControl.ladderPausedKey;
+            pendingPlayerControl.ladderPausedKey = 0;
+            pendingPlayerControl.ladderPaused = false;
+            pendingPlayerControl.ladderResumed = true;
+        }
         if (pendingPlayerControl.ladderReverseAtMs && !pendingPlayerControl.ladderReversed &&
             now >= pendingPlayerControl.ladderReverseAtMs && now < pendingPlayerControl.endMs && zinput) {
             zinput->SetState(pendingPlayerControl.secondaryInputKey, pendingPlayerControl.savedSecondaryInputState);
@@ -2762,6 +2948,14 @@ void processPendingPlayerControl() {
                 zinput->GetState(pendingPlayerControl.secondaryInputKey) > 0.0f ? 1 : 0;
             pendingPlayerControl.ladderReversed = true;
         }
+        // Ladder interaction is processed outside the player's AI hook. Keep both
+        // keys visible to the engine until completion, reversal or cancellation.
+        if (!pendingPlayerControl.ladderVobId.empty() && zinput) {
+            zinput->SetState(pendingPlayerControl.inputKey, 1);
+            if (pendingPlayerControl.secondaryInputKey) zinput->SetState(pendingPlayerControl.secondaryInputKey, 1);
+        }
+        if (pendingPlayerControl.includeLedgeAnimation)
+            sampleLedgeAnimations(player, pendingPlayerControl.ledgeAnimationsObserved);
         if (pendingPlayerControl.expectManaDecrease && player->GetAttribute(NPC_ATR_MANA) < pendingPlayerControl.manaBefore)
             pendingPlayerControl.manaDecreaseObserved = true;
         if (!pendingPlayerControl.expectedBodyState.empty()) {
