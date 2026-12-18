@@ -12,7 +12,7 @@ Release v0.4.5 preserves all 79 v0.4.0 commands. State-changing operations requi
 
 ## v0.5.0 development
 
-The local candidate adds default-off test setup and character profiles. Protocol 1 remains in use with 80 API commands. See [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) for in-game evidence, the DLL hash and limitations, and [test setup](docs/TEST-SETUP.en.md) for configuration.
+The local candidate adds default-off test setup and character profiles. Protocol 1 remains in use with 80 API commands. See the [v0.5.0 coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) for current evidence, DLL hashes and limitations. The [historical validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) retains earlier DLL results. See [test setup](docs/TEST-SETUP.en.md) for configuration.
 
 ## v0.4.5
 
@@ -176,6 +176,9 @@ pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
 Run runtime and player-control tests only in an isolated game installation, after scenes that block movement have ended. See the [test report](docs/TESTBED-STATUS.en.md).
 
 ## Documentation and license
+
+- [v0.5.0 test coverage](docs/V0.5.0-TEST-COVERAGE.en.md)
+
 
 - [Full API and configuration](docs/API.en.md)
 - [v0.4.0 release notes](RELEASE-NOTES.en.md) · [Polish version](RELEASE-NOTES.md)

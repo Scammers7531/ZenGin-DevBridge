@@ -2,6 +2,8 @@
 
 # Test scenario setup
 
+`test_setup` counts all copies of an instance, including non-stackable items. Undo checks the total before removing items.
+
 `spawn_npc` requires the name of a constant NPC instance definition. A `C_NPC` variable holding a reference is not a definition and is rejected. Inspect its metadata with `daedalus_read`.
 
 `test_setup` changes the state of an isolated testbed. It is disabled by default. Set `allow_test_setup:true` in the local `ZenGinDevBridge.config.json` and restart the game. Keep this option disabled in normal installations. `ping` reports availability in capabilities.
@@ -51,3 +53,4 @@ The beginner, intermediate, advanced, archer, mage and utility profiles are in `
 ```
 
 Add items with `give_item`, and select equipment through `inventory_list` and `inventory_equip` after separately enabling `allow_world_interactions`. Confirm the state with a subsequent read. Natural learning and crafting require the appropriate dialogue and world objects.
+Item removal counts all copies of an instance. The engine protects active equipment. If there are insufficient unequipped copies, the operation returns `item_equipped_conflict` before changing inventory. Unequip the item before retrying.

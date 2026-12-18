@@ -4,6 +4,10 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Poprawiono anulowanie handlu przy różnych cenach kupna i sprzedaży. Brak faktycznego transferu zwraca `trade_transfer_rejected`. Przy cofaniu sprzedaży bez wystarczającego salda zastosowano ograniczone tymczasowe zasilenie, po którym przywracane jest pierwotne saldo.
+
+- Poprawiono zliczanie i cofanie zmian przedmiotów niestakowalnych w `test_setup` przy wielu egzemplarzach tej samej instancji.
+
 - Sterowanie wskazaną drabiną może wstrzymać i wznowić kierunek ruchu przy zachowaniu akcji. Odpowiedź zawiera zakres wysokości i obserwację zmian wejścia. Opcjonalny odczyt ruchu krawędzi rejestruje animacje podciągania.
 
 - Sterowanie drabiną wiąże fokus z podanym obiektem, zgłasza rzeczywistą interakcję i przerywa wejście przy zmianie obiektu. Dodano opcjonalną obserwację geometrii i animacji krawędzi oraz wywołanie natywnego skoku.

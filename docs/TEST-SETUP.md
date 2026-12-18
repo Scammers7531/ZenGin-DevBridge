@@ -2,6 +2,8 @@
 
 # Konfiguracja scenariuszy testowych
 
+Liczba przedmiotów w `test_setup` obejmuje wszystkie egzemplarze danej instancji, także przedmioty niestakowalne. Cofanie sprawdza łączną liczbę przed usunięciem.
+
 `spawn_npc` wymaga nazwy stałej definicji instancji NPC. Zmienna typu `C_NPC` przechowująca odwołanie nie jest definicją i zostanie odrzucona. Metadane można sprawdzić przez `daedalus_read`.
 
 `test_setup` zmienia stan izolowanego testbedu. Domyślnie jest wyłączone. W lokalnym pliku `ZenGinDevBridge.config.json` ustaw `allow_test_setup:true` i uruchom grę ponownie. Nie włączaj tej opcji w instalacji używanej do zwykłej rozgrywki. Stan dostępności zwraca `ping` w sekcji capabilities.
@@ -51,3 +53,4 @@ Profile beginner, intermediate, advanced, archer, mage i utility znajdują się 
 ```
 
 Przedmioty dodawaj przez `give_item`, a wyposażenie wybieraj przez `inventory_list` i `inventory_equip` po osobnym włączeniu `allow_world_interactions`. Potwierdź stan ponownym odczytem. Do nauki i rzemiosła w naturalnej rozgrywce potrzebne są właściwe dialogi i obiekty świata.
+Usuwanie przedmiotów uwzględnia wszystkie egzemplarze danej instancji. Aktywne wyposażenie jest chronione przez silnik. Jeśli brakuje niewyposażonych egzemplarzy, operacja zwraca `item_equipped_conflict` przed zmianą ekwipunku. Zdejmij wyposażenie przed ponowieniem operacji.

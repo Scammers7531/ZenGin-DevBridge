@@ -12,7 +12,7 @@ Wydanie v0.4.5 zachowuje wszystkie 79 komend v0.4.0. Operacje zmieniające stan 
 
 ## Rozwój v0.5.0
 
-Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Protokół pozostaje w wersji 1, a API obejmuje 80 komend. Zakres potwierdzony w grze, sumę DLL i ograniczenia opisuje [walidacja v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
+Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Protokół pozostaje w wersji 1, a API obejmuje 80 komend. Aktualne dowody, sumy DLL i ograniczenia opisuje [macierz pokrycia v0.5.0](docs/V0.5.0-TEST-COVERAGE.md). [Walidacja historyczna](docs/V0.5.0-RUNTIME-VALIDATION.md) zachowuje wyniki wcześniejszej DLL. Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
 
 ## v0.4.5
 
@@ -176,6 +176,9 @@ pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
 Testy runtime i sterowania wykonuj tylko w odizolowanej instalacji gry, po zakończeniu scen blokujących ruch. Szczegóły w [raporcie testów](docs/TESTBED-STATUS.md).
 
 ## Dokumentacja i licencja
+
+- [Pokrycie testowe v0.5.0](docs/V0.5.0-TEST-COVERAGE.md)
+
 
 - [Pełne API i konfiguracja](docs/API.md)
 - [Informacje o wydaniu v0.4.0](RELEASE-NOTES.md) · [wersja angielska](RELEASE-NOTES.en.md)

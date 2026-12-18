@@ -31,6 +31,11 @@ foreach ($action in @('status','set_attribute','set_progression','set_talent','g
 foreach ($marker in @('amount_before','amount_after','item_addition_unconfirmed')) {
     if (-not $lifecycle.Contains($marker)) { throw "Missing item readback marker $marker" }
 }
+foreach ($marker in @('testSetupInvAmount','node->data->instanz == instanceId',
+        'amount += std::max(0, node->data->amount)', 'testSetupRemoveItems',
+        'player->RemoveFromInv(item, take)', 'item_equipped_conflict')) {
+    if (-not $lifecycle.Contains($marker)) { throw "Missing multi-item inventory guard: $marker" }
+}
 foreach ($marker in @('element_index','array variables require an explicit element_index','symbol->GetValue(now, index)')) {
     if (-not $lifecycle.Contains($marker)) { throw "Missing indexed symbol validation: $marker" }
 }

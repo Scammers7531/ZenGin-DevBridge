@@ -4,6 +4,10 @@
 
 ## v0.5.0 — in development
 
+- Fixed trade cancellation when buying and selling prices differ. A transfer with no state change returns `trade_transfer_rejected`. Reversing a sale with insufficient funds uses bounded temporary funding and restores the original balance.
+
+- Fixed counting and undoing non-stackable items in `test_setup` when multiple copies of the same instance are present.
+
 - Selected-ladder control can pause and resume directional input while retaining the action. The response includes the height range and observed input changes. Optional ledge monitoring records pull-up animations.
 
 - Ladder control focuses the specified object, reports the actual interaction and interrupts input when the object changes. Added optional ledge geometry and animation observations and native jump invocation.

@@ -5770,6 +5770,14 @@ json tradeTransferResponse(const json& request) {
         tradeSourceContainer(dialog, false), instanceId, expectedNameId);
     const int playerGoldAfterTransfer = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
 
+    // The engine can return success when a purchase is unaffordable and no
+    // transfer occurred. Do not create a pending transaction for that case.
+    if (playerItemCountAfterTransfer == playerItemCountBefore &&
+        npcItemCountAfterTransfer == npcItemCountBefore &&
+        npcTradeItemCountAfterTransfer == npcTradeItemCountBefore &&
+        playerGoldAfterTransfer == playerGoldBefore)
+        fail("trade_transfer_rejected", "the engine did not transfer the item; check price and availability");
+
     pendingTradeTransfer.active = true;
     pendingTradeTransfer.world = world;
     pendingTradeTransfer.dialog = dialog;
@@ -5916,16 +5924,68 @@ json tradeCancelResponse() {
         if (currentSelection != rollbackItem)
             fail("trade_rollback_selection_failed", "the engine trade view could not select the staged item for rollback");
 
+        const int rollbackUnitValue = sourceIsPlayer ? std::max(0, rollbackItem->GetValue()) : 0;
         rollbackEngineResult = rollbackSourceIsPlayer
             ? dialog->OnTransferLeft(static_cast<short>(amount))
             : dialog->OnTransferRight(static_cast<short>(amount));
+        // Reversing a sale can require buying the item back at the higher
+        // purchase price. The engine may report success without moving it
+        // when the player has insufficient gold. Fund only this rollback,
+        // and restore the recorded balance after the reverse transfer.
+        if (sourceIsPlayer &&
+            inventoryItemAmount(player, instanceId, nameId) == playerItemCountNow &&
+            inventoryItemAmount(npc, instanceId, nameId) == npcItemCountNow &&
+            tradeContainerItemAmount(tradeSourceContainer(dialog, false), instanceId, nameId) == npcTradeItemCountNow &&
+            std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance())) == playerGoldNow) {
+            const long long cost = static_cast<long long>(rollbackUnitValue) * amount;
+            const int currency = oCItemContainer::GetCurrencyInstance();
+            if (cost > playerGoldNow && cost <= 1000000) {
+                const int funding = static_cast<int>(cost) - playerGoldNow;
+                player->PutInInv(currency, funding);
+                const int fundedGold = std::max(0, player->inventory2.GetAmount(currency));
+                if (fundedGold == playerGoldNow + funding) {
+                    rollbackEngineResult = dialog->OnTransferRight(static_cast<short>(amount));
+                }
+                // Remove the temporary funding if the retry did not move
+                // the item. Otherwise the normal balance restoration below
+                // applies after verifying both inventories.
+                const int playerCount = inventoryItemAmount(player, instanceId, nameId);
+                const int npcCount = inventoryItemAmount(npc, instanceId, nameId);
+                const int tradeCount = tradeContainerItemAmount(tradeSourceContainer(dialog, false), instanceId, nameId);
+                if (playerCount == playerItemCountNow && npcCount == npcItemCountNow && tradeCount == npcTradeItemCountNow) {
+                    const int gold = std::max(0, player->inventory2.GetAmount(currency));
+                    if (gold > playerGoldNow) player->RemoveFromInv(currency, gold - playerGoldNow);
+                    else if (gold < playerGoldNow) player->PutInInv(currency, playerGoldNow - gold);
+                } else if (playerCount != pendingTradeTransfer.playerItemCountBefore ||
+                           npcCount != pendingTradeTransfer.npcItemCountBefore ||
+                           tradeCount != pendingTradeTransfer.npcTradeItemCountBefore) {
+                    // A partial engine transfer cannot be treated as a full
+                    // rollback. Remove any remaining temporary funding.
+                    const int gold = std::max(0, player->inventory2.GetAmount(currency));
+                    if (gold > 0) player->RemoveFromInv(currency, std::min(gold, funding));
+                }
+            }
+        }
         if (rollbackEngineResult == 0)
             fail("trade_rollback_rejected", "the engine trade view rejected the reverse transfer");
 
         const int playerItemCountAfter = inventoryItemAmount(player, instanceId, nameId);
         const int npcItemCountAfter = inventoryItemAmount(npc, instanceId, nameId);
         const int npcTradeItemCountAfter = tradeContainerItemAmount(tradeSourceContainer(dialog, false), instanceId, nameId);
-        const int playerGoldAfter = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+        int playerGoldAfter = std::max(0, player->inventory2.GetAmount(oCItemContainer::GetCurrencyInstance()));
+        // A reverse trade uses the engine's selling price, which can differ
+        // from the original buying price. Restore the recorded gold only
+        // after the item and both inventories have been restored.
+        const bool itemsRestored = playerItemCountAfter == pendingTradeTransfer.playerItemCountBefore &&
+            npcItemCountAfter == pendingTradeTransfer.npcItemCountBefore &&
+            npcTradeItemCountAfter == pendingTradeTransfer.npcTradeItemCountBefore;
+        if (itemsRestored && playerGoldAfter != pendingTradeTransfer.playerGoldBefore) {
+            const int currency = oCItemContainer::GetCurrencyInstance();
+            const int goldBefore = pendingTradeTransfer.playerGoldBefore;
+            if (playerGoldAfter < goldBefore) player->PutInInv(currency, goldBefore - playerGoldAfter);
+            else player->RemoveFromInv(currency, playerGoldAfter - goldBefore);
+            playerGoldAfter = std::max(0, player->inventory2.GetAmount(currency));
+        }
         rollbackConfirmed = playerItemCountAfter == pendingTradeTransfer.playerItemCountBefore &&
             npcItemCountAfter == pendingTradeTransfer.npcItemCountBefore &&
             npcTradeItemCountAfter == pendingTradeTransfer.npcTradeItemCountBefore &&
@@ -6109,8 +6169,59 @@ oCItem* testSetupInvItem(oCNpc* player, const std::string& instance) {
 }
 
 int testSetupInvAmount(oCNpc* player, const std::string& instance) {
-    oCItem* item = testSetupInvItem(player, instance);
-    return item ? std::max(0, item->amount) : 0;
+    if (!player || !parser) return 0;
+    const int instanceId = parser->GetIndex(zSTRING(instance.c_str()));
+    if (instanceId < 0) return 0;
+    if (player->inventory2.GetNumItemsInPackString() > 0) player->inventory2.UnpackAllItems();
+    // Non-stackable items can occupy multiple nodes with the same instance ID.
+    long long amount = 0;
+    zCListSort<oCItem>* node = &player->inventory2.inventory;
+    for (int count = 0; node && count < 4096; ++count, node = node->next) {
+        if (node->data && node->data->instanz == instanceId)
+            amount += std::max(0, node->data->amount);
+    }
+    if (node || amount > std::numeric_limits<int>::max())
+        fail("inventory_scan_limit", "inventory amount could not be counted safely");
+    return static_cast<int>(amount);
+}
+
+bool testSetupRemoveItems(oCNpc* player, const std::string& instance, int amount) {
+    const int instanceId = parser ? parser->GetIndex(zSTRING(instance.c_str())) : -1;
+    if (instanceId < 0) return false;
+    // The engine protects equipped items. Check availability before changing
+    // anything, and select an unequipped object even when the first match is active.
+    int available = 0;
+    zCListSort<oCItem>* scan = &player->inventory2.inventory;
+    for (int count = 0; scan && count < 4096; ++count, scan = scan->next) {
+        oCItem* item = scan->data;
+        if (item && item->instanz == instanceId && !(item->flags & ITM_FLAG_ACTIVE))
+            available += std::min(std::max(0, item->amount), amount - available);
+        if (available == amount) break;
+    }
+    if (available < amount)
+        fail("item_equipped_conflict", "unequip the item before removing the requested amount");
+    int remaining = amount;
+    while (remaining > 0) {
+        const int before = testSetupInvAmount(player, instance);
+        zCListSort<oCItem>* node = &player->inventory2.inventory;
+        oCItem* item = nullptr;
+        for (int count = 0; node && count < 4096; ++count, node = node->next) {
+            if (node->data && node->data->instanz == instanceId && node->data->amount > 0 &&
+                !(node->data->flags & ITM_FLAG_ACTIVE)) {
+                item = node->data;
+                break;
+            }
+        }
+        if (!item) return false;
+        // Use the exact inventory object and verify each removal.
+        const int take = 1;
+        player->RemoveFromInv(item, take);
+        const int after = testSetupInvAmount(player, instance);
+        if (after != before - take)
+            fail("item_removal_unconfirmed", "inventory removal did not change the count as requested");
+        remaining -= take;
+    }
+    return true;
 }
 
 int testSetupInsertItem(oCNpc* player, const std::string& instance, int amount, bool& fallback) {
@@ -6226,8 +6337,8 @@ json testSetupRestore(oCNpc* player) {
             const int before = testSetupInvAmount(player, instance);
             if (amount > 0 && before >= amount &&
                 (!undo.contains("expected_current") || before == undo.at("expected_current").get<int>())) {
-                player->RemoveFromInv(zSTRING(instance.c_str()), amount);
-                ok = testSetupInvAmount(player, instance) == before - amount;
+                ok = testSetupRemoveItems(player, instance, amount) &&
+                     testSetupInvAmount(player, instance) == before - amount;
             }
         } else if (kind == "daedalus_int") {
             const int elementIndex = undo.value("element_index", -1);
@@ -6418,7 +6529,8 @@ json testSetupResponse(const json& request, zCWorld* world) {
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
         const int before = testSetupInvAmount(player, instance);
         if (before < amount) fail("insufficient_items", "the player does not carry the requested amount");
-        player->RemoveFromInv(zSTRING(instance.c_str()), amount);
+        if (!testSetupRemoveItems(player, instance, amount))
+            fail("item_removal_unconfirmed", "inventory amount did not change as requested");
         const int after = testSetupInvAmount(player, instance);
         if (after != before - amount) fail("item_removal_unconfirmed", "inventory amount did not change as requested");
         record["instance"] = instance;
