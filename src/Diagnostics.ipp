@@ -41,6 +41,9 @@ constexpr int kWaitForAttackDodgeAiFrames = 12;
 constexpr int kWaitForAttackBlockMaxAiFrames = 480;
 
 struct PendingPlayerControl {
+    std::string ladderVobId;
+    std::uint64_t ladderReverseAtMs = 0;
+    bool ladderReversed = false;
     unsigned short secondaryInputKey = 0;
     std::string expectedBodyState;
     std::string modifierKeyName;
@@ -2223,13 +2226,28 @@ json playerProgressionJson(oCNpc* player) {
         {"talents", talents}, {"magic", magic}, {"ranged", rangedInfo}, {"status", "experimental_unverified"}};
 }
 
-json playerState(zCWorld* world) {
+json playerState(const json& request, zCWorld* world) {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     json result = inspectNpc(player, world);
     result["player"] = true;
     result["body_state"] = bodyStateJson(player->GetBodyState());
     result["progression"] = playerProgressionJson(player);
+    if (request.contains("include_ledge_probe")) {
+        if (!request["include_ledge_probe"].is_boolean())
+            fail("invalid_request", "include_ledge_probe must be a boolean");
+        if (request["include_ledge_probe"].get<bool>()) {
+            oCAniCtrl_Human* controller = player->GetAnictrl();
+            json probe = {{"available", controller != nullptr}, {"can_jump_ledge", nullptr},
+                {"climb_range", nullptr}, {"jump_range", nullptr}};
+            if (controller) {
+                probe["can_jump_ledge"] = controller->CanJumpLedge() != 0;
+                probe["climb_range"] = player->GetClimbRange();
+                probe["jump_range"] = player->GetJumpRange();
+            }
+            result["ledge_probe"] = std::move(probe);
+        }
+    }
     result["movement"] = nullptr;
     if (player->human_ai) {
         result["movement"] = json{{"state_id", static_cast<int>(player->human_ai->state)},
@@ -2368,6 +2386,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["body_state_before"] = bodyStateJson(finished.bodyStateBefore);
         response["body_state_after"] = player ? bodyStateJson(player->GetBodyState()) : json(nullptr);
         response["body_states_observed"] = observedStates;
+    }
+    if (!finished.ladderVobId.empty()) {
+        response["ladder_vob_id"] = finished.ladderVobId;
+        response["ladder_reversed"] = finished.ladderReversed;
     }
     if (finished.expectManaDecrease) {
         response["experimental"] = true;
@@ -2618,7 +2640,49 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             }
             operation.inputKey = resolved[0];
             operation.secondaryInputKey = resolved[1];
-            if (resolved[0] == GAME_ACTION || resolved[1] == GAME_ACTION) {
+            if (request.contains("ladder_reverse_after_ms") && !request.contains("ladder_vob_id"))
+                fail("invalid_request", "ladder reversal requires a ladder handle");
+            if (request.contains("ladder_vob_id")) {
+                if (!settings.allowWorldInteractions)
+                    fail("capability_disabled", "ladder input requires world interactions to be enabled");
+                if (!request["ladder_vob_id"].is_string() || request["ladder_vob_id"].get<std::string>().empty() ||
+                    request["ladder_vob_id"].get<std::string>().size() > 64 ||
+                    !((resolved[0] == GAME_ACTION && (resolved[1] == GAME_UP || resolved[1] == GAME_DOWN)) ||
+                      (resolved[1] == GAME_ACTION && (resolved[0] == GAME_UP || resolved[0] == GAME_DOWN))) ||
+                    duration > 15000 || request.value("expect_body_state", std::string{}) != "climb")
+                    fail("invalid_request", "ladder input requires ACTION with UP or DOWN, climb expectation and at most 15000 ms");
+                int reverseAfter = 0;
+                if (request.contains("ladder_reverse_after_ms")) {
+                    if (duration < 200) fail("invalid_request", "ladder reversal requires at least 200 ms");
+                    reverseAfter = boundedRequestInt(request, "ladder_reverse_after_ms", 0, 100, duration - 100);
+                }
+                operation.ladderVobId = request["ladder_vob_id"].get<std::string>();
+                zCVob* ladder = resolveVobHandleFresh(operation.ladderVobId, world);
+                if (!ladder || !classIsOrDerives(ladder, oCMobLadder::classDef))
+                    fail("stale_vob", "ladder handle is unavailable or does not identify a ladder");
+                auto* mob = static_cast<oCMobLadder*>(ladder);
+                const float distance = player->GetDistanceToVob(*mob);
+                const zVEC3 position = vobPosition(player);
+                float boundsDistanceSquared = 0.0f;
+                for (int axis = 0; axis < 3; ++axis) {
+                    const float delta = std::max({mob->bbox3D.mins.n[axis] - position.n[axis],
+                        position.n[axis] - mob->bbox3D.maxs.n[axis], 0.0f});
+                    boundsDistanceSquared += delta * delta;
+                }
+                const bool nearBounds = std::isfinite(boundsDistanceSquared) && boundsDistanceSquared <= 160.0f * 160.0f;
+                if (player->GetInteractMob() != mob && !nearBounds &&
+                    (!std::isfinite(distance) || distance > 300.0f || !mob->CanInteractWith(player)))
+                    fail("interaction_unavailable", "player cannot interact with this ladder");
+                if (request.value("expect_mana_decrease", false))
+                    fail("invalid_request", "ladder input cannot expect a mana decrease");
+                // Keep ACTION held while changing direction. Releasing it between requests
+                // can detach the player from the ladder before the next request arrives.
+                operation.inputKey = GAME_ACTION;
+                operation.secondaryInputKey = resolved[0] == GAME_ACTION ? resolved[1] : resolved[0];
+                if (reverseAfter) {
+                    operation.ladderReverseAtMs = operation.startMs + static_cast<std::uint64_t>(reverseAfter);
+                }
+            } else if (resolved[0] == GAME_ACTION || resolved[1] == GAME_ACTION) {
                 if (!settings.allowWorldInteractions)
                     fail("capability_disabled", "spell input requires world interactions to be enabled");
                 if (duration > 3000) fail("invalid_request", "spell input duration must not exceed 3000 ms");
@@ -2674,6 +2738,11 @@ void processPendingPlayerControl() {
             finishPlayerControl(false, "player_unavailable");
             return;
         }
+        if (!pendingPlayerControl.ladderVobId.empty() &&
+            vobHandleRegistry.byId.find(pendingPlayerControl.ladderVobId) == vobHandleRegistry.byId.end()) {
+            finishPlayerControl(false, "stale_vob");
+            return;
+        }
         if (pendingPlayerControl.walkTo) {
             if (player->GetAttribute(NPC_ATR_HITPOINTS) < pendingPlayerControl.initialPlayerHealth) {
                 finishPlayerControl(false, "player_damaged");
@@ -2685,6 +2754,14 @@ void processPendingPlayerControl() {
             }
         }
         const std::uint64_t now = unixTimeMs();
+        if (pendingPlayerControl.ladderReverseAtMs && !pendingPlayerControl.ladderReversed &&
+            now >= pendingPlayerControl.ladderReverseAtMs && now < pendingPlayerControl.endMs && zinput) {
+            zinput->SetState(pendingPlayerControl.secondaryInputKey, pendingPlayerControl.savedSecondaryInputState);
+            pendingPlayerControl.secondaryInputKey = pendingPlayerControl.secondaryInputKey == GAME_UP ? GAME_DOWN : GAME_UP;
+            pendingPlayerControl.savedSecondaryInputState =
+                zinput->GetState(pendingPlayerControl.secondaryInputKey) > 0.0f ? 1 : 0;
+            pendingPlayerControl.ladderReversed = true;
+        }
         if (pendingPlayerControl.expectManaDecrease && player->GetAttribute(NPC_ATR_MANA) < pendingPlayerControl.manaBefore)
             pendingPlayerControl.manaDecreaseObserved = true;
         if (!pendingPlayerControl.expectedBodyState.empty()) {

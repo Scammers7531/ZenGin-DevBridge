@@ -4,6 +4,9 @@
 
 ## v0.5.0 — in development
 
+- Optional `player_state.include_ledge_probe` exposes the engine ledge check.
+- Ladder input through `player_move` requires an explicit ladder handle and enabled world interactions.
+
 - Attacks with a drawn bow or crossbow hold aim before supplying the shot input. Melee retains its existing input.
 
 - Drawing a weapon can explicitly select a bow or crossbow with `weapon_type`.

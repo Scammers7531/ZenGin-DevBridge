@@ -1777,7 +1777,7 @@ void processRequest() {
                 result = npcInspect(request, world);
                 recordNpcInspectionEvents(result);
             } else if (command == "player_state") {
-                result = playerState(world);
+                result = playerState(request, world);
             } else if (command == "player_collision") {
                 result = playerCollision(world);
             } else if (command == "waypoint_search") {

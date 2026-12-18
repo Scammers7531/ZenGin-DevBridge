@@ -26,10 +26,18 @@ If the item returns `spell_not_registered`, first equip it with `inventory_equip
 
 Experimental `player_move` accepts `jump_forward` and `sneak_forward`. The result includes `modifier_effect_observed`, `body_state_before`, `body_state_after` and `body_states_observed`. An unobserved expected state returns `expected_body_state_not_observed`. Check `distance_moved` too.
 
-Direction `keys` requires a `keys` array with one or two names from GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW and an `expect_body_state` field with a known state name. Experimental GAME_ACTION requires a readied spell and `allow_world_interactions:true`. With this input, `expect_mana_decrease:true` can replace the body state. The result includes `mana_before`, `mana_after` and `mana_decrease_observed`. The final observation also includes position settlement after input release. A mana decrease alone does not confirm the spell's effect. Input lasts at most 3000 ms. Control requires `allow_player_control:true`. Example request
+Direction `keys` requires a `keys` array with one or two names from GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW and an `expect_body_state` field with a known state name. Experimental GAME_ACTION requires `allow_world_interactions:true` and either a readied spell or the explicit ladder handle described below. With this input, `expect_mana_decrease:true` can replace the body state. The result includes `mana_before`, `mana_after` and `mana_decrease_observed`. The final observation also includes position settlement after input release. A mana decrease alone does not confirm the spell's effect. Spell input lasts at most 3000 ms. Control requires `allow_player_control:true`. Example request
 
 ~~~json
 {"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}
+~~~
+
+For ladder use, supply `ladder_vob_id` from the current `vob_search`, GAME_ACTION and GAME_UP or GAME_DOWN, and `expect_body_state:"climb"`. Both `allow_player_control:true` and `allow_world_interactions:true` are required. The duration is limited to 15000 ms. The plugin checks the ladder class and proximity; the engine decides whether the hero can climb. Input is released on completion. A `climb` state without a height change does not confirm traversal.
+
+Optional `ladder_reverse_after_ms` changes direction within the same operation while holding GAME_ACTION. At least 100 ms must remain on each side of the change. The `ladder_reversed` field reports whether the direction change was sent.
+
+~~~json
+{"command":"player_move","direction":"keys","keys":["GAME_ACTION","GAME_UP"],"expect_body_state":"climb","duration_ms":4000,"ladder_vob_id":"w2-v43"}
 ~~~
 
 ## Exchange files
@@ -325,7 +333,7 @@ In the `dialogue` object, `active` means the NPC participates in the active dial
 
 ### Player state and collision diagnostics
 
-player_state takes no additional fields. It returns the same information groups as npc_inspect for the player, the player flag, available oCAIPlayer data (movement, velocity, foot and head height, ground contact, falling, and sliding), collision_support, and a helper ground_probe.
+player_state takes no additional fields. Optional `include_ledge_probe:true` adds `ledge_probe` with `available`, `can_jump_ledge`, `climb_range` and `jump_range`. This calls the engine check at the current position and orientation. The result does not prove a successful climb. Compare position, body state and ground after movement to verify it. It returns the same information groups as npc_inspect for the player, the player flag, available oCAIPlayer data (movement, velocity, foot and head height, ground contact, falling, and sliding), collision_support, and a helper ground_probe.
 
 player_collision takes no additional fields. It returns character_support, four obstacle raycasts: forward and backward for 180 units, left and right for 140 units, plus available movement and collision state. full_character_simulation is false in the response: these are engine reads and probes, not a full collision simulation or proof that the character can traverse a route.
 

@@ -4,6 +4,9 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Opcjonalny odczyt `player_state.include_ledge_probe` udostępnia wynik sprawdzenia krawędzi przez silnik.
+- Sterowanie drabiną przez `player_move` wymaga jawnego uchwytu drabiny i włączonych interakcji ze światem.
+
 - Atak z dobytego łuku lub kuszy utrzymuje celowanie przed podaniem wejścia strzału. Walka wręcz zachowuje dotychczasowe wejście.
 
 - Dobycie broni może jawnie wskazać łuk lub kuszę przez `weapon_type`.

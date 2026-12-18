@@ -26,10 +26,18 @@ Jeśli przedmiot zwraca `spell_not_registered`, najpierw wyposaż go przez `inve
 
 Eksperymentalne `player_move` przyjmuje `jump_forward` i `sneak_forward`. Wynik obejmuje `modifier_effect_observed`, `body_state_before`, `body_state_after` i `body_states_observed`. Brak oczekiwanego stanu zwraca `expected_body_state_not_observed`. Sprawdzaj również `distance_moved`.
 
-Kierunek `keys` wymaga tablicy `keys` z jednym lub dwoma nazwami z listy GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW oraz pola `expect_body_state` z nazwą znanego stanu. Eksperymentalne GAME_ACTION wymaga przygotowanego zaklęcia i `allow_world_interactions:true`. Przy tym wejściu można zamiast stanu ciała podać `expect_mana_decrease:true`. Wynik zawiera `mana_before`, `mana_after` i `mana_decrease_observed`. Końcowa obserwacja obejmuje także stabilizację pozycji po zwolnieniu wejścia. Spadek many nie potwierdza samodzielnie skutku zaklęcia. Wejście trwa najwyżej 3000 ms. Sterowanie wymaga `allow_player_control:true`. Przykładowe żądanie
+Kierunek `keys` wymaga tablicy `keys` z jednym lub dwoma nazwami z listy GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW oraz pola `expect_body_state` z nazwą znanego stanu. Eksperymentalne GAME_ACTION wymaga `allow_world_interactions:true` i przygotowanego zaklęcia albo jawnego uchwytu drabiny opisanego poniżej. Przy tym wejściu można zamiast stanu ciała podać `expect_mana_decrease:true`. Wynik zawiera `mana_before`, `mana_after` i `mana_decrease_observed`. Końcowa obserwacja obejmuje także stabilizację pozycji po zwolnieniu wejścia. Spadek many nie potwierdza samodzielnie skutku zaklęcia. Wejście zaklęcia trwa najwyżej 3000 ms. Sterowanie wymaga `allow_player_control:true`. Przykładowe żądanie
 
 ~~~json
 {"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}
+~~~
+
+Do obsługi drabiny podaj `ladder_vob_id` z bieżącego `vob_search`, klawisze GAME_ACTION i GAME_UP albo GAME_DOWN oraz `expect_body_state:"climb"`. Wymagane są `allow_player_control:true` i `allow_world_interactions:true`. Czas jest ograniczony do 15000 ms. Plugin sprawdza klasę i bliskość drabiny; silnik rozstrzyga, czy bohater może się wspinać. Po zakończeniu wejście jest zwalniane. Stan `climb` bez zmiany wysokości nie potwierdza przejścia.
+
+Opcjonalne `ladder_reverse_after_ms` zmienia kierunek w trakcie tej samej operacji, utrzymując GAME_ACTION. Wartość musi pozostawiać co najmniej 100 ms przed zmianą i po niej. Pole `ladder_reversed` informuje, czy wysłano zmianę kierunku.
+
+~~~json
+{"command":"player_move","direction":"keys","keys":["GAME_ACTION","GAME_UP"],"expect_body_state":"climb","duration_ms":4000,"ladder_vob_id":"w2-v43"}
 ~~~
 
 ## Pliki wymiany
@@ -325,7 +333,7 @@ W obiekcie `dialogue` pole `active` oznacza udział NPC w aktywnym menedżerze d
 
 ### Stan bohatera i diagnostyka kolizji
 
-player_state nie wymaga dodatkowych pól. Zwraca te same grupy informacji o bohaterze co npc_inspect, flagę player, dostępne parametry oCAIPlayer (ruch, prędkość, wysokość stóp i głowy, kontakt z podłożem, spadanie i poślizg), collision_support oraz pomocniczy ground_probe.
+player_state nie wymaga dodatkowych pól. Opcjonalne `include_ledge_probe:true` dodaje `ledge_probe` z polami `available`, `can_jump_ledge`, `climb_range` i `jump_range`. Odczyt wywołuje sprawdzenie silnika dla bieżącej pozycji i orientacji. Wynik nie potwierdza wejścia na krawędź. Do potwierdzenia porównaj pozycję, stan ciała i podłoże po ruchu. Zwraca te same grupy informacji o bohaterze co npc_inspect, flagę player, dostępne parametry oCAIPlayer (ruch, prędkość, wysokość stóp i głowy, kontakt z podłożem, spadanie i poślizg), collision_support oraz pomocniczy ground_probe.
 
 player_collision nie wymaga dodatkowych pól. Zwraca odczyt character_support, cztery raycasty przeszkód: przód i tył po 180 jednostek, lewo i prawo po 140 jednostek, oraz dostępny stan ruchu i kolizji. W odpowiedzi full_character_simulation ma wartość false: są to odczyty silnika i sondy, a nie pełna symulacja kolizji ani dowód, że postać może przejść daną trasą.
 
