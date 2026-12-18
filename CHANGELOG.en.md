@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Added explicit preparation of a registered rune and time-limited spell input with optional mana-decrease observation.
+
 - Combat profiles set and read the engine's separate `hit_chance` percentage and restore its previous value.
 - Item restoration checks quantities before and after the operation and uses the alternative insertion path.
 - `give_item` now checks inventory readback and reports unobserved changes.

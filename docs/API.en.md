@@ -12,11 +12,13 @@ The new `test_setup` command is disabled by default. See [Test scenario setup](T
 
 ## v0.5.0 extensions
 
+`inventory_use` with `ready_spell:true` readies a registered rune or scroll through the engine. It requires `allow_world_interactions:true`. If multiple items share the same spell ID, the request returns `ambiguous_spell`. Submission does not confirm a cast. Read the active spell state with `player_state`.
+
 `player_state` adds `body_state` with the body state identifier, name, category, flags and modifiers. `progression` contains reads of level, experience, attributes, talents, guild, magic and equipment. Magic and equipment data require in-game verification.
 
 Experimental `player_move` accepts `jump_forward` and `sneak_forward`. The result includes `modifier_effect_observed`, `body_state_before`, `body_state_after` and `body_states_observed`. An unobserved expected state returns `expected_body_state_not_observed`. Check `distance_moved` too.
 
-Direction `keys` requires a `keys` array with one or two names from GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW and an `expect_body_state` field with a known state name. Control requires `allow_player_control:true`. Example request
+Direction `keys` requires a `keys` array with one or two names from GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW and an `expect_body_state` field with a known state name. Experimental GAME_ACTION requires a readied spell and `allow_world_interactions:true`. With this input, `expect_mana_decrease:true` can replace the body state. The result includes `mana_before`, `mana_after` and `mana_decrease_observed`. A mana decrease alone does not confirm the spell's effect. Input lasts at most 3000 ms. Control requires `allow_player_control:true`. Example request
 
 ~~~json
 {"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}

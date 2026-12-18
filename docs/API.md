@@ -12,11 +12,13 @@ Nowa komenda `test_setup` jest domyślnie wyłączona. Opis działań, zabezpiec
 
 ## Rozszerzenia v0.5.0
 
+`inventory_use` z `ready_spell:true` przygotowuje zarejestrowaną runę lub zwój przez silnik. Wymaga `allow_world_interactions:true`. Gdy kilka przedmiotów ma ten sam identyfikator zaklęcia, żądanie zwraca `ambiguous_spell`. Wynik zgłoszenia nie potwierdza rzucenia zaklęcia. Stan aktywnego zaklęcia odczytaj w `player_state`.
+
 `player_state` dodaje `body_state` z identyfikatorem, nazwą, kategorią, flagami i modyfikatorami stanu ciała. `progression` zawiera odczyty poziomu, doświadczenia, atrybutów, talentów, gildii, magii i wyposażenia. Dane magii i wyposażenia wymagają weryfikacji w grze.
 
 Eksperymentalne `player_move` przyjmuje `jump_forward` i `sneak_forward`. Wynik obejmuje `modifier_effect_observed`, `body_state_before`, `body_state_after` i `body_states_observed`. Brak oczekiwanego stanu zwraca `expected_body_state_not_observed`. Sprawdzaj również `distance_moved`.
 
-Kierunek `keys` wymaga tablicy `keys` z jednym lub dwoma nazwami z listy GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW oraz pola `expect_body_state` z nazwą znanego stanu. Sterowanie wymaga `allow_player_control:true`. Przykładowe żądanie
+Kierunek `keys` wymaga tablicy `keys` z jednym lub dwoma nazwami z listy GAME_UP, GAME_DOWN, GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_SMOVE, GAME_SNEAK, GAME_SLOW oraz pola `expect_body_state` z nazwą znanego stanu. Eksperymentalne GAME_ACTION wymaga przygotowanego zaklęcia i `allow_world_interactions:true`. Przy tym wejściu można zamiast stanu ciała podać `expect_mana_decrease:true`. Wynik zawiera `mana_before`, `mana_after` i `mana_decrease_observed`. Spadek many nie potwierdza samodzielnie skutku zaklęcia. Wejście trwa najwyżej 3000 ms. Sterowanie wymaga `allow_player_control:true`. Przykładowe żądanie
 
 ~~~json
 {"command":"player_move","direction":"keys","keys":["GAME_UP","GAME_SNEAK"],"expect_body_state":"sneak","duration_ms":1500}

@@ -44,6 +44,9 @@ struct PendingPlayerControl {
     std::string modifierKeyName;
     int bodyStateBefore = -1;
     bool modifierEffectObserved = false;
+    bool expectManaDecrease = false;
+    bool manaDecreaseObserved = false;
+    int manaBefore = -1;
     std::vector<int> observedBodyStates;
     bool active = false;
     bool walkTo = false;
@@ -2230,6 +2233,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         success = false;
         finalReason = "expected_body_state_not_observed";
     }
+    if (success && finished.expectManaDecrease && !finished.manaDecreaseObserved) {
+        success = false;
+        finalReason = "mana_decrease_not_observed";
+    }
     json response = {{"ok", success}, {"reason", finalReason}, {"start_position", vec(finished.startPosition)},
         {"end_position", vec(finalPosition)}, {"distance_moved", moved},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
@@ -2252,6 +2259,13 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["body_state_before"] = bodyStateJson(finished.bodyStateBefore);
         response["body_state_after"] = player ? bodyStateJson(player->GetBodyState()) : json(nullptr);
         response["body_states_observed"] = observedStates;
+    }
+    if (finished.expectManaDecrease) {
+        response["experimental"] = true;
+        response["mana_before"] = finished.manaBefore;
+        response["mana_after"] = player && player == finished.player && world == finished.world
+            ? json(player->GetAttribute(NPC_ATR_MANA)) : json(nullptr);
+        response["mana_decrease_observed"] = finished.manaDecreaseObserved;
     }
     if (finished.walkTo) {
         response["target_position"] = vec(finished.targetPosition);
@@ -2478,7 +2492,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             static const std::pair<const char*, unsigned short> allowedKeys[] = {
                 {"GAME_UP", GAME_UP}, {"GAME_DOWN", GAME_DOWN}, {"GAME_STRAFELEFT", GAME_STRAFELEFT},
                 {"GAME_STRAFERIGHT", GAME_STRAFERIGHT}, {"GAME_SMOVE", GAME_SMOVE}, {"GAME_SNEAK", GAME_SNEAK},
-                {"GAME_SLOW", GAME_SLOW}};
+                {"GAME_SLOW", GAME_SLOW}, {"GAME_ACTION", GAME_ACTION}};
             if (!request.contains("keys") || !request["keys"].is_array() || request["keys"].empty() || request["keys"].size() > 2)
                 fail("invalid_request", "direction keys requires keys: one or two names from the movement key allowlist");
             std::string joined;
@@ -2495,8 +2509,17 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             }
             operation.inputKey = resolved[0];
             operation.secondaryInputKey = resolved[1];
+            if (resolved[0] == GAME_ACTION || resolved[1] == GAME_ACTION) {
+                if (!settings.allowWorldInteractions)
+                    fail("capability_disabled", "spell input requires world interactions to be enabled");
+                if (duration > 3000) fail("invalid_request", "spell input duration must not exceed 3000 ms");
+                if (player->GetWeaponMode() != 7 || player->GetActiveSpellNr() < 0)
+                    fail("spell_not_ready", "GAME_ACTION requires a readied spell");
+                operation.expectManaDecrease = request.value("expect_mana_decrease", false);
+                if (operation.expectManaDecrease) operation.manaBefore = player->GetAttribute(NPC_ATR_MANA);
+            }
             operation.modifierKeyName = joined;
-            if (!request.contains("expect_body_state"))
+            if (!request.contains("expect_body_state") && !operation.expectManaDecrease)
                 fail("invalid_request", "direction keys requires expect_body_state, because completion alone does not prove the effect");
         }
         else fail("invalid_request", "unsupported player movement direction");
@@ -2553,6 +2576,8 @@ void processPendingPlayerControl() {
             }
         }
         const std::uint64_t now = unixTimeMs();
+        if (pendingPlayerControl.expectManaDecrease && player->GetAttribute(NPC_ATR_MANA) < pendingPlayerControl.manaBefore)
+            pendingPlayerControl.manaDecreaseObserved = true;
         if (!pendingPlayerControl.expectedBodyState.empty()) {
             const int bodyState = player->GetBodyState();
             std::vector<int>& observed = pendingPlayerControl.observedBodyStates;

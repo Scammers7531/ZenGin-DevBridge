@@ -5405,6 +5405,28 @@ json inventoryUseResponse(const json& request) {
     }
     if (!item) fail("inventory_item_not_found", "requested item is not currently present in player inventory");
     const int amountBefore = item->amount;
+    if (request.value("ready_spell", false)) {
+        oCMag_Book* book = playerNpc->GetSpellBook();
+        int spellIndex = -1;
+        oCSpell* spell = book ? book->GetSpell(item, spellIndex) : nullptr;
+        if (!spell || spellIndex < 0 || !spell->spellEnabled)
+            fail("spell_not_registered", "requested item is not an enabled spell in the player's spell book");
+        const int spellId = spell->spellID;
+        // ReadySpell selects by spell ID, so reject ambiguous inventory entries.
+        zCListSort<oCItem>* other = &playerNpc->inventory2.inventory;
+        for (int count = 0; other && count < 4096; ++count, other = other->next) {
+            if (other->data && other->data != item && other->data->spell == spellId &&
+                playerNpc->inventory2.GetCategory(other->data) == 3)
+                fail("ambiguous_spell", "multiple magic items share this spell ID");
+        }
+        if (other) fail("inventory_limit_exceeded", "inventory exceeds the supported scan limit");
+        const int accepted = playerNpc->ReadySpell(spellId, 0);
+        appendRuntimeEvent("world.spell_ready_submitted", {{"instance_id", instanceId},
+            {"spell_id", spellId}, {"engine_accepted", accepted != 0}, {"result_confirmed", false}});
+        return {{"ok", accepted != 0}, {"status", accepted ? "submitted" : "rejected"},
+            {"engine_accepted", accepted != 0}, {"result_confirmed", false},
+            {"instance_id", instanceId}, {"spell_id", spellId}, {"result_requires_observation", true}};
+    }
     const int accepted = playerNpc->UseItem(item);
     appendRuntimeEvent("world.inventory_use_submitted", {{"instance_id", instanceId},
         {"name_id", expectedName}, {"amount_before", amountBefore},

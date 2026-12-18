@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Dodano jawne przygotowanie zarejestrowanej runy i ograniczone czasowo wejście zaklęcia z opcjonalną obserwacją spadku many.
+
 - Profile bojowe ustawiają i odczytują osobne procentowe `hit_chance` silnika oraz przywracają poprzednią wartość.
 - Przywracanie przedmiotów sprawdza liczbę przedmiotów przed operacją i po niej, korzystając z alternatywnej ścieżki wstawiania.
 - Potwierdzanie `give_item` na podstawie ponownego odczytu ekwipunku wykrywa niezaobserwowane zmiany.
