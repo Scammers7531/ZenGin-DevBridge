@@ -21,6 +21,8 @@ Requests retain protocol 1. Examples
 
 For one_handed, two_handed, bow and crossbow, optional `hit_chance` (0–100) sets the engine's separate percentage value. `player_state` reads it in the corresponding talent entry. `restore` also restores this value. Combat profiles set it explicitly.
 
+Item restoration checks the current quantity and the operation result. If the quantity changed since the entry was recorded, the operation is skipped and reported as not restored. Restoration creates a new item of the same kind.
+
 `set_time` accepts hour, minute and optionally day. `set_daedalus_int` accepts symbol and value. The symbol must be in the local `test_setup_symbols` list and be a scalar integer variable without const or classvar flags. `spawn_npc` requires a C_NPC instance, an existing WayNet waypoint and explicit confirmation. The engine may queue the spawn.
 
 The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. At 128 entries further changes are rejected. Item changes apply to instances, and restoring a removed item creates a new object.

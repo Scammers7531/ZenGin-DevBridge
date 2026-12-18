@@ -6045,6 +6045,19 @@ int testSetupInvAmount(oCNpc* player, const std::string& instance) {
     return item ? std::max(0, item->amount) : 0;
 }
 
+int testSetupInsertItem(oCNpc* player, const std::string& instance, int amount, bool& fallback) {
+    const int before = testSetupInvAmount(player, instance);
+    oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
+    if (!item) fail("item_creation_failed", "the engine did not create the item");
+    int after = testSetupInvAmount(player, instance);
+    if (before == 0 && after == 0 && amount == 1) {
+        player->PutInInv(item);
+        after = testSetupInvAmount(player, instance);
+        fallback = true;
+    }
+    return after;
+}
+
 zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
     if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
     if (!validSymbolName(instance)) fail("invalid_request", "instance must be a printable ASCII Daedalus symbol name");
@@ -6130,13 +6143,20 @@ json testSetupRestore(oCNpc* player) {
         } else if (kind == "remove_item") {
             const std::string instance = undo.value("instance", std::string{});
             const int amount = undo.value("amount", 0);
-            if (amount > 0 && player->PutInInv(zSTRING(instance.c_str()), amount)) ok = true;
+            const int before = testSetupInvAmount(player, instance);
+            if (amount > 0 && (!undo.contains("expected_current") || before == undo.at("expected_current").get<int>())) {
+                bool fallback = false;
+                const int after = testSetupInsertItem(player, instance, amount, fallback);
+                ok = after - before == amount;
+            }
         } else if (kind == "give_item") {
             const std::string instance = undo.value("instance", std::string{});
             const int amount = undo.value("amount", 0);
-            if (amount > 0 && testSetupInvAmount(player, instance) >= amount) {
+            const int before = testSetupInvAmount(player, instance);
+            if (amount > 0 && before >= amount &&
+                (!undo.contains("expected_current") || before == undo.at("expected_current").get<int>())) {
                 player->RemoveFromInv(zSTRING(instance.c_str()), amount);
-                ok = true;
+                ok = testSetupInvAmount(player, instance) == before - amount;
             }
         } else if (kind == "daedalus_int") {
             zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}));
@@ -6299,16 +6319,11 @@ json testSetupResponse(const json& request, zCWorld* world) {
         testSetupItemSymbol(instance);
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
         const int before = testSetupInvAmount(player, instance);
-        oCItem* item = player->PutInInv(zSTRING(instance.c_str()), amount);
-        if (!item) fail("item_creation_failed", "the engine did not create the item");
-        const std::string itemName = vobNameUtf8(item);
-        int after = testSetupInvAmount(player, instance);
-        if (before == 0 && after == 0 && amount == 1) {
-            // Try the object overload only when the inventory readback found no change.
-            player->PutInInv(item);
-            after = testSetupInvAmount(player, instance);
-            record["insertion_fallback_used"] = true;
-        }
+        bool fallback = false;
+        const int after = testSetupInsertItem(player, instance, amount, fallback);
+        if (fallback) record["insertion_fallback_used"] = true;
+        oCItem* item = testSetupInvItem(player, instance);
+        const std::string itemName = item ? vobNameUtf8(item) : std::string{};
         record["instance"] = instance;
         record["amount_requested"] = amount;
         record["amount_before"] = before;
@@ -6317,7 +6332,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["item_name"] = itemName;
         record["target"] = "player";
         if (after > before)
-            record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", after - before}};
+            record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", after - before}, {"expected_current", after}};
         if (!record["confirmed"].get<bool>())
             record["note"] = "Inventory change was not fully observed; reload the baseline save if needed";
     } else if (action == "remove_item") {
@@ -6335,7 +6350,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["amount_before"] = before;
         record["amount_after"] = after;
         record["target"] = "player";
-        record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}};
+        record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}, {"expected_current", after}};
         record["note"] = "restore creates a new item of the same instance, not the original object";
     } else if (action == "set_daedalus_int") {
         const std::string name = request.value("symbol", std::string{});

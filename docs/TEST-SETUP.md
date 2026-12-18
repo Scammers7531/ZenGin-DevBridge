@@ -21,6 +21,8 @@
 
 Dla one_handed, two_handed, bow i crossbow opcjonalne `hit_chance` (0–100) ustawia osobną wartość procentową silnika. `player_state` odczytuje ją w odpowiednim wpisie talentu. `restore` przywraca również tę wartość. Profile bojowe ustawiają ją jawnie.
 
+Przywracanie przedmiotów sprawdza aktualną liczbę i wynik operacji. Jeśli liczba zmieniła się od zapisu wpisu, operacja jest pomijana i zgłaszana jako nieprzywrócona. Odtworzenie tworzy nowy przedmiot tego samego rodzaju.
+
 `set_time` przyjmuje hour, minute i opcjonalnie day. `set_daedalus_int` przyjmuje symbol i value, a symbol musi należeć do lokalnej listy `test_setup_symbols` i być skalarną zmienną całkowitą bez flag const i classvar. `spawn_npc` wymaga instancji C_NPC, istniejącego punktu WayNet i jawnego potwierdzenia. Silnik może zakolejkować pojawienie się NPC.
 
 Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore` cofa odwracalne wpisy od najnowszego, usuwa przywrócone wpisy z dziennika, pomija wpisy z innego świata i zgłasza wpisy nieodwracalne. Nie cofa pojawienia się NPC ani skutków dalszej rozgrywki. Po takich zmianach wczytaj bazowy zapis i uruchom ponownie grę, aby wyczyścić dziennik. Przy 128 wpisach kolejne zmiany są odrzucane. Zmiany przedmiotów dotyczą instancji, a odtworzenie usuniętego przedmiotu tworzy nowy obiekt.

@@ -5,6 +5,7 @@
 ## v0.5.0 — w przygotowaniu
 
 - Profile bojowe ustawiają i odczytują osobne procentowe `hit_chance` silnika oraz przywracają poprzednią wartość.
+- Przywracanie przedmiotów sprawdza liczbę przedmiotów przed operacją i po niej, korzystając z alternatywnej ścieżki wstawiania.
 - Potwierdzanie `give_item` na podstawie ponownego odczytu ekwipunku wykrywa niezaobserwowane zmiany.
 - Dodano alternatywne wstawianie pojedynczych przedmiotów, gdy odczyt nie wykrywa nowego wpisu.
 - Dodano domyślnie wyłączoną komendę test_setup do przygotowania statystyk, talentów, przedmiotów i NPC oraz sześć profili testowych.
