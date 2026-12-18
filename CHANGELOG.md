@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Sterowanie wskazaną drabiną może wstrzymać i wznowić kierunek ruchu przy zachowaniu akcji. Odpowiedź zawiera zakres wysokości i obserwację zmian wejścia. Opcjonalny odczyt ruchu krawędzi rejestruje animacje podciągania.
+
 - Sterowanie drabiną wiąże fokus z podanym obiektem, zgłasza rzeczywistą interakcję i przerywa wejście przy zmianie obiektu. Dodano opcjonalną obserwację geometrii i animacji krawędzi oraz wywołanie natywnego skoku.
 
 - Opcjonalny odczyt `player_state.include_ledge_probe` udostępnia wynik sprawdzenia krawędzi przez silnik.

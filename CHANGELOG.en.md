@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Selected-ladder control can pause and resume directional input while retaining the action. The response includes the height range and observed input changes. Optional ledge monitoring records pull-up animations.
+
 - Ladder control focuses the specified object, reports the actual interaction and interrupts input when the object changes. Added optional ledge geometry and animation observations and native jump invocation.
 
 - Optional `player_state.include_ledge_probe` exposes the engine ledge check.
