@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Mana-decrease observation includes the position-settlement phase, avoiding a false negative when spell effects arrive after input release.
+
 - Selecting a top-level NPC topic after returning from teaching uses the dialogue manager; the choices no longer remain empty when the previous topic is still set.
 
 - `spawn_npc` rejects NPC reference variables instead of passing them to the engine as instance definitions.

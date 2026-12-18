@@ -2205,6 +2205,14 @@ void restorePlayerInput() {
 
 void completePlayerControl(bool success, const std::string& reason, bool positionSettled,
                            std::uint64_t settlementMs) {
+    // A spell may take effect after input is restored, during position settlement.
+    // Sample the current player before copying the final observation.
+    if (pendingPlayerControl.expectManaDecrease && currentWorld() == pendingPlayerControl.world) {
+        oCNpc* currentPlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
+        if (currentPlayer && currentPlayer == pendingPlayerControl.player &&
+            currentPlayer->GetAttribute(NPC_ATR_MANA) < pendingPlayerControl.manaBefore)
+            pendingPlayerControl.manaDecreaseObserved = true;
+    }
     const PendingPlayerControl finished = pendingPlayerControl;
     restorePlayerInput();
     zCWorld* world = currentWorld();
