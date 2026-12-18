@@ -27,6 +27,15 @@ Przywracanie przedmiotów sprawdza aktualną liczbę i wynik operacji. Jeśli li
 
 `set_time` przyjmuje hour, minute i opcjonalnie day. `set_daedalus_int` przyjmuje symbol i value, a symbol musi należeć do lokalnej listy `test_setup_symbols` i być zmienną całkowitą bez flag const i classvar. Element tablicy wymaga jawnego element_index (0–4095, w granicach symbolu). Przywracanie cofa zmianę tego samego elementu. `spawn_npc` wymaga instancji C_NPC, istniejącego punktu WayNet i jawnego potwierdzenia. Silnik może zakolejkować pojawienie się NPC.
 
+Talent kowalstwa i odblokowanie konkretnej receptury są odrębnymi stanami. W izolowanym teście kowadła po ustawieniu talentu można odczytać `PLAYER_TALENT_SMITH` i ustawić właściwy indeks, jeśli symbol został jawnie dopuszczony w lokalnej konfiguracji. Przykład dla indeksu 0 użytego w walidacji zwykłego miecza
+
+```json
+{"command":"daedalus_read","symbol":"PLAYER_TALENT_SMITH","count":13}
+{"command":"test_setup","action":"set_daedalus_int","symbol":"PLAYER_TALENT_SMITH","element_index":0,"value":1}
+```
+
+Wybór receptury wymaga też odpowiednich materiałów i narzędzi. Sprawdź zmianę ekwipunku po zakończeniu dialogu. Po próbie przywróć ustawienia i wczytaj bazowy zapis, jeśli rozgrywka zmieniła przedmioty.
+
 Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore` cofa odwracalne wpisy od najnowszego, usuwa przywrócone wpisy z dziennika, pomija wpisy z innego świata i zgłasza wpisy nieodwracalne. Nie cofa pojawienia się NPC ani skutków dalszej rozgrywki. Po takich zmianach wczytaj bazowy zapis i uruchom ponownie grę, aby wyczyścić dziennik. Przy 128 wpisach kolejne zmiany są odrzucane. Zmiany przedmiotów dotyczą instancji, a odtworzenie usuniętego przedmiotu tworzy nowy obiekt.
 
 `give_item` zwraca `item_addition_unconfirmed`, gdy ponowny odczyt ekwipunku nie potwierdzi żądanej liczby. Odpowiedź zawiera `amount_before`, `amount_after` i `confirmed`. Niepotwierdzony wpis może wymagać ponownego wczytania bazowego zapisu.
