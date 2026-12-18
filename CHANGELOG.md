@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- test_setup pozwala zmieniać pojedyncze elementy dozwolonych tablic całkowitych Daedalusa i przywracać je według indeksu.
+
 - Obserwacja spadku many obejmuje stabilizację pozycji, co zapobiega fałszywemu wynikowi ujemnemu, gdy efekt zaklęcia następuje po zwolnieniu wejścia.
 
 - Wybór głównego tematu NPC po powrocie z nauki korzysta z menedżera dialogu; lista wyborów nie pozostaje pusta, gdy poprzedni temat jest nadal ustawiony.

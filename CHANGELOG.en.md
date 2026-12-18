@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Allowlisted Daedalus integer arrays can be changed one element at a time through test_setup, with index-aware restoration.
+
 - Mana-decrease observation includes the position-settlement phase, avoiding a false negative when spell effects arrive after input release.
 
 - Selecting a top-level NPC topic after returning from teaching uses the dialogue manager; the choices no longer remain empty when the previous topic is still set.

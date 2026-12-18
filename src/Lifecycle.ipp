@@ -6107,16 +6107,19 @@ zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
     return symbol;
 }
 
-zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name) {
+zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name, int elementIndex = -1) {
     if (std::find(settings.testSetupSymbols.begin(), settings.testSetupSymbols.end(), name) == settings.testSetupSymbols.end())
         fail("symbol_not_allowed", "symbol is not listed in test_setup_symbols in the local configuration");
     if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
     const int index = parser->GetIndex(zSTRING(name.c_str()));
     zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
     if (!symbol) fail("configured_symbol_missing", "symbol was not found");
-    if (symbol->type != zPAR_TYPE_INT || symbol->ele != 1 ||
-        (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
-        fail("invalid_request", "only scalar, non-const, non-class integer Daedalus variables can be set");
+    if (symbol->type != zPAR_TYPE_INT || (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
+        fail("invalid_request", "only non-const, non-class integer Daedalus variables can be set");
+    if (elementIndex < 0 && symbol->ele != 1)
+        fail("invalid_request", "array variables require an explicit element_index");
+    if (elementIndex >= 0 && (elementIndex >= symbol->ele || elementIndex >= 4096))
+        fail("invalid_request", "element_index is outside the supported symbol range");
     return symbol;
 }
 
@@ -6191,9 +6194,11 @@ json testSetupRestore(oCNpc* player) {
                 ok = testSetupInvAmount(player, instance) == before - amount;
             }
         } else if (kind == "daedalus_int") {
-            zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}));
-            symbol->SetValue(undo.value("value", 0), 0);
-            int now = 0; symbol->GetValue(now, 0);
+            const int elementIndex = undo.value("element_index", -1);
+            zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}), elementIndex);
+            const int index = std::max(0, elementIndex);
+            symbol->SetValue(undo.value("value", 0), index);
+            int now = 0; symbol->GetValue(now, index);
             ok = now == undo.value("value", 0);
         }
         } catch (const std::exception& error) {
@@ -6389,17 +6394,21 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["note"] = "restore creates a new item of the same instance, not the original object";
     } else if (action == "set_daedalus_int") {
         const std::string name = request.value("symbol", std::string{});
-        zCPar_Symbol* symbol = testSetupAllowedIntSymbol(settings, name);
+        const int elementIndex = request.contains("element_index")
+            ? boundedRequestInt(request, "element_index", 0, 0, 4095) : -1;
+        zCPar_Symbol* symbol = testSetupAllowedIntSymbol(settings, name, elementIndex);
         if (!request.contains("value")) fail("invalid_request", "set_daedalus_int requires value");
         const int value = boundedRequestInt(request, "value", 0, -1000000000, 1000000000);
-        int before = 0; symbol->GetValue(before, 0);
-        symbol->SetValue(value, 0);
-        int after = 0; symbol->GetValue(after, 0);
+        const int index = std::max(0, elementIndex);
+        int before = 0; symbol->GetValue(before, index);
+        symbol->SetValue(value, index);
+        int after = 0; symbol->GetValue(after, index);
         if (after != value) fail("symbol_write_unconfirmed", "the variable did not take the requested value");
         record["symbol"] = name;
         record["before"] = before;
         record["after"] = after;
-        record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}};
+        if (elementIndex >= 0) record["element_index"] = elementIndex;
+        record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}, {"element_index", elementIndex}};
         record["note"] = "script variable written directly; scripts that already read it keep their own state";
     } else if (action == "restore") {
         json outcome = testSetupRestore(player);

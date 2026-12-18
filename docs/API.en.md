@@ -8,7 +8,7 @@ Release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The mat
 
 ## v0.5.0 test setup
 
-The new `test_setup` command is disabled by default. See [Test scenario setup](TEST-SETUP.en.md) for actions, safeguards and profiles. Optional `hit_chance` sets the engine's percentage value for the four combat talents. Protocol 1 remains unchanged. There are 80 commands in total.
+The new `test_setup` command is disabled by default. See [Test scenario setup](TEST-SETUP.en.md) for actions, safeguards and profiles. Optional `hit_chance` sets the engine's percentage value for the four combat talents. The set_daedalus_int action accepts an explicit element_index for allowlisted integer arrays. Protocol 1 remains unchanged. There are 80 commands in total.
 
 ## v0.5.0 extensions
 

@@ -31,6 +31,9 @@ foreach ($action in @('status','set_attribute','set_progression','set_talent','g
 foreach ($marker in @('amount_before','amount_after','item_addition_unconfirmed')) {
     if (-not $lifecycle.Contains($marker)) { throw "Missing item readback marker $marker" }
 }
+foreach ($marker in @('element_index','array variables require an explicit element_index','symbol->GetValue(now, index)')) {
+    if (-not $lifecycle.Contains($marker)) { throw "Missing indexed symbol validation: $marker" }
+}
 $script = Join-Path $root 'client/powershell/Invoke-DevBridgeTestProfile.ps1'
 $tokens = $null; $errors = $null
 [void][Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)
