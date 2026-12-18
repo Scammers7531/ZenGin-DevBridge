@@ -42,9 +42,14 @@ try {
         if ($result.after.($property.Name) -ne $property.Value) { throw "Progression $($property.Name) was not confirmed." }
     }
     foreach ($talent in $selected.talents.PSObject.Properties) {
-        $result = Invoke-ProfileRequest 'test_setup' @{ action = 'set_talent'; talent = $talent.Name; skill = $talent.Value.skill; value = $talent.Value.value }
+        $payload = @{ action = 'set_talent'; talent = $talent.Name; skill = $talent.Value.skill; value = $talent.Value.value }
+        if ($null -ne $talent.Value.hit_chance) { $payload.hit_chance = $talent.Value.hit_chance }
+        $result = Invoke-ProfileRequest 'test_setup' $payload
         $changes.Add($result)
         if (-not $result.confirmed) { throw "Talent $($talent.Name) was not confirmed." }
+        if ($payload.ContainsKey('hit_chance') -and $result.after.hit_chance -ne $payload.hit_chance) {
+            throw "Hit chance $($talent.Name) was not confirmed."
+        }
     }
     $observed = Invoke-ProfileRequest 'player_state' @{}
     [pscustomobject]@{ profile = $Profile; changes = @($changes); observed_progression = $observed.progression }

@@ -16,6 +16,10 @@ foreach ($name in $names) {
         if ($property.Value.skill -lt 0 -or $property.Value.skill -gt 6 -or $property.Value.value -lt 0 -or $property.Value.value -gt 100) {
             throw "Invalid talent in $name"
         }
+        if ($property.Name -in @('one_handed','two_handed','bow','crossbow') -and
+            ($null -eq $property.Value.hit_chance -or $property.Value.hit_chance -lt 0 -or $property.Value.hit_chance -gt 100)) {
+            throw "Invalid hit chance in $name"
+        }
     }
 }
 $plugin = Get-Content (Join-Path $root 'src/Plugin.ipp') -Raw

@@ -19,6 +19,8 @@ Requests retain protocol 1. Examples
 
 `set_attribute` supports hitpoints, hitpoints_max, mana, mana_max, strength and dexterity. Set maxima before current values. `set_talent` supports one_handed, two_handed, bow, crossbow, sneak, picklock, smith, alchemy, mage, pickpocket, runes, acrobat, firemaster, regenerate and take_animal_trophy. `skill` ranges from 0 to 6 and `value` from 0 to 100. Setting values does not reproduce teacher dialogue. `set_progression` accepts the fields shown above and retains omitted values.
 
+For one_handed, two_handed, bow and crossbow, optional `hit_chance` (0–100) sets the engine's separate percentage value. `player_state` reads it in the corresponding talent entry. `restore` also restores this value. Combat profiles set it explicitly.
+
 `set_time` accepts hour, minute and optionally day. `set_daedalus_int` accepts symbol and value. The symbol must be in the local `test_setup_symbols` list and be a scalar integer variable without const or classvar flags. `spawn_npc` requires a C_NPC instance, an existing WayNet waypoint and explicit confirmation. The engine may queue the spawn.
 
 The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. At 128 entries further changes are rejected. Item changes apply to instances, and restoring a removed item creates a new object.

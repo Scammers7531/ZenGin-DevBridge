@@ -4,6 +4,7 @@
 
 ## v0.5.0 — in development
 
+- Combat profiles set and read the engine's separate `hit_chance` percentage and restore its previous value.
 - `give_item` now checks inventory readback and reports unobserved changes.
 - Added alternative insertion for a single item when readback finds no new entry.
 - Added the default-off test_setup command for preparing attributes, talents, items and NPCs, plus six test profiles.

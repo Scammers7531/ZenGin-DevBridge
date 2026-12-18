@@ -2043,6 +2043,17 @@ json npcSearch(const json& request, zCWorld* world) {
         {"offset", offset}, {"limit", limit}};
 }
 
+// ZenGin keeps percentage hit chances separately from the talent skill/value fields.
+int talentHitChanceIndex(int talent) {
+    switch (talent) {
+    case oCNpcTalent::NPC_TAL_1H: return NPC_HITCHANCE_1H;
+    case oCNpcTalent::NPC_TAL_2H: return NPC_HITCHANCE_2H;
+    case oCNpcTalent::NPC_TAL_BOW: return NPC_HITCHANCE_BOW;
+    case oCNpcTalent::NPC_TAL_CROSSBOW: return NPC_HITCHANCE_CROSSBOW;
+    default: return -1;
+    }
+}
+
 // Read-only progression, magic and ranged-combat diagnostics for the player (v0.5.0).
 json playerProgressionJson(oCNpc* player) {
     struct TalentName { int id; const char* name; };
@@ -2057,9 +2068,13 @@ json playerProgressionJson(oCNpc* player) {
         {oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY, "take_animal_trophy"},
     };
     json talents = json::array();
-    for (const TalentName& talent : talentNames)
-        talents.push_back({{"id", talent.id}, {"name", talent.name},
-            {"skill", player->GetTalentSkill(talent.id)}, {"value", player->GetTalentValue(talent.id)}});
+    for (const TalentName& talent : talentNames) {
+        json row = {{"id", talent.id}, {"name", talent.name},
+            {"skill", player->GetTalentSkill(talent.id)}, {"value", player->GetTalentValue(talent.id)}};
+        const int index = talentHitChanceIndex(talent.id);
+        if (index >= 0) row["hit_chance"] = player->GetHitChance(index);
+        talents.push_back(std::move(row));
+    }
     json magic = {{"mana", player->GetAttribute(NPC_ATR_MANA)}, {"mana_max", player->GetAttribute(NPC_ATR_MANAMAX)},
         {"active_spell_nr", player->GetActiveSpellNr()}, {"active_spell_category", player->GetActiveSpellCategory()},
         {"active_spell_level", player->GetActiveSpellLevel()},

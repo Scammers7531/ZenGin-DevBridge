@@ -6110,6 +6110,14 @@ json testSetupRestore(oCNpc* player) {
             player->SetTalentValue(id, undo.at("value").get<int>());
             ok = player->GetTalentSkill(id) == undo.at("skill").get<int>() &&
                  player->GetTalentValue(id) == undo.at("value").get<int>();
+            if (undo.contains("hit_chance")) {
+                const int index = talentHitChanceIndex(id);
+                if (index < 0) ok = false;
+                else {
+                    player->SetHitChance(index, undo.at("hit_chance").get<int>());
+                    ok = ok && player->GetHitChance(index) == undo.at("hit_chance").get<int>();
+                }
+            }
         } else if (kind == "progression") {
             player->level = undo.at("level").get<int>();
             player->experience_points = undo.at("experience_points").get<unsigned long>();
@@ -6243,13 +6251,24 @@ json testSetupResponse(const json& request, zCWorld* world) {
             fail("invalid_request", "set_talent requires a known talent, skill and value");
         const int skill = boundedRequestInt(request, "skill", 0, 0, 6);
         const int value = boundedRequestInt(request, "value", 0, 0, 100);
+        const int hitChanceIndex = talentHitChanceIndex(id);
+        if (request.contains("hit_chance") && hitChanceIndex < 0)
+            fail("invalid_request", "hit_chance is supported only for combat talents");
+        const int hitChance = request.contains("hit_chance")
+            ? boundedRequestInt(request, "hit_chance", 0, 0, 100) : -1;
         record["undo"] = {{"kind", "talent"}, {"id", id}, {"skill", player->GetTalentSkill(id)},
             {"value", player->GetTalentValue(id)}};
+        if (hitChance >= 0) record["undo"]["hit_chance"] = player->GetHitChance(hitChanceIndex);
         player->SetTalentSkill(id, skill);
         player->SetTalentValue(id, value);
+        if (hitChance >= 0) player->SetHitChance(hitChanceIndex, hitChance);
         record["talent"] = name;
         record["after"] = {{"skill", player->GetTalentSkill(id)}, {"value", player->GetTalentValue(id)}};
         record["confirmed"] = player->GetTalentSkill(id) == skill && player->GetTalentValue(id) == value;
+        if (hitChance >= 0) {
+            record["after"]["hit_chance"] = player->GetHitChance(hitChanceIndex);
+            record["confirmed"] = record["confirmed"].get<bool>() && player->GetHitChance(hitChanceIndex) == hitChance;
+        }
     } else if (action == "spawn_npc") {
         if (!request.value("confirm_spawn", false))
             fail("confirmation_required", "spawn_npc requires confirm_spawn:true; reload the test world to undo");
