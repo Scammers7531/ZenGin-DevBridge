@@ -20,6 +20,8 @@ The new `test_setup` command is disabled by default. See [Test scenario setup](T
 
 `inventory_use` with `ready_spell:true` readies a registered rune or scroll through the engine. It requires `allow_world_interactions:true`. If multiple items share the same spell ID, the request returns `ambiguous_spell`. Submission does not confirm a cast. Read the active spell state with `player_state`.
 
+If the item returns `spell_not_registered`, first equip it with `inventory_equip`, wait for the spell book to update, then retry `inventory_use` with `ready_spell:true`. This sequence enabled scroll use in an isolated v0.5.0 trial. A consumed scroll can no longer be removed from inventory with `remove_item`.
+
 `player_state` adds `body_state` with the body state identifier, name, category, flags and modifiers. `progression` contains reads of level, experience, attributes, talents, guild, magic and equipment. Magic and equipment data require in-game verification.
 
 Experimental `player_move` accepts `jump_forward` and `sneak_forward`. The result includes `modifier_effect_observed`, `body_state_before`, `body_state_after` and `body_states_observed`. An unobserved expected state returns `expected_body_state_not_observed`. Check `distance_moved` too.

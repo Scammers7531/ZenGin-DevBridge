@@ -20,6 +20,8 @@ Nowa komenda `test_setup` jest domyślnie wyłączona. Opis działań, zabezpiec
 
 `inventory_use` z `ready_spell:true` przygotowuje zarejestrowaną runę lub zwój przez silnik. Wymaga `allow_world_interactions:true`. Gdy kilka przedmiotów ma ten sam identyfikator zaklęcia, żądanie zwraca `ambiguous_spell`. Wynik zgłoszenia nie potwierdza rzucenia zaklęcia. Stan aktywnego zaklęcia odczytaj w `player_state`.
 
+Jeśli przedmiot zwraca `spell_not_registered`, najpierw wyposaż go przez `inventory_equip`, odczekaj na aktualizację księgi i ponów `inventory_use` z `ready_spell:true`. W izolowanej próbie na DLL v0.5.0 ta kolejność umożliwiła użycie zwoju. Zużytego zwoju nie można później usunąć z ekwipunku przez `remove_item`.
+
 `player_state` dodaje `body_state` z identyfikatorem, nazwą, kategorią, flagami i modyfikatorami stanu ciała. `progression` zawiera odczyty poziomu, doświadczenia, atrybutów, talentów, gildii, magii i wyposażenia. Dane magii i wyposażenia wymagają weryfikacji w grze.
 
 Eksperymentalne `player_move` przyjmuje `jump_forward` i `sneak_forward`. Wynik obejmuje `modifier_effect_observed`, `body_state_before`, `body_state_after` i `body_states_observed`. Brak oczekiwanego stanu zwraca `expected_body_state_not_observed`. Sprawdzaj również `distance_moved`.
