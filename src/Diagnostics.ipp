@@ -3315,12 +3315,16 @@ json daedalusSearch(const json& request) {
     const int limit = boundedRequestInt(request, "limit", 64, 1, 256);
     const int offset = boundedRequestInt(request, "offset", 0, 0, 100000);
     const int scanLimit = boundedRequestInt(request, "scan_limit", 20000, 1, 100000);
+    const int startIndex = boundedRequestInt(request, "start_index", 0, 0, 1000000);
     json rows = json::array();
-    int scanned = 0, matches = 0;
+    int scanned = 0, matches = 0, firstOmitted = -1;
     const auto scanStart = std::chrono::steady_clock::now();
     bool timeLimited = false;
-    zCPar_Symbol* symbol = parser->symtab.firstsym;
-    for (; symbol && scanned < scanLimit; symbol = symbol->next) {
+    // Loaded script symbols are indexed in the table but are not all linked from firstsym.
+    const int total = std::max(0, parser->symtab.GetNumInList());
+    if (startIndex > total) fail("invalid_request", "start_index exceeds the symbol table size");
+    int index = startIndex;
+    for (; index < total && scanned < scanLimit; ) {
         if ((scanned & 63) == 0) {
             checkRequestControl(requestState.id, requestState.deadlineMs);
             if (std::chrono::steady_clock::now() - scanStart >= std::chrono::milliseconds(15)) {
@@ -3328,18 +3332,26 @@ json daedalusSearch(const json& request) {
                 break;
             }
         }
+        const int symbolIndex = index++;
         ++scanned;
+        zCPar_Symbol* symbol = parser->GetSymbol(symbolIndex);
+        if (!symbol) continue;
         const zSTRING name = symbol->name;
         const std::string text = transcode(name.ToChar(), 1250, CP_UTF8);
         if (contains.empty() || text.find(contains) != std::string::npos) {
-            if (matches >= offset && rows.size() < static_cast<size_t>(limit))
-                rows.push_back(daedalusSymbolInfo(symbol, parser->GetIndex(name)));
+            if (matches >= offset) {
+                if (rows.size() < static_cast<size_t>(limit))
+                    rows.push_back(daedalusSymbolInfo(symbol, symbolIndex));
+                else if (firstOmitted < 0) firstOmitted = symbolIndex;
+            }
             ++matches;
         }
     }
     return json{{"ok", true}, {"results", std::move(rows)}, {"matches_found", matches},
         {"symbols_scanned", scanned}, {"scan_limit", scanLimit}, {"offset", offset}, {"limit", limit},
-        {"scan_truncated", symbol != nullptr}, {"scan_time_limited", timeLimited}};
+        {"start_index", startIndex}, {"total_symbols", total},
+        {"next_index", firstOmitted >= 0 ? json(firstOmitted) : (index < total ? json(index) : json(nullptr))},
+        {"scan_truncated", firstOmitted >= 0 || index < total}, {"scan_time_limited", timeLimited}};
 }
 
 json daedalusRead(const json& request) {

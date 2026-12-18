@@ -6325,8 +6325,11 @@ json testSetupResponse(const json& request, zCWorld* world) {
         for (zCPar_Symbol* parent = symbol ? symbol->parent : nullptr; parent && !isNpc && depth < 8; parent = parent->parent, ++depth) {
             if (_stricmp(parent->name.ToChar(), "C_NPC") == 0) isNpc = true;
         }
-        if (!symbol || symbol->type != zPAR_TYPE_INSTANCE || !isNpc)
-            fail("invalid_request", "instance must be a C_NPC instance");
+        // Instance variables have the same type as constructors. Passing one to SpawnNpc
+        // can create an invalid NPC and crash the game during cleanup.
+        if (!symbol || symbol->type != zPAR_TYPE_INSTANCE || !(symbol->flags & zPAR_FLAG_CONST) ||
+            (symbol->flags & zPAR_FLAG_CLASSVAR) || !isNpc)
+            fail("invalid_request", "instance must name a constant C_NPC instance definition, not an NPC variable");
         if (!world->wayNet || !world->wayNet->GetWaypoint(zSTRING(waypoint.c_str())))
             fail("waypoint_not_found", "spawn waypoint was not found");
         oCSpawnManager* manager = ogame->GetSpawnManager();

@@ -339,6 +339,8 @@ daedalus_read can also read constants. Class variables return metadata only with
 
 daedalus_search returns symbol metadata; limit is 1–256, offset 0–100000, scan_limit 1–100000, and the filter is limited to 128 characters. The scan is capped at 15 ms. daedalus_read requires symbol and optionally accepts start_index 0–4095 and count 1–256. Reads support int, float, and string, including arrays within the requested range. Strings are truncated after 4096 bytes. Unsupported types and class variables return value_available:false with value_reason. The plugin does not write arbitrary Daedalus symbols.
 
+For `daedalus_search`, optional `start_index` selects the beginning of the table scan. The response includes `total_symbols` and `next_index`; when the scan is incomplete, a later request can use `next_index` as `start_index`. `offset` skips matches within that scan.
+
     {"command":"mover_inspect","name":"MOVER_VOB_NAME"}
 
 mover_inspect only reads zCMover state, movement parameters, position, and up to 64 keyframes. related_target is informational only. trigger_invoked is always false; this command does not activate the mover. While event recording is active, each successful call emits world.mover_observed with the same snapshot; this is not continuous monitoring.

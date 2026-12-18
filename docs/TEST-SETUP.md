@@ -2,6 +2,8 @@
 
 # Konfiguracja scenariuszy testowych
 
+`spawn_npc` wymaga nazwy stałej definicji instancji NPC. Zmienna typu `C_NPC` przechowująca odwołanie nie jest definicją i zostanie odrzucona. Metadane można sprawdzić przez `daedalus_read`.
+
 `test_setup` zmienia stan izolowanego testbedu. Domyślnie jest wyłączone. W lokalnym pliku `ZenGinDevBridge.config.json` ustaw `allow_test_setup:true` i uruchom grę ponownie. Nie włączaj tej opcji w instalacji używanej do zwykłej rozgrywki. Stan dostępności zwraca `ping` w sekcji capabilities.
 
 Żądanie zachowuje protokół 1. Przykłady

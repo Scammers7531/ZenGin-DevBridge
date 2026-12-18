@@ -4,6 +4,10 @@
 
 ## v0.5.0 — in development
 
+- `spawn_npc` rejects NPC reference variables instead of passing them to the engine as instance definitions.
+
+- Daedalus search now traverses the indexed symbol table, including game script symbols absent from the initial linked chain.
+
 - Added explicit preparation of a registered rune and time-limited spell input with optional mana-decrease observation.
 
 - Combat profiles set and read the engine's separate `hit_chance` percentage and restore its previous value.

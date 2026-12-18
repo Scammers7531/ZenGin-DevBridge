@@ -2,6 +2,8 @@
 
 # Test scenario setup
 
+`spawn_npc` requires the name of a constant NPC instance definition. A `C_NPC` variable holding a reference is not a definition and is rejected. Inspect its metadata with `daedalus_read`.
+
 `test_setup` changes the state of an isolated testbed. It is disabled by default. Set `allow_test_setup:true` in the local `ZenGinDevBridge.config.json` and restart the game. Keep this option disabled in normal installations. `ping` reports availability in capabilities.
 
 Requests retain protocol 1. Examples

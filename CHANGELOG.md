@@ -4,6 +4,10 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- `spawn_npc` odrzuca zmienne odwołań NPC zamiast przekazywać je silnikowi jako definicje instancji.
+
+- Wyszukiwanie Daedalusa przegląda indeksowaną tablicę symboli, dzięki czemu obejmuje także symbole skryptów gry pomijane przez łańcuch początkowy.
+
 - Dodano jawne przygotowanie zarejestrowanej runy i ograniczone czasowo wejście zaklęcia z opcjonalną obserwacją spadku many.
 
 - Profile bojowe ustawiają i odczytują osobne procentowe `hit_chance` silnika oraz przywracają poprzednią wartość.

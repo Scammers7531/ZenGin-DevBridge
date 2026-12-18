@@ -122,6 +122,24 @@ Record-Pass 'WayNet search, edges, nearest, local graph, islands and route'
 
 $symbols = Invoke-Bridge 'daedalus_search' ([ordered]@{ limit = 4; scan_limit = 50000 })
 Assert-True ($symbols.results.Count -gt 0) 'Daedalus symbol metadata search returned no results.'
+$npcClass = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'C_NPC' })
+$npcClassSearch = Invoke-Bridge 'daedalus_search' ([ordered]@{ name_contains = 'C_NPC'; limit = 100; scan_limit = 100000 })
+$npcClassMatch = @($npcClassSearch.results | Where-Object name -eq 'C_NPC')
+Assert-True ($npcClassMatch.Count -eq 1 -and $npcClassMatch[0].index -eq $npcClass.index) `
+    'Daedalus search did not return the indexed C_NPC symbol.'
+$indexedClass = Invoke-Bridge 'daedalus_search' ([ordered]@{
+    name_contains = 'C_NPC'; start_index = $npcClass.index; scan_limit = 1
+})
+Assert-True ($indexedClass.results.Count -eq 1 -and $indexedClass.results[0].index -eq $npcClass.index `
+    -and $indexedClass.next_index -eq ($npcClass.index + 1)) 'Indexed Daedalus continuation failed.'
+$limitedSymbols = Invoke-Bridge 'daedalus_search' ([ordered]@{ limit = 1; scan_limit = 64 })
+Assert-True ($limitedSymbols.results.Count -eq 1 -and $null -ne $limitedSymbols.next_index) `
+    'Limited Daedalus search did not return a continuation.'
+$continuedSymbols = Invoke-Bridge 'daedalus_search' ([ordered]@{
+    limit = 1; scan_limit = 64; start_index = $limitedSymbols.next_index
+})
+Assert-True ($continuedSymbols.results.Count -eq 1 -and $continuedSymbols.results[0].index -eq $limitedSymbols.next_index) `
+    'Limited Daedalus search skipped the next result.'
 $symbolRead = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'TRUE'; count = 1 })
 Assert-True ($symbolRead.value_available -eq $true -and $symbolRead.type -eq 'int' -and $symbolRead.values.Count -eq 1) 'The built-in scalar Daedalus int read failed.'
 $typeRead = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'NPC_ISDEAD' })

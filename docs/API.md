@@ -339,6 +339,8 @@ daedalus_read może odczytywać także stałe. Zmienne klasowe zwracają wyłąc
 
 daedalus_search zwraca metadane symboli; limit 1–256, offset 0–100000, scan_limit 1–100000, filtr do 128 znaków. Skan jest ograniczony do 15 ms. daedalus_read wymaga symbol i opcjonalnie przyjmuje start_index 0–4095 oraz count 1–256. Odczyt obejmuje int, float i string, również tablice w żądanym zakresie. Ciągi są obcinane po 4096 bajtach. Typy nieobsługiwane oraz zmienne klasowe otrzymują value_available:false i value_reason. Plugin nie zapisuje dowolnych symboli Daedalusa.
 
+W `daedalus_search` opcjonalne `start_index` wybiera początek skanu tablicy. Odpowiedź zawiera `total_symbols` i `next_index`; gdy skan jest niepełny, kolejne żądanie może użyć `next_index` jako `start_index`. `offset` pomija dopasowania w obrębie danego skanu.
+
     {"command":"mover_inspect","name":"MOVER_VOB_NAME"}
 
 mover_inspect tylko odczytuje stan obiektu zCMover, parametry ruchu, pozycję i do 64 klatek kluczowych. related_target jest wyłącznie informacją o skonfigurowanym celu. trigger_invoked zawsze jest false; ta komenda nie uruchamia movera. Podczas rejestrowania zdarzeń każde wywołanie emituje world.mover_observed z tym samym snapshotem; nie jest to ciągłe monitorowanie.
