@@ -771,3 +771,5 @@ For a current expiry value, calculate the Unix time in milliseconds at request c
 The candidate retains all 79 command names from v0.4.0 and protocol 1. Requests without `protocol_version` still mean version 1. Additional diagnostic response fields describe controller state and execution time. Clients should ignore unknown fields. Adaptive mode in `combat_engage` is experimental. State changes require the corresponding permissions, disabled by default.
 
 The optional `include_interaction_position:true` field in `mob_inspect` and `lock_state` adds `interaction_position` (vector or null) and `can_interact_now` according to CanInteractWith. The position may be unavailable from farther away. `available_for_player` describes a different condition and does not guarantee interaction. The engine may consider required items and script conditions.
+
+Object top-level menu choices are passed to the engine information manager. A recipe effect can occur later, so check inventory after processing completes.

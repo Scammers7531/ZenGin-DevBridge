@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Object top-level menu selections use the engine information manager, enabling a confirmed potion craft in Gothic II.
+
 - Mob inspection can optionally return the engine interaction position and CanInteractWith estimate. Interaction targets and availability are revalidated immediately before input.
 
 - Allowlisted Daedalus integer arrays can be changed one element at a time through test_setup, with index-aware restoration.

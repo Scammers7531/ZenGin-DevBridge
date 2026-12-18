@@ -771,3 +771,5 @@ Aby ustawić aktualny termin, w chwili tworzenia żądania oblicz czas Unix w mi
 Kandydat zachowuje wszystkie 79 nazw komend z v0.4.0 i protokół 1. Żądania bez `protocol_version` nadal oznaczają wersję 1. Dodatkowe pola diagnostyczne odpowiedzi opisują stan kontrolera i czas wykonywania. Klienci powinni ignorować nieznane pola. Tryb adaptive w `combat_engage` jest eksperymentalny. Zmiany stanu wymagają odpowiednich uprawnień, domyślnie wyłączonych.
 
 Opcjonalne pole `include_interaction_position:true` w `mob_inspect` i `lock_state` dodaje `interaction_position` (wektor lub null) oraz `can_interact_now` według CanInteractWith. Pozycja może być niedostępna z większej odległości. `available_for_player` opisuje inny warunek i nie gwarantuje interakcji. Silnik może uwzględniać wymagany przedmiot i warunki skryptowe.
+
+Wybór głównego tematu menu obiektu jest przekazywany do menedżera informacji silnika. Efekt przepisu może nastąpić później, dlatego sprawdź stan ekwipunku po zakończeniu działania.

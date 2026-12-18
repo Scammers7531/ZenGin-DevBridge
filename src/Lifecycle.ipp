@@ -5158,8 +5158,7 @@ json dialogueSelectResponse(const json& request) {
     if (informationManagerChoice) {
         manager->OnChoice(choiceIndex);
         engineHandled = true;
-    } else if (manager->Mode == oCInformationManager::INFO_MGR_MODE_INFO && manager->Npc &&
-               manager->Npc != (ogame ? ogame->GetSelfPlayerVob() : oCNpc::player)) {
+    } else if (manager->Mode == oCInformationManager::INFO_MGR_MODE_INFO && manager->Npc) {
         manager->OnInfo(choiceIndex);
         engineHandled = true;
     } else {

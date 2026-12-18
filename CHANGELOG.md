@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Wybór głównego menu obiektu korzysta z menedżera informacji silnika, co umożliwiło potwierdzone wytworzenie mikstury w Gothic II.
+
 - Inspekcja mobów może opcjonalnie zwrócić pozycję interakcji i ocenę CanInteractWith. Przed podaniem wejścia interakcji ponownie sprawdzany jest cel i jego dostępność.
 
 - test_setup pozwala zmieniać pojedyncze elementy dozwolonych tablic całkowitych Daedalusa i przywracać je według indeksu.
