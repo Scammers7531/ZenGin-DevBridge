@@ -12,7 +12,7 @@ Wydanie v0.4.5 zachowuje wszystkie 79 komend v0.4.0. Operacje zmieniające stan 
 
 ## Rozwój v0.5.0
 
-Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Zakres potwierdzony w grze oraz ograniczenia opisuje [walidacja v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
+Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Protokół pozostaje w wersji 1, a API obejmuje 80 komend. Zakres potwierdzony w grze, sumę DLL i ograniczenia opisuje [walidacja v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
 
 ## v0.4.5
 

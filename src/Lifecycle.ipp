@@ -1059,7 +1059,7 @@ void recordPendingCombatActionCompletion() {
     if (action.target && targetHealthAfter >= 0 && action.targetHealthBefore >= 0)
         lastCombatActionResult["hp_delta"] = action.targetHealthBefore - targetHealthAfter;
     if (action.command == "weapon_draw")
-        lastCombatActionResult["effect_confirmed"] = weaponModeAfter == WMODE_STAND;
+        lastCombatActionResult["effect_confirmed"] = npcWeaponModeIsDrawn(weaponModeAfter);
     else if (action.command == "weapon_sheath")
         lastCombatActionResult["effect_confirmed"] = weaponModeAfter == WMODE_NONE;
     else if (action.command == "combat_attack")
@@ -1214,15 +1214,13 @@ json combatNpcSummary(oCNpc* npc) {
     if (!npc) return nullptr;
     const zSTRING instance = npc->GetInstanceName();
     const zSTRING bodyState = npc->GetBodyStateName();
-    oCItem* weapon = npc->GetEquippedMeleeWeapon();
-    if (!weapon) weapon = npc->GetEquippedRangedWeapon();
-    if (!weapon && npc->GetWeaponMode() == WMODE_STAND) weapon = npcHeldWeapon(npc);
+    oCItem* weapon = npcReportedWeapon(npc);
     oCAniCtrl_Human* animationController = npc->GetAnictrl();
     json weaponInfo = nullptr;
     json weaponDrawnEstimate = nullptr;
     const int weaponMode = npc->GetWeaponMode();
     if (weaponMode == 0 || weaponMode == WMODE_NONE) weaponDrawnEstimate = false;
-    else if (weaponMode == WMODE_STAND) weaponDrawnEstimate = true;
+    else if (npcWeaponModeIsDrawn(weaponMode)) weaponDrawnEstimate = true;
     if (weapon) {
         const zSTRING weaponInstance = weapon->GetInstanceName();
         weaponInfo = json{{"name", vobNameUtf8(weapon)},
@@ -1386,6 +1384,23 @@ void finishCombatController(bool success, const std::string& reason) {
     restoreCombatGuardInput(pendingCombatController);
     const bool cleanupWorldMatched = currentWorld() == pendingCombatController.world;
     oCNpc* cleanupPlayer = cleanupWorldMatched ? oCNpc::player : nullptr;
+    // A lethal hit can end the fight before the next controller tick scans damage.
+    // Include only events not yet processed by this controller.
+    if (cleanupPlayer && cleanupPlayer == pendingCombatController.player) {
+        auto& combat = pendingCombatController;
+        const std::string playerId = vobHandle(cleanupPlayer);
+        const auto first = std::upper_bound(combatDamageIndex.begin(), combatDamageIndex.end(),
+            combat.lastDamageEventId, [](std::uint64_t id, const devbridge::combat::DamageRecord& record) {
+                return id < record.eventId;
+            });
+        for (auto it = first; it != combatDamageIndex.end(); ++it) {
+            if (!it->attackerVobId || *it->attackerVobId != playerId || it->actualHpLoss <= 0) continue;
+            const bool tracked = it->victimVobId == combat.targetVobId || (combat.adaptive &&
+                std::find(combat.trackedCombatTargetVobIds.begin(), combat.trackedCombatTargetVobIds.end(),
+                          it->victimVobId) != combat.trackedCombatTargetVobIds.end());
+            if (tracked) ++combat.targetHits;
+        }
+    }
     if (cleanupPlayer && cleanupPlayer == pendingCombatController.player)
         cancelQueuedCombatMessage(pendingCombatController, cleanupPlayer, "controller_finished");
     const PendingCombatController finished = pendingCombatController;
@@ -1901,31 +1916,46 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     unsigned short secondaryKey = 0;
     bool combatBlockMessageSubmitted = false;
     if (command == "weapon_draw" || command == "weapon_sheath") {
+        int drawTargetMode = 0;
+        if (request.contains("weapon_type")) {
+            if (command != "weapon_draw" || !request["weapon_type"].is_string())
+                fail("invalid_request", "weapon_type is only supported as a string for weapon_draw");
+            const std::string type = request["weapon_type"].get<std::string>();
+            oCItem* ranged = player->GetEquippedRangedWeapon();
+            if (type == "bow") drawTargetMode = NPC_WEAPON_BOW;
+            else if (type == "crossbow") drawTargetMode = NPC_WEAPON_CBOW;
+            else fail("invalid_request", "weapon_type must be bow or crossbow");
+            const int flag = type == "bow" ? ITM_FLAG_BOW : ITM_FLAG_CROSSBOW;
+            if (!ranged || !ranged->HasFlag(flag))
+                fail("weapon_unavailable", "the requested ranged weapon is not equipped");
+        }
         oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
         if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
-        if (!equippedWeapon && player->GetWeaponMode() == WMODE_STAND) equippedWeapon = npcHeldWeapon(player);
+        if (!equippedWeapon && npcWeaponModeIsDrawn(player->GetWeaponMode())) equippedWeapon = npcHeldWeapon(player);
         if (!equippedWeapon) fail("weapon_unavailable", "player has no equipped weapon for this action");
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         if (!animationController) fail("input_unavailable", "player animation controller is unavailable");
         const int weaponMode = player->GetWeaponMode();
-        if (command == "weapon_draw" && (weaponMode == WMODE_STAND || weaponMode == WMODE_CHOOSE))
+        if (command == "weapon_draw" && npcWeaponModeIsDrawn(weaponMode))
             fail("weapon_action_unavailable", "a weapon is drawn or its draw animation is already in progress");
-        if (command == "weapon_sheath" && weaponMode != WMODE_STAND)
+        if (command == "weapon_sheath" && !npcWeaponModeIsDrawn(weaponMode))
             fail("weapon_action_unavailable", "player weapon animation mode is not the normal drawn-weapon stance");
         zCEventManager* eventManager = player->GetEM();
         if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
         const int weaponModeBefore = player->GetWeaponMode();
         const int animationModeBefore = animationController->wmode;
         const auto subtype = command == "weapon_draw" ? oCMsgWeapon::EV_DRAWWEAPON : oCMsgWeapon::EV_REMOVEWEAPON;
-        auto* message = zNEW(oCMsgWeapon(subtype, 0, 0));
+        auto* message = zNEW(oCMsgWeapon(subtype, drawTargetMode, 0));
         eventManager->OnMessage(message, player);
         lastCombatActionResult = {{"id", requestState.id}, {"command", command}, {"status", "message_submitted"},
             {"source", command == "weapon_draw" ? "oCMsgWeapon::EV_DRAWWEAPON" : "oCMsgWeapon::EV_REMOVEWEAPON"},
+            {"target_mode_requested", drawTargetMode},
             {"message_submitted", true}, {"weapon_mode_before", weaponModeBefore},
             {"animation_mode_before", animationModeBefore}, {"input_released", true}, {"effect_confirmed", false}};
         appendRuntimeEvent("combat.weapon_message_submitted", lastCombatActionResult);
         return {{"ok", true}, {"action_id", requestState.id}, {"command", command},
             {"status", "submitted"}, {"source", lastCombatActionResult["source"]},
+            {"target_mode_requested", drawTargetMode},
             {"message_submitted", true}, {"weapon_mode_before", weaponModeBefore},
             {"animation_mode_before", animationModeBefore}, {"input_released", true},
             {"result_confirmed", false}, {"result_requires_observation", true}};
@@ -2725,9 +2755,9 @@ void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePh
         (player->isDefending != 0 || playerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE);
     const int playerWeaponMode = playerMatches ? player->GetWeaponMode() : -1;
     bool meleeWeaponAvailable = playerMatches && player->GetEquippedMeleeWeapon() != nullptr;
-    if (playerMatches && !meleeWeaponAvailable && playerWeaponMode == WMODE_STAND)
+    if (playerMatches && !meleeWeaponAvailable && npcWeaponModeIsMelee(playerWeaponMode))
         meleeWeaponAvailable = npcHeldMeleeWeapon(player) != nullptr;
-    const bool weaponReady = meleeWeaponAvailable && playerWeaponMode == WMODE_STAND;
+    const bool weaponReady = meleeWeaponAvailable && npcWeaponModeIsMelee(playerWeaponMode);
     const float distance = playerMatches ? player->GetDistanceToVob(*target) : 0.0f;
     const int guardRange = playerMatches ? std::max(100, player->GetFightRange()) : 0;
     const int targetFightRange = playerMatches ? std::max(100, target->GetFightRange()) : 0;
@@ -3108,7 +3138,7 @@ devbridge::combat::FightMoveKind combatFightMoveKind(int move, bool forTarget) {
 devbridge::combat::WeaponClass combatPlayerWeaponClass(oCNpc* player) {
     using Weapon = devbridge::combat::WeaponClass;
     oCItem* melee = player->GetEquippedMeleeWeapon();
-    if (!melee && player->GetWeaponMode() == WMODE_STAND) melee = npcHeldMeleeWeapon(player);
+    if (!melee && npcWeaponModeIsMelee(player->GetWeaponMode())) melee = npcHeldMeleeWeapon(player);
     if (melee) {
         return (melee->flags & (ITM_FLAG_2HD_SWD | ITM_FLAG_2HD_AXE)) != 0 ? Weapon::TwoHanded : Weapon::OneHanded;
     }
@@ -3355,7 +3385,7 @@ bool runAdaptiveCombatTick(PendingCombatController& combat, oCNpc* player, oCNpc
     const int targetFightRange = std::max(100, target->GetFightRange());
     input.threatRange = static_cast<float>(std::max(fightRange, targetFightRange) +
         static_cast<int>(kAdaptiveThreatRangeMargin));
-    input.weaponReady = player->GetWeaponMode() == WMODE_STAND;
+    input.weaponReady = npcWeaponModeIsMelee(player->GetWeaponMode());
     input.playerMove = combatFightMoveKind(player->GetCurrentFightMove(), false);
     input.targetMove = combatFightMoveKind(targetFightMove, true);
     if (oCAniCtrl_Human* animationController = player->GetAnictrl())
@@ -3977,7 +4007,7 @@ void processPendingCombatController() {
         combat.weaponDrawAttempted = true;
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         if ((player->GetEquippedMeleeWeapon() || player->GetEquippedRangedWeapon()) && animationController &&
-            player->GetWeaponMode() != WMODE_STAND && player->GetWeaponMode() != WMODE_CHOOSE) {
+            !npcWeaponModeIsDrawn(player->GetWeaponMode())) {
             zCEventManager* eventManager = player->GetEM();
             if (eventManager) {
                 auto* message = zNEW(oCMsgWeapon(oCMsgWeapon::EV_DRAWWEAPON, 0, 0));
@@ -4063,10 +4093,10 @@ void processPendingCombatController() {
     }
     const int playerWeaponMode = player->GetWeaponMode();
     bool meleeWeaponAvailable = player->GetEquippedMeleeWeapon() != nullptr;
-    if (!meleeWeaponAvailable && playerWeaponMode == WMODE_STAND)
+    if (!meleeWeaponAvailable && npcWeaponModeIsMelee(playerWeaponMode))
         meleeWeaponAvailable = npcHeldMeleeWeapon(player) != nullptr;
     const int guardRange = std::max(100, player->GetFightRange());
-    const bool weaponReady = meleeWeaponAvailable && playerWeaponMode == WMODE_STAND;
+    const bool weaponReady = meleeWeaponAvailable && npcWeaponModeIsMelee(playerWeaponMode);
     const bool inGuardRange = distance <= static_cast<float>(guardRange + 50);
     if (!combat.openingGuardWaitStarted && combat.attackAttempts == 0 && combat.blockAttempts == 0 &&
         weaponReady && inGuardRange) {

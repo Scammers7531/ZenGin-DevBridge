@@ -97,6 +97,11 @@ Assert-True ($player.player -eq $true -and $player.name) 'Player state did not i
 $npc = Invoke-Bridge 'npc_inspect' ([ordered]@{ name = $player.name; inventory_limit = 4 })
 Assert-True ($npc.life -and $npc.ai -and $npc.combat -and $npc.inventory -and $npc.animation -and $npc.dialogue) `
     'NPC inspection omitted one or more diagnostic groups.'
+Assert-True ($npc.life.immortal -is [bool] -and $null -ne $npc.life.flags -and
+    $null -ne $npc.combat_profile.fight_tactic_id -and $null -ne $npc.combat_profile.strength -and
+    $null -ne $npc.combat_profile.hit_chance.two_handed) 'NPC combat profile fields are missing.'
+$byId = Invoke-Bridge 'npc_inspect' ([ordered]@{ vob_id = $npc.vob_id; inventory_limit = 0 })
+Assert-True ($byId.vob_id -eq $npc.vob_id) 'NPC handle did not resolve to the inspected NPC.'
 $collision = Invoke-Bridge 'player_collision'
 Assert-True ($null -ne $collision.character_support -and $null -ne $collision.obstacle_probes) `
     'Player collision response omitted support or obstacle probes.'

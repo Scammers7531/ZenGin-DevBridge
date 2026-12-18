@@ -12,7 +12,7 @@ Release v0.4.5 preserves all 79 v0.4.0 commands. State-changing operations requi
 
 ## v0.5.0 development
 
-The local candidate adds default-off test setup and character profiles. See [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) for in-game evidence and limitations, and [test setup](docs/TEST-SETUP.en.md) for configuration.
+The local candidate adds default-off test setup and character profiles. Protocol 1 remains in use with 80 API commands. See [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) for in-game evidence, the DLL hash and limitations, and [test setup](docs/TEST-SETUP.en.md) for configuration.
 
 ## v0.4.5
 

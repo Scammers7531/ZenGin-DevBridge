@@ -4,6 +4,12 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Dobycie broni może jawnie wskazać łuk lub kuszę przez `weapon_type`.
+- Kontroler rozpoznaje dobytą broń dwuręczną i sztylet; diagnostyka broni dystansowej uwzględnia przedmiot przeniesiony do dłoni.
+- Końcowy licznik walki uwzględnia trafienia zarejestrowane tuż przed zakończeniem kontrolera.
+
+- Inspekcja NPC udostępnia flagę nieśmiertelności, statystyki i identyfikator taktyki do weryfikacji warunków testowych.
+
 - Wybór głównego menu obiektu korzysta z menedżera informacji silnika, co umożliwiło potwierdzone wytworzenie mikstury w Gothic II.
 
 - Inspekcja mobów może opcjonalnie zwrócić pozycję interakcji i ocenę CanInteractWith. Przed podaniem wejścia interakcji ponownie sprawdzany jest cel i jego dostępność.

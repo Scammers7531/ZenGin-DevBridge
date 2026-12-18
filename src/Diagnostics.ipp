@@ -1865,6 +1865,14 @@ json vobHandReference(zCVob* vob) {
     return reference;
 }
 
+bool npcWeaponModeIsMelee(int mode) {
+    return mode == NPC_WEAPON_DAG || mode == NPC_WEAPON_1HS || mode == NPC_WEAPON_2HS;
+}
+
+bool npcWeaponModeIsDrawn(int mode) {
+    return mode >= NPC_WEAPON_DAG && mode <= NPC_WEAPON_MAG;
+}
+
 oCItem* npcHeldWeapon(oCNpc* npc) {
     if (!npc) return nullptr;
     constexpr int weaponFlags[] = {ITM_FLAG_DAG, ITM_FLAG_SWD, ITM_FLAG_AXE,
@@ -1872,9 +1880,28 @@ oCItem* npcHeldWeapon(oCNpc* npc) {
     for (zCVob* hand : {npc->GetRightHand(), npc->GetLeftHand()}) {
         if (!hand || !classIsOrDerives(hand, oCItem::classDef)) continue;
         auto* item = static_cast<oCItem*>(hand);
+        if ((item->mainflag & (ITM_CAT_NF | ITM_CAT_FF)) == 0) continue;
         for (const int flag : weaponFlags) if (item->HasFlag(flag)) return item;
     }
     return nullptr;
+}
+
+oCItem* npcReportedWeapon(oCNpc* npc) {
+    if (!npc) return nullptr;
+    const int mode = npc->GetWeaponMode();
+    if (mode == NPC_WEAPON_BOW || mode == NPC_WEAPON_CBOW) {
+        const int flag = mode == NPC_WEAPON_BOW ? ITM_FLAG_BOW : ITM_FLAG_CROSSBOW;
+        for (zCVob* hand : {npc->GetRightHand(), npc->GetLeftHand()}) {
+            if (!hand || !classIsOrDerives(hand, oCItem::classDef)) continue;
+            auto* item = static_cast<oCItem*>(hand);
+            if ((item->mainflag & ITM_CAT_FF) && item->HasFlag(flag)) return item;
+        }
+    }
+    oCItem* weapon = npc->GetEquippedMeleeWeapon();
+    if (weapon && (weapon->mainflag & ITM_CAT_NF)) return weapon;
+    weapon = npc->GetEquippedRangedWeapon();
+    if (weapon && (weapon->mainflag & ITM_CAT_FF)) return weapon;
+    return npcWeaponModeIsDrawn(mode) ? npcHeldWeapon(npc) : nullptr;
 }
 
 oCItem* npcHeldMeleeWeapon(oCNpc* npc) {
@@ -1926,7 +1953,15 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
         {"matrix", matrixJson(npc->trafoObjToWorld)},
         {"health", json{{"current", npc->GetAttribute(NPC_ATR_HITPOINTS)},
                           {"maximum", npc->GetAttribute(NPC_ATR_HITPOINTSMAX)}}},
-        {"life", json{{"dead", npc->IsDead() != 0}, {"unconscious", npc->IsUnconscious() != 0}}},
+        {"life", json{{"dead", npc->IsDead() != 0}, {"unconscious", npc->IsUnconscious() != 0},
+                      {"immortal", (npc->variousFlags & NPC_FLAG_IMMORTAL) != 0}, {"flags", npc->variousFlags}}},
+        {"combat_profile", json{{"strength", npc->GetAttribute(NPC_ATR_STRENGTH)},
+                                {"dexterity", npc->GetAttribute(NPC_ATR_DEXTERITY)},
+                                {"fight_tactic_id", npc->fighttactic},
+                                {"hit_chance", json{{"one_handed", npc->GetHitChance(NPC_HITCHANCE_1H)},
+                                    {"two_handed", npc->GetHitChance(NPC_HITCHANCE_2H)},
+                                    {"bow", npc->GetHitChance(NPC_HITCHANCE_BOW)},
+                                    {"crossbow", npc->GetHitChance(NPC_HITCHANCE_CROSSBOW)}}}}},
         {"guild", json{{"id", npc->GetGuild()}, {"name", transcode(guildName.ToChar(), 1250, CP_UTF8)}}},
         {"ai", json{{"state_id", npc->GetAIState()}, {"state", transcode(aiState.ToChar(), 1250, CP_UTF8)},
                      {"routine", transcode(routine.ToChar(), 1250, CP_UTF8)},
@@ -1959,9 +1994,7 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
             {"slot", slot}, {"name", transcode(packedName.ToChar(), 1250, CP_UTF8)}, {"amount", amount}});
     }
     result["inventory"]["packed_items_truncated"] = packedCount > inventoryLimit;
-    oCItem* weapon = npc->GetEquippedMeleeWeapon();
-    if (!weapon) weapon = npc->GetEquippedRangedWeapon();
-    if (!weapon && npc->GetWeaponMode() == WMODE_STAND) weapon = npcHeldWeapon(npc);
+    oCItem* weapon = npcReportedWeapon(npc);
     if (weapon) {
         const zSTRING weaponInstance = weapon->GetInstanceName();
         result["inventory"]["equipped_weapon"] = json{{"name", vobNameUtf8(weapon)},
@@ -1985,9 +2018,12 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
 
 json npcInspect(const json& request, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
-    if (!request.contains("name") || !request["name"].is_string())
-        fail("invalid_request", "npc_inspect requires a VOb name");
-    zCVob* vob = findVobByName(world, request["name"].get<std::string>());
+    if (request.contains("name") == request.contains("vob_id"))
+        fail("invalid_request", "npc_inspect requires exactly one of name or vob_id");
+    const char* key = request.contains("vob_id") ? "vob_id" : "name";
+    if (!request[key].is_string()) fail("invalid_request", "NPC selector must be a string");
+    const std::string selector = request[key].get<std::string>();
+    zCVob* vob = request.contains("vob_id") ? resolveVobHandle(selector, world) : findVobByName(world, selector);
     if (!vob) fail("vob_not_found", "VOb was not found");
     if (className(vob).find("oCNpc") == std::string::npos)
         fail("object_not_npc", "the named VOb is not an NPC");
@@ -2141,6 +2177,11 @@ json playerProgressionJson(oCNpc* player) {
         magic["spell_count"] = std::max(0, book->spells.numInArray);
     }
     oCItem* ranged = player->GetEquippedRangedWeapon();
+    if (ranged && !(ranged->mainflag & ITM_CAT_FF)) ranged = nullptr;
+    if (!ranged && (player->GetWeaponMode() == NPC_WEAPON_BOW || player->GetWeaponMode() == NPC_WEAPON_CBOW)) {
+        oCItem* held = npcReportedWeapon(player);
+        if (held && (held->HasFlag(ITM_FLAG_BOW) || held->HasFlag(ITM_FLAG_CROSSBOW))) ranged = held;
+    }
     json rangedInfo = {{"weapon_equipped", ranged != nullptr}, {"weapon", ranged ? json(vobNameUtf8(ranged)) : json(nullptr)},
         {"munition_available", ranged ? json(player->IsMunitionAvailable(ranged) != 0) : json(nullptr)},
         {"munition_in_hand", ranged ? json(player->HasMunitionInHand(ranged) != 0) : json(nullptr)},

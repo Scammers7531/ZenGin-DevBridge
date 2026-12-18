@@ -1,5 +1,9 @@
 [🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v045)
 
+## Local v0.5.0 candidate
+
+Protocol 1, 80 API commands. The candidate adds default-off scenario setup and six character profiles. The v0.4.5 combat controller is retained. The [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) records Gothic II evidence, limitations and the DLL hash. The candidate has not been published.
+
 <a id="english-v045"></a>
 # ZenGin DevBridge v0.4.5
 

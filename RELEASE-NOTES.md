@@ -1,5 +1,9 @@
 [🇵🇱 Polski](#polski-v045) | [🇬🇧 English](RELEASE-NOTES.en.md)
 
+## Kandydat v0.5.0 — lokalny
+
+Protokół 1, 80 komend API. Dodano domyślnie wyłączoną konfigurację scenariuszy i sześć profili postaci. Zachowano kontroler walki v0.4.5. Zakres potwierdzony w Gothic II, ograniczenia i suma DLL znajdują się w [walidacji v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Kandydat nie został opublikowany.
+
 <a id="polski-v045"></a>
 # ZenGin DevBridge v0.4.5
 

@@ -374,6 +374,24 @@ if ($lifecycle -notmatch 'upper_bound\(combatDamageIndex\.begin\(\),\s*combatDam
 }
 $checks.Add('Combat controller converts damage records incrementally from the bounded typed index')
 
+$finishStart = $lifecycle.IndexOf('void finishCombatController(', [StringComparison]::Ordinal)
+$finishSnapshot = $lifecycle.IndexOf('const PendingCombatController finished =', $finishStart, [StringComparison]::Ordinal)
+if ($finishStart -lt 0 -or $finishSnapshot -lt 0) { throw 'Could not isolate final combat accounting.' }
+$finishAccounting = $lifecycle.Substring($finishStart, $finishSnapshot - $finishStart)
+if ($finishAccounting -notmatch 'upper_bound\(combatDamageIndex\.begin\(\),\s*combatDamageIndex\.end\(' -or
+    $finishAccounting -notmatch 'lastDamageEventId' -or $finishAccounting -notmatch 'actualHpLoss\s*<=\s*0' -or
+    $finishAccounting -notmatch '\+\+combat\.targetHits') {
+    throw 'Final combat accounting must include unprocessed, attributed hits before taking the result snapshot.'
+}
+$checks.Add('Final combat accounting includes unprocessed hits before the result snapshot')
+
+if ($diagnostics -notmatch 'npcWeaponModeIsMelee\(int mode\)' -or
+    $diagnostics -notmatch 'mode\s*==\s*NPC_WEAPON_2HS' -or
+    $controller -notmatch 'npcWeaponModeIsMelee\(playerWeaponMode\)') {
+    throw 'Melee readiness must use NPC weapon modes, including two-handed weapons.'
+}
+$checks.Add('Melee readiness uses NPC weapon modes, including two-handed weapons')
+
 $eventModeStart = $lifecycle.IndexOf('std::string runtimeEventCaptureMode(const std::string& type) {', [StringComparison]::Ordinal)
 $eventModeEnd = $lifecycle.IndexOf("`n}", $eventModeStart, [StringComparison]::Ordinal)
 $eventAppendStart = $lifecycle.IndexOf('void appendRuntimeEvent(const std::string& type, json details = json::object()) {', [StringComparison]::Ordinal)

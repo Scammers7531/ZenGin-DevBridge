@@ -4,6 +4,12 @@
 
 ## v0.5.0 — in development
 
+- Drawing a weapon can explicitly select a bow or crossbow with `weapon_type`.
+- The controller recognizes drawn two-handed weapons and daggers; ranged diagnostics also check the item held in a hand.
+- The final combat count includes hits recorded immediately before the controller finishes.
+
+- NPC inspection exposes the immortality flag, statistics and fight tactic ID for test precondition verification.
+
 - Object top-level menu selections use the engine information manager, enabling a confirmed potion craft in Gothic II.
 
 - Mob inspection can optionally return the engine interaction position and CanInteractWith estimate. Interaction targets and availability are revalidated immediately before input.
