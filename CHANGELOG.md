@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Wybór głównego tematu NPC po powrocie z nauki korzysta z menedżera dialogu; lista wyborów nie pozostaje pusta, gdy poprzedni temat jest nadal ustawiony.
+
 - `spawn_npc` odrzuca zmienne odwołań NPC zamiast przekazywać je silnikowi jako definicje instancji.
 
 - Wyszukiwanie Daedalusa przegląda indeksowaną tablicę symboli, dzięki czemu obejmuje także symbole skryptów gry pomijane przez łańcuch początkowy.

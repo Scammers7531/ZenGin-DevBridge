@@ -293,7 +293,10 @@ json dialogueChoiceRows(oCInformationManager* manager) {
             }
             node = node->next;
         }
-        return rows;
+        // The previous Info can remain set while the top-level topic view is shown.
+        // Only use that view when the manager has returned to the info menu.
+        if (!rows.empty() || manager->Mode != oCInformationManager::INFO_MGR_MODE_INFO)
+            return rows;
     }
 
     zCViewDialogChoice* view = manager->DlgChoice;
@@ -5140,7 +5143,10 @@ json dialogueSelectResponse(const json& request) {
     std::string selectedText;
     for (const json& choice : choices)
         if (choice.value("index", -1) == choiceIndex) selectedText = choice.value("text", std::string{});
-    const bool informationManagerChoice = dialogueManagerInfoActive(manager);
+    bool informationManagerChoice = false;
+    for (const json& choice : choices)
+        if (choice.value("index", -1) == choiceIndex)
+            informationManagerChoice = choice.value("source", std::string{}) == "information_manager";
     zCViewDialogChoice* view = nullptr;
     if (!informationManagerChoice) {
         view = manager->DlgChoice;
@@ -5151,6 +5157,10 @@ json dialogueSelectResponse(const json& request) {
     bool engineHandled = false;
     if (informationManagerChoice) {
         manager->OnChoice(choiceIndex);
+        engineHandled = true;
+    } else if (manager->Mode == oCInformationManager::INFO_MGR_MODE_INFO && manager->Npc &&
+               manager->Npc != (ogame ? ogame->GetSelfPlayerVob() : oCNpc::player)) {
+        manager->OnInfo(choiceIndex);
         engineHandled = true;
     } else {
         view->Select(choiceIndex);
