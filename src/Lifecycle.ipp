@@ -1999,6 +1999,13 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
     action.blockAttackCyclesObserved = action.blockAttackCycleActive ? 1 : 0;
     action.inputKey = key;
     action.secondaryInputKey = secondaryKey;
+    if (command == "combat_attack" &&
+        (player->GetWeaponMode() == NPC_WEAPON_BOW || player->GetWeaponMode() == NPC_WEAPON_CBOW)) {
+        // Aim before pressing forward. A single simultaneous input frame can
+        // finish before ZenGin enters its ranged aiming state.
+        action.rangedAimPending = true;
+        action.secondaryInputKey = 0;
+    }
     action.blockMessageSubmitted = combatBlockMessageSubmitted;
     action.waitForIncomingAttack = waitForIncomingAttack;
     action.inputFramesRemaining = waitForIncomingAttack ? 0 : command == "combat_block" ? 4 : 1;

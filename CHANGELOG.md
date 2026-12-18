@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Atak z dobytego łuku lub kuszy utrzymuje celowanie przed podaniem wejścia strzału. Walka wręcz zachowuje dotychczasowe wejście.
+
 - Dobycie broni może jawnie wskazać łuk lub kuszę przez `weapon_type`.
 - Kontroler rozpoznaje dobytą broń dwuręczną i sztylet; diagnostyka broni dystansowej uwzględnia przedmiot przeniesiony do dłoni.
 - Końcowy licznik walki uwzględnia trafienia zarejestrowane tuż przed zakończeniem kontrolera.

@@ -408,5 +408,17 @@ if ($eventMode -notmatch 'combat\.damage_resolved' -or $eventMode -notmatch 'com
 }
 $checks.Add('Full event buffer prioritizes resolved damage/parry observations over low-priority traffic')
 
+$rangedAim = $diagnostics.IndexOf('if (pendingCombatAction.active && pendingCombatAction.rangedAimPending', [StringComparison]::Ordinal)
+if ($rangedAim -lt 0 -or
+    $diagnostics -notmatch 'rangedAimUntilMs\s*=\s*now\s*\+\s*600' -or
+    $diagnostics -notmatch 'secondaryInputKey\s*=\s*GAME_UP;\s*pendingCombatAction.inputFramesRemaining\s*=\s*3' -or
+    $diagnostics -notmatch 'self\s*==\s*player->human_ai' -or
+    $diagnostics -notmatch 'target->IsDead\(\)\s*\|\|\s*target->IsUnconscious\(\)' -or
+    $lifecycle -notmatch 'NPC_WEAPON_BOW\s*\|\|\s*player->GetWeaponMode\(\)\s*==\s*NPC_WEAPON_CBOW' -or
+    $lifecycle -notmatch 'action\.rangedAimPending\s*=\s*true') {
+    throw 'Ranged attacks must aim on the player AI, release on invalid targets, and then supply the shot input.'
+}
+$checks.Add('Ranged attacks hold aim before the shot and stop on invalid targets')
+
 [pscustomobject]@{status='PASS';passed=$checks.Count;failed=0;checks=$checks.ToArray()} |
     ConvertTo-Json -Depth 4

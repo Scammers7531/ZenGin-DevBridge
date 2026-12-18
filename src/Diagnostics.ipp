@@ -151,6 +151,8 @@ PendingVobInteraction pendingVobInteraction;
 
 struct PendingCombatAction {
     bool active = false;
+    bool rangedAimPending = false;
+    std::uint64_t rangedAimUntilMs = 0;
     bool playerDefendingObserved = false;
     int playerCanParadeFrames = 0;
     bool blockMessageSubmitted = false;
@@ -570,6 +572,29 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     bool waitingBlockGuardInputInactive = pendingCombatAction.waitForIncomingAttack &&
         pendingCombatAction.command == "combat_block" && pendingCombatAction.attackWindowValidatedForInput &&
         !pendingCombatAction.blockGuardInputActive;
+    if (pendingCombatAction.active && pendingCombatAction.rangedAimPending &&
+        pendingCombatAction.inputFramesRemaining > 0 && self && player && vob == player &&
+        self == player->human_ai) {
+        zCVob* live = currentWorld() == pendingCombatAction.world ?
+            resolveVobHandle(pendingCombatAction.targetVobId, pendingCombatAction.world) : nullptr;
+        oCNpc* target = live && classIsOrDerives(live, oCNpc::classDef) ? static_cast<oCNpc*>(live) : nullptr;
+        const int weaponMode = player->GetWeaponMode();
+        if (currentWorld() != pendingCombatAction.world || player != pendingCombatAction.player ||
+            player->IsDead() || player->IsUnconscious() ||
+            (weaponMode != NPC_WEAPON_BOW && weaponMode != NPC_WEAPON_CBOW) ||
+            !target || target->IsDead() || target->IsUnconscious()) {
+            pendingCombatAction.inputFramesRemaining = 0;
+            recordPendingCombatActionCompletion();
+        } else {
+            const std::uint64_t now = unixTimeMs();
+            if (!pendingCombatAction.rangedAimUntilMs) pendingCombatAction.rangedAimUntilMs = now + 600;
+            if (now >= pendingCombatAction.rangedAimUntilMs) {
+                pendingCombatAction.rangedAimPending = false;
+                pendingCombatAction.secondaryInputKey = GAME_UP;
+                pendingCombatAction.inputFramesRemaining = 3;
+            }
+        }
+    }
     bool injectCombatAction = pendingCombatAction.active && pendingCombatAction.inputFramesRemaining > 0 &&
         !waitingBlockGuardInputInactive &&
         !pendingDialogueAdvance.active &&
@@ -905,7 +930,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             if (blockTarget && animationController && animationController->CanParade(blockTarget) != 0)
                 ++pendingCombatAction.playerCanParadeFrames;
         }
-        --pendingCombatAction.inputFramesRemaining;
+        if (!pendingCombatAction.rangedAimPending) --pendingCombatAction.inputFramesRemaining;
         if (pendingCombatAction.inputFramesRemaining == 0) recordPendingCombatActionCompletion();
     }
     if (injectCombatController && pendingCombatController.active && pendingCombatController.inputFramesRemaining > 0) {

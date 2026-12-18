@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Attacks with a drawn bow or crossbow hold aim before supplying the shot input. Melee retains its existing input.
+
 - Drawing a weapon can explicitly select a bow or crossbow with `weapon_type`.
 - The controller recognizes drawn two-handed weapons and daggers; ranged diagnostics also check the item held in a hand.
 - The final combat count includes hits recorded immediately before the controller finishes.
