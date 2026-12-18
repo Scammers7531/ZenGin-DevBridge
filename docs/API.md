@@ -8,7 +8,7 @@ Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dok
 
 ## Konfiguracja testowa v0.5.0
 
-Nowa komenda 	est_setup jest domyślnie wyłączona. Opis działań, zabezpieczeń i profili zawiera [Konfiguracja scenariuszy](TEST-SETUP.md). Protokół pozostaje w wersji 1. Łącznie dostępnych jest 80 komend.
+Nowa komenda `test_setup` jest domyślnie wyłączona. Opis działań, zabezpieczeń i profili zawiera [Konfiguracja scenariuszy](TEST-SETUP.md). Opcjonalne `hit_chance` ustawia procentową wartość silnika dla czterech talentów bojowych. Protokół pozostaje w wersji 1. Łącznie dostępnych jest 80 komend.
 
 ## Rozszerzenia v0.5.0
 
