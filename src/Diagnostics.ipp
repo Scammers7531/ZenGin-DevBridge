@@ -929,6 +929,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
             if (inputKey) zinput->SetState(inputKey, 1);
         }
     }
+    // A cast can change state inside the engine AI call. Observe both sides
+    // when the caller explicitly requests the casting state.
+    if (injectMovement && pendingPlayerControl.active && pendingPlayerControl.expectedBodyState == "casting")
+        samplePlayerControlFrame(player);
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
         PlayerHumanDoAIHook(self, edx, vob, result);
@@ -2101,12 +2105,13 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
 
 json npcInspect(const json& request, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
-    if (request.contains("name") == request.contains("vob_id"))
-        fail("invalid_request", "npc_inspect requires exactly one of name or vob_id");
-    const char* key = request.contains("vob_id") ? "vob_id" : "name";
+    // Preserve the v0.4.5 name selector when clients also send an extra field.
+    const bool byHandle = !request.contains("name") && request.contains("vob_id");
+    const char* key = byHandle ? "vob_id" : "name";
+    if (!request.contains(key)) fail("invalid_request", "npc_inspect requires name or vob_id");
     if (!request[key].is_string()) fail("invalid_request", "NPC selector must be a string");
     const std::string selector = request[key].get<std::string>();
-    zCVob* vob = request.contains("vob_id") ? resolveVobHandle(selector, world) : findVobByName(world, selector);
+    zCVob* vob = byHandle ? resolveVobHandle(selector, world) : findVobByName(world, selector);
     if (!vob) fail("vob_not_found", "VOb was not found");
     if (className(vob).find("oCNpc") == std::string::npos)
         fail("object_not_npc", "the named VOb is not an NPC");

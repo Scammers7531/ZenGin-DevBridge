@@ -54,3 +54,6 @@ Profile beginner, intermediate, advanced, archer, mage i utility znajdują się 
 
 Przedmioty dodawaj przez `give_item`, a wyposażenie wybieraj przez `inventory_list` i `inventory_equip` po osobnym włączeniu `allow_world_interactions`. Potwierdź stan ponownym odczytem. Do nauki i rzemiosła w naturalnej rozgrywce potrzebne są właściwe dialogi i obiekty świata.
 Usuwanie przedmiotów uwzględnia wszystkie egzemplarze danej instancji. Aktywne wyposażenie jest chronione przez silnik. Jeśli brakuje niewyposażonych egzemplarzy, operacja zwraca `item_equipped_conflict` przed zmianą ekwipunku. Zdejmij wyposażenie przed ponowieniem operacji.
+
+
+Usuwanie `remove_item` obejmuje cały dostępny stos do żądanej liczby w jednej operacji silnika. Dla przedmiotów niestakowalnych nadal sprawdzana jest każda sztuka.

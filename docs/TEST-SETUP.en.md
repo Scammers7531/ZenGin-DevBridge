@@ -54,3 +54,6 @@ The beginner, intermediate, advanced, archer, mage and utility profiles are in `
 
 Add items with `give_item`, and select equipment through `inventory_list` and `inventory_equip` after separately enabling `allow_world_interactions`. Confirm the state with a subsequent read. Natural learning and crafting require the appropriate dialogue and world objects.
 Item removal counts all copies of an instance. The engine protects active equipment. If there are insufficient unequipped copies, the operation returns `item_equipped_conflict` before changing inventory. Unequip the item before retrying.
+
+
+`remove_item` removes up to the requested amount from an available stack in one engine operation. Non-stackable items are still checked individually.

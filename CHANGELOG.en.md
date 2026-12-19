@@ -4,6 +4,8 @@
 
 ## v0.5.0 — in development
 
+- Preserved `name` precedence in `npc_inspect` and improved whole-stack removal in `test_setup`. Casting-state sampling now surrounds the AI call; `BS_CASTING` remains partially verified.
+
 - Validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
 - Clarified the pull-up, successive-shot and spell-casting criteria using observed engine states.
 - Included both language versions of the coverage matrix in the local package.

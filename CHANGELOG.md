@@ -4,6 +4,8 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Zachowano pierwszeństwo `name` w `npc_inspect` i usprawniono usuwanie całych stosów w `test_setup`. Rozszerzono próbkowanie stanu rzucania przed i po AI; `BS_CASTING` pozostaje częściowo zweryfikowany.
+
 - Zweryfikowano kompilację x86 `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` w izolowanym Gothic II. Wyniki i ograniczenia prób opisuje [macierz testowa](docs/V0.5.0-TEST-COVERAGE.md).
 - Doprecyzowano kryteria podciągania, kolejnych strzałów i rzucania zaklęć na podstawie obserwacji stanów silnika.
 - Uzupełniono lokalną paczkę o obie wersje macierzy testowej.

@@ -4,7 +4,7 @@
 
 Protocol 1, 80 API commands. The candidate adds default-off scenario setup and six character profiles. The v0.4.5 combat controller is retained. The [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) records Gothic II evidence, limitations and the DLL hash. The candidate has not been published.
 
-The final local x86 build has SHA-256 `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE`. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results for this build, observation criteria and limitations. Effective defense remains experimental. Body states during pull-ups and casting may differ from animation names.
+The final local x86 build has SHA-256 `CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2`. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results for this build, observation criteria and limitations. Effective defense remains experimental. Body states during pull-ups and casting may differ from animation names.
 
 <a id="english-v045"></a>
 # ZenGin DevBridge v0.4.5

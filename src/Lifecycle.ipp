@@ -6213,8 +6213,9 @@ bool testSetupRemoveItems(oCNpc* player, const std::string& instance, int amount
             }
         }
         if (!item) return false;
-        // Use the exact inventory object and verify each removal.
-        const int take = 1;
+        // Remove a whole stack when possible to avoid rescanning for each unit.
+        // Verify the exact quantity after each inventory operation.
+        const int take = std::min(remaining, item->amount);
         player->RemoveFromInv(item, take);
         const int after = testSetupInvAmount(player, instance);
         if (after != before - take)

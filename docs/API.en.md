@@ -335,7 +335,7 @@ npc_inspect takes the VOb name of an NPC and inventory_limit 0–16 (default 8).
 
 `life.immortal` reads the immortality flag and `life.flags` the raw NPC flags. `combat_profile` contains strength, dexterity, the engine fight tactic ID, and `hit_chance` values. Absence of the flag does not guarantee damage in every situation.
 
-Use `vob_id` from the current `npc_search` instead of `name` when identifying a specific NPC. Supply exactly one selector.
+Use `vob_id` from the current `npc_search` instead of `name` when identifying a specific NPC. When both fields are present, `name` takes precedence as in v0.4.5.
 
 The `perception` object contains raw `active_raw`, `active_time_raw`, and `active_delta_raw` fields from `oCNpc`, plus `registered_callbacks`: the IDs of `NPC_PERC_*` entries for which `HasPerception` returns true, together with the raw `function_id` from `GetPerceptionFunc`. `registered_count` reports the number of such entries. `player_state` returns the same object for the player. These are engine fields and callback registrations, not a perception event history, a list of recently noticed objects, or proof that a script function ran.
 

@@ -335,7 +335,7 @@ npc_inspect przyjmuje nazwę VOba NPC i inventory_limit 0–16 (domyślnie 8). Z
 
 `life.immortal` odczytuje flagę nieśmiertelności, a `life.flags` surowe flagi NPC. `combat_profile` zawiera siłę, zręczność, identyfikator taktyki silnika i wartości `hit_chance`. Brak flagi nie gwarantuje, że obrażenia zostaną zadane w każdej sytuacji.
 
-Zamiast `name` można przekazać `vob_id` z bieżącego `npc_search`. Należy podać dokładnie jeden z tych selektorów.
+Zamiast `name` można przekazać `vob_id` z bieżącego `npc_search`. Gdy oba pola są obecne, pierwszeństwo ma `name`, zgodnie z zachowaniem v0.4.5.
 
 Obiekt `perception` zawiera surowe pola `active_raw`, `active_time_raw` i `active_delta_raw` z `oCNpc` oraz `registered_callbacks`: listę identyfikatorów `NPC_PERC_*`, dla których `HasPerception` zwraca prawdę, wraz z surowym `function_id` z `GetPerceptionFunc`. `registered_count` podaje liczbę takich wpisów. `player_state` zwraca ten sam obiekt dla bohatera. Są to pola i rejestr callbacków silnika, nie historia zdarzeń percepcji, lista ostatnio zauważonych obiektów ani dowód wywołania funkcji skryptowej.
 
