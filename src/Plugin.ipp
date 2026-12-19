@@ -335,6 +335,8 @@ struct BridgeSettings {
     bool allowDialogueControl = false;
     bool allowWorldInteractions = false;
     bool allowCombatControl = false;
+    bool allowTestSetup = false;
+    std::vector<std::string> testSetupSymbols;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
     std::string configError;
@@ -444,6 +446,17 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowDialogueControl = config.value("allow_dialogue_control", false);
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         settings.allowCombatControl = config.value("allow_combat_control", false);
+        settings.allowTestSetup = config.value("allow_test_setup", false);
+        if (config.contains("test_setup_symbols")) {
+            const auto& symbols = config["test_setup_symbols"];
+            if (!symbols.is_array() || symbols.size() > 32)
+                throw std::runtime_error("invalid_test_setup_symbols");
+            for (const auto& entry : symbols) {
+                if (!entry.is_string() || !validSymbolName(entry.get<std::string>()))
+                    throw std::runtime_error("invalid_test_setup_symbol");
+                settings.testSetupSymbols.push_back(entry.get<std::string>());
+            }
+        }
         if (config.contains("scenario_dispatch")) {
             const auto& dispatch = config["scenario_dispatch"];
             if (!dispatch.is_object())
@@ -1337,6 +1350,7 @@ json bridgeCapabilities() {
         {"combat_block", settings.configValid && settings.allowCombatControl},
         {"combat_dodge", settings.configValid && settings.allowCombatControl},
         {"combat_engage", settings.configValid && settings.allowCombatControl},
+        {"test_setup", settings.configValid && settings.allowTestSetup},
         {"combat_cancel", true}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
@@ -1763,7 +1777,7 @@ void processRequest() {
                 result = npcInspect(request, world);
                 recordNpcInspectionEvents(result);
             } else if (command == "player_state") {
-                result = playerState(world);
+                result = playerState(request, world);
             } else if (command == "player_collision") {
                 result = playerCollision(world);
             } else if (command == "waypoint_search") {
@@ -1836,6 +1850,8 @@ void processRequest() {
                 if (command == "raycast_batch") startRayBatch(request, id);
                 else startSurfaceGrid(request, id);
                 return;
+            } else if (command == "test_setup") {
+                result = testSetupResponse(request, world);
             } else if (command == "scenario_start") {
                 const BridgeSettings& settings = bridgeSettings();
                 if (!settings.configValid || !settings.allowScenarioStart ||

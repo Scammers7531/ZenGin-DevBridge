@@ -374,6 +374,24 @@ if ($lifecycle -notmatch 'upper_bound\(combatDamageIndex\.begin\(\),\s*combatDam
 }
 $checks.Add('Combat controller converts damage records incrementally from the bounded typed index')
 
+$finishStart = $lifecycle.IndexOf('void finishCombatController(', [StringComparison]::Ordinal)
+$finishSnapshot = $lifecycle.IndexOf('const PendingCombatController finished =', $finishStart, [StringComparison]::Ordinal)
+if ($finishStart -lt 0 -or $finishSnapshot -lt 0) { throw 'Could not isolate final combat accounting.' }
+$finishAccounting = $lifecycle.Substring($finishStart, $finishSnapshot - $finishStart)
+if ($finishAccounting -notmatch 'upper_bound\(combatDamageIndex\.begin\(\),\s*combatDamageIndex\.end\(' -or
+    $finishAccounting -notmatch 'lastDamageEventId' -or $finishAccounting -notmatch 'actualHpLoss\s*<=\s*0' -or
+    $finishAccounting -notmatch '\+\+combat\.targetHits') {
+    throw 'Final combat accounting must include unprocessed, attributed hits before taking the result snapshot.'
+}
+$checks.Add('Final combat accounting includes unprocessed hits before the result snapshot')
+
+if ($diagnostics -notmatch 'npcWeaponModeIsMelee\(int mode\)' -or
+    $diagnostics -notmatch 'mode\s*==\s*NPC_WEAPON_2HS' -or
+    $controller -notmatch 'npcWeaponModeIsMelee\(playerWeaponMode\)') {
+    throw 'Melee readiness must use NPC weapon modes, including two-handed weapons.'
+}
+$checks.Add('Melee readiness uses NPC weapon modes, including two-handed weapons')
+
 $eventModeStart = $lifecycle.IndexOf('std::string runtimeEventCaptureMode(const std::string& type) {', [StringComparison]::Ordinal)
 $eventModeEnd = $lifecycle.IndexOf("`n}", $eventModeStart, [StringComparison]::Ordinal)
 $eventAppendStart = $lifecycle.IndexOf('void appendRuntimeEvent(const std::string& type, json details = json::object()) {', [StringComparison]::Ordinal)
@@ -389,6 +407,18 @@ if ($eventMode -notmatch 'combat\.damage_resolved' -or $eventMode -notmatch 'com
     throw 'Important combat observations must be prioritized over replaceable low-priority events in a full buffer.'
 }
 $checks.Add('Full event buffer prioritizes resolved damage/parry observations over low-priority traffic')
+
+$rangedAim = $diagnostics.IndexOf('if (pendingCombatAction.active && pendingCombatAction.rangedAimPending', [StringComparison]::Ordinal)
+if ($rangedAim -lt 0 -or
+    $diagnostics -notmatch 'rangedAimUntilMs\s*=\s*now\s*\+\s*600' -or
+    $diagnostics -notmatch 'secondaryInputKey\s*=\s*GAME_UP;\s*pendingCombatAction.inputFramesRemaining\s*=\s*3' -or
+    $diagnostics -notmatch 'self\s*==\s*player->human_ai' -or
+    $diagnostics -notmatch 'target->IsDead\(\)\s*\|\|\s*target->IsUnconscious\(\)' -or
+    $lifecycle -notmatch 'NPC_WEAPON_BOW\s*\|\|\s*player->GetWeaponMode\(\)\s*==\s*NPC_WEAPON_CBOW' -or
+    $lifecycle -notmatch 'action\.rangedAimPending\s*=\s*true') {
+    throw 'Ranged attacks must aim on the player AI, release on invalid targets, and then supply the shot input.'
+}
+$checks.Add('Ranged attacks hold aim before the shot and stop on invalid targets')
 
 [pscustomobject]@{status='PASS';passed=$checks.Count;failed=0;checks=$checks.ToArray()} |
     ConvertTo-Json -Depth 4

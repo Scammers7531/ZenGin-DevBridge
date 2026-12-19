@@ -19,4 +19,6 @@ done
     "$ROOT/tests/cloud/CombatTargetRetargetRegressionTests.cpp" \
     -o "$OUT/CombatTargetRetargetRegressionTests"
 "$OUT/CombatTargetRetargetRegressionTests"
+"$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/gameplay/BodyState.cpp" "$ROOT/tests/cloud/BodyStateTests.cpp" -o "$OUT/BodyState"
+"$OUT/BodyState"
 rm -rf "$OUT"

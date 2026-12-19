@@ -85,7 +85,7 @@ foreach ($capability in @('inventory_equip','inventory_unequip','item_drop','com
 }
 Record-Pass 'ping, world identity, v0.4 diagnostics and explicitly enabled test capabilities'
 
-$vobSearch = Invoke-Bridge 'vob_search' ([ordered]@{ limit = 3; scan_limit = 20000 })
+$vobSearch = Invoke-Bridge 'vob_search' ([ordered]@{ visual_contains = '.'; limit = 3; scan_limit = 20000 })
 Assert-True ($vobSearch.results.Count -gt 0) 'VOb search returned no rows.'
 Assert-True ($null -ne $vobSearch.results[0].visual) 'VOb summary omitted visual metadata.'
 $npcSearch = Invoke-Bridge 'npc_search' ([ordered]@{ limit = 3; scan_limit = 20000 })
@@ -97,6 +97,11 @@ Assert-True ($player.player -eq $true -and $player.name) 'Player state did not i
 $npc = Invoke-Bridge 'npc_inspect' ([ordered]@{ name = $player.name; inventory_limit = 4 })
 Assert-True ($npc.life -and $npc.ai -and $npc.combat -and $npc.inventory -and $npc.animation -and $npc.dialogue) `
     'NPC inspection omitted one or more diagnostic groups.'
+Assert-True ($npc.life.immortal -is [bool] -and $null -ne $npc.life.flags -and
+    $null -ne $npc.combat_profile.fight_tactic_id -and $null -ne $npc.combat_profile.strength -and
+    $null -ne $npc.combat_profile.hit_chance.two_handed) 'NPC combat profile fields are missing.'
+$byId = Invoke-Bridge 'npc_inspect' ([ordered]@{ vob_id = $npc.vob_id; inventory_limit = 0 })
+Assert-True ($byId.vob_id -eq $npc.vob_id) 'NPC handle did not resolve to the inspected NPC.'
 $collision = Invoke-Bridge 'player_collision'
 Assert-True ($null -ne $collision.character_support -and $null -ne $collision.obstacle_probes) `
     'Player collision response omitted support or obstacle probes.'
@@ -122,6 +127,24 @@ Record-Pass 'WayNet search, edges, nearest, local graph, islands and route'
 
 $symbols = Invoke-Bridge 'daedalus_search' ([ordered]@{ limit = 4; scan_limit = 50000 })
 Assert-True ($symbols.results.Count -gt 0) 'Daedalus symbol metadata search returned no results.'
+$npcClass = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'C_NPC' })
+$npcClassSearch = Invoke-Bridge 'daedalus_search' ([ordered]@{ name_contains = 'C_NPC'; limit = 100; scan_limit = 100000 })
+$npcClassMatch = @($npcClassSearch.results | Where-Object name -eq 'C_NPC')
+Assert-True ($npcClassMatch.Count -eq 1 -and $npcClassMatch[0].index -eq $npcClass.index) `
+    'Daedalus search did not return the indexed C_NPC symbol.'
+$indexedClass = Invoke-Bridge 'daedalus_search' ([ordered]@{
+    name_contains = 'C_NPC'; start_index = $npcClass.index; scan_limit = 1
+})
+Assert-True ($indexedClass.results.Count -eq 1 -and $indexedClass.results[0].index -eq $npcClass.index `
+    -and $indexedClass.next_index -eq ($npcClass.index + 1)) 'Indexed Daedalus continuation failed.'
+$limitedSymbols = Invoke-Bridge 'daedalus_search' ([ordered]@{ limit = 1; scan_limit = 64 })
+Assert-True ($limitedSymbols.results.Count -eq 1 -and $null -ne $limitedSymbols.next_index) `
+    'Limited Daedalus search did not return a continuation.'
+$continuedSymbols = Invoke-Bridge 'daedalus_search' ([ordered]@{
+    limit = 1; scan_limit = 64; start_index = $limitedSymbols.next_index
+})
+Assert-True ($continuedSymbols.results.Count -eq 1 -and $continuedSymbols.results[0].index -eq $limitedSymbols.next_index) `
+    'Limited Daedalus search skipped the next result.'
 $symbolRead = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'TRUE'; count = 1 })
 Assert-True ($symbolRead.value_available -eq $true -and $symbolRead.type -eq 'int' -and $symbolRead.values.Count -eq 1) 'The built-in scalar Daedalus int read failed.'
 $typeRead = Invoke-Bridge 'daedalus_read' ([ordered]@{ symbol = 'NPC_ISDEAD' })

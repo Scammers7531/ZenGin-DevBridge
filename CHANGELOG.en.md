@@ -2,6 +2,63 @@
 
 # Changelog
 
+## v0.5.0 — stable release
+
+- Expanded movement, swimming, diving, surfacing, pull-ups and ladder control.
+- Added bows, crossbows, runes, scrolls, teacher lessons, smithing, alchemy and locks.
+- Expanded world interactions and diagnostics. Added default-off test_setup and six profiles.
+- Retained protocol 1 and the 79 previous command names. The API has 80 commands.
+- Validation recorded 157 PASS, 2 PARTIAL and 0 FAIL. The [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) describes F51 and F59 limitations. B6 DLL SHA-256 is CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
+
+- Preserved `name` precedence in `npc_inspect` and improved whole-stack removal in `test_setup`. Casting-state sampling now surrounds the AI call; `BS_CASTING` remains partially verified.
+
+- Earlier validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
+- Clarified the pull-up, successive-shot and spell-casting criteria using observed engine states.
+- Included both language versions of the coverage matrix in the local package.
+
+- Fixed trade cancellation when buying and selling prices differ. A transfer with no state change returns `trade_transfer_rejected`. Reversing a sale with insufficient funds uses bounded temporary funding and restores the original balance.
+
+- Fixed counting and undoing non-stackable items in `test_setup` when multiple copies of the same instance are present.
+
+- Selected-ladder control can pause and resume directional input while retaining the action. The response includes the height range and observed input changes. Optional ledge monitoring records pull-up animations.
+
+- Ladder control focuses the specified object, reports the actual interaction and interrupts input when the object changes. Added optional ledge geometry and animation observations and native jump invocation.
+
+- Optional `player_state.include_ledge_probe` exposes the engine ledge check.
+- Ladder input through `player_move` requires an explicit ladder handle and enabled world interactions.
+
+- Attacks with a drawn bow or crossbow hold aim before supplying the shot input. Melee retains its existing input.
+
+- Drawing a weapon can explicitly select a bow or crossbow with `weapon_type`.
+- The controller recognizes drawn two-handed weapons and daggers; ranged diagnostics also check the item held in a hand.
+- The final combat count includes hits recorded immediately before the controller finishes.
+
+- NPC inspection exposes the immortality flag, statistics and fight tactic ID for test precondition verification.
+
+- Object top-level menu selections use the engine information manager, enabling a confirmed potion craft in Gothic II.
+
+- Mob inspection can optionally return the engine interaction position and CanInteractWith estimate. Interaction targets and availability are revalidated immediately before input.
+
+- Allowlisted Daedalus integer arrays can be changed one element at a time through test_setup, with index-aware restoration.
+
+- Mana-decrease observation includes the position-settlement phase, avoiding a false negative when spell effects arrive after input release.
+
+- Selecting a top-level NPC topic after returning from teaching uses the dialogue manager; the choices no longer remain empty when the previous topic is still set.
+
+- `spawn_npc` rejects NPC reference variables instead of passing them to the engine as instance definitions.
+
+- Daedalus search now traverses the indexed symbol table, including game script symbols absent from the initial linked chain.
+
+- Added explicit preparation of a registered rune and time-limited spell input with optional mana-decrease observation.
+
+- Combat profiles set and read the engine's separate `hit_chance` percentage and restore its previous value.
+- Item restoration checks quantities before and after the operation and uses the alternative insertion path.
+- `give_item` now checks inventory readback and reports unobserved changes.
+- Added alternative insertion for a single item when readback finds no new entry.
+- Added the default-off test_setup command for preparing attributes, talents, items and NPCs, plus six test profiles.
+- Added body-state and character-progression reads and experimental movement directions with observed-state checks.
+- Protocol 1 and existing commands are preserved. See the [integration plan](docs/V0.5.0-INTEGRATION.en.md) for scope and limitations.
+
 ## v0.4.5
 
 - Released the package with DLL FC889DF9. Controlled trials defeated groups of two and three mortal bandits. Results against the strong opponent were mixed. See the [testbed report](docs/TESTBED-STATUS.en.md).

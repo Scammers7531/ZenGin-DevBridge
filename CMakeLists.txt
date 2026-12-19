@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 project(ZenGinDevBridge
-    VERSION 0.4.5
+    VERSION 0.5.0
     DESCRIPTION "Local diagnostic bridge for Gothic II: Night of the Raven"
     LANGUAGES CXX
 )
@@ -45,6 +45,7 @@ add_library(ZenGinDevBridge SHARED
     src/Plugin_g2a.cpp
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
+    src/gameplay/BodyState.cpp
 )
 
 target_include_directories(ZenGinDevBridge PRIVATE

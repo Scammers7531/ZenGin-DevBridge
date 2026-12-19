@@ -2,7 +2,11 @@
 
 # Backlog i dalsze badania
 
-## Punkt odniesienia v0.4.0
+## Stan po v0.5.0
+
+Wydanie obejmuje 80 komend i protokół 1. Rozszerzono ruch, mechaniki wyposażenia i interakcji oraz dodano sześć profili testowych. [Macierz](V0.5.0-TEST-COVERAGE.md) zawiera 157 PASS, 2 PARTIAL i 0 FAIL. Dalsze badania obejmują obserwację BS_CASTING, szersze porównanie zachowania API i pomiary wydajności w innych scenach. Obrona pozostaje eksperymentalna.
+
+## Historyczny punkt odniesienia v0.4.0
 
 Wydanie v0.4.0 zachowuje 79 komend API i protokół 1. Na dokładnej DLL `897E0102` zebrano osobne artefakty runtime dla 51 komend; routing mock sprawdził 79/79 nazw, lecz nie potwierdza działania każdej komendy w silniku. Potwierdzone scenariusze i ograniczenia opisuje [raport środowiska testowego](TESTBED-STATUS.md), a szczegółowe zmiany i historyczne eksperymenty — [dziennik zmian](../CHANGELOG.md) oraz [informacje o wydaniu](../RELEASE-NOTES.md).
 

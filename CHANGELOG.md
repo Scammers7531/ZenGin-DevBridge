@@ -2,6 +2,63 @@
 
 # Dziennik zmian
 
+## v0.5.0 — wydanie stabilne
+
+- Rozszerzono ruch, pływanie, nurkowanie, wynurzanie, podciąganie i obsługę drabin.
+- Dodano obsługę łuków, kusz, run, zwojów, nauki u nauczycieli, kowalstwa, alchemii i zamków.
+- Rozszerzono interakcje ze światem i diagnostykę. Dodano domyślnie wyłączone test_setup i sześć profili.
+- Zachowano protokół 1 i 79 wcześniejszych nazw komend. API obejmuje 80 komend.
+- Walidacja obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Ograniczenia F51 i F59 opisuje [macierz](docs/V0.5.0-TEST-COVERAGE.md). DLL B6 ma SHA-256 CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
+
+- Zachowano pierwszeństwo `name` w `npc_inspect` i usprawniono usuwanie całych stosów w `test_setup`. Rozszerzono próbkowanie stanu rzucania przed i po AI; `BS_CASTING` pozostaje częściowo zweryfikowany.
+
+- Wcześniejszą kompilację x86 zweryfikowano `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` w izolowanym Gothic II. Wyniki i ograniczenia prób opisuje [macierz testowa](docs/V0.5.0-TEST-COVERAGE.md).
+- Doprecyzowano kryteria podciągania, kolejnych strzałów i rzucania zaklęć na podstawie obserwacji stanów silnika.
+- Uzupełniono lokalną paczkę o obie wersje macierzy testowej.
+
+- Poprawiono anulowanie handlu przy różnych cenach kupna i sprzedaży. Brak faktycznego transferu zwraca `trade_transfer_rejected`. Przy cofaniu sprzedaży bez wystarczającego salda zastosowano ograniczone tymczasowe zasilenie, po którym przywracane jest pierwotne saldo.
+
+- Poprawiono zliczanie i cofanie zmian przedmiotów niestakowalnych w `test_setup` przy wielu egzemplarzach tej samej instancji.
+
+- Sterowanie wskazaną drabiną może wstrzymać i wznowić kierunek ruchu przy zachowaniu akcji. Odpowiedź zawiera zakres wysokości i obserwację zmian wejścia. Opcjonalny odczyt ruchu krawędzi rejestruje animacje podciągania.
+
+- Sterowanie drabiną wiąże fokus z podanym obiektem, zgłasza rzeczywistą interakcję i przerywa wejście przy zmianie obiektu. Dodano opcjonalną obserwację geometrii i animacji krawędzi oraz wywołanie natywnego skoku.
+
+- Opcjonalny odczyt `player_state.include_ledge_probe` udostępnia wynik sprawdzenia krawędzi przez silnik.
+- Sterowanie drabiną przez `player_move` wymaga jawnego uchwytu drabiny i włączonych interakcji ze światem.
+
+- Atak z dobytego łuku lub kuszy utrzymuje celowanie przed podaniem wejścia strzału. Walka wręcz zachowuje dotychczasowe wejście.
+
+- Dobycie broni może jawnie wskazać łuk lub kuszę przez `weapon_type`.
+- Kontroler rozpoznaje dobytą broń dwuręczną i sztylet; diagnostyka broni dystansowej uwzględnia przedmiot przeniesiony do dłoni.
+- Końcowy licznik walki uwzględnia trafienia zarejestrowane tuż przed zakończeniem kontrolera.
+
+- Inspekcja NPC udostępnia flagę nieśmiertelności, statystyki i identyfikator taktyki do weryfikacji warunków testowych.
+
+- Wybór głównego menu obiektu korzysta z menedżera informacji silnika, co umożliwiło potwierdzone wytworzenie mikstury w Gothic II.
+
+- Inspekcja mobów może opcjonalnie zwrócić pozycję interakcji i ocenę CanInteractWith. Przed podaniem wejścia interakcji ponownie sprawdzany jest cel i jego dostępność.
+
+- test_setup pozwala zmieniać pojedyncze elementy dozwolonych tablic całkowitych Daedalusa i przywracać je według indeksu.
+
+- Obserwacja spadku many obejmuje stabilizację pozycji, co zapobiega fałszywemu wynikowi ujemnemu, gdy efekt zaklęcia następuje po zwolnieniu wejścia.
+
+- Wybór głównego tematu NPC po powrocie z nauki korzysta z menedżera dialogu; lista wyborów nie pozostaje pusta, gdy poprzedni temat jest nadal ustawiony.
+
+- `spawn_npc` odrzuca zmienne odwołań NPC zamiast przekazywać je silnikowi jako definicje instancji.
+
+- Wyszukiwanie Daedalusa przegląda indeksowaną tablicę symboli, dzięki czemu obejmuje także symbole skryptów gry pomijane przez łańcuch początkowy.
+
+- Dodano jawne przygotowanie zarejestrowanej runy i ograniczone czasowo wejście zaklęcia z opcjonalną obserwacją spadku many.
+
+- Profile bojowe ustawiają i odczytują osobne procentowe `hit_chance` silnika oraz przywracają poprzednią wartość.
+- Przywracanie przedmiotów sprawdza liczbę przedmiotów przed operacją i po niej, korzystając z alternatywnej ścieżki wstawiania.
+- Potwierdzanie `give_item` na podstawie ponownego odczytu ekwipunku wykrywa niezaobserwowane zmiany.
+- Dodano alternatywne wstawianie pojedynczych przedmiotów, gdy odczyt nie wykrywa nowego wpisu.
+- Dodano domyślnie wyłączoną komendę test_setup do przygotowania statystyk, talentów, przedmiotów i NPC oraz sześć profili testowych.
+- Dodano odczyt stanu ciała i postępów postaci oraz eksperymentalne kierunki ruchu z kontrolą obserwowanego stanu.
+- Zachowano protokół 1 i istniejące komendy. Szczegóły integracji i ograniczenia opisuje [plan integracji](docs/V0.5.0-INTEGRATION.md).
+
 ## v0.4.5
 
 - Wydano paczkę z DLL FC889DF9. W kontrolowanych próbach pokonano grupy dwóch i trzech śmiertelnych bandytów. Wyniki silnego przeciwnika były mieszane. Szczegóły zawiera [raport testbedu](docs/TESTBED-STATUS.md).

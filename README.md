@@ -12,7 +12,7 @@ ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzię
 
 Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
-**[Pobierz v0.4.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
+**[Pobierz v0.5.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
 
 ## Do czego służy?
 
@@ -27,23 +27,24 @@ Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa prze
 | Obszar | Możliwości |
 | --- | --- |
 | ⚔️ Walka | Atakowanie, wybór i zmiana celu, walka z grupami przeciwników, diagnostyka obrażeń. Obrona i uniki są eksperymentalne. |
-| 🧭 Ruch i nawigacja | Ruch bohatera, obrót, dojście do wskazanego miejsca, wyszukiwanie waypointów i planowanie tras WayNet. |
+| 🧭 Ruch i nawigacja | Ruch, obrót, dojście, WayNet, pływanie, nurkowanie, wynurzanie, podciąganie i obsługa drabin. |
 | 💬 Dialogi i rozgrywka | Rozmowy z NPC, wybór kwestii, menu oraz obsługa zapisów gry. |
 | 🎒 Ekwipunek i handel | Odczyt ekwipunku, używanie i wyposażanie przedmiotów, podnoszenie, wyrzucanie, kupno i sprzedaż. |
 | 🔍 Diagnostyka świata | Obiekty, NPC, geometria, kolizje, rutyny, triggery, movery i zmienne skryptów Daedalus. |
 | 📷 Kamera | Odczyt i opcjonalne sterowanie kamerą, zapisywanie klatek obrazu. |
-| 🧪 Automatyzacja | Sekwencje testowe, monitoring stanu gry, rejestrowanie wybranych zdarzeń i porównywanie wyników. |
+| 🧙 Nauka i wytwarzanie | Dialogi nauczycieli, umiejętności, kowalstwo, alchemia, zamki, łuki, kusze, runy i zwoje. |
+| 🧪 Automatyzacja | Sekwencje testowe, monitoring, zdarzenia oraz test_setup z sześcioma profilami postaci. |
 
-Wiele z tych funkcji sprawdzono w rzeczywistej grze. Pełny zakres potwierdzonych scenariuszy i ograniczeń opisuje [raport testów](docs/TESTBED-STATUS.md).
+Macierz v0.5.0 obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Dowody runtime pochodzą z B5 i ukierunkowanych prób B6. Stan BS_CASTING i pełna równoważność zachowania wszystkich komend pozostają częściowo potwierdzone. Zobacz [macierz](docs/V0.5.0-TEST-COVERAGE.md) i [walidację](docs/V0.5.0-RUNTIME-VALIDATION.md). Pełny zakres potwierdzonych scenariuszy i ograniczeń opisuje [raport testów](docs/TESTBED-STATUS.md).
 
 ## Jak to działa?
 
 ```text
-Agent AI / skrypt / aplikacja
-            ↕  lokalne żądania i odpowiedzi JSON
+AI agent / script / application
+            ↕  local JSON requests and responses
        ZenGin DevBridge
             ↕  Union API
-      Gothic II: Noc Kruka
+    Gothic II: Night of the Raven
 ```
 
 Plugin działa wewnątrz gry. Zewnętrzny program komunikuje się z nim przez lokalne pliki JSON, zamiast polegać wyłącznie na obrazie ekranu. Nie potrzeba serwera MCP, połączenia z chmurą ani otwartego portu sieciowego. DevBridge nie wysyła telemetrii.
@@ -54,7 +55,7 @@ DevBridge sam nie jest modelem AI ani gotowym autonomicznym graczem. Dostarcza w
 
 **Wymagania:** Windows 10 lub nowszy, Gothic II: Noc Kruka (x86), kompatybilny Union. Zweryfikowana konfiguracja: Gothic II 2.6 (fix) + Union 1.0M. Klient wymaga PowerShell 5.1 lub 7; dodatkowe narzędzia tras, sekwencji i monitoringu wymagają PowerShell 7.
 
-1. Pobierz i rozpakuj [paczkę v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip).
+1. Pobierz i rozpakuj [paczkę v0.5.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip).
 2. Zamknij grę, zachowaj kopię konfiguracji Union i ewentualnej poprzedniej DLL.
 3. Skopiuj `ZenGinDevBridge.dll` do folderu `System\Autorun\` w katalogu Gothica.
 4. Uruchom grę i wczytaj świat. Plugin utworzy katalog wymiany `ZenGinDevBridge\`.
@@ -69,6 +70,8 @@ $gameRoot = 'C:\Games\Gothic II'
 
 W odpowiedzi `ping` sprawdź `ok`, `plugin_version`, `protocol_version`, `world_ready` i `capabilities`. Gotowa DLL nie wymaga kompilatora ani instalowania Git.
 
+Przy aktualizacji zamknij grę, zachowaj poprzednią DLL i konfigurację, rozpakuj nową paczkę do osobnego katalogu i podmień DLL w System\Autorun. Sprawdź sumy SHA-256 i wersję przez ping. Uprawnienie allow_test_setup pozostaje domyślnie wyłączone. Zobacz [instrukcję testową](docs/TEST-SETUP.md).
+
 ## Korzystanie z AI
 
 Codex, Claude Code lub inny agent z dostępem do lokalnego terminala może używać dołączonego klienta. Na początek wystarczy polecenie:
@@ -81,9 +84,9 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 
 ## Stan projektu
 
-**v0.4.5 — aktualne wydanie publiczne:** 79 komend API, protokół 1, rozbudowane sterowanie walką i usprawnienia wydajności. W testach potwierdzono pokonanie pojedynczych i grup słabszych przeciwników. Tryb adaptacyjny jest eksperymentalny.
+**v0.5.0 — aktualne wydanie publiczne:** 80 komend API, protokół 1. Walka zachowuje mechanizmy v0.4.5; tryb adaptacyjny i obrona pozostają eksperymentalne.
 
-**W rozwoju:** v0.5.0 — rozszerzenie podstawowych mechanik rozgrywki i narzędzi testowych.
+**Nowości v0.5.0:** rozszerzone sterowanie ruchem, pływanie, nurkowanie i wynurzanie, podciąganie i drabiny, łuki i kusze, runy i zwoje, nauka u nauczycieli, kowalstwo, alchemia, zamki i interakcje ze światem. Komenda test_setup udostępnia sześć profili testowych; wymaga osobnego uprawnienia. API obejmuje 80 komend i zachowuje protokół 1.
 
 DevBridge nie gwarantuje wygrania każdej walki, skutecznej obrony ani automatycznego omijania przeszkód. Pełna autonomiczna rozgrywka wymaga zewnętrznego agenta i dalszego rozwoju. Zobacz [informacje o wydaniu](RELEASE-NOTES.md) oraz [plan rozwoju](docs/ROADMAP.md).
 
@@ -116,6 +119,8 @@ Nie. DevBridge jest natywną wtyczką Union dla silnika ZenGin i udostępnia dan
 | [API](docs/API.md) | Komendy, format JSON, konfiguracja i uprawnienia |
 | [Informacje o wydaniu](RELEASE-NOTES.md) | Nowości i ograniczenia poszczególnych wersji |
 | [Changelog](CHANGELOG.md) | Historia zmian |
+| [Walidacja v0.5.0](docs/V0.5.0-TEST-COVERAGE.md) | Macierz i ograniczenia dowodów |
+| [Konfiguracja testowa](docs/TEST-SETUP.md) | Profile i zabezpieczenia |
 | [Testy](docs/TESTBED-STATUS.md) | Wyniki testów silnika i szczegóły kompilacji |
 | [Roadmapa](docs/ROADMAP.md) | Dalszy rozwój i otwarte zagadnienia |
 
@@ -127,7 +132,7 @@ Wymagane: Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, N
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.4.5
+git checkout v0.5.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
