@@ -33,6 +33,7 @@ foreach ($relative in @(
     'docs/TESTBED-STATUS.md','docs/TESTBED-STATUS.en.md','docs/ROADMAP.md','docs/ROADMAP.en.md',
     'docs/V0.5.0-INTEGRATION.md','docs/V0.5.0-INTEGRATION.en.md',
     'docs/V0.5.0-RUNTIME-VALIDATION.md','docs/V0.5.0-RUNTIME-VALIDATION.en.md',
+    'docs/V0.5.0-TEST-COVERAGE.md','docs/V0.5.0-TEST-COVERAGE.en.md',
     'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeTestProfile.ps1',
     'client/powershell/Invoke-DevBridgeTestSequence.ps1','client/powershell/Invoke-DevBridgeRoute.ps1',
     'client/powershell/Watch-DevBridgeSession.ps1','scripts/Assert-DevBridgeDiskSpace.ps1',

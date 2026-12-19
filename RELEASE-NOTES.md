@@ -4,6 +4,8 @@
 
 Protokół 1, 80 komend API. Dodano domyślnie wyłączoną konfigurację scenariuszy i sześć profili postaci. Zachowano kontroler walki v0.4.5. Zakres potwierdzony w Gothic II, ograniczenia i suma DLL znajdują się w [walidacji v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Kandydat nie został opublikowany.
 
+Końcowa lokalna kompilacja x86 ma SHA-256 `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE`. [Macierz testowa](docs/V0.5.0-TEST-COVERAGE.md) zawiera wyniki dla tej kompilacji, kryteria obserwacji i ograniczenia. Skuteczna obrona pozostaje eksperymentalna. Stany ciała podczas podciągania i rzucania mogą różnić się od nazw animacji.
+
 <a id="polski-v045"></a>
 # ZenGin DevBridge v0.4.5
 

@@ -4,6 +4,10 @@
 
 ## v0.5.0 — w przygotowaniu
 
+- Zweryfikowano kompilację x86 `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` w izolowanym Gothic II. Wyniki i ograniczenia prób opisuje [macierz testowa](docs/V0.5.0-TEST-COVERAGE.md).
+- Doprecyzowano kryteria podciągania, kolejnych strzałów i rzucania zaklęć na podstawie obserwacji stanów silnika.
+- Uzupełniono lokalną paczkę o obie wersje macierzy testowej.
+
 - Poprawiono anulowanie handlu przy różnych cenach kupna i sprzedaży. Brak faktycznego transferu zwraca `trade_transfer_rejected`. Przy cofaniu sprzedaży bez wystarczającego salda zastosowano ograniczone tymczasowe zasilenie, po którym przywracane jest pierwotne saldo.
 
 - Poprawiono zliczanie i cofanie zmian przedmiotów niestakowalnych w `test_setup` przy wielu egzemplarzach tej samej instancji.

@@ -4,6 +4,10 @@
 
 ## v0.5.0 — in development
 
+- Validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
+- Clarified the pull-up, successive-shot and spell-casting criteria using observed engine states.
+- Included both language versions of the coverage matrix in the local package.
+
 - Fixed trade cancellation when buying and selling prices differ. A transfer with no state change returns `trade_transfer_rejected`. Reversing a sale with insufficient funds uses bounded temporary funding and restores the original balance.
 
 - Fixed counting and undoing non-stackable items in `test_setup` when multiple copies of the same instance are present.
