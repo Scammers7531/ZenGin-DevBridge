@@ -2,6 +2,14 @@
 
 # DevBridge file API
 
+## v0.5.5 navigation (development)
+
+The new `player_navigate` command moves the player to coordinates, a waypoint
+or a VOb. Optional following requires an NPC target. The command requires
+`allow_player_control:true`. See [navigation](NAVIGATION.en.md) for examples,
+parameters, cancellation and limitations. The existing 80 commands and protocol 1
+remain available. The development version adds one command.
+
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 
 Release v0.5.0 has 80 commands and protocol 1. The 79 v0.4.5 names are retained. Routing and selected contracts were checked in-game; full behavioral equivalence of every operation remains partially verified. See the [matrix](V0.5.0-TEST-COVERAGE.en.md).

@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.5.5 — w rozwoju
+
+- Dodano `player_navigate` z planowaniem WayNet, lokalnymi próbami obejścia,
+  ograniczonym przeplanowaniem i podążaniem za NPC. Szczegóły i ograniczenia
+  opisuje [nawigacja](docs/NAVIGATION.md).
+
 # Dziennik zmian
 
 ## v0.5.0 — wydanie stabilne

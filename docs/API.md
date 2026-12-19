@@ -2,6 +2,14 @@
 
 # Plikowe API DevBridge
 
+## Nawigacja v0.5.5 (rozwój)
+
+Nowa komenda `player_navigate` prowadzi bohatera do współrzędnych, waypointu
+lub VObu. Opcjonalne podążanie wymaga celu NPC. Komenda wymaga
+`allow_player_control:true`. Przykłady, parametry, anulowanie i ograniczenia
+opisuje [nawigacja](NAVIGATION.md). Dotychczasowe 80 komend i protokół 1
+pozostają dostępne. Wersja rozwojowa dodaje jedną komendę.
+
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 
 Wydanie v0.5.0 obejmuje 80 komend i protokół 1. Zachowano 79 nazw z v0.4.5. Zgodność routingu i wybranych kontraktów sprawdzono w grze, a pełna równoważność zachowania wszystkich operacji pozostaje częściowo potwierdzona. Szczegóły zawiera [macierz](V0.5.0-TEST-COVERAGE.md).

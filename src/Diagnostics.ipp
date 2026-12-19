@@ -567,6 +567,9 @@ void restoreCombatGuardInput(PendingCombatController& combat) {
 void sampleLedgeAnimations(oCNpc* player, std::vector<std::string>& observed);
 void samplePlayerControlFrame(oCNpc* player);
 void finishPlayerControl(bool success, const std::string& reason);
+void processNavigationControl();
+void appendNavigationResult(json& result);
+void clearNavigationState();
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     const bool combatFrame = runtimePerfCombatActive;
@@ -2538,6 +2541,10 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
     }
+    if (finished.command == "player_navigate") {
+        appendNavigationResult(response);
+        clearNavigationState();
+    }
     if (success) queueResponse(std::move(response), finished.id, finished.command);
     else {
         response["error_code"] = finalReason;
@@ -2929,6 +2936,10 @@ void processPendingPlayerControl() {
                 finishPlayerControl(false, "combat_started");
                 return;
             }
+        }
+        if (pendingPlayerControl.command == "player_navigate") {
+            processNavigationControl();
+            return;
         }
         const std::uint64_t now = unixTimeMs();
         if (pendingPlayerControl.ladderPauseAtMs && !pendingPlayerControl.ladderPauseObserved &&

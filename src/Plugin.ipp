@@ -69,6 +69,8 @@ enum class RuntimePerfMetric : std::size_t {
     NpcDamageEngine,
     ParadeHookTotal,
     ParadeEngine,
+    NavigationTick,
+    NavigationGeometry,
     Count
 };
 
@@ -289,7 +291,8 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "diagnostic_write", "heartbeat_write", "lifecycle_diagnostics", "target_ai_observer",
         "vob_handle_resolve", "vob_handle_world_scan",
         "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
-        "npc_damage_engine_original", "parade_hook_total", "parade_engine_original"};
+        "npc_damage_engine_original", "parade_hook_total", "parade_engine_original",
+        "navigation_tick", "navigation_geometry"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
     json histogram = json::object();
@@ -1323,6 +1326,7 @@ json bridgeCapabilities() {
         {"player_turn", settings.configValid && settings.allowPlayerControl},
         {"player_move", settings.configValid && settings.allowPlayerControl},
         {"player_walk_to", settings.configValid && settings.allowPlayerControl},
+        {"player_navigate", settings.configValid && settings.allowPlayerControl},
         {"player_control", settings.configValid && settings.allowPlayerControl},
         {"camera_restore", true}, {"events_start", true}, {"events_stop", true},
         {"menu_select", settings.configValid && settings.allowMenuControl},
@@ -1374,6 +1378,7 @@ bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t da
 bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
     const std::string& targetVobId, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
+#include "NavigationRuntime.ipp"
 #include "Lifecycle.ipp"
 
 bool validRequestId(const std::string& id) {
@@ -1813,6 +1818,9 @@ void processRequest() {
                 return;
             } else if (command == "player_walk_to") {
                 beginPlayerControl(request, id, "player_walk_to", world, true);
+                return;
+            } else if (command == "player_navigate") {
+                beginNavigationControl(request, id, world);
                 return;
             } else if (command == "screenshot") {
                 beginScreenshot(id);

@@ -1,0 +1,59 @@
+[🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
+
+# Nawigacja autonomiczna v0.5.5 — wersja rozwojowa
+
+Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
+`allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.
+Dotychczasowe komendy zachowują swoje kontrakty.
+
+## Przykłady
+
+```json
+{"command":"player_navigate","target":[1200,900,4500],"mode":"auto","duration_ms":90000}
+```
+
+```json
+{"command":"player_navigate","waypoint":"NW_CITYHALL_UPSTAIRS_01","mode":"waynet"}
+```
+
+```json
+{"command":"player_navigate","vob_id":"w2-v1","follow":true,"tolerance":250,"follow_start_distance":450,"duration_ms":30000}
+```
+
+Podaj dokładnie jedno z pól `target`, `waypoint`, `vob_id`. Identyfikator VOb
+pochodzi z bieżącego świata. `follow` wymaga NPC i identyfikatora. `mode` przyjmuje
+`auto`, `direct` lub `waynet`. W trybie automatycznym dłuższe podróże próbują
+WayNetu, a krótkie odcinki są realizowane lokalnie. Cel interaktywny korzysta
+z wolnej pozycji interakcji, jeśli silnik ją udostępnia. Dojście nie uruchamia
+interakcji ani dialogu. Gotowość należy sprawdzić przez odpowiednią komendę.
+
+`duration_ms` wynosi 1000–175000 ms, a czas żądania ogranicza również termin
+IPC. `tolerance` wynosi 30–600 jednostek. Podążanie zatrzymuje ruch wewnątrz
+tolerancji i wznawia po przekroczeniu `follow_start_distance`. Anulowanie
+korzysta ze znacznika anulowania żądania. Odpowiedź zawiera pozycje, powód,
+`input_released` oraz obiekt `navigation` z fazą, liczbą przeplanowań,
+objazdów i pomiarów geometrii.
+
+## Algorytm i ograniczenia
+
+Graf WayNet jest budowany porcjami. Planer Dijkstry rozważa kilka możliwych
+wejść i wyjść z grafu. Krótkie odcinki sprawdzają promienie w korytarzu
+postaci i próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
+wyszukiwanie A* na ograniczonej siatce. Sprawdza przejścia promieniami
+w kolejnych aktualizacjach. Monitor postępu wykrywa utrzymujące się zejście
+z trasy. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
+trasę. Nie ma globalnej siatki przechodniości. Promienie nie symulują pełnej
+kolizji postaci ani animacji. Wąskie przejścia, ruchome przeszkody, drzwi,
+drabiny, strome zbocza i różne piętra mogą wymagać osobnej interakcji lub
+zakończyć się bez znalezienia drogi. Kontroler nie otwiera obiektów samodzielnie.
+
+Walka, obrażenia, dialog, utrata celu i zmiana świata przerywają ruch.
+Po przerwaniu klient może wysłać nowe żądanie. Nie ma automatycznego
+wznowienia po walce lub dialogu. Liczniki `navigation_tick` i
+`navigation_geometry` są dostępne w danych wydajności `combat_status`.
+Pole `local_expanded` podaje liczbę rozwiniętych komórek lokalnych wyszukiwań.
+Pole `position_samples` zawiera do 100 próbek pozycji, pobieranych co około
+2 sekundy, wraz z czasem od rozpoczęcia żądania.
+Wyczerpanie lokalnego budżetu oznacza `navigation_blocked`, bez rozstrzygania
+osiągalności celu w całym świecie. Wyniki runtime i znane ograniczenia będą
+zapisane w raporcie wersji.

@@ -1,0 +1,492 @@
+// Navigation runs on the game thread. Geometry probes are spread over frames;
+// no engine object is dereferenced after a world change or handle invalidation.
+namespace nav = devbridge::navigation;
+
+struct NavigationState {
+    struct Sample { std::uint64_t elapsed; nav::Vec3 position; };
+    bool active = false, follow = false, graphReady = false, graphFallback = false, probing = false, detouring = false;
+    bool readinessKnown = false, interactionReady = false;
+    std::string mode, targetId, phase = "planning";
+    zCWorld* world = nullptr;
+    zCWayNet* net = nullptr;
+    zVEC3 goal = zVEC3(0, 0, 0), plannedGoal = zVEC3(0, 0, 0);
+    zVEC3 steer = zVEC3(0, 0, 0), detour = zVEC3(0, 0, 0), localDestination = zVEC3(0, 0, 0);
+    std::vector<zCWaypoint*> waypoints;
+    std::unordered_map<zCWaypoint*, int> indices;
+    nav::Graph graph;
+    nav::PlanOptions options;
+    std::set<int> excludedStarts;
+    zCWaypoint* explicitWaypoint = nullptr;
+    std::vector<int> route;
+    std::size_t graphIndex = 0, routeIndex = 0;
+    std::unique_ptr<nav::FollowController> follower;
+    std::unique_ptr<nav::LocalPlanner> local;
+    std::unique_ptr<nav::RouteTracker> tracker;
+    std::vector<nav::Vec3> localPath;
+    std::vector<Sample> samples;
+    std::size_t localIndex = 0;
+    std::uint64_t nextUpdate = 0, lastProgress = 0, followUntil = 0, nextTargetUpdate = 0, offRouteSince = 0;
+    std::uint64_t nextSample = 0;
+    float bestDistance = 0;
+    int replans = 0, detours = 0, probes = 0, localExpanded = 0;
+};
+NavigationState navigation;
+
+nav::Vec3 navigationVec(const zVEC3& p) { return {p.n[0], p.n[1], p.n[2]}; }
+float navigationHorizontal(const zVEC3& a, const zVEC3& b) {
+    const float x = a.n[0] - b.n[0], z = a.n[2] - b.n[2];
+    return std::sqrt(x*x + z*z);
+}
+bool navigationGround(zCWorld* world, const zVEC3& at, float& height) {
+    const zVEC3 start(at.n[0], at.n[1] + 110.0f, at.n[2]);
+    const zVEC3 ray(0, -350.0f, 0);
+    ++navigation.probes;
+    const int hit = world->TraceRayNearestHit(start, ray, static_cast<zCVob*>(nullptr),
+        zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED | zTRACERAY_VOB_IGNORE);
+    if (!hit || !world->traceRayReport.foundHit) return false;
+    height = world->traceRayReport.foundIntersection.n[1];
+    return std::isfinite(height);
+}
+
+// Conservative short segment test. It samples a corridor, not the full ZenGin
+// character collision shape; actual movement remains subject to engine physics.
+bool navigationSegment(zCWorld* world, const zVEC3& from, const zVEC3& to, zVEC3* grounded = nullptr) {
+    RuntimePerfScope timing(RuntimePerfMetric::NavigationGeometry);
+    const float length = navigationHorizontal(from, to);
+    if (!std::isfinite(length) || length < 1.0f || length > 650.0f) return false;
+    const float dx = (to.n[0] - from.n[0]) / length, dz = (to.n[2] - from.n[2]) / length;
+    // Test the visual collision geometry. A tree's bounding box includes its
+    // canopy and can cover hundreds of units of otherwise walkable ground.
+    const int flags = zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY |
+        zTRACERAY_POLY_2SIDED | zTRACERAY_VOB_IGNORE_CHARACTER;
+    zCVob* ignored = ogame ? static_cast<zCVob*>(ogame->GetSelfPlayerVob()) : nullptr;
+    for (const float side : {-55.0f, 0.0f, 55.0f}) {
+        const zVEC3 start(from.n[0] - dz*side, from.n[1] + 70.0f, from.n[2] + dx*side);
+        const zVEC3 ray(dx*length, to.n[1] - from.n[1], dz*length);
+        ++navigation.probes;
+        if (world->TraceRayNearestHit(start, ray, ignored, flags) &&
+            world->traceRayReport.foundHit) return false;
+    }
+    ++navigation.probes;
+    if (world->TraceRayNearestHit(zVEC3(from.n[0], from.n[1] + 145.0f, from.n[2]),
+        zVEC3(dx*length, to.n[1]-from.n[1], dz*length), ignored, flags) &&
+        world->traceRayReport.foundHit) return false;
+    const int samples = std::max(1, static_cast<int>(std::ceil(length / 95.0f)));
+    float lastHeight = 0.0f;
+    if (!navigationGround(world, from, lastHeight)) return false;
+    const float originOffset = from.n[1] - lastHeight;
+    if (originOffset < -35.0f || originOffset > 180.0f) return false;
+    for (int i = 1; i <= samples; ++i) {
+        const float t = static_cast<float>(i) / samples;
+        const zVEC3 sample(from.n[0] + (to.n[0]-from.n[0])*t,
+            from.n[1] + (to.n[1]-from.n[1])*t, from.n[2] + (to.n[2]-from.n[2])*t);
+        float height = 0;
+        if (!navigationGround(world, sample, height)) return false;
+        const float delta = height - lastHeight;
+        if (delta < -75.0f || delta > 65.0f ||
+            std::abs(delta) > std::max(45.0f, length / samples * 1.15f)) return false;
+        lastHeight = height;
+    }
+    if (grounded) *grounded = zVEC3(to.n[0], lastHeight + originOffset, to.n[2]);
+    return true;
+}
+
+zVEC3 navigationToward(const zVEC3& from, const zVEC3& to, float distance) {
+    const float d = navigationHorizontal(from, to);
+    if (d <= distance || d < 0.001f) return to;
+    const float t = distance / d;
+    return zVEC3(from.n[0] + (to.n[0]-from.n[0])*t,
+        from.n[1] + (to.n[1]-from.n[1])*t, from.n[2] + (to.n[2]-from.n[2])*t);
+}
+
+void clearNavigationState() { navigation = NavigationState{}; }
+
+void appendNavigationResult(json& result) {
+    result["navigation"] = {{"mode", navigation.mode}, {"phase", navigation.phase},
+        {"goal", vec(navigation.goal)}, {"route_points", navigation.route.size()},
+        {"route_index", navigation.routeIndex}, {"replans", navigation.replans},
+        {"detours", navigation.detours}, {"geometry_probes", navigation.probes},
+        {"local_expanded", navigation.localExpanded},
+        {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
+            json(navigation.interactionReady) : json(nullptr)}};
+    auto& samples = result["navigation"]["position_samples"] = json::array();
+    for (const auto& sample : navigation.samples)
+        samples.push_back({{"elapsed_ms", sample.elapsed},
+            {"position", {sample.position.x, sample.position.y, sample.position.z}}});
+    if (navigation.follower) {
+        result["navigation"]["follow_walk_ms"] = navigation.follower->walkMs();
+        result["navigation"]["follow_hold_ms"] = navigation.follower->holdMs();
+        result["navigation"]["follow_transitions"] = navigation.follower->transitions();
+    }
+}
+
+bool buildNavigationGraphSlice() {
+    // Waypoints are stable for the lifetime of the loaded WayNet. No pointers
+    // are retained beyond the world/net identity check in processNavigationControl.
+    const std::size_t end = std::min(navigation.graphIndex + 32, navigation.waypoints.size());
+    for (; navigation.graphIndex < end; ++navigation.graphIndex) {
+        const int index = static_cast<int>(navigation.graphIndex);
+        zCWaypoint* current = navigation.waypoints[navigation.graphIndex];
+        for (zCList<zCWay>* item = current->wayList.next; item; item = item->next) {
+            zCWay* way = item->data;
+            if (!way) continue;
+            zCWaypoint* next = way->GetGoalWaypoint(current);
+            const auto found = navigation.indices.find(next);
+            if (found == navigation.indices.end()) continue;
+            const double weight = way->cost > 0 ? static_cast<double>(way->cost) :
+                distanceBetween(current->GetPositionWorld(), next->GetPositionWorld());
+            navigation.graph.addEdge(index, found->second, weight);
+        }
+    }
+    navigation.graphReady = navigation.graphIndex == navigation.waypoints.size();
+    return navigation.graphReady;
+}
+
+void prepareNavigationGraph(zCWayNet* net) {
+    if (!net) return;
+    for (zCListSort<zCWaypoint>* item = net->wplist.next; item; item = item->next) {
+        if (!item->data) continue;
+        if (navigation.waypoints.size() >= 8192) fail("waynet_limit", "WayNet exceeds navigation limit");
+        const int index = navigation.graph.addNode(navigationVec(item->data->GetPositionWorld()));
+        navigation.indices.emplace(item->data, index);
+        navigation.waypoints.push_back(item->data);
+    }
+}
+
+std::vector<int> navigationConnectors(const nav::Graph& graph, const zVEC3& p) {
+    std::vector<std::pair<double, int>> candidates;
+    for (int i = 0; i < graph.nodeCount(); ++i) {
+        const auto& q = graph.positions[static_cast<std::size_t>(i)];
+        if (std::abs(q.y - p.n[1]) > 160.0f) continue;
+        const double d = nav::distance(q, navigationVec(p));
+        if (d <= 1200.0) candidates.emplace_back(d, i);
+    }
+    const auto count = std::min<std::size_t>(6, candidates.size());
+    std::partial_sort(candidates.begin(), candidates.begin() + count, candidates.end());
+    std::vector<int> result;
+    for (std::size_t i = 0; i < count; ++i) result.push_back(candidates[i].second);
+    return result;
+}
+
+bool planNavigation(const zVEC3& position) {
+    // Virtual endpoints allow a choice of reachable graph entry/exit instead
+    // of forcing the nearest waypoint. Local checks still validate movement.
+    nav::Graph graph = navigation.graph;
+    auto starts = navigationConnectors(graph, position);
+    starts.erase(std::remove_if(starts.begin(), starts.end(), [](int node) {
+        return navigation.excludedStarts.count(node) != 0;
+    }), starts.end());
+    auto goals = navigationConnectors(graph, navigation.goal);
+    if (navigation.explicitWaypoint) {
+        const auto found = navigation.indices.find(navigation.explicitWaypoint);
+        if (found == navigation.indices.end()) return false;
+        goals = {found->second};
+    }
+    if (starts.empty() || goals.empty()) return false;
+    const int start = graph.addNode(navigationVec(position));
+    const int goal = graph.addNode(navigationVec(navigation.goal));
+    for (int node : starts) graph.addEdge(start, node, nav::distance(graph.positions[node], graph.positions[start]));
+    for (int node : goals) graph.addEdge(node, goal, nav::distance(graph.positions[node], graph.positions[goal]));
+    const nav::Route result = nav::planRoute(graph, start, goal, navigation.options);
+    if (!result.found) return false;
+    navigation.route.clear();
+    for (int node : result.nodes)
+        if (node != start && node != goal) navigation.route.push_back(node);
+    navigation.routeIndex = 0;
+    navigation.plannedGoal = navigation.goal;
+    navigation.probing = navigation.detouring = false;
+    navigation.local.reset(); navigation.localPath.clear(); navigation.localIndex = 0;
+    std::vector<nav::Vec3> points{navigationVec(position)};
+    for (int node : navigation.route) points.push_back(navigation.graph.positions[static_cast<std::size_t>(node)]);
+    points.push_back(navigationVec(navigation.goal));
+    navigation.tracker = std::make_unique<nav::RouteTracker>(std::move(points), 95.0, 350.0, 2200);
+    navigation.offRouteSince = 0;
+    return true;
+}
+
+void beginNavigationControl(const json& request, const std::string& id, zCWorld* world) {
+    const auto& settings = bridgeSettings();
+    if (!settings.configValid || !settings.allowPlayerControl)
+        fail("capability_disabled", "player control is disabled in local configuration");
+    if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
+    if (pendingPlayerControl.active || navigation.active || pendingCombatController.active ||
+        pendingCombatAction.active || pendingDialogueAdvance.active || pendingNpcInteraction.active ||
+        pendingVobInteraction.active) fail("operation_busy", "another controller is active");
+    oCNpc* player = ogame->GetSelfPlayerVob();
+    if (!player || player->IsDead() || player->IsUnconscious())
+        fail("player_unavailable", "player is unavailable");
+    const int targets = static_cast<int>(request.contains("target")) +
+        static_cast<int>(request.contains("waypoint")) + static_cast<int>(request.contains("vob_id"));
+    if (targets != 1) fail("invalid_request", "provide exactly one of target, waypoint, or vob_id");
+    NavigationState state;
+    state.active = true; state.world = world; state.net = world->wayNet;
+    if (request.contains("mode") && !request["mode"].is_string())
+        fail("invalid_request", "mode must be a string");
+    state.mode = request.value("mode", std::string("auto"));
+    if (state.mode != "auto" && state.mode != "direct" && state.mode != "waynet")
+        fail("invalid_request", "mode must be auto, direct, or waynet");
+    if (request.contains("follow") && !request["follow"].is_boolean())
+        fail("invalid_request", "follow must be boolean");
+    state.follow = request.value("follow", false);
+    if (request.contains("target")) state.goal = readVec(request.at("target"));
+    else if (request.contains("waypoint")) {
+        if (!request["waypoint"].is_string() || !state.net) fail("invalid_request", "invalid waypoint");
+        const auto name = request["waypoint"].get<std::string>();
+        if (name.empty() || name.size() > 128 || name.find('\0') != std::string::npos)
+            fail("invalid_request", "invalid waypoint name");
+        const auto encoded = transcode(name, CP_UTF8, 1250);
+        zCWaypoint* wp = state.net->GetWaypoint(zSTRING(encoded.c_str()));
+        if (!wp) fail("waypoint_not_found", "waypoint was not found");
+        state.explicitWaypoint = wp;
+        state.goal = wp->GetPositionWorld();
+    } else {
+        if (!request["vob_id"].is_string()) fail("invalid_request", "vob_id must be a string");
+        state.targetId = request["vob_id"].get<std::string>();
+        zCVob* vob = resolveVobHandleFresh(state.targetId, world);
+        if (!vob) fail("stale_vob", "target is unavailable");
+        if (state.follow && !classIsOrDerives(vob, oCNpc::classDef))
+            fail("invalid_request", "follow requires an NPC");
+        if (vob == player) fail("invalid_request", "the player cannot be the navigation target");
+        state.goal = vobPosition(vob);
+        if (classIsOrDerives(vob, oCMobInter::classDef)) {
+            zVEC3 interaction;
+            if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) state.goal = interaction;
+        }
+    }
+    if (state.follow && state.targetId.empty()) fail("invalid_request", "follow requires vob_id");
+    const int duration = boundedRequestInt(request, "duration_ms", state.follow ? 30000 : 120000, 1000, 175000);
+    const float tolerance = boundedRequestFloat(request, "tolerance", state.follow ? 250.0f : 90.0f, 30.0f, 600.0f);
+    if (state.follow) {
+        const float maximum = boundedRequestFloat(request, "follow_start_distance", 450.0f, tolerance + 20.0f, 1200.0f);
+        state.follower = std::make_unique<nav::FollowController>(nav::FollowConfig{tolerance, maximum, 1000});
+    }
+    if (state.mode == "waynet" && !state.net) fail("waynet_unavailable", "WayNet is unavailable");
+    const float graphThreshold = state.targetId.empty() ? 900.0f : 2000.0f;
+    const bool needGraph = state.mode == "waynet" ||
+        (state.mode == "auto" && navigationHorizontal(vobPosition(player), state.goal) > graphThreshold && state.net);
+    if (needGraph) {
+        for (zCListSort<zCWaypoint>* item = state.net->wplist.next; item; item = item->next) {
+            if (!item->data) continue;
+            if (state.waypoints.size() >= 8192) fail("waynet_limit", "WayNet exceeds navigation limit");
+            const int index = state.graph.addNode(navigationVec(item->data->GetPositionWorld()));
+            state.indices.emplace(item->data, index);
+            state.waypoints.push_back(item->data);
+        }
+    } else state.graphReady = true;
+    json control = {{"target", vec(state.goal)}, {"duration_ms", 30000}, {"tolerance", tolerance}};
+    beginPlayerControl(control, id, "player_navigate", world, true);
+    restorePlayerInput();
+    pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
+    pendingPlayerControl.endMs = pendingPlayerControl.startMs + duration;
+    state.followUntil = pendingPlayerControl.endMs;
+    navigation = std::move(state);
+}
+
+void processNavigationControl() {
+    if (!navigation.active || !pendingPlayerControl.active) return;
+    RuntimePerfScope timing(RuntimePerfMetric::NavigationTick);
+    auto& n = navigation;
+    auto& control = pendingPlayerControl;
+    zCWorld* world = currentWorld();
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    if (!world || world != n.world || world->wayNet != n.net || !player || player != control.player) {
+        finishPlayerControl(false, "world_changed"); return;
+    }
+    if (dialogueIsActive(&oCInformationManager::GetInformationManager())) {
+        finishPlayerControl(false, "dialogue_started"); return;
+    }
+    const std::uint64_t now = unixTimeMs();
+    if (now >= control.endMs) {
+        control.targetPosition = n.goal;
+        finishPlayerControl(n.follow, n.follow ? "follow_completed" : "movement_timeout"); return;
+    }
+    if (now < n.nextUpdate) return;
+    n.nextUpdate = now + (n.probing ? 16 : 120);
+    const zVEC3 position = vobPosition(player);
+    if (now >= n.nextSample && n.samples.size() < 100) {
+        n.samples.push_back({now - control.startMs, navigationVec(position)});
+        n.nextSample = now + 2000;
+    }
+    if (!n.targetId.empty() && now >= n.nextTargetUpdate) {
+        n.nextTargetUpdate = now + 500;
+        zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
+        if (!vob) { finishPlayerControl(false, "target_lost"); return; }
+        n.goal = vobPosition(vob);
+        if (classIsOrDerives(vob, oCMobInter::classDef)) {
+            zVEC3 interaction;
+            if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) n.goal = interaction;
+        } else if (!n.follow && classIsOrDerives(vob, oCNpc::classDef)) {
+            // Approach a talking distance without trying to walk through the NPC.
+            const float distance = navigationHorizontal(position, n.goal);
+            if (distance > 160.0f) {
+                const float f = 150.0f / distance;
+                n.goal = zVEC3(n.goal.n[0] + (position.n[0]-n.goal.n[0])*f, n.goal.n[1],
+                    n.goal.n[2] + (position.n[2]-n.goal.n[2])*f);
+            } else n.goal = position;
+        }
+        // A moving target can leave a local detour behind while it is being
+        // searched or followed. Discard that detour before steering to it.
+        if ((n.probing || n.detouring) && navigationHorizontal(n.localDestination, n.goal) > 220.0f) {
+            n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+            n.lastProgress = now; n.bestDistance = 0;
+        }
+    }
+    const float goalDistance = distanceBetween(position, n.goal);
+    if (!n.follow && navigationHorizontal(position, n.goal) < 20.0f &&
+        std::abs(position.n[1] - n.goal.n[1]) > std::max(180.0f, control.tolerance)) {
+        finishPlayerControl(false, "vertical_target_unreachable"); return;
+    }
+    if (n.follow && n.follower) {
+        const nav::FollowAction action = n.follower->decide(now, true, goalDistance);
+        if (action == nav::FollowAction::Hold) {
+            n.phase = "follow_hold"; control.inputKey = control.secondaryInputKey = 0;
+            n.lastProgress = now; n.bestDistance = 0; n.probing = n.detouring = false;
+            n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+            return;
+        }
+    } else if (goalDistance <= control.tolerance &&
+               (goalDistance < 20.0f || navigationSegment(world, position, n.goal))) {
+        if (!n.targetId.empty()) {
+            zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
+            zVEC3 direction;
+            if (vob && unitHorizontalDirection(subVec(vobPosition(vob), position), direction))
+                player->SetHeadingAtWorld(direction);
+            if (vob && classIsOrDerives(vob, oCMobInter::classDef)) {
+                n.readinessKnown = true;
+                n.interactionReady = static_cast<oCMobInter*>(vob)->CanInteractWith(player) != 0;
+            } else if (vob && classIsOrDerives(vob, oCNpc::classDef)) {
+                auto* npc = static_cast<oCNpc*>(vob);
+                n.readinessKnown = true;
+                n.interactionReady = npc->CanBeTalkedTo() && npc->CanTalk() && player->FreeLineOfSight(npc);
+            }
+        }
+        n.phase = "arrived"; control.targetPosition = n.goal;
+        finishPlayerControl(true, "target_reached"); return;
+    }
+    if (!n.waypoints.empty() && !n.graphReady) {
+        n.phase = "building_graph"; control.inputKey = control.secondaryInputKey = 0;
+        if (!buildNavigationGraphSlice()) return;
+        if (!planNavigation(position)) {
+            if (n.mode != "auto") { finishPlayerControl(false, "no_graph_route"); return; }
+            n.graphFallback = true; n.plannedGoal = n.goal;
+            n.route.clear(); n.routeIndex = 0; n.tracker.reset();
+        }
+        n.lastProgress = now; n.bestDistance = 0;
+    } else if (n.graphReady && !n.graphFallback && !n.waypoints.empty() && (n.follow || !n.targetId.empty()) &&
+               distanceBetween(n.plannedGoal, n.goal) > 600.0f) {
+        if (n.replans >= 3 || !planNavigation(position)) {
+            finishPlayerControl(false, "replan_failed"); return;
+        }
+        ++n.replans; n.lastProgress = now; n.bestDistance = 0;
+    }
+    if (n.tracker && !n.probing && !n.detouring) {
+        const auto progress = n.tracker->observe(now, navigationVec(position));
+        if (progress.status == nav::ProgressStatus::OffRoute) {
+            if (!n.offRouteSince) n.offRouteSince = now;
+            if (now - n.offRouteSince >= 1500) {
+                control.inputKey = control.secondaryInputKey = 0;
+                if (n.replans >= 3 || !planNavigation(position)) {
+                    finishPlayerControl(false, "route_deviation"); return;
+                }
+                ++n.replans; n.lastProgress = now; n.bestDistance = 0; n.phase = "replanned";
+                return;
+            }
+        } else n.offRouteSince = 0;
+    }
+    while (n.routeIndex < n.route.size()) {
+        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex])];
+        const zVEC3 waypoint(p.x, p.y, p.z);
+        if (distanceBetween(position, waypoint) > 95.0f) break;
+        ++n.routeIndex; n.detouring = n.probing = false; n.lastProgress = now; n.bestDistance = 0;
+        n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    }
+    if (!n.probing && !n.detouring && n.routeIndex + 1 < n.route.size()) {
+        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex + 1])];
+        const zVEC3 next(p.x, p.y, p.z);
+        const float d = navigationHorizontal(position, next);
+        if (d >= 20.0f && d <= 650.0f && std::abs(position.n[1] - next.n[1]) < 100.0f &&
+            navigationSegment(world, position, next)) {
+            ++n.routeIndex; n.lastProgress = now; n.bestDistance = 0;
+        }
+    }
+    zVEC3 destination = n.goal;
+    if (n.routeIndex < n.route.size()) {
+        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex])];
+        destination = zVEC3(p.x, p.y, p.z);
+    }
+    while (n.detouring && n.localIndex < n.localPath.size() &&
+           navigationHorizontal(position, n.detour) < 25.0f &&
+           std::abs(position.n[1] - n.detour.n[1]) < 90.0f) {
+        ++n.localIndex; n.lastProgress = now; n.bestDistance = 0;
+        if (n.localIndex == n.localPath.size()) {
+            n.detouring = false; n.localPath.clear(); n.localIndex = 0;
+        } else {
+            const auto& p = n.localPath[n.localIndex];
+            n.detour = zVEC3(p.x, p.y, p.z);
+        }
+    }
+    const zVEC3 steering = n.detouring ? n.detour : destination;
+    const float distance = navigationHorizontal(position, steering);
+    if (n.bestDistance == 0 || distance < n.bestDistance - 12.0f) {
+        n.bestDistance = distance; n.lastProgress = now;
+    }
+    const bool stuck = n.lastProgress && now - n.lastProgress > 2200;
+    const zVEC3 shortGoal = navigationToward(position, steering, 220.0f);
+    const bool clear = n.probing || distance < 1.0f || navigationSegment(world, position, shortGoal);
+    if ((!clear || stuck) && !n.probing) {
+        n.probing = true; n.detouring = false;
+        n.localPath.clear(); n.localIndex = 0;
+        n.localDestination = n.goal;
+        zVEC3 localGoal = navigationToward(position, destination, 1000.0f);
+        float ground = 0, originGround = 0;
+        if (navigationGround(world, localGoal, ground) && navigationGround(world, position, originGround))
+            localGoal.n[1] = ground + position.n[1] - originGround;
+        n.local = std::make_unique<nav::LocalPlanner>(navigationVec(position), navigationVec(localGoal));
+        n.nextUpdate = now + 16;
+        n.phase = "evaluating_detour";
+    }
+    if (n.probing) {
+        control.inputKey = control.secondaryInputKey = 0;
+        const auto status = n.local->step([world](const nav::Vec3& a, const nav::Vec3& b, nav::Vec3& end) {
+            zVEC3 grounded;
+            if (!navigationSegment(world, zVEC3(a.x, a.y, a.z), zVEC3(b.x, b.y, b.z), &grounded)) return false;
+            end = navigationVec(grounded); return true;
+        }, 4);
+        if (status == nav::LocalPlanner::Status::Searching) return;
+        n.localExpanded += n.local->expanded();
+        n.probing = false;
+        if (status == nav::LocalPlanner::Status::Found && n.detours < 12 && !n.local->path().empty()) {
+            n.localPath = n.local->path(); n.localIndex = 0;
+            const auto& p = n.localPath.front(); n.detour = zVEC3(p.x, p.y, p.z);
+            n.local.reset(); n.detouring = true; ++n.detours;
+            n.phase = "detour"; n.lastProgress = now; n.bestDistance = 0;
+            return;
+        }
+        n.local.reset();
+        // Block only an observed failed graph edge. Virtual connectors are
+        // reconsidered from the current physical position on the next plan.
+        if (n.routeIndex > 0 && n.routeIndex < n.route.size()) {
+            const int a = n.route[n.routeIndex-1], b = n.route[n.routeIndex];
+            n.options.blockedEdges.insert({a,b}); n.options.blockedEdges.insert({b,a});
+        }
+        if (n.routeIndex < n.route.size()) n.excludedStarts.insert(n.route[n.routeIndex]);
+        if (n.mode != "direct" && !n.graphFallback && n.net && n.replans < 3) {
+            ++n.replans;
+            if (n.waypoints.empty()) { prepareNavigationGraph(n.net); n.graphReady = false; }
+            if (!n.waypoints.empty() && !n.graphReady) {
+                control.inputKey = control.secondaryInputKey = 0;
+                n.lastProgress = now; n.bestDistance = 0; return;
+            }
+            if (n.graphReady && planNavigation(position)) {
+                n.lastProgress = now; n.bestDistance = 0; n.phase = "replanned"; return;
+            }
+        }
+        n.phase = "blocked"; control.targetPosition = n.goal;
+        finishPlayerControl(false, "navigation_blocked"); return;
+    }
+    n.phase = n.detouring ? "detour" : (n.routeIndex < n.route.size() ? "waynet" : "direct");
+    n.steer = steering;
+    control.targetPosition = steering;
+    control.inputKey = GAME_UP;
+    control.secondaryInputKey = GAME_SLOW;
+}

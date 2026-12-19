@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Portable combat core unit tests (no Gothic, no Union API)
         run: bash tests/cloud/Invoke-CombatCoreTests.sh
+      - name: Portable navigation tests
+        run: bash tests/Invoke-NavigationCoreTests.sh
 
   windows-x86-dll:
     runs-on: windows-2022

@@ -1,0 +1,60 @@
+[🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
+
+# Autonomous navigation v0.5.5 — development version
+
+The `player_navigate` command moves the player using ordinary input. It requires
+`allow_player_control:true` in the local configuration. The protocol remains version 1.
+Existing commands retain their contracts.
+
+## Examples
+
+```json
+{"command":"player_navigate","target":[1200,900,4500],"mode":"auto","duration_ms":90000}
+```
+
+```json
+{"command":"player_navigate","waypoint":"NW_CITYHALL_UPSTAIRS_01","mode":"waynet"}
+```
+
+```json
+{"command":"player_navigate","vob_id":"w2-v1","follow":true,"tolerance":250,"follow_start_distance":450,"duration_ms":30000}
+```
+
+Provide exactly one of `target`, `waypoint`, or `vob_id`. A VOb identifier
+belongs to the current world. `follow` requires an NPC identifier. `mode` accepts
+`auto`, `direct`, or `waynet`. Automatic mode tries WayNet for longer trips
+and handles short segments locally. An interactive target uses its free
+interaction position when the engine provides one. Arrival does not trigger
+interaction or dialogue. Check readiness with the corresponding command.
+
+`duration_ms` ranges from 1000 to 175000 ms, and the IPC deadline also limits
+the request. `tolerance` ranges from 30 to 600 units. Following stops movement
+inside the tolerance and resumes when `follow_start_distance` is exceeded.
+Cancellation uses the request cancellation marker. The response includes
+positions, a reason, `input_released`, and a `navigation` object containing
+the phase, replan and detour counts, and geometry probe count.
+
+## Algorithm and limitations
+
+The WayNet graph is built in batches. The Dijkstra planner considers several
+possible graph entry and exit points. Short segments use rays across the
+character corridor and ground samples. On detecting an obstacle, the controller
+uses local A* search on a bounded grid. It checks transitions with rays across
+successive updates. A progress monitor detects sustained route deviation.
+On failure it can
+exclude an edge and replan. There is no global walkability mesh. Rays do not
+simulate the full character collision shape or animations. Narrow passages,
+moving obstacles, doors, ladders, steep slopes and multiple floors can require
+separate interaction or end without a route. The controller does not activate
+objects itself.
+
+Combat, damage, dialogue, target loss and world changes interrupt movement.
+After interruption the client can send a new request. Automatic resumption
+after combat or dialogue is unavailable. The `navigation_tick` and
+`navigation_geometry` counters appear in the `combat_status` performance data.
+The `local_expanded` field counts cells expanded in local searches.
+The `position_samples` field contains up to 100 position samples taken about
+every 2 seconds, with elapsed time since the request began.
+Exhausting the local budget returns `navigation_blocked` without deciding reachability
+in the entire world. Runtime results and known limitations will be recorded
+in the version report.

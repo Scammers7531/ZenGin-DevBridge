@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.5.5 — in development
+
+- Added `player_navigate` with WayNet planning, local detour attempts,
+  bounded replanning and NPC following. See [navigation](docs/NAVIGATION.en.md)
+  for details and limitations.
+
 # Changelog
 
 ## v0.5.0 — stable release

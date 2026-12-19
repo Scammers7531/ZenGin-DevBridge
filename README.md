@@ -37,6 +37,13 @@ Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa prze
 
 Macierz v0.5.0 obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Dowody runtime pochodzą z B5 i ukierunkowanych prób B6. Stan BS_CASTING i pełna równoważność zachowania wszystkich komend pozostają częściowo potwierdzone. Zobacz [macierz](docs/V0.5.0-TEST-COVERAGE.md) i [walidację](docs/V0.5.0-RUNTIME-VALIDATION.md). Pełny zakres potwierdzonych scenariuszy i ograniczeń opisuje [raport testów](docs/TESTBED-STATUS.md).
 
+## Prace nad nawigacją v0.5.5
+
+Gałąź rozwojowa zawiera eksperymentalny kontroler `player_navigate` z
+planowaniem WayNet, lokalnym omijaniem przeszkód i podążaniem za NPC.
+Zakres i ograniczenia opisuje [przewodnik nawigacji](docs/NAVIGATION.md).
+Opublikowane wydanie pozostaje v0.5.0.
+
 ## Jak to działa?
 
 ```text

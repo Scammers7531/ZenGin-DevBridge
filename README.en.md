@@ -35,6 +35,13 @@ Modders can automatically check whether an NPC reaches its destination, a switch
 
 The v0.5.0 matrix contains 157 PASS, 2 PARTIAL and 0 FAIL. Runtime evidence includes B5 and focused B6 trials. BS_CASTING and full behavioral equivalence of all commands remain partially verified. See the [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) and [validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md). See the [test report](docs/TESTBED-STATUS.en.md) for verified scenarios and limitations.
 
+## Navigation development v0.5.5
+
+The development branch contains the experimental `player_navigate` controller
+with WayNet planning, local obstacle avoidance and NPC following. See the
+[navigation guide](docs/NAVIGATION.en.md) for scope and limitations.
+The published release remains v0.5.0.
+
 ## How does it work?
 
 ```text

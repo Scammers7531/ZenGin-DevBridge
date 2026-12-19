@@ -1,0 +1,35 @@
+#pragma once
+
+#include "navigation/RoutePlanner.hpp"
+#include <array>
+#include <functional>
+
+namespace devbridge::navigation {
+
+// A bounded, incremental 2.5D search. The adapter verifies each traversable
+// edge and supplies the grounded endpoint. No engine calls occur here.
+class LocalPlanner {
+public:
+    using Probe = std::function<bool(const Vec3&, const Vec3&, Vec3&)>;
+    enum class Status { Searching, Found, Exhausted };
+    LocalPlanner(Vec3 start, Vec3 goal);
+    Status step(const Probe& probe, int maxChecks = 2);
+    const std::vector<Vec3>& path() const { return path_; }
+    int expanded() const { return expanded_; }
+
+private:
+    static constexpr int radius = 14, width = radius * 2 + 1, count = width * width;
+    struct Cell {
+        Vec3 position{};
+        double cost = 0;
+        int parent = -1;
+        bool open = false, closed = false;
+    };
+    std::array<Cell, count> cells_{};
+    Vec3 start_, goal_;
+    std::vector<Vec3> path_;
+    int current_ = -1, direction_ = 0, expanded_ = 0;
+    Status status_ = Status::Searching;
+};
+
+} // namespace devbridge::navigation
