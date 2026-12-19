@@ -4,7 +4,9 @@
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 
-Release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](TESTBED-STATUS.en.md).
+Release v0.5.0 has 80 commands and protocol 1. The 79 v0.4.5 names are retained. Routing and selected contracts were checked in-game; full behavioral equivalence of every operation remains partially verified. See the [matrix](V0.5.0-TEST-COVERAGE.en.md).
+
+Historically, release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](TESTBED-STATUS.en.md).
 
 ## v0.5.0 test setup
 

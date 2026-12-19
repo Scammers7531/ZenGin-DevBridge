@@ -1,11 +1,30 @@
+[🇵🇱 Polski](#polski-v050) | [🇬🇧 English](RELEASE-NOTES.en.md)
+
+<a id="polski-v050"></a>
+# ZenGin DevBridge v0.5.0
+
+**Wydanie stabilne · Windows x86 · protokół 1 · 80 komend API**
+
+## Nowości
+
+- Rozszerzone sterowanie ruchem, pływaniem, nurkowaniem, wynurzaniem, podciąganiem i drabinami.
+- Obsługa łuków, kusz, run i zwojów oraz obserwacja amunicji, many i skutków.
+- Interakcje z nauczycielami, nauka umiejętności, kowalstwo, alchemia i otwieranie zamków.
+- Rozszerzone interakcje ze światem i diagnostyka ruchu.
+- Domyślnie wyłączona komenda test_setup oraz sześć profili postaci. Zachowano 79 wcześniejszych nazw i protokół 1.
+- Zachowano kontroler walki v0.4.5. Obrona, parowanie i uniki pozostają eksperymentalne.
+
+## Walidacja i ograniczenia
+
+Macierz obejmuje 159 wymagań, w tym 157 PASS, 2 PARTIAL i 0 FAIL. Dowody pochodzą z B5 i ukierunkowanych prób B6. Efekty magii i zużycie many potwierdzono, ale nie uchwycono BS_CASTING. Porównano 78 żądań v0.4.5 i B6, w tym odmowy i walidację. Pełnej równoważności wszystkich zachowań nie potwierdzono. Krótkie benchmarki wykazały podobne czasy klatek, nieco wyższy koszt obsługi IPC w B6 i zmienne opóźnienia klienta.
+
+[Macierz](docs/V0.5.0-TEST-COVERAGE.md) · [Walidacja](docs/V0.5.0-RUNTIME-VALIDATION.md) · [Instalacja](README.md#szybki-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
+
+SHA-256 DLL B6 CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
+
+---
+
 [🇵🇱 Polski](#polski-v045) | [🇬🇧 English](RELEASE-NOTES.en.md)
-
-## Kandydat v0.5.0 — lokalny
-
-Protokół 1, 80 komend API. Dodano domyślnie wyłączoną konfigurację scenariuszy i sześć profili postaci. Zachowano kontroler walki v0.4.5. Zakres potwierdzony w Gothic II, ograniczenia i suma DLL znajdują się w [walidacji v0.5.0](docs/V0.5.0-RUNTIME-VALIDATION.md). Kandydat nie został opublikowany.
-
-Końcowa lokalna kompilacja x86 ma SHA-256 `CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2`. [Macierz testowa](docs/V0.5.0-TEST-COVERAGE.md) zawiera wyniki dla tej kompilacji, kryteria obserwacji i ograniczenia. Skuteczna obrona pozostaje eksperymentalna. Stany ciała podczas podciągania i rzucania mogą różnić się od nazw animacji.
-
 <a id="polski-v045"></a>
 # ZenGin DevBridge v0.4.5
 

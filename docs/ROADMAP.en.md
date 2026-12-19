@@ -2,7 +2,11 @@
 
 # Backlog and follow-up research
 
-## v0.4.0 reference point
+## Status after v0.5.0
+
+The release has 80 commands and protocol 1. Movement, equipment and interactions were expanded, and six test profiles were added. The [matrix](V0.5.0-TEST-COVERAGE.en.md) records 157 PASS, 2 PARTIAL and 0 FAIL. Follow-up research includes BS_CASTING observation, broader API behavioral comparisons and performance measurements in other scenes. Defense remains experimental.
+
+## Historical v0.4.0 reference point
 
 Release v0.4.0 retains 79 API commands and protocol 1. Separate runtime artifacts on exact DLL `897E0102` cover 51 commands; mock routing checked 79/79 names but does not confirm that every command works in the engine. Confirmed scenarios and limits are in the [testbed report](TESTBED-STATUS.en.md); detailed changes and historical experiments are in the [changelog](../CHANGELOG.en.md) and [release notes](../RELEASE-NOTES.en.md).
 

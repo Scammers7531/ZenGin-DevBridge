@@ -4,7 +4,9 @@
 
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 
-Wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
+Wydanie v0.5.0 obejmuje 80 komend i protokół 1. Zachowano 79 nazw z v0.4.5. Zgodność routingu i wybranych kontraktów sprawdzono w grze, a pełna równoważność zachowania wszystkich operacji pozostaje częściowo potwierdzona. Szczegóły zawiera [macierz](V0.5.0-TEST-COVERAGE.md).
+
+Historycznie wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
 
 ## Konfiguracja testowa v0.5.0
 

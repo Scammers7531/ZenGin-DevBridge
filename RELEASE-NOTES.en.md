@@ -1,11 +1,30 @@
+[🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v050)
+
+<a id="english-v050"></a>
+# ZenGin DevBridge v0.5.0
+
+**Stable release · Windows x86 · protocol 1 · 80 API commands**
+
+## What's new
+
+- Expanded movement, swimming, diving, surfacing, ledge pull-ups and ladders.
+- Bow, crossbow, rune and scroll support, with ammunition, mana and effect observations.
+- Teacher interactions, skill training, smithing, alchemy and unlocking.
+- Expanded world interactions and movement diagnostics.
+- The default-off test_setup command and six character profiles. The 79 existing names and protocol 1 are retained.
+- The v0.4.5 combat controller is retained. Defense, parries and dodges remain experimental.
+
+## Validation and limitations
+
+The matrix covers 159 requirements, including 157 PASS, 2 PARTIAL and 0 FAIL. Evidence comes from B5 and focused B6 trials. Spell effects and mana use were confirmed, but BS_CASTING was not captured. 78 v0.4.5 and B6 requests were compared, including rejections and validation. Full equivalence of all behaviors remains unconfirmed. Short benchmarks showed similar frame times, slightly higher B6 IPC handling cost and variable client latency.
+
+[Matrix](docs/V0.5.0-TEST-COVERAGE.en.md) · [Validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) · [Installation](README.en.md#quick-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
+
+SHA-256 of B6 DLL CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
+
+---
+
 [🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v045)
-
-## Local v0.5.0 candidate
-
-Protocol 1, 80 API commands. The candidate adds default-off scenario setup and six character profiles. The v0.4.5 combat controller is retained. The [v0.5.0 validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) records Gothic II evidence, limitations and the DLL hash. The candidate has not been published.
-
-The final local x86 build has SHA-256 `CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2`. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results for this build, observation criteria and limitations. Effective defense remains experimental. Body states during pull-ups and casting may differ from animation names.
-
 <a id="english-v045"></a>
 # ZenGin DevBridge v0.4.5
 

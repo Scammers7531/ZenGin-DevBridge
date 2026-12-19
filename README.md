@@ -1,54 +1,65 @@
-[🇵🇱 Polski](README.md) | [🇬🇧 English](README.en.md)
+[🇵🇱 Polski](README.md) · [🇬🇧 English](README.en.md)
 
-# ZenGin DevBridge
+# ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-Lokalny plugin diagnostyczny i automatyzacyjny dla **Gothic II: Noc Kruka (x86)**. Udostępnia dane działającego silnika ZenGin przez Union API, pozwalając modderom, skryptom i agentom AI obserwować świat gry oraz wykonywać kontrolowane testy rozgrywki. Komunikacja odbywa się przez lokalne pliki JSON; plugin nie otwiera portu sieciowego ani nie wysyła telemetrii.
+**Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
 
-**Najnowsze wydanie: v0.4.5 (Latest) · Windows x86 · protokół 1 · 79 komend API · licencja MIT.**
+*Gothic 2 AI game control and automated mod testing.*
 
-Wydanie v0.4.5 zachowuje wszystkie 79 komend v0.4.0. Operacje zmieniające stan wymagają osobnych uprawnień, domyślnie wyłączonych.
+[![Wydanie](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=wydanie)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE) ![Platforma](https://img.shields.io/badge/Windows-x86-lightgrey)
 
-[Pobierz ZIP v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip) · [Informacje o wydaniu](https://github.com/Scammers7531/ZenGin-DevBridge/releases/tag/v0.4.5) · [SHA-256 ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/SHA256SUMS-v0.4.5.txt)
+ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzięki któremu zewnętrzne programy mogą odczytywać dane bezpośrednio z działającej gry i wykonywać w niej określone czynności.
 
-## Rozwój v0.5.0
+Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
-Lokalny kandydat dodaje domyślnie wyłączoną konfigurację testową i profile postaci. Protokół pozostaje w wersji 1, a API obejmuje 80 komend. Aktualne dowody, sumy DLL i ograniczenia opisuje [macierz pokrycia v0.5.0](docs/V0.5.0-TEST-COVERAGE.md). [Walidacja historyczna](docs/V0.5.0-RUNTIME-VALIDATION.md) zachowuje wyniki wcześniejszej DLL. Szczegóły konfiguracji zawiera [instrukcja testowa](docs/TEST-SETUP.md).
+**[Pobierz v0.5.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
 
-## v0.4.5
+## Do czego służy?
 
-Wydanie zachowuje protokół 1 i 79 komend API. Rozwija sterowanie walką, diagnostykę czasu wykonywania i obsługę zmian celu. Tryb adaptive pozostaje eksperymentalny. Skuteczna obrona i uniki nie są gwarantowane. Szczegóły i ograniczenia opisuje [RELEASE-NOTES.md](RELEASE-NOTES.md).
-
-## Możliwości
-
-| Obszar | Co umożliwia |
+| Dla kogo? | Przykładowe zastosowanie |
 | --- | --- |
-| Obiekty świata | Inspekcja, wyszukiwanie i dostępne relacje hierarchii VObów. |
-| Geometria i kolizje | Raycasty pojedyncze i grupowe, siatki powierzchni, sondy podłoża oraz przeszkód bohatera. |
-| NPC i bohater | Odczyt dostępnych danych o pozycji, zdrowiu, AI, rutynie, animacji, ekwipunku i stanie ruchu. |
-| WayNet | Wyszukiwanie waypointów, analiza grafu i obliczanie tras grafowych. |
-| Daedalus | Wyszukiwanie symboli, typowany odczyt int, float, string i zakresów tablic; opcjonalna wysyłka skonfigurowanych scenariuszy. |
-| Ruchome obiekty | Odczyt stanu, parametrów i klatek kluczowych zCMovera. |
-| Kamera i obraz | Odczyt, opcjonalne ustawianie i przywracanie kamery oraz zapis klatki TGA. |
-| Sterowanie bohaterem | Opcjonalny teleport, obrót, rzeczywista próba ruchu i dojścia do celu. |
-| Monitoring | Ograniczone czasowo próbkowanie stanu bohatera, NPC lub movera. |
-| Walka i automatyzacja (v0.4.0) | Diagnostyka walki i obrażeń, podstawowe działania bojowe, stan interaktywnych obiektów, pasywny odczyt triggerów oraz skrypty do sekwencji testowych i monitorowania procesu. |
+| Modderzy Gothic II | Testowanie dialogów, zachowania NPC, przejść, kolizji i interaktywnych obiektów. |
+| Twórcy agentów AI | Budowanie agenta, który obserwuje grę, podejmuje decyzje i steruje bohaterem. |
+| Programiści i testerzy | Pisanie własnych narzędzi, skryptów diagnostycznych oraz powtarzalnych testów rozgrywki. |
 
-Przykładowe zastosowania: diagnozowanie kolizji schodów i platform, sprawdzanie stanu NPC i zmiennych fabularnych, kontrolowanie działania WayNetu, porównywanie pozycji obiektów, rejestrowanie potwierdzonych obrażeń i uruchamianie powtarzalnych sekwencji diagnostycznych w instalacji testowej.
+## Co potrafi DevBridge?
 
-## Wymagania
+| Obszar | Możliwości |
+| --- | --- |
+| ⚔️ Walka | Atakowanie, wybór i zmiana celu, walka z grupami przeciwników, diagnostyka obrażeń. Obrona i uniki są eksperymentalne. |
+| 🧭 Ruch i nawigacja | Ruch, obrót, dojście, WayNet, pływanie, nurkowanie, wynurzanie, podciąganie i obsługa drabin. |
+| 💬 Dialogi i rozgrywka | Rozmowy z NPC, wybór kwestii, menu oraz obsługa zapisów gry. |
+| 🎒 Ekwipunek i handel | Odczyt ekwipunku, używanie i wyposażanie przedmiotów, podnoszenie, wyrzucanie, kupno i sprzedaż. |
+| 🔍 Diagnostyka świata | Obiekty, NPC, geometria, kolizje, rutyny, triggery, movery i zmienne skryptów Daedalus. |
+| 📷 Kamera | Odczyt i opcjonalne sterowanie kamerą, zapisywanie klatek obrazu. |
+| 🧙 Nauka i wytwarzanie | Dialogi nauczycieli, umiejętności, kowalstwo, alchemia, zamki, łuki, kusze, runy i zwoje. |
+| 🧪 Automatyzacja | Sekwencje testowe, monitoring, zdarzenia oraz test_setup z sześcioma profilami postaci. |
 
-- Windows 10 lub nowszy; Gothic II: Noc Kruka x86 z kompatybilnym Unionem.
-- Zweryfikowano Gothic II 2.6 (fix) i Union 1.0M. Inne konfiguracje wymagają osobnych testów.
-- Windows PowerShell 5.1 lub PowerShell 7 do klienta; route helper, runner sekwencji i watcher wymagają PowerShell 7.
-- Gotowa DLL nie wymaga kompilatora, CMake, Ninja ani Git.
+Macierz v0.5.0 obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Dowody runtime pochodzą z B5 i ukierunkowanych prób B6. Stan BS_CASTING i pełna równoważność zachowania wszystkich komend pozostają częściowo potwierdzone. Zobacz [macierz](docs/V0.5.0-TEST-COVERAGE.md) i [walidację](docs/V0.5.0-RUNTIME-VALIDATION.md). Pełny zakres potwierdzonych scenariuszy i ograniczeń opisuje [raport testów](docs/TESTBED-STATUS.md).
+
+## Jak to działa?
+
+```text
+AI agent / script / application
+            ↕  local JSON requests and responses
+       ZenGin DevBridge
+            ↕  Union API
+    Gothic II: Night of the Raven
+```
+
+Plugin działa wewnątrz gry. Zewnętrzny program komunikuje się z nim przez lokalne pliki JSON, zamiast polegać wyłącznie na obrazie ekranu. Nie potrzeba serwera MCP, połączenia z chmurą ani otwartego portu sieciowego. DevBridge nie wysyła telemetrii.
+
+DevBridge sam nie jest modelem AI ani gotowym autonomicznym graczem. Dostarcza warstwę dostępu do gry; decyzje podejmuje zewnętrzny agent lub skrypt.
 
 ## Szybki start
 
-1. Pobierz i rozpakuj [wydanie v0.4.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.4.5/ZenGinDevBridge-0.4.5-win32.zip).
-2. Zamknij grę i wykonaj kopię zapasową konfiguracji Union oraz dotychczasowej DLL, jeśli istnieje.
-3. Skopiuj `ZenGinDevBridge.dll` do `<game-root>\System\Autorun\`.
-4. Uruchom grę i wczytaj świat. Zaczekaj na utworzenie katalogu wymiany `<game-root>\ZenGinDevBridge\`.
-5. Otwórz PowerShell w rozpakowanym katalogu paczki i dostosuj ścieżkę gry:
+**Wymagania:** Windows 10 lub nowszy, Gothic II: Noc Kruka (x86), kompatybilny Union. Zweryfikowana konfiguracja: Gothic II 2.6 (fix) + Union 1.0M. Klient wymaga PowerShell 5.1 lub 7; dodatkowe narzędzia tras, sekwencji i monitoringu wymagają PowerShell 7.
+
+1. Pobierz i rozpakuj [paczkę v0.5.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip).
+2. Zamknij grę, zachowaj kopię konfiguracji Union i ewentualnej poprzedniej DLL.
+3. Skopiuj `ZenGinDevBridge.dll` do folderu `System\Autorun\` w katalogu Gothica.
+4. Uruchom grę i wczytaj świat. Plugin utworzy katalog wymiany `ZenGinDevBridge\`.
+5. Otwórz PowerShell w rozpakowanej paczce. Ustaw własną ścieżkę gry i wykonaj pierwsze odczyty:
 
 ```powershell
 $client = '.\client\powershell\Query-DevBridge.ps1'
@@ -57,105 +68,71 @@ $gameRoot = 'C:\Games\Gothic II'
 & $client -GameRoot $gameRoot -Command player_state
 ```
 
-Sprawdź `ok`, `plugin_version`, `protocol_version`, `world_ready` oraz `capabilities` odpowiedzi na `ping` przed kolejnymi zapytaniami. Katalog wymiany musi być zapisywalny; klient może też przyjąć parametr `-ExchangeDirectory`.
+W odpowiedzi `ping` sprawdź `ok`, `plugin_version`, `protocol_version`, `world_ready` i `capabilities`. Gotowa DLL nie wymaga kompilatora ani instalowania Git.
 
-## Przykłady użycia
+Przy aktualizacji zamknij grę, zachowaj poprzednią DLL i konfigurację, rozpakuj nową paczkę do osobnego katalogu i podmień DLL w System\Autorun. Sprawdź sumy SHA-256 i wersję przez ping. Uprawnienie allow_test_setup pozostaje domyślnie wyłączone. Zobacz [instrukcję testową](docs/TEST-SETUP.md).
 
-```powershell
-& $client -GameRoot $gameRoot -Command vob -Name PC_HERO
-& $client -GameRoot $gameRoot -Command vob_search -PayloadJson '{"class_contains":"zCMover","limit":20}'
-& $client -GameRoot $gameRoot -Command waypoint_search -PayloadJson '{"limit":20}'
-& $client -GameRoot $gameRoot -Command daedalus_read -PayloadJson '{"symbol":"TRUE","count":1}'
-& $client -GameRoot $gameRoot -Command screenshot
-```
+## Korzystanie z AI
 
-Pełną odpowiedź JSON można zapisać przez `-SaveJsonPath`; eksport CSV jest przeznaczony dla `raycast_batch` i `surface_grid`.
+Codex, Claude Code lub inny agent z dostępem do lokalnego terminala może używać dołączonego klienta. Na początek wystarczy polecenie:
 
-```powershell
-$payload = @{ default_flags = 1058; probes = @(@{ start = @(100,1000,200); direction = @(0,-1500,0) }) } | ConvertTo-Json -Depth 4 -Compress
-& $client -GameRoot $gameRoot -Command raycast_batch -PayloadJson $payload -SaveJsonPath '.\raycasts.json' -ExportCsvPath '.\raycasts.csv'
-```
+> Połącz się z DevBridge, sprawdź ping i odczytaj stan bohatera oraz pobliskich NPC. Opisz sytuację w grze, nie zmieniając jej stanu.
 
-## Agenci AI
+Aby umożliwić sterowanie, włącz odpowiednie uprawnienia w lokalnym pliku `ZenGinDevBridge.config.json` i uruchom grę ponownie. Domyślnie operacje zmieniające stan gry są wyłączone. Używaj ich w osobnej instalacji testowej, z kopiami zapisów.
 
-Codex, Claude Code i inne narzędzia z dostępem do lokalnego terminala mogą wywoływać klienta PowerShell i analizować jego odpowiedzi. Nie jest wymagany serwer MCP. Przykładowe polecenie dla agenta:
+Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dokumentację komend](docs/API.md). Klient obsługuje żądania pojedynczo; bezpośredni klient JSON musi przestrzegać protokołu, identyfikatorów i terminów żądań.
 
-> Sprawdź wersję i możliwości przez ping. Odczytaj player_state i player_collision oraz wyszukaj pobliskie obiekty. Zinterpretuj dane, odróżnij brak danych od wartości zerowych i nie zmieniaj stanu gry.
+## Stan projektu
 
-Klient lub agent wysyłający JSON bezpośrednio powinien serializować żądania, stosować unikalne identyfikatory i aktualne terminy oraz czekać na pasującą odpowiedź. Zobacz [API](docs/API.md).
+**v0.5.0 — aktualne wydanie publiczne:** 80 komend API, protokół 1. Walka zachowuje mechanizmy v0.4.5; tryb adaptacyjny i obrona pozostają eksperymentalne.
 
-## Konfiguracja i bezpieczeństwo
+**Nowości v0.5.0:** rozszerzone sterowanie ruchem, pływanie, nurkowanie i wynurzanie, podciąganie i drabiny, łuki i kusze, runy i zwoje, nauka u nauczycieli, kowalstwo, alchemia, zamki i interakcje ze światem. Komenda test_setup udostępnia sześć profili testowych; wymaga osobnego uprawnienia. API obejmuje 80 komend i zachowuje protokół 1.
 
-Opcjonalny plik `ZenGinDevBridge.config.json` umieść w katalogu głównym gry obok folderu `System`.
+DevBridge nie gwarantuje wygrania każdej walki, skutecznej obrony ani automatycznego omijania przeszkód. Pełna autonomiczna rozgrywka wymaga zewnętrznego agenta i dalszego rozwoju. Zobacz [informacje o wydaniu](RELEASE-NOTES.md) oraz [plan rozwoju](docs/ROADMAP.md).
 
-```json
-{
-  "config_version": 1,
-  "exchange_directory": "ZenGinDevBridge",
-  "allow_camera_control": false,
-  "allow_scenario_start": false,
-  "allow_player_control": false,
-  "allow_menu_control": false,
-  "allow_save_operations": false,
-  "allow_dialogue_control": false,
-  "allow_world_interactions": false,
-  "allow_combat_control": false
-}
-```
+## Najczęściej zadawane pytania (FAQ)
 
-Domyślnie operacje ustawiania kamery, wysyłania scenariuszy, sterowania bohaterem, obsługi menu, zapisów, dialogów, interakcji ze światem i walki są wyłączone. `camera_restore` i `combat_cancel` pozostają dostępne do bezpiecznego zakończenia lub przywrócenia; komendy odczytowe nie zmieniają stanu gry. `screenshot` zapisuje plik obrazu lokalnie.
+### Czy AI może grać w Gothic II?
 
-Po zmianie konfiguracji uruchom grę ponownie. Operacje zmieniające stan wykonuj tylko za zgodą użytkownika w odpowiedniej instalacji testowej. Przykład po włączeniu `allow_player_control`, sprawdzeniu możliwości i zakończeniu dialogów:
+Tak, zewnętrzny agent AI może korzystać z DevBridge, aby odczytywać stan gry Gothic II: Noc Kruka i sterować bohaterem. Plugin udostępnia ruch, walkę, dialogi i ekwipunek przez lokalne API JSON. Nie jest jednak gotowym botem przechodzącym całą grę samodzielnie.
 
-```powershell
-& $client -GameRoot $gameRoot -Command player_move -PayloadJson '{"direction":"forward","duration_ms":1000}'
-```
+### Jak sterować Gothic 2 przez sztuczną inteligencję?
 
-Sprawdź rzeczywisty dystans i `input_released`; samo wykonanie żądania nie oznacza ruchu. Wysyłanie scenariuszy wymaga osobnej konfiguracji mapowania symboli opisanej w [API](docs/API.md#konfiguracja-lokalna).
+Zainstaluj DevBridge według instrukcji szybkiego startu i udostępnij klienta PowerShell agentowi, np. Claude Code lub Codex. Zacznij od poleceń `ping` i `player_state`, a sterowanie włącz świadomie w konfiguracji osobnej instalacji testowej. Nie jest wymagany konkretny model językowy.
 
-## Znane ograniczenia
+### Jak automatycznie testować mody do Gothica?
 
-- `player_walk_to` nie omija przeszkód; trasy WayNetu i sondy kolizji nie gwarantują fizycznej przechodniości.
-- Chodzenie do przodu i dojście do celów potwierdzono na dokładnej DLL `897E0102`. Ruch `strafe_left/right` metodą zastępczą `lateral_heading_forward` przesunął postać odpowiednio 129,107/127,883 jednostki, ze zwolnieniem wejścia i odtworzeniem orientacji; osobne testy kierunkowe anulowane po 750 ms dały rzuty boczne −244,076/+188,760 i także przywróciły heading. Natywne `GAME_STRAFELEFT/RIGHT`, omijanie przeszkód i unik konkretnego ciosu pozostają niepotwierdzone.
-- Rozpoczęcie rozmowy zależy od zwykłych warunków silnika i dostępności NPC. Na `C4873D82` i `0827D7B3` potwierdzono asynchroniczne `dialogue_advance` przez jedną klatkę AI i zmianę kwestii Orlana; rzeczywisty czas oczekiwania na następny wybór zależy od skryptu gry. Widok wyboru pory snu z łóżka jest klasyfikowany przez API dialogów jako widok związany z `PC_HERO`.
-- Część skanów ma ograniczony budżet czasu i może zwrócić niepełne wyniki. Na `6DAC53FE` `trigger_search` znalazł 130 obiektów; `npc_inspect` zwrócił akcję, rutynę, stan AI i 15 callbacków percepcji. Dwa snapshoty Xardasa pokazały zmianę podstanu podczas czytania, bez zmiany akcji ani listy callbacków. Są to migawki, nie historia percepcji ani pełna kolejka nawigacji.
-- API handlu używa `trade_state`/`trade_items` oraz `trade_transfer`, `trade_commit` i `trade_cancel`; na `6DAC53FE` sekwencja przeszła 23/23 z zatwierdzoną sprzedażą sztyletu i kupnem strzały. Drop/pickup przeszedł 5/5, cykl equip/draw/sheath/unequip 7/7, a interakcja z odblokowaną skrzynią potwierdziła zmianę stanu 0/0→1/1. Drzwi bez klucza zostały prawidłowo odrzucone; pozytywne otwarcie zamkniętego obiektu pozostaje niepotwierdzone. Anulowanie sprzedaży może nie być możliwe bez środków na transfer odwrotny. `lock_state` jest diagnostyczne; API nie wykonuje wytrycha.
-- Kontroler walki jest ograniczoną maszyną stanów, nie autonomicznym graczem. Na dokładnej DLL `897E0102` w izolowanym Gothicu pokonał `YGOBBO_GREEN` (20→0 HP, 4 potwierdzone zdarzenia obrażeń, bohater 40/40 HP); osobne testy anulowania i timeoutu potwierdziły zwolnienie sterowania oraz kolejny ping. Parowanie i uniki konkretnych ciosów pozostają eksperymentalne i nie blokują v0.4.0.
-- Route helper wykonuje `player_walk_to` dla punktów trasy i sprawdza stan po każdym osiągniętym odcinku, także przy `ObservationWindowMs=0`. Na dokładnej DLL `897E0102` w Gothicu bez teleportacji fizycznie osiągnięto wszystkie 23 punkty trasy do touchplate’u (9 430,636 jednostki, 78 214 ms) oraz osobną trasę 4/4 segmentów; każdy ruch zgłosił `input_released:true`. Testy helpera śmierci, nieprzytomności i utknięcia przechodzą, lecz tych awarii nie wymuszano w Gothicu. WayNet nie gwarantuje fizycznej przechodniości i nie ma automatycznego omijania przeszkód.
-- Rejestrowanie zdarzeń jest częściowe. Na dokładnej DLL `897E0102` filtr zwrócił wyłącznie żądany typ, bufor 32 wpisów zgłosił `overflow:true` i 54 utracone rekordy, a interakcja touchplate’u zarejestrowała callback moba i movera. Potwierdzono wybrane rodziny, nie pełne pokrycie. Brak wpisu nie dowodzi, że zdarzenie nie zaszło.
-- Watcher na dokładnej DLL `897E0102` poprawnie wykrył proces, sondy API i jego zakończenie. W osobnym runtime ładowanie własnego slotu 10 zajęło 20 024 ms; watcher sklasyfikował 8 próbek jako `loading_or_transition_observed`, odnotował jeden timeout `ping` po 6 264 ms i późniejszy powrót odpowiedzi. Timeout zbiegł się z ładowaniem i nie potwierdza zawieszenia gry. Benchmark tej DLL objął dwie bezczynne sesje bez pluginu i dwie z pluginem, 45 odczytów i 45 podczas rejestrowania zdarzeń oraz jedną aktywną walkę; krótkie próbki CPU są szumne, FPS i czas klatki nie były dostępne.
+DevBridge pozwala uruchamiać powtarzalne testy rozgrywki, sprawdzać stan NPC, dialogów, waypointów, triggerów, kolizji i zmiennych Daedalusa oraz porównywać wyniki. Sterowanie walką i nawigacja mają ograniczenia opisane w raporcie testów; nie zastępuje to wszystkich testów wykonywanych przez człowieka.
 
-## Wydanie v0.4.0
+### Czy DevBridge to edytor map, kompilator modów lub bot oparty na klawiaturze?
 
-Wydanie zachowuje 57 dotychczasowych komend i protokół 1, dodając 22 nazwy: `combat_state`, `damage_history`, `weapon_draw`, `weapon_sheath`, `combat_attack`, `combat_block`, `combat_dodge`, `combat_engage`, `combat_status`, `combat_cancel`, `inventory_equip`, `inventory_unequip`, `item_drop`, `trade_state`, `trade_items`, `trade_transfer`, `trade_commit`, `trade_cancel`, `mob_inspect`, `lock_state`, `trigger_search` i `trigger_inspect`. Test mock protokołu sprawdził routing wszystkich 79 nazw, lecz nie dowodzi semantycznego działania wszystkich funkcji w silniku. Na bieżącej DLL x86 Release `897E0102` (SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`) w Gothicu potwierdzono pokonanie Goblina, cykl ekwipunku 7/7, drop/pickup 5/5, kupno i sprzedaż w sekwencji 23/23, a w oddzielnym przebiegu rollback anulowanego zakupu i zwrot złota. Po `trade_cancel` widok handlu się zamknął; test transferu bez ponownego otwarcia widoku odrzucono i nie zalicza się go jako dowodu dalszego handlu. Fizyczna trasa 23/23 do touchplate’u aktywowała mover, a zdarzenia, filtrowanie i przepełnienie bufora zostały zaobserwowane na tej samej DLL. Rzeczywista praca z kluczem, CodeMasterem, szerszymi zmianami AI i natywne boczne wejście silnika nie są potwierdzone. Automatyczny routing 79/79 nie dowodzi semantycznego działania wszystkich komend. Wydanie zostało opublikowane jako v0.4.0.
+Nie. DevBridge jest natywną wtyczką Union dla silnika ZenGin i udostępnia dane oraz polecenia działającej gry. Nie jest edytorem plików ZEN ani narzędziem do kompilowania lub pakowania modów. Nie wymaga polegania wyłącznie na symulowaniu klawiatury czy analizie obrazu.
 
-Nowe narzędzia to `Invoke-DevBridgeTestSequence.ps1`, `Invoke-DevBridgeRoute.ps1` i `Watch-DevBridgeSession.ps1`. Sekwencje przyjmują ograniczone pliki JSON z asercjami; komendy zmieniające stan wymagają `-AllowMutations`. Route helper domyślnie planuje bez ruchu; wykonanie wymaga `-Execute -AllowControl` oraz lokalnego `allow_player_control:true`.
+## Powiązany projekt
 
-```powershell
-pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\diagnostic-smoke.json -GameRoot $gameRoot -ValidateOnly
-pwsh -NoProfile -File .\client\powershell\Invoke-DevBridgeRoute.ps1 -Start 'WP_START' -Target 'WP_TARGET' -GameRoot $gameRoot -PlanOnly
-pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30
-pwsh -NoProfile -File .\client\powershell\Watch-DevBridgeSession.ps1 -GameRoot $gameRoot -ProcessId 1234 -DurationSeconds 30 -ProbeApi
-```
+[ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge) to osobny edytor światów Gothic II dla agentów AI, z API do edycji ZEN i podglądem w oryginalnym silniku. ZenBridge służy do tworzenia i edycji świata, a DevBridge do sterowania rozgrywką i testowania modów. Oba projekty można stosować niezależnie.
 
-Pełne szczegóły wydania, zakres testów, benchmark oraz SHA-256 DLL i ZIP zawierają [informacje o wydaniu](RELEASE-NOTES.md) i [raport testbedu](docs/TESTBED-STATUS.md). Bieżąca skompilowana DLL x86 z 2026-12-05 ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770` i 79 komend API. Na tej DLL w Gothicu potwierdzono walkę i pokonanie Goblina, handel kupno/sprzedaż oraz rollback anulowanej transakcji, wyposażenie, wyrzucenie/podniesienie przedmiotu, fizyczne trasy, interakcję touchplate’u i skutek movera, obserwację NPC, filtrowanie/przepełnienie zdarzeń oraz watcher procesu. Zakres tych testów nie oznacza potwierdzenia wszystkich wariantów zachowania silnika: brak pozytywnego testu zamka z kluczem, aktywacji CodeMastera, pełnej historii AI lub dziennika, tras po śmierci/utknięciu ani zewnętrznego strumienia live logów. Dodatkowe ustalenia i jawne ograniczenia są w raportach PL/EN. Wydanie v0.4.0 i paczka są dostępne z linków powyżej.
+## Dokumentacja
 
-## Publiczne wydanie v0.3.0
+| Dokument | Zawartość |
+| --- | --- |
+| [API](docs/API.md) | Komendy, format JSON, konfiguracja i uprawnienia |
+| [Informacje o wydaniu](RELEASE-NOTES.md) | Nowości i ograniczenia poszczególnych wersji |
+| [Changelog](CHANGELOG.md) | Historia zmian |
+| [Walidacja v0.5.0](docs/V0.5.0-TEST-COVERAGE.md) | Macierz i ograniczenia dowodów |
+| [Konfiguracja testowa](docs/TEST-SETUP.md) | Profile i zabezpieczenia |
+| [Testy](docs/TESTBED-STATUS.md) | Wyniki testów silnika i szczegóły kompilacji |
+| [Roadmapa](docs/ROADMAP.md) | Dalszy rozwój i otwarte zagadnienia |
 
-Wydanie dodaje 26 komend API przy zachowaniu 31 dotychczasowych komend i protokołu 1. Rozszerza stan gry poza światem, niezależną od języka obsługę menu, odczyt i bezpieczne zarządzanie zapisami, dialogi i ich historię, interakcje ze światem i ekwipunkiem oraz ograniczony bufor zdarzeń runtime. Zawiera narzędzia PowerShell do tworzenia i porównywania snapshotów przed i po wczytaniu.
+<details>
+<summary>Kompilacja ze źródeł</summary>
 
-Zmiany stanu wymagają osobnych uprawnień, domyślnie wyłączonych. Test protokołu z klientem z paczki zaliczył wszystkie 57 nazw komend, pola payloadu, typy JSON, potwierdzenie slotu, termin żądania, anulowanie i kolejny `ping`. Test mock sprawdza akceptację i routing komend, nie pełne działanie wszystkich 57 funkcji w silniku. Siedem kontroli zgodności wykonano klientem z ZIP-a; osobny test blokady sprawdził współbieżną pracę klientów. W uruchomionym Gothicu zweryfikowano instalację, `ping`, menu, odczyt i operacje na zapisach testowych, rozmowę z Xardasem i odzyskanie sterowania. Trasę 22 segmentów WayNetu zweryfikowano na wcześniejszej DLL 0A74; nie powtarzano jej na finalnej DLL. SHA-256 DLL: `8B7D9904828F206A2895F5B6B423F59D9025E41A91207612EB29261F863539DA`. Dla tej kompilacji nie wykonano benchmarku; wcześniejsze pomiary dotyczą wyłącznie starszego buildu. Ruch boczny pozostaje eksperymentalny. Wydanie ma status Pre-release.
-
-## Kompilacja ze źródeł
-
-Wymaga Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninja i Git. Dostosuj ścieżki narzędzi:
-
-Skrypt kompilacji i testy `tests/Invoke-*.ps1` sprawdzają wcześniej wolne miejsce na używanych woluminach. Domyślny próg to 2 GiB; można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB`. Test `tests/cloud/Invoke-CombatCoreTests.sh` ma analogiczny próg w KiB przez `DEVBRIDGE_MIN_FREE_KIB`. Kontrola zatrzymuje operację przed konfiguracją/buildem lub utworzeniem fixture, jeśli przestrzeni jest za mało.
+Wymagane: Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ninja i Git. Poniższe polecenia budują opublikowaną wersję; dostosuj ścieżki narzędzi.
 
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.4.0
+git checkout v0.5.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
@@ -164,27 +141,17 @@ git submodule update --init --recursive
   -NinjaPath 'C:\Program Files\CMake\bin\ninja.exe'
 ```
 
-Wynik: `build\g2a-release\ZenGinDevBridge.dll`. Skrypt nie instaluje DLL. Testy protokołu i klienta:
+Wynik: `build\g2a-release\ZenGinDevBridge.dll`. Skrypt nie instaluje pluginu. Domyślny próg wolnego miejsca to 2 GiB (`DEVBRIDGE_MIN_FREE_GIB`).
 
 ```powershell
 pwsh -NoProfile -File .\tests\Invoke-MockProtocolTests.ps1
 pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
 ```
 
-`Invoke-MockProtocolTests.ps1` czyta pliki źródłowe `src/*.ipp`, dlatego wymaga pełnego checkoutu repozytorium i nie uruchomi się z samego binarnego ZIP-a. Test blokady klienta korzysta z dołączonego klienta PowerShell i można go uruchomić z rozpakowanej paczki.
+Mock sprawdza routing protokołu, nie zastępuje testów w grze. Testy runtime wykonuj wyłącznie w izolowanej instalacji. Dodatkowe przykłady i historyczne wyniki znajdują się w [archiwalnym README](https://github.com/Scammers7531/ZenGin-DevBridge/blob/ebe4f30bccc3e290a4b9bfb4101dae0d762a4fff/README.md).
 
-Testy runtime i sterowania wykonuj tylko w odizolowanej instalacji gry, po zakończeniu scen blokujących ruch. Szczegóły w [raporcie testów](docs/TESTBED-STATUS.md).
+</details>
 
-## Dokumentacja i licencja
+## Licencja
 
-- [Pokrycie testowe v0.5.0](docs/V0.5.0-TEST-COVERAGE.md)
-
-
-- [Pełne API i konfiguracja](docs/API.md)
-- [Informacje o wydaniu v0.4.0](RELEASE-NOTES.md) · [wersja angielska](RELEASE-NOTES.en.md)
-- [Dziennik zmian](CHANGELOG.md)
-- [Środowisko testowe i wyniki](docs/TESTBED-STATUS.md)
-- [Backlog dalszego rozwoju](docs/ROADMAP.md)
-- [Licencja MIT](LICENSE) i [informacje o zależnościach](THIRD_PARTY_NOTICES.md)
-
-Poprzednie wydania, w tym v0.3.0, pozostały nienaruszone. Paczki i informacje o v0.4.0 są dostępne przez linki wydania powyżej.
+Projekt udostępniono na licencji [MIT](LICENSE). Informacje o użytych zależnościach: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Gothic II i jego zasoby nie są częścią tego projektu.

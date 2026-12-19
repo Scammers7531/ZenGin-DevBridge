@@ -2,11 +2,17 @@
 
 # Changelog
 
-## v0.5.0 — in development
+## v0.5.0 — stable release
+
+- Expanded movement, swimming, diving, surfacing, pull-ups and ladder control.
+- Added bows, crossbows, runes, scrolls, teacher lessons, smithing, alchemy and locks.
+- Expanded world interactions and diagnostics. Added default-off test_setup and six profiles.
+- Retained protocol 1 and the 79 previous command names. The API has 80 commands.
+- Validation recorded 157 PASS, 2 PARTIAL and 0 FAIL. The [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) describes F51 and F59 limitations. B6 DLL SHA-256 is CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
 
 - Preserved `name` precedence in `npc_inspect` and improved whole-stack removal in `test_setup`. Casting-state sampling now surrounds the AI call; `BS_CASTING` remains partially verified.
 
-- Validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
+- Earlier validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
 - Clarified the pull-up, successive-shot and spell-casting criteria using observed engine states.
 - Included both language versions of the coverage matrix in the local package.
 

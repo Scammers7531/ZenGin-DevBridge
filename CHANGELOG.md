@@ -2,11 +2,17 @@
 
 # Dziennik zmian
 
-## v0.5.0 — w przygotowaniu
+## v0.5.0 — wydanie stabilne
+
+- Rozszerzono ruch, pływanie, nurkowanie, wynurzanie, podciąganie i obsługę drabin.
+- Dodano obsługę łuków, kusz, run, zwojów, nauki u nauczycieli, kowalstwa, alchemii i zamków.
+- Rozszerzono interakcje ze światem i diagnostykę. Dodano domyślnie wyłączone test_setup i sześć profili.
+- Zachowano protokół 1 i 79 wcześniejszych nazw komend. API obejmuje 80 komend.
+- Walidacja obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Ograniczenia F51 i F59 opisuje [macierz](docs/V0.5.0-TEST-COVERAGE.md). DLL B6 ma SHA-256 CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
 
 - Zachowano pierwszeństwo `name` w `npc_inspect` i usprawniono usuwanie całych stosów w `test_setup`. Rozszerzono próbkowanie stanu rzucania przed i po AI; `BS_CASTING` pozostaje częściowo zweryfikowany.
 
-- Zweryfikowano kompilację x86 `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` w izolowanym Gothic II. Wyniki i ograniczenia prób opisuje [macierz testowa](docs/V0.5.0-TEST-COVERAGE.md).
+- Wcześniejszą kompilację x86 zweryfikowano `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` w izolowanym Gothic II. Wyniki i ograniczenia prób opisuje [macierz testowa](docs/V0.5.0-TEST-COVERAGE.md).
 - Doprecyzowano kryteria podciągania, kolejnych strzałów i rzucania zaklęć na podstawie obserwacji stanów silnika.
 - Uzupełniono lokalną paczkę o obie wersje macierzy testowej.
 
