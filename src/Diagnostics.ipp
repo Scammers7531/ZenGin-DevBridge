@@ -1050,6 +1050,13 @@ struct PendingScreenshot {
 PendingScreenshot pendingScreenshot;
 
 struct PendingMonitor {
+    json daedalusSelectors = json::array();
+    json daedalusPrevious = nullptr;
+    zCParser* daedalusParser = nullptr;
+    bool stopOnChange = false;
+    zCVob* initialTarget = nullptr;
+    bool includeAiChanges = false;
+    json previousAi = nullptr;
     bool active = false;
     std::string id;
     std::string targetType;
@@ -2111,6 +2118,34 @@ json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     return result;
 }
 
+json dialogueInfosJson(oCNpc* npc, int limit) {
+    oCInfoManager* manager = ogame ? ogame->GetInfoManager() : nullptr;
+    if (!manager || !parser) return {{"available", false}, {"conditions_evaluated", false}};
+    const int instance = npc->GetInstance();
+    const auto symbolName = [](int index) -> json {
+        if (!parser || index < 0 || index >= parser->symtab.GetNumInList()) return nullptr;
+        zCPar_Symbol* symbol = parser->GetSymbol(index);
+        return symbol ? json(transcode(symbol->name.ToChar(), 1250, CP_UTF8)) : json(nullptr);
+    };
+    json rows = json::array();
+    int total = 0, told = 0, scanned = 0;
+    for (zCListSort<oCInfo>* item = manager->infoList.next; item && scanned < 20000; item = item->next, ++scanned) {
+        oCInfo* info = item->data;
+        if (!info || info->pd.npc != instance) continue;
+        ++total;
+        if (info->told) ++told;
+        if (static_cast<int>(rows.size()) >= limit) continue;
+        rows.push_back({{"name", transcode(info->name.ToChar(), 1250, CP_UTF8)}, {"nr", info->pd.nr},
+            {"important", info->pd.important != 0}, {"permanent", info->pd.permanent != 0},
+            {"trade", info->pd.trade != 0}, {"told", info->told != 0},
+            {"description", transcode(info->pd.description.ToChar(), 1250, CP_UTF8)},
+            {"condition_function_id", info->pd.conditions}, {"information_function_id", info->pd.information},
+            {"condition_function", symbolName(info->pd.conditions)}, {"information_function", symbolName(info->pd.information)}});
+    }
+    return {{"available", true}, {"npc_instance", instance}, {"total", total}, {"told", told},
+        {"truncated", total > limit || scanned >= 20000}, {"conditions_evaluated", false}, {"infos", rows}};
+}
+
 json npcInspect(const json& request, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     // Preserve the v0.4.5 name selector when clients also send an extra field.
@@ -2124,7 +2159,13 @@ json npcInspect(const json& request, zCWorld* world) {
     if (className(vob).find("oCNpc") == std::string::npos)
         fail("object_not_npc", "the named VOb is not an NPC");
     const int inventoryLimit = boundedRequestInt(request, "inventory_limit", 8, 0, 16);
-    return inspectNpc(static_cast<oCNpc*>(vob), world, inventoryLimit);
+    if (request.contains("include_dialogue_infos") && !request["include_dialogue_infos"].is_boolean())
+        fail("invalid_request", "include_dialogue_infos must be a boolean");
+    json result = inspectNpc(static_cast<oCNpc*>(vob), world, inventoryLimit);
+    if (request.value("include_dialogue_infos", false))
+        result["dialogue_infos"] = dialogueInfosJson(static_cast<oCNpc*>(vob),
+            boundedRequestInt(request, "dialogue_info_limit", 64, 1, 256));
+    return result;
 }
 
 json npcSearch(const json& request, zCWorld* world) {
@@ -3203,12 +3244,28 @@ void finishMonitor(bool success, const std::string& reason = {}) {
     queueResponse(std::move(response), finished.id, "monitor");
 }
 
+json daedalusRead(const json& request);
+json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit);
+
+json readMonitorSymbols(const json& selectors) {
+    json values = json::array();
+    for (const auto& selector : selectors) {
+        const std::string name = selector.at("symbol").get<std::string>();
+        const int index = selector.at("index").get<int>();
+        const json read = daedalusRead({{"symbol", name}, {"start_index", index}, {"count", 1}});
+        if (!read.value("value_available", false) || !read.contains("values") || read["values"].empty())
+            fail("symbol_value_unavailable", "monitor requires a readable global scalar or array element");
+        values.push_back({{"symbol", name}, {"index", index}, {"value", read["values"][0]}});
+    }
+    return values;
+}
+
 void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (pendingMonitor.active) fail("operation_busy", "a monitor request is already active");
     const std::string targetType = request.value("target_type", std::string{});
-    if (targetType != "player" && targetType != "npc" && targetType != "mover")
-        fail("invalid_request", "target_type must be player, npc, or mover");
+    if (targetType != "player" && targetType != "npc" && targetType != "mover" && targetType != "daedalus")
+        fail("invalid_request", "target_type must be player, npc, mover, or daedalus");
     PendingMonitor monitor;
     monitor.active = true;
     monitor.id = id;
@@ -3221,7 +3278,31 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     monitor.stallLimitMs = static_cast<std::uint64_t>(boundedRequestInt(request, "stagnation_ms", 0, 0, 10000));
     monitor.requestDeadlineMs = requestState.deadlineMs;
     monitor.nextSampleMs = monitor.startMs;
-    if (targetType == "npc" || targetType == "mover") {
+    if (targetType == "daedalus") {
+        if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+        if (!request.contains("symbols") || !request["symbols"].is_array() ||
+            request["symbols"].empty() || request["symbols"].size() > 32)
+            fail("invalid_request", "symbols must contain 1..32 names or {symbol,index} objects");
+        if (request.contains("stop_on_change") && !request["stop_on_change"].is_boolean())
+            fail("invalid_request", "stop_on_change must be a boolean");
+        monitor.stopOnChange = request.value("stop_on_change", false);
+        monitor.daedalusParser = parser;
+        monitor.intervalMs = std::max(monitor.intervalMs, 100);
+        std::set<std::pair<std::string, int>> seen;
+        for (const auto& item : request["symbols"]) {
+            std::string symbol;
+            int index = 0;
+            if (item.is_string()) symbol = item.get<std::string>();
+            else if (item.is_object() && item.contains("symbol") && item["symbol"].is_string()) {
+                symbol = item["symbol"].get<std::string>();
+                index = boundedRequestInt(item, "index", 0, 0, 4095);
+            } else fail("invalid_request", "each symbol must be a name or {symbol,index}");
+            if (!validSymbolName(symbol) || !seen.emplace(symbol, index).second)
+                fail("invalid_request", "invalid or duplicate symbol selector");
+            monitor.daedalusSelectors.push_back({{"symbol", symbol}, {"index", index}});
+        }
+        monitor.daedalusPrevious = readMonitorSymbols(monitor.daedalusSelectors);
+    } else if (targetType == "npc" || targetType == "mover") {
         if (!request.contains("target") || !request["target"].is_string())
             fail("invalid_request", "npc and mover monitoring require target name");
         monitor.targetName = request["target"].get<std::string>();
@@ -3229,11 +3310,16 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
             fail("invalid_request", "monitor target name must contain 1..128 characters");
         zCVob* target = findVobByName(world, monitor.targetName);
         if (!target) fail("target_not_found", "monitored VOb was not found");
+        monitor.initialTarget = target;
         const std::string type = className(target);
         if (targetType == "npc" && type.find("oCNpc") == std::string::npos)
             fail("object_not_npc", "monitor target is not an NPC");
         if (targetType == "mover" && type.find("zCMover") == std::string::npos)
             fail("object_not_mover", "monitor target is not a mover");
+        if (request.contains("include_ai_changes") && !request["include_ai_changes"].is_boolean())
+            fail("invalid_request", "include_ai_changes must be a boolean");
+        monitor.includeAiChanges = targetType == "npc" && request.value("include_ai_changes", false);
+        if (monitor.includeAiChanges) monitor.intervalMs = std::max(monitor.intervalMs, 200);
     } else {
         monitor.initialPlayer = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
         if (!monitor.initialPlayer) fail("player_unavailable", "player NPC is unavailable");
@@ -3260,6 +3346,34 @@ void processPendingMonitor() {
         const std::uint64_t now = unixTimeMs();
         if (now < pendingMonitor.nextSampleMs) return;
 
+        if (pendingMonitor.targetType == "daedalus") {
+            if (!parser || parser != pendingMonitor.daedalusParser || !gameMan || !gameMan->IsGameRunning()) {
+                finishMonitor(false, "parser_changed"); return;
+            }
+            json values = readMonitorSymbols(pendingMonitor.daedalusSelectors);
+            json changes = json::array();
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                const json& before = pendingMonitor.daedalusPrevious[i];
+                if (before["value"] == values[i]["value"]) continue;
+                json change = {{"symbol", values[i]["symbol"]}, {"index", values[i]["index"]},
+                    {"before", before["value"]}, {"after", values[i]["value"]},
+                    {"time_unix_ms", now}, {"world_generation", vobHandleRegistry.worldGeneration},
+                    {"world_name", transcode(world->m_strlevelName.ToChar(), 1250, CP_UTF8)},
+                    {"context", "sampled_change"}};
+                changes.push_back(change);
+                appendRuntimeEvent("script.variable_changed", change);
+            }
+            pendingMonitor.samples.push_back({{"index", pendingMonitor.samples.size()},
+                {"elapsed_ms", now - pendingMonitor.startMs}, {"values", values}, {"changes", changes}});
+            pendingMonitor.daedalusPrevious = std::move(values);
+            pendingMonitor.nextSampleMs = now + static_cast<std::uint64_t>(pendingMonitor.intervalMs);
+            if ((pendingMonitor.stopOnChange && !changes.empty()) || now >= pendingMonitor.endMs ||
+                pendingMonitor.samples.size() >= static_cast<std::size_t>(pendingMonitor.maxSamples))
+                finishMonitor(true, pendingMonitor.stopOnChange && !changes.empty() ? "changed" :
+                    now >= pendingMonitor.endMs ? "completed" : "sample_limit");
+            return;
+        }
+
         zCVob* targetVob = nullptr;
         oCNpc* npc = nullptr;
         if (pendingMonitor.targetType == "player") {
@@ -3271,6 +3385,9 @@ void processPendingMonitor() {
             targetVob = npc;
         } else {
             targetVob = findVobByName(world, pendingMonitor.targetName);
+            if (targetVob != pendingMonitor.initialTarget) {
+                finishMonitor(false, "target_not_found"); return;
+            }
             if (targetVob && pendingMonitor.targetType == "npc" &&
                 className(targetVob).find("oCNpc") != std::string::npos)
                 npc = static_cast<oCNpc*>(targetVob);
@@ -3299,6 +3416,30 @@ void processPendingMonitor() {
                 sample["above_floor"] = npc->human_ai->aboveFloor;
                 sample["ground_contact"] = npc->human_ai->aboveFloor <= 1.0f &&
                     npc->human_ai->fallDownDistanceY < 1.0f;
+            }
+            if (pendingMonitor.includeAiChanges) {
+                const json inspection = inspectNpc(npc, world, 0);
+                const json ai = inspection.value("ai", json::object());
+                const json combat = inspection.value("combat", json::object());
+                const json perception = inspection.value("perception", json::object());
+                const json signature = {{"state_id", ai.value("state_id", -1)},
+                    {"state", ai.value("state", std::string{})}, {"routine", ai.value("routine", std::string{})},
+                    {"routine_active", ai.value("routine_active", false)},
+                    {"current_action", ai.value("current_action", std::string{})},
+                    {"next_action", ai.value("next_action", std::string{})},
+                    {"action_phase", ai.value("action_phase", -1)},
+                    {"target_position", ai.value("target_position", json(nullptr))},
+                    {"enemy", combat.value("enemy", json(nullptr))},
+                    {"perception_active_raw", perception.value("active_raw", -1)}};
+                sample["ai_observation"] = signature;
+                if (!pendingMonitor.previousAi.is_null() && pendingMonitor.previousAi != signature) {
+                    const json change = {{"vob_id", inspection.value("vob_id", std::string{})},
+                        {"name", inspection.value("name", std::string{})}, {"before", pendingMonitor.previousAi},
+                        {"after", signature}, {"observation_method", "monitor_sampling"}};
+                    sample["ai_change"] = change;
+                    appendRuntimeEvent("world.npc_state_transition", change);
+                }
+                pendingMonitor.previousAi = signature;
             }
         }
         if (pendingMonitor.targetType == "mover") {
@@ -3337,6 +3478,136 @@ void processPendingMonitor() {
     } catch (...) {
         finishMonitor(false, "monitor_failed");
     }
+}
+
+// A bounded background watch lets a client issue normal requests between samples.
+// The watch only reads engine state on the game thread.
+struct DiagnosticWatch {
+    bool active = false;
+    std::string kind, target, reason;
+    zCWorld* world = nullptr;
+    zCParser* parserAtStart = nullptr;
+    zCVob* npcAtStart = nullptr;
+    std::uint64_t deadline = 0, nextSample = 0;
+    int intervalMs = 500, limit = 64;
+    std::uint64_t samples = 0, dropped = 0;
+    json selectors = json::array(), previous = nullptr, changes = json::array();
+};
+DiagnosticWatch diagnosticWatch;
+
+void stopDiagnosticWatch(const char* reason) {
+    diagnosticWatch.active = false;
+    diagnosticWatch.reason = reason;
+    diagnosticWatch.world = nullptr;
+    diagnosticWatch.parserAtStart = nullptr;
+    diagnosticWatch.npcAtStart = nullptr;
+}
+
+json npcWatchSignature(oCNpc* npc, zCWorld* world) {
+    const json inspected = inspectNpc(npc, world, 0);
+    const json ai = inspected.value("ai", json::object());
+    const json combat = inspected.value("combat", json::object());
+    const json perception = inspected.value("perception", json::object());
+    return {{"state_id", ai.value("state_id", -1)}, {"state", ai.value("state", std::string{})},
+        {"routine", ai.value("routine", std::string{})}, {"routine_active", ai.value("routine_active", false)},
+        {"action", ai.value("current_action", std::string{})}, {"next_action", ai.value("next_action", std::string{})},
+        {"action_phase", ai.value("action_phase", -1)}, {"target_position", ai.value("target_position", json(nullptr))},
+        {"enemy", combat.value("enemy", json(nullptr))}, {"perception_active_raw", perception.value("active_raw", -1)}};
+}
+
+void pumpDiagnosticWatch() {
+    auto& w = diagnosticWatch;
+    if (!w.active) return;
+    const auto now = GetTickCount64();
+    zCWorld* world = currentWorld();
+    if (!world || world != w.world || !gameMan || !gameMan->IsGameRunning() ||
+        (w.kind == "daedalus" && parser != w.parserAtStart)) {
+        stopDiagnosticWatch("world_changed"); return;
+    }
+    if (now >= w.deadline) { stopDiagnosticWatch("duration_limit"); return; }
+    if (now < w.nextSample) return;
+    RuntimePerfScope timing(RuntimePerfMetric::DiagnosticWatch);
+    try {
+        json value;
+        if (w.kind == "daedalus") value = readMonitorSymbols(w.selectors);
+        else {
+            zCVob* target = findVobByName(world, w.target);
+            if (!target || target != w.npcAtStart || className(target).find("oCNpc") == std::string::npos) {
+                stopDiagnosticWatch("target_not_found"); return;
+            }
+            value = npcWatchSignature(static_cast<oCNpc*>(target), world);
+        }
+        ++w.samples;
+        if (w.previous != value) {
+            const json change = {{"before", w.previous}, {"after", value}, {"time_unix_ms", unixTimeMs()},
+                {"world_generation", vobHandleRegistry.worldGeneration},
+                {"world_name", transcode(world->m_strlevelName.ToChar(), 1250, CP_UTF8)},
+                {"observation_method", "bounded_watch_sampling"}};
+            if (w.changes.size() < static_cast<std::size_t>(w.limit)) w.changes.push_back(change);
+            else ++w.dropped;
+            appendRuntimeEvent(w.kind == "daedalus" ? "script.variable_changed" : "world.npc_state_transition", change);
+            w.previous = std::move(value);
+        }
+        w.nextSample = now + static_cast<std::uint64_t>(w.intervalMs);
+    } catch (...) { stopDiagnosticWatch("sampling_error"); }
+}
+
+json diagnosticWatchResponse(const json& request) {
+    auto& w = diagnosticWatch;
+    const std::string action = request.value("action", std::string("status"));
+    if (action == "start") {
+        if (w.active) fail("operation_busy", "a diagnostic watch is already active");
+        zCWorld* world = currentWorld();
+        if (!world || !gameMan || !gameMan->IsGameRunning()) fail("world_not_ready", "active game world required");
+        DiagnosticWatch next;
+        next.kind = request.value("target_type", std::string{});
+        next.world = world;
+        next.intervalMs = boundedRequestInt(request, "interval_ms", 500, 250, 5000);
+        next.limit = boundedRequestInt(request, "max_changes", 64, 1, 128);
+        const int duration = boundedRequestInt(request, "duration_ms", 30000, 1000, 300000);
+        if (next.kind == "daedalus") {
+            if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
+            if (!request.contains("symbols") || !request["symbols"].is_array() ||
+                request["symbols"].empty() || request["symbols"].size() > 16)
+                fail("invalid_request", "symbols must contain 1..16 {symbol,index} selectors");
+            std::set<std::pair<std::string, int>> seen;
+            for (const auto& item : request["symbols"]) {
+                std::string symbol;
+                int index = 0;
+                if (item.is_string()) symbol = item.get<std::string>();
+                else if (item.is_object() && item.contains("symbol") && item["symbol"].is_string()) {
+                    symbol = item["symbol"].get<std::string>();
+                    index = boundedRequestInt(item, "index", 0, 0, 4095);
+                } else fail("invalid_request", "invalid symbol selector");
+                if (!validSymbolName(symbol) || !seen.emplace(symbol, index).second)
+                    fail("invalid_request", "invalid or duplicate symbol selector");
+                next.selectors.push_back({{"symbol", symbol}, {"index", index}});
+            }
+            next.parserAtStart = parser;
+            next.previous = readMonitorSymbols(next.selectors);
+        } else if (next.kind == "npc") {
+            if (!request.contains("target") || !request["target"].is_string())
+                fail("invalid_request", "npc watch requires target");
+            next.target = request["target"].get<std::string>();
+            if (next.target.empty() || next.target.size() > 128) fail("invalid_request", "invalid target");
+            next.npcAtStart = findVobByName(world, next.target);
+            if (!next.npcAtStart || className(next.npcAtStart).find("oCNpc") == std::string::npos)
+                fail("target_not_found", "NPC target was not found");
+            next.previous = npcWatchSignature(static_cast<oCNpc*>(next.npcAtStart), world);
+        } else fail("invalid_request", "target_type must be daedalus or npc");
+        const auto now = GetTickCount64();
+        next.active = true; next.deadline = now + duration; next.nextSample = now + next.intervalMs;
+        w = std::move(next);
+    } else if (action == "stop") stopDiagnosticWatch("client_stop");
+    else if (action != "status" && action != "read") fail("invalid_request", "unknown watch action");
+    json result = {{"ok", true}, {"active", w.active}, {"target_type", w.kind}, {"reason", w.reason},
+        {"sample_count", w.samples}, {"change_count", w.changes.size()}, {"dropped_changes", w.dropped},
+        {"observation_method", "bounded_watch_sampling"}};
+    if (action == "read" || action == "stop") {
+        result["baseline_or_latest"] = w.previous;
+        result["changes"] = w.changes;
+    }
+    return result;
 }
 
 std::vector<zCWaypoint*> waypointsInWorld(zCWayNet* net) {

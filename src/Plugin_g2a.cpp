@@ -7,6 +7,8 @@
 #include "navigation/RouteSupervisor.hpp"
 #include "navigation/Follow.hpp"
 #include "navigation/LocalPlanner.hpp"
+#include "script/ScriptTrace.hpp"
+#include "visual/VisualFindings.hpp"
 #include <array>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>

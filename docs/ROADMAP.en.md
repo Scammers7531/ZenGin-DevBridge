@@ -2,6 +2,10 @@
 
 # Backlog and follow-up research
 
+## v0.6.0 diagnostics
+
+Integration covers `DoStack` tracing, variable and NPC observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). Validation requires engine evidence and performance measurements.
+
 ## Navigation v0.5.5
 
 Release v0.5.5 includes the navigation controller. The [validation report](V0.5.5-NAVIGATION-VALIDATION.en.md)

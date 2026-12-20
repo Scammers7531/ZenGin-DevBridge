@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.6.0 — w przygotowaniu
+
+- Dodano `script_trace` z ograniczonym buforem i filtrowaniem oraz `visual_diagnostics` z odczytem i skanowaniem.
+- Rozszerzono `npc_inspect` o metadane dialogów i `monitor` o nieblokującą obserwację zmiennych oraz stanów NPC.
+- Zachowano protokół 1 i 81 wcześniejszych komend. Nowe API obejmuje 83 komendy. Wyniki walidacji opisuje [raport](docs/V0.6.0-VALIDATION.md).
+
 ## v0.5.5 — wydanie stabilne
 
 - Podejście do obiektu może ponowić próbę po niestabilnym zatrzymaniu.

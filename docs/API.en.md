@@ -2,6 +2,10 @@
 
 # DevBridge file API
 
+## v0.6.0 diagnostics
+
+The API has 83 commands and protocol 1. The [diagnostics guide](SCRIPT-DIAGNOSTICS.en.md) describes the new `script_trace` and `visual_diagnostics` commands and extensions to `monitor` and `npc_inspect`. Tracing requires `allow_script_tracing:true`. The existing monitor without `action` retains its behavior.
+
 ## v0.5.5 navigation
 
 The new `player_navigate` command moves the player to coordinates, a waypoint

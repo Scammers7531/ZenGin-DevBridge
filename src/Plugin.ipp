@@ -71,6 +71,10 @@ enum class RuntimePerfMetric : std::size_t {
     ParadeEngine,
     NavigationTick,
     NavigationGeometry,
+    ScriptTraceHook,
+    ScriptTraceIndex,
+    DiagnosticWatch,
+    VisualDiagnostics,
     Count
 };
 
@@ -292,7 +296,8 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "vob_handle_resolve", "vob_handle_world_scan",
         "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
         "npc_damage_engine_original", "parade_hook_total", "parade_engine_original",
-        "navigation_tick", "navigation_geometry"};
+        "navigation_tick", "navigation_geometry", "script_trace_hook", "script_trace_index",
+        "diagnostic_watch", "visual_diagnostics"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
     json histogram = json::object();
@@ -339,6 +344,7 @@ struct BridgeSettings {
     bool allowWorldInteractions = false;
     bool allowCombatControl = false;
     bool allowTestSetup = false;
+    bool allowScriptTracing = false;
     std::vector<std::string> testSetupSymbols;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
@@ -450,6 +456,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowWorldInteractions = config.value("allow_world_interactions", false);
         settings.allowCombatControl = config.value("allow_combat_control", false);
         settings.allowTestSetup = config.value("allow_test_setup", false);
+        settings.allowScriptTracing = config.value("allow_script_tracing", false);
         if (config.contains("test_setup_symbols")) {
             const auto& symbols = config["test_setup_symbols"];
             if (!symbols.is_array() || symbols.size() > 32)
@@ -501,6 +508,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowDialogueControl = false;
         settings.allowWorldInteractions = false;
         settings.allowCombatControl = false;
+        settings.allowScriptTracing = false;
         settings.configError = error.what();
     }
     return settings;
@@ -1316,7 +1324,7 @@ json bridgeCapabilities() {
         {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
         {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
         {"trade_state", true}, {"trade_items", true}, {"mob_inspect", true}, {"lock_state", true},
-        {"trigger_search", true}, {"trigger_inspect", true}
+        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}
     };
     json mutating = {
         {"camera_set", settings.configValid && settings.allowCameraControl},
@@ -1355,6 +1363,7 @@ json bridgeCapabilities() {
         {"combat_dodge", settings.configValid && settings.allowCombatControl},
         {"combat_engage", settings.configValid && settings.allowCombatControl},
         {"test_setup", settings.configValid && settings.allowTestSetup},
+        {"script_trace", settings.configValid && settings.allowScriptTracing},
         {"combat_cancel", true}
     };
     json result = {{"read_only", readOnly}, {"mutating", mutating},
@@ -1366,6 +1375,7 @@ json bridgeCapabilities() {
                    {"dialogue_control_enabled", settings.configValid && settings.allowDialogueControl},
                    {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
                    {"combat_control_enabled", settings.configValid && settings.allowCombatControl},
+                   {"script_tracing_enabled", settings.configValid && settings.allowScriptTracing},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
@@ -1378,8 +1388,11 @@ bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t da
 bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
     const std::string& targetVobId, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
+#include "VisualDiagnostics.ipp"
 #include "NavigationRuntime.ipp"
+void stopScriptTrace(const char* reason);
 #include "Lifecycle.ipp"
+#include "ScriptDiagnostics.ipp"
 
 bool validRequestId(const std::string& id) {
     if (id.empty() || id.size() > 80 || id == "." || id == "..") return false;
@@ -1660,7 +1673,8 @@ void processRequest() {
                 "player_collision", "waypoint_search", "waypoint_inspect", "waynet_nearest",
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
                 "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
-                "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot"
+                "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot",
+                "visual_diagnostics"
             };
             if (!combatSafeCommands.contains(command))
                 fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
@@ -1801,6 +1815,10 @@ void processRequest() {
                 result = daedalusSearch(request);
             } else if (command == "daedalus_read") {
                 result = daedalusRead(request);
+            } else if (command == "script_trace") {
+                result = scriptTraceResponse(request);
+            } else if (command == "visual_diagnostics") {
+                result = visualDiagnostics(request, world);
             } else if (command == "mover_inspect") {
                 result = moverInspect(request, world);
                 if (result.value("ok", false)) appendRuntimeEvent("world.mover_observed", result);
@@ -1826,8 +1844,12 @@ void processRequest() {
                 beginScreenshot(id);
                 return;
             } else if (command == "monitor") {
+                if (request.contains("action")) {
+                    result = diagnosticWatchResponse(request);
+                } else {
                 beginMonitor(request, id, world);
                 return;
+                }
             } else if (command == "vob") {
                 if (!world) fail("world_not_ready", "no world is currently loaded");
                 const auto name = request.at("name").get<std::string>();
@@ -2068,6 +2090,8 @@ void pumpBridgeRuntime() {
     runStage("cancel_marker_processing_error", [] { processPendingCancelMarkerCheck(); });
     runStage("heartbeat_processing_error", [] { writeHookHeartbeat(); });
     runStage("world_change_processing_error", [] { observeWorldChange(); });
+    runStage("script_trace_processing_error", [] { pumpScriptTrace(); });
+    runStage("diagnostic_watch_processing_error", [] { pumpDiagnosticWatch(); });
     runStage("lifecycle_sampling_error", [] {
         RuntimePerfScope timing(RuntimePerfMetric::LifecycleDiagnostics);
         sampleLifecycleEvents();

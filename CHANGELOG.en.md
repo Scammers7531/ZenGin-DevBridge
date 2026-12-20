@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.6.0 — in development
+
+- Added bounded, filtered `script_trace` and read/scan `visual_diagnostics`.
+- Extended `npc_inspect` with dialogue metadata and `monitor` with nonblocking variable and NPC state observation.
+- Retained protocol 1 and the previous 81 commands. The API now has 83 commands. See the [validation report](docs/V0.6.0-VALIDATION.en.md).
+
 ## v0.5.5 — stable release
 
 - Object approach can retry after an unstable stop. The navigation response

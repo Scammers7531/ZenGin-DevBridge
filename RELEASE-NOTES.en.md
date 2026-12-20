@@ -1,5 +1,9 @@
 [🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v055)
 
+## v0.6.0 — candidate in development
+
+Development adds Daedalus, dialogue, NPC, journal and world-object diagnostics. New commands are `script_trace` and `visual_diagnostics`; `monitor` supports background observation. The API has 83 commands and protocol 1. Tracing is disabled by default. See [validation](docs/V0.6.0-VALIDATION.en.md) for evidence and limitations. The release has not been published.
+
 <a id="english-v055"></a>
 # ZenGin DevBridge v0.5.5
 

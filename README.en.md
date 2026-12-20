@@ -2,6 +2,10 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
+## v0.6.0 development
+
+The development branch adds Daedalus call tracing, variable and NPC observation, and visual diagnostics. The API has 83 commands and retains protocol 1. See the [diagnostics guide](docs/SCRIPT-DIAGNOSTICS.en.md) for limitations and the quest investigation workflow. The stable release remains available below.
+
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
 [![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey)

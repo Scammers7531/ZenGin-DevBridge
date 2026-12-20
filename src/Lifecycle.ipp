@@ -4946,6 +4946,11 @@ json saveLoadResponse(const json& request) {
         fail("save_selection_failed", "engine selected a different save row than requested");
     if (!pendingLoadOperationId.empty()) fail("operation_in_progress", "another save load is still being observed");
     checkRequestControl(requestState.id, requestState.deadlineMs);
+    // A load can reuse the same world or parser address. Invalidate diagnostic
+    // state before the engine begins replacing their contents.
+    stopScriptTrace("save_load");
+    stopDiagnosticWatch("save_load");
+    if (pendingMonitor.active) finishMonitor(false, "save_load");
     pendingLoadOperationId = id;
     pendingLoadStartWorld = currentWorld();
     pendingLoadStartPlayer = oCNpc::player;
@@ -6136,7 +6141,7 @@ json eventsStartResponse(const json& request) {
         {"supported_categories", json::array({"runtime", "world", "player_health", "menu", "pause",
             "save_load", "dialogue", "trade", "combat_damage", "combat_action_submission",
             "inventory_change_sampled", "equipment_change_sampled", "item_drop_submission", "npc_ai_observation",
-            "journal_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation",
+            "journal_observation", "script_observation", "vob_interaction", "interaction_object_observation", "trigger_mover_observation",
             "human_combat_trace"})}};
 }
 

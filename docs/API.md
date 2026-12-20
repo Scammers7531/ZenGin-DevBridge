@@ -2,6 +2,10 @@
 
 # Plikowe API DevBridge
 
+## Diagnostyka v0.6.0
+
+API zawiera 83 komendy i protokół 1. Nowe komendy `script_trace` i `visual_diagnostics` oraz rozszerzenia `monitor` i `npc_inspect` opisuje [przewodnik diagnostyki](SCRIPT-DIAGNOSTICS.md). Śledzenie wymaga `allow_script_tracing:true`. Dotychczasowy monitor bez `action` zachowuje swoje działanie.
+
 ## Nawigacja v0.5.5
 
 Nowa komenda `player_navigate` prowadzi bohatera do współrzędnych, waypointu

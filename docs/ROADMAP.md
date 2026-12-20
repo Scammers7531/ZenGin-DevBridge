@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Diagnostyka v0.6.0
+
+Integracja obejmuje śledzenie `DoStack`, obserwację zmiennych i NPC, metadane dialogów oraz diagnostykę wizualną. Plan i ograniczenia opisuje [macierz integracji](V0.6.0-DIAGNOSTICS-PLAN.md) i [przewodnik](SCRIPT-DIAGNOSTICS.md). Walidacja wymaga dowodów z silnika oraz pomiarów wydajności.
+
 ## Nawigacja v0.5.5
 
 Wydanie v0.5.5 obejmuje kontroler nawigacji. [Walidacja](V0.5.5-NAVIGATION-VALIDATION.md)

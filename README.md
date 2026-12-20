@@ -2,6 +2,10 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
+## Rozwój v0.6.0
+
+Gałąź rozwojowa dodaje śledzenie wywołań Daedalusa, obserwację zmiennych i NPC oraz diagnostykę wizualną. API obejmuje 83 komendy i zachowuje protokół 1. Szczegóły, ograniczenia i przebieg badania zadania opisuje [przewodnik diagnostyki](docs/SCRIPT-DIAGNOSTICS.md). Wydanie stabilne pozostaje dostępne poniżej.
+
 **Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
 
 *Gothic 2 AI game control and automated mod testing.*

@@ -1,5 +1,9 @@
 [🇵🇱 Polski](#polski-v055) | [🇬🇧 English](RELEASE-NOTES.en.md)
 
+## v0.6.0 — kandydat w przygotowaniu
+
+Rozwój obejmuje diagnostykę Daedalusa, dialogów, NPC, dziennika i obiektów świata. Dodano `script_trace` i `visual_diagnostics`; `monitor` obsługuje obserwację tła. API ma 83 komendy i protokół 1. Śledzenie jest domyślnie wyłączone. Zakres dowodów i ograniczenia opisuje [walidacja](docs/V0.6.0-VALIDATION.md). Wydanie nie zostało opublikowane.
+
 <a id="polski-v055"></a>
 # ZenGin DevBridge v0.5.5
 
