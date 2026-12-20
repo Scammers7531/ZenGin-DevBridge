@@ -58,3 +58,8 @@ every 2 seconds, with elapsed time since the request began.
 Exhausting the local budget returns `navigation_blocked` without deciding reachability
 in the entire world. Runtime results and known limitations will be recorded
 in the version report.
+
+If the player fails to move at least 30 horizontal units within 8 seconds of
+steering, the controller ends the request with `navigation_blocked`. Changing a
+detour waypoint does not reset this measurement. `navigation.stall_detected`
+identifies this outcome. Waiting while following resets the measurement.

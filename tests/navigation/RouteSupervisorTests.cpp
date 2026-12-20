@@ -67,6 +67,18 @@ SimResult simulate(const Graph& graph, int start, int target, std::set<std::pair
 }  // namespace
 
 int main() {
+    {
+        MotionWatchdog motion;
+        check(!motion.stalled(1000, {0, 0, 0}), "movement watch starts");
+        check(!motion.stalled(8999, {0, 100, 0}), "vertical changes do not count as walking");
+        check(motion.stalled(9000, {0, 100, 0}), "stationary movement expires");
+        check(!motion.stalled(9001, {30, 0, 0}), "physical movement resets deadline");
+        check(!motion.stalled(16999, {35, 0, 0}), "small displacement remains within deadline");
+        check(motion.stalled(17001, {35, 0, 0}), "steering changes cannot reset deadline");
+        motion.reset();
+        check(!motion.stalled(20000, {35, 0, 0}), "explicit reset starts a new watch");
+        check(!motion.stalled(100, {35, 0, 0}), "clock rollback starts a new watch");
+    }
     Graph g = grid(4, 3);   // ids 0..11, start 0 (0,0), target 11 (3,2)
     check(planRoute(g, 0, 11).found, "baseline route exists");
 

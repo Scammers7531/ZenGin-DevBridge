@@ -7,6 +7,7 @@
 // reported by RouteTracker (stuck / off route); it never teleports and never forces a passage open.
 
 #include <set>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +15,17 @@
 #include "navigation/RoutePlanner.hpp"
 
 namespace devbridge::navigation {
+
+// Measures physical displacement independently of the current steering target.
+class MotionWatchdog {
+public:
+    bool stalled(std::uint64_t now, const Vec3& position);
+    void reset() { initialized_ = false; }
+private:
+    bool initialized_ = false;
+    std::uint64_t lastMovement_ = 0;
+    Vec3 anchor_;
+};
 
 enum class PassageKind { Door, Ladder, Stairs };
 const char* toString(PassageKind kind);

@@ -1,8 +1,21 @@
 #include "navigation/RouteSupervisor.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace devbridge::navigation {
+
+bool MotionWatchdog::stalled(std::uint64_t now, const Vec3& position) {
+    const double moved = std::hypot(static_cast<double>(position.x) - anchor_.x,
+                                    static_cast<double>(position.z) - anchor_.z);
+    if (!initialized_ || now < lastMovement_ || moved >= 30.0) {
+        initialized_ = true;
+        lastMovement_ = now;
+        anchor_ = position;
+        return false;
+    }
+    return now - lastMovement_ >= 8000;
+}
 
 namespace {
 std::pair<int, int> undirectedKey(int a, int b) { return a < b ? std::make_pair(a, b) : std::make_pair(b, a); }

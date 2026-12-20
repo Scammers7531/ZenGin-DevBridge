@@ -57,3 +57,8 @@ Pole `position_samples` zawiera do 100 próbek pozycji, pobieranych co około
 Wyczerpanie lokalnego budżetu oznacza `navigation_blocked`, bez rozstrzygania
 osiągalności celu w całym świecie. Wyniki runtime i znane ograniczenia będą
 zapisane w raporcie wersji.
+
+Jeżeli po rozpoczęciu sterowania bohater nie przemieści się poziomo o co najmniej
+30 jednostek w ciągu 8 sekund, kontroler kończy żądanie z `navigation_blocked`.
+Zmiana punktu obejścia nie zeruje tego pomiaru. Pole `navigation.stall_detected`
+wskazuje takie zakończenie. Oczekiwanie podczas podążania zeruje pomiar.

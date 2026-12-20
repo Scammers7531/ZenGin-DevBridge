@@ -22,6 +22,8 @@ struct NavigationState {
     std::unique_ptr<nav::FollowController> follower;
     std::unique_ptr<nav::LocalPlanner> local;
     std::unique_ptr<nav::RouteTracker> tracker;
+    nav::MotionWatchdog motion;
+    bool stallDetected = false;
     std::vector<nav::Vec3> localPath;
     std::vector<Sample> samples;
     std::size_t localIndex = 0;
@@ -106,7 +108,7 @@ void appendNavigationResult(json& result) {
         {"goal", vec(navigation.goal)}, {"route_points", navigation.route.size()},
         {"route_index", navigation.routeIndex}, {"replans", navigation.replans},
         {"detours", navigation.detours}, {"geometry_probes", navigation.probes},
-        {"local_expanded", navigation.localExpanded},
+        {"local_expanded", navigation.localExpanded}, {"stall_detected", navigation.stallDetected},
         {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
             json(navigation.interactionReady) : json(nullptr)}};
     auto& samples = result["navigation"]["position_samples"] = json::array();
@@ -339,6 +341,7 @@ void processNavigationControl() {
     if (n.follow && n.follower) {
         const nav::FollowAction action = n.follower->decide(now, true, goalDistance);
         if (action == nav::FollowAction::Hold) {
+            n.motion.reset();
             n.phase = "follow_hold"; control.inputKey = control.secondaryInputKey = 0;
             n.lastProgress = now; n.bestDistance = 0; n.probing = n.detouring = false;
             n.local.reset(); n.localPath.clear(); n.localIndex = 0;
@@ -482,6 +485,13 @@ void processNavigationControl() {
             }
         }
         n.phase = "blocked"; control.targetPosition = n.goal;
+        finishPlayerControl(false, "navigation_blocked"); return;
+    }
+    // Steering targets and replans can change while the player remains fixed.
+    // Do not let those changes reset the physical movement deadline.
+    if (n.motion.stalled(now, navigationVec(position))) {
+        n.stallDetected = true; n.phase = "blocked";
+        control.targetPosition = n.goal;
         finishPlayerControl(false, "navigation_blocked"); return;
     }
     n.phase = n.detouring ? "detour" : (n.routeIndex < n.route.size() ? "waynet" : "direct");
