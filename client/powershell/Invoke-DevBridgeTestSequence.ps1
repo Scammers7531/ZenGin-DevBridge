@@ -7,6 +7,7 @@ param(
     [string]$ResultPath,
     [string]$CancelFile,
     [switch]$AllowMutations,
+    [switch]$BaselineRestored,
     [switch]$ValidateOnly,
     [string]$ParametersJson,
     [string]$CheckpointPath,
@@ -172,12 +173,18 @@ function Read-Sequence([string]$Path, $Overrides) {
     try { $sequence = Get-Content -LiteralPath $resolved -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 32 }
     catch { throw "Sequence is not valid JSON: $($_.Exception.Message)" }
     if ($sequence -isnot [System.Collections.IDictionary]) { throw 'Sequence root must be a JSON object.' }
-    $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps')
+    $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps','required_world','initial_save_slot')
     foreach ($key in $sequence.Keys) { if ($key -notin $rootKeys) { throw "Unsupported sequence property: $key" } }
     if ($sequence.sequence_version -notin @(1, 2)) { throw 'sequence_version must be 1 or 2.' }
     $isV2 = $sequence.sequence_version -eq 2
-    foreach ($v2Key in @('parameters','repeat','cleanup_steps')) {
+    foreach ($v2Key in @('parameters','repeat','cleanup_steps','required_world','initial_save_slot')) {
         if ($sequence.Contains($v2Key) -and -not $isV2) { throw "$v2Key requires sequence_version 2." }
+    }
+    if ($sequence.Contains('required_world') -and ($sequence.required_world -isnot [string] -or [string]::IsNullOrWhiteSpace($sequence.required_world) -or $sequence.required_world.Length -gt 128)) {
+        throw 'required_world must be a nonempty string of at most 128 characters.'
+    }
+    if ($sequence.Contains('initial_save_slot') -and (($sequence.initial_save_slot -isnot [int] -and $sequence.initial_save_slot -isnot [long]) -or $sequence.initial_save_slot -lt 0 -or $sequence.initial_save_slot -gt 999)) {
+        throw 'initial_save_slot must be an integer from 0 to 999.'
     }
     $repeatCount = 1; $repeatStopOnFailure = $false
     if ($sequence.Contains('repeat')) {
@@ -230,6 +237,9 @@ function Read-Sequence([string]$Path, $Overrides) {
         if ($retries -lt 0 -or $retries -gt 2) { throw "retry_on_transport_error for '$($step.id)' must be between 0 and 2." }
         if ($retries -gt 0 -and (Test-StepMutates $step)) { throw "Mutating step '$($step.id)' cannot be retried automatically." }
         if ($step.Contains('payload') -and $step.payload -isnot [System.Collections.IDictionary]) { throw "payload for '$($step.id)' must be a JSON object." }
+        if ($isV2 -and $step.command -eq 'test_setup' -and $step.payload.action -eq 'remove_item' -and $step.payload.confirm_remove -ne $true) {
+            throw "Removing items in '$($step.id)' requires confirm_remove:true."
+        }
         if ($step.Contains('assertions') -and $step.assertions -isnot [array]) { throw "assertions for '$($step.id)' must be an array." }
         if ($step.Contains('wait_for')) {
             $wait = $step.wait_for
@@ -268,6 +278,7 @@ function Read-Sequence([string]$Path, $Overrides) {
         if (Test-StepMutates $step) { $hasMutation = $true }
     }
     if ($hasMutation -and -not $sequence.requires_mutations) { throw 'Sequence contains mutating commands but requires_mutations is false.' }
+    if ($hasMutation -and $repeatCount -gt 1) { throw 'Repeat mutating sequences through a suite with a confirmed baseline restore.' }
     return [pscustomobject]@{ Sequence=$sequence; Path=$resolved; ContainsMutations=$hasMutation; RepeatCount=$repeatCount
         RepeatStopOnFailure=$repeatStopOnFailure; CleanupSteps=$cleanupSteps; Parameters=$resolvedParameters
         Sha256=(Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash }
@@ -420,6 +431,7 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
     $attemptLimit = 1 + $retries
     for ($attempt=1; $attempt -le $attemptLimit; $attempt++) {
         $responsePath = Join-Path $TempRoot ("{0}.{1}.json" -f $Step.id, $attempt)
+        if ([IO.File]::Exists($responsePath)) { [IO.File]::Delete($responsePath) }
         $start = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
         $start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
         foreach ($argument in @('-NoProfile','-File',$script:ClientScript,'-Command',[string]$Step.command,
@@ -458,6 +470,22 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
     }
 }
 
+function Test-WorldGuard([string]$TempRoot, [string]$PowerShellPath, [DateTime]$Deadline) {
+    if (-not $script:GuardEnabled) { return @{ ok=$true } }
+    $probe = @{ id='world_guard'; command='game_state'; timeout_seconds=8 }
+    $result = Invoke-SequenceStep $probe @{} $TempRoot $PowerShellPath $script:CancelFile $Deadline
+    if ($result.status -ne 'RESPONSE' -or -not $result.response.ok) { return @{ ok=$false; reason='World guard lost IPC.' } }
+    $state = $result.response
+    if (-not $state.game_running -or -not $state.world_ready -or -not $state.player_ready -or
+        $state.player_dead -or $state.player_unconscious -or $state.save_load_active -or $state.world_transition_active -or
+        [string]::IsNullOrWhiteSpace([string]$state.world_name)) {
+        return @{ ok=$false; reason='World guard stopped on death, loading, transition or unavailable player.' }
+    }
+    if ($null -eq $script:GuardWorld) { $script:GuardWorld = [string]$state.world_name }
+    if ($script:GuardWorld -ne [string]$state.world_name) { return @{ ok=$false; reason='World changed during the sequence.' } }
+    return @{ ok=$true }
+}
+
 function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [string]$TempRoot,
     [string]$PowerShellPath, [DateTime]$GlobalDeadline, [string]$CancelSignal) {
     $started = [DateTime]::UtcNow
@@ -476,6 +504,9 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
     $reason = 'wait condition was not satisfied before its deadline'
 
     while ([DateTime]::UtcNow -lt $deadline -and $polls -lt 256) {
+        if ($CancelSignal -and (Test-Path -LiteralPath $CancelSignal -PathType Leaf)) { $status='CANCELLED'; $reason='Sequence cancellation requested.'; break }
+        $guard = Test-WorldGuard $TempRoot $PowerShellPath $deadline
+        if (-not $guard.ok) { $status='ERROR'; $reason=$guard.reason; break }
         $remainingSeconds = [Math]::Max(1, [Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalSeconds))
         $pollStep.timeout_seconds = [int][Math]::Min([int]$Wait.timeout_seconds, $remainingSeconds)
         $invoked = Invoke-SequenceStep $pollStep $Previous $TempRoot $PowerShellPath $CancelSignal $deadline
@@ -578,6 +609,11 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='TIMEOUT'; failure_kind='timeout'; reason='sequence deadline expired'; duration_ms=0 })
             $State.overall='TIMEOUT'; $State.skip=$true; continue
         }
+        $guard = Test-WorldGuard $TempRoot $PowerShellPath $GlobalDeadline
+        if (-not $guard.ok) {
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='ERROR'; failure_kind='precondition'; reason=$guard.reason; duration_ms=0 })
+            $State.overall='ERROR'; $State.skip=$true; $State['guard_failed']=$true; continue
+        }
         if ($step.Contains('run_if') -and -not (Test-RunCondition $step.run_if $Previous)) {
             $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason='run_if condition was false or its source was unavailable'; duration_ms=0 })
             if ($State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
@@ -599,7 +635,8 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
         } elseif ($status -eq 'RESPONSE') {
             $errorCode=[string]$response.error_code
             if ($errorCode -eq 'cancelled') {
-                $status='CANCELLED'; $reason='sequence cancellation requested'
+                if ($mutating) { $status='AMBIGUOUS'; $reason='Mutating request cancelled; verify its outcome before retrying.' }
+                else { $status='CANCELLED'; $reason='sequence cancellation requested' }
             } elseif ($response.ok -eq $true) {
                 if ($step.Contains('expect_error_code')) { $status='FAIL'; $reason="expected error '$($step.expect_error_code)', received success" }
                 else { $status='PASS' }
@@ -623,6 +660,7 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
                 if ($waitReport.status -ne 'PASS') {
                     $status = $waitReport.status
                     $reason = $waitReport.reason
+                    if ($reason -like '*World*' -or $reason -like '*world*') { $State['guard_failed']=$true }
                 } else {
                     $response['wait_response'] = $waitReport.response
                     $response['wait_polls'] = $waitReport.polls
@@ -640,7 +678,7 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             $State.skip=$true; continue
         }
         if ($status -notin @('PASS') ) {
-            $State.overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'UNAVAILABLE' -and $State.overall -eq 'PASS') { 'UNAVAILABLE' } elseif ($status -eq 'UNAVAILABLE') { $State.overall } else { 'FAIL' }
+            $State.overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'ERROR') { 'ERROR' } elseif ($status -eq 'UNAVAILABLE' -and $State.overall -eq 'PASS') { 'UNAVAILABLE' } elseif ($status -eq 'UNAVAILABLE') { $State.overall } else { 'FAIL' }
             $continueOnFailure = $false
             if ($step.Contains('continue_on_failure')) { $continueOnFailure = [bool]$step['continue_on_failure'] }
             if (-not $continueOnFailure) { $State.skip=$true }
@@ -697,9 +735,10 @@ try {
         throw 'This sequence mutates game state. Review its steps and rerun with -AllowMutations only in a dedicated test world.'
     }
     if ($ValidateOnly) {
-        [pscustomobject]@{ valid=$true; name=$sequence.name; sequence_version=$sequence.sequence_version; steps=$sequence.steps.Count; cleanup_steps=@($validated.CleanupSteps).Count; repeat=$validated.RepeatCount; contains_mutations=$validated.ContainsMutations; max_duration_seconds=$sequence.max_duration_seconds } | ConvertTo-Json -Compress
+        [pscustomobject]@{ valid=$true; name=$sequence.name; sequence_version=$sequence.sequence_version; steps=$sequence.steps.Count; cleanup_steps=@($validated.CleanupSteps).Count; repeat=$validated.RepeatCount; contains_mutations=$validated.ContainsMutations; max_duration_seconds=$sequence.max_duration_seconds; initial_save_slot=$sequence.initial_save_slot } | ConvertTo-Json -Compress
         exit 0
     }
+    if ($sequence.Contains('initial_save_slot') -and -not $BaselineRestored) { throw 'Load the declared baseline first, then specify -BaselineRestored, or run through a confirmed suite.' }
 
     $restored = @{}
     $checkpointDocument = $null
@@ -731,6 +770,8 @@ try {
     [void][IO.Directory]::CreateDirectory($tempRoot)
     $started = [DateTime]::UtcNow
     $globalDeadline = $started.AddSeconds([int]$sequence.max_duration_seconds)
+    $script:GuardEnabled = $sequence.sequence_version -eq 2 -and $validated.ContainsMutations -and [bool]($script:GameRoot -or $script:ExchangeDirectory)
+    $script:GuardWorld = $null
     $iterations = [Collections.Generic.List[object]]::new()
     $lastResults = $null; $lastCleanup = $null
     $checkpointSteps = [Collections.Generic.List[object]]::new()
@@ -750,19 +791,44 @@ try {
             $results = [Collections.Generic.List[object]]::new()
             $state = @{ overall='PASS'; skip=$false }
             $cleanupResults = [Collections.Generic.List[object]]::new()
+            $preflightPassed = $true
             try {
+                if ($sequence.Contains('required_world')) {
+                    $worldCheck = @{ id='required_world'; phase='precheck'; command='game_state'; timeout_seconds=8
+                        assertions=@(@{path='world_name';equals=$sequence.required_world}) }
+                    Invoke-StepList @($worldCheck) $previous $results $state $tempRoot $powerShell $globalDeadline $null $null
+                    $preflightPassed = -not $state.skip
+                    if (-not $preflightPassed) {
+                        $state.overall = 'ERROR'
+                        $results[0].failure_kind = 'precondition'
+                        $results[0].reason = 'Required world is unavailable or does not match.'
+                    }
+                }
                 Invoke-StepList $sequence.steps $previous $results $state $tempRoot $powerShell $globalDeadline $(if ($iteration -eq 1) { $restored } else { $null }) $afterStep
             } catch {
                 $state.overall = 'ERROR'
                 $state.skip = $true
                 $results.Add([pscustomobject]@{ id='runner_error'; command=''; status='ERROR'; failure_kind='client'; reason=$_.Exception.Message; duration_ms=0 })
-            } finally { if (@($validated.CleanupSteps).Count -gt 0) {
+            } finally { if ($preflightPassed -and @($validated.CleanupSteps).Count -gt 0) {
                 $cleanupState = @{ overall='PASS'; skip=$false }
                 $savedCancelFile = $script:CancelFile
+                $savedGuard = $script:GuardEnabled
                 try {
                     $script:CancelFile = $null
-                    Invoke-StepList $validated.CleanupSteps $previous $cleanupResults $cleanupState $tempRoot $powerShell ([DateTime]::UtcNow.AddSeconds(120)) $null $null
-                } finally { $script:CancelFile = $savedCancelFile }
+                    $script:GuardEnabled = $false
+                    $cleanupSteps = @($validated.CleanupSteps)
+                    if ($state.guard_failed) {
+                        $safeSteps = @()
+                        foreach ($cleanup in $cleanupSteps) {
+                            $safe = $cleanup.command -in @('combat_cancel','events_stop','camera_restore') -or
+                                ($cleanup.command -in @('test_setup','monitor','script_trace') -and $cleanup.payload.action -in @('restore','stop'))
+                            if ($safe) { $safeSteps += $cleanup }
+                            else { $cleanupResults.Add([pscustomobject]@{ id=$cleanup.id; command=$cleanup.command; status='SKIPPED'; failure_kind='precondition'; reason='World changed; cleanup is not a safe release operation.'; duration_ms=0 }) }
+                        }
+                        $cleanupSteps = $safeSteps
+                    }
+                    Invoke-StepList $cleanupSteps $previous $cleanupResults $cleanupState $tempRoot $powerShell ([DateTime]::UtcNow.AddSeconds(120)) $null $null
+                } finally { $script:CancelFile = $savedCancelFile; $script:GuardEnabled = $savedGuard }
                 if ($cleanupState.overall -ne 'PASS' -and $state.overall -eq 'PASS') { $state.overall = 'FAIL' }
             } }
             $iterations.Add([pscustomobject]@{ iteration=$iteration; status=$state.overall; duration_ms=[int]([DateTime]::UtcNow-$iterationStarted).TotalMilliseconds; steps=$results.ToArray(); cleanup=$cleanupResults.ToArray() })

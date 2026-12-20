@@ -42,7 +42,9 @@ foreach ($test in $suite.tests) {
     if ($LASTEXITCODE -ne 0) { throw "Invalid sequence $($test.sequence)." }
     $info = $validation | ConvertFrom-Json
     $total += [int]$repeat
-    $entries.Add([pscustomobject]@{ test=$test; path=$path; repeat=[int]$repeat; mutates=[bool]$info.contains_mutations })
+    $slot = if ($null -ne $info.initial_save_slot) { [int]$info.initial_save_slot } else { $BaselineSlot }
+    if ($BaselineSlot -ge 0 -and $null -ne $info.initial_save_slot -and $slot -ne $BaselineSlot) { throw 'Sequence and suite baseline slots conflict.' }
+    $entries.Add([pscustomobject]@{ test=$test; path=$path; repeat=[int]$repeat; mutates=[bool]$info.contains_mutations; slot=$slot; requires_baseline=($null -ne $info.initial_save_slot -or $info.contains_mutations) })
 }
 if ($total -gt 64) { throw 'Suite exceeds 64 executions.' }
 $mutations = @($entries | Where-Object mutates).Count -gt 0
@@ -51,7 +53,7 @@ if ($ValidateOnly) {
     exit 0
 }
 if (-not $GameRoot) { throw '-GameRoot is required.' }
-if ($mutations -and (-not $AllowMutations -or -not $ConfirmBaselineRestore -or $BaselineSlot -lt 0)) {
+if (@($entries | Where-Object requires_baseline).Count -gt 0 -and (-not $AllowMutations -or -not $ConfirmBaselineRestore -or @($entries | Where-Object { $_.requires_baseline -and $_.slot -lt 0 }).Count -gt 0)) {
     throw 'Mutating suites require -AllowMutations, -BaselineSlot and -ConfirmBaselineRestore.'
 }
 if ($BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
@@ -69,10 +71,10 @@ function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
     if (-not $answer.ok) { throw "API rejected $Command." }
     return $answer
 }
-function Restore-Baseline {
+function Restore-Baseline([int]$Slot) {
     $menu = Invoke-Api menu_state
     if (-not $menu.active) {
-        # Post Escape only to the uniquely identified isolated game window.
+        # Send Escape only while the uniquely identified isolated game is foreground.
         $exe = [IO.Path]::GetFullPath((Join-Path $GameRoot 'System/Gothic2.exe'))
         $games = @(Get-Process -Name Gothic2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
         if ($games.Count -ne 1 -or -not $games[0].MainWindowHandle) { throw 'Cannot identify one isolated game window.' }
@@ -81,15 +83,21 @@ function Restore-Baseline {
 using System;
 using System.Runtime.InteropServices;
 public static class DevBridgeWindowMessages {
-    [DllImport("user32.dll", SetLastError=true)]
-    public static extern bool PostMessage(IntPtr h, uint msg, UIntPtr w, IntPtr l);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 }
 '@
         }
         $handle = $games[0].MainWindowHandle
-        if (-not [DevBridgeWindowMessages]::PostMessage($handle,0x100,[UIntPtr]::new(27),[IntPtr]0x00010001)) { throw 'Cannot open isolated game menu.' }
-        Start-Sleep -Milliseconds 150
-        if (-not [DevBridgeWindowMessages]::PostMessage($handle,0x101,[UIntPtr]::new(27),[IntPtr]0xC0010001)) { throw 'Cannot release isolated game menu key.' }
+        if ([DevBridgeWindowMessages]::GetForegroundWindow() -ne $handle) {
+            [void][DevBridgeWindowMessages]::SetForegroundWindow($handle)
+            Start-Sleep -Milliseconds 250
+        }
+        if ([DevBridgeWindowMessages]::GetForegroundWindow() -ne $handle) { throw 'Isolated game is not the foreground window.' }
+        [DevBridgeWindowMessages]::keybd_event(27,1,0,[UIntPtr]::Zero)
+        try { Start-Sleep -Milliseconds 150 }
+        finally { [DevBridgeWindowMessages]::keybd_event(27,1,2,[UIntPtr]::Zero) }
         $until = [DateTime]::UtcNow.AddSeconds(15)
         do {
             Start-Sleep -Milliseconds 500
@@ -97,18 +105,21 @@ public static class DevBridgeWindowMessages {
         } while (-not $menu.active -and [DateTime]::UtcNow -lt $until)
         if (-not $menu.active) { throw 'The isolated game did not open its menu.' }
     }
-    $list = Invoke-Api menu_list
-    $load = @($list.items | Where-Object { $_.item_id -match 'LOAD|LADEN' -and $_.visible -and $_.selectable -and -not $_.disabled })
-    if ($load.Count -ne 1) { throw 'Cannot identify one available load menu item.' }
-    $null = Invoke-Api menu_select @{menu_id=$list.menu_id;item_id=$load[0].item_id}
-    $null = Invoke-Api menu_open @{confirm_item_id=$load[0].item_id}
-    $until = [DateTime]::UtcNow.AddSeconds(15)
-    do {
-        Start-Sleep -Milliseconds 500
-        $menu = Invoke-Api menu_state
-    } while ($menu.menu_id -notmatch 'LOAD|LADEN' -and [DateTime]::UtcNow -lt $until)
+    if ($menu.menu_id -notmatch 'LOAD|LADEN') {
+        $list = Invoke-Api menu_list
+        $load = @($list.items | Where-Object { $_.item_id -match 'LOAD|LADEN' -and $_.visible -and $_.selectable -and -not $_.disabled })
+        if ($load.Count -ne 1) { throw 'Cannot identify one available load menu item.' }
+        $null = Invoke-Api menu_select @{menu_id=$list.menu_id;item_id=$load[0].item_id}
+        $null = Invoke-Api menu_open @{confirm_item_id=$load[0].item_id}
+        $until = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 500
+            $menu = Invoke-Api menu_state
+        } while ($menu.menu_id -notmatch 'LOAD|LADEN' -and [DateTime]::UtcNow -lt $until)
+        if ($menu.menu_id -notmatch 'LOAD|LADEN') { throw 'Load menu was not confirmed.' }
+    }
     $id = 'suite-' + [Guid]::NewGuid().ToString('N')
-    $null = Invoke-Api save_load @{ slot=$BaselineSlot; confirm_load_slot=$BaselineSlot; operation_id=$id }
+    $null = Invoke-Api save_load @{ slot=$Slot; confirm_load_slot=$Slot; operation_id=$id }
     $until = [DateTime]::UtcNow.AddSeconds(90)
     do {
         Start-Sleep -Seconds 2
@@ -138,9 +149,10 @@ try {
             $cancelPath = Join-Path $resultRoot ("{0}-{1}.cancel" -f $id,$iteration)
             $baselineReady = $false
             try {
-                if ($entry.mutates) { Restore-Baseline; $baselineReady=$true }
+                if ($entry.requires_baseline) { Restore-Baseline $entry.slot; $baselineReady=$true }
                 $args = @('-NoProfile','-File',$runner,'-SequencePath',$entry.path,'-GameRoot',$GameRoot,'-ResultPath',$reportPath,'-CancelFile',$cancelPath)
                 if ($entry.mutates) { $args += '-AllowMutations' }
+                if ($baselineReady) { $args += '-BaselineRestored' }
                 if ($entry.test.Contains('parameters')) { $args += @('-ParametersJson',(ConvertTo-Json -InputObject $entry.test.parameters -Compress -Depth 20)) }
                 $start = [Diagnostics.ProcessStartInfo]::new($pwsh)
                 $start.UseShellExecute=$false
@@ -171,7 +183,7 @@ try {
                 $row.status='ERROR'; $row.reason=$_.Exception.Message; $stopped=$true
             } finally {
                 if ($baselineReady) {
-                    try { Restore-Baseline }
+                    try { Restore-Baseline $entry.slot }
                     catch { $row.status='ERROR'; $row.reason="Restore failed: $($_.Exception.Message)"; $stopped=$true }
                 }
             }

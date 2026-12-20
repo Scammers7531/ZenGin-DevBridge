@@ -15,9 +15,13 @@ Start the testbed game, load a controllable world and check `ping`. In these exa
 
 In the second example slot 1 must be an existing dedicated test save. The suite loads it before and after each state-changing test. It does not save the game. Review the sequence first. `-ValidateOnly` checks the format without connecting to the game. `-CancelFile` stops subsequent steps when the specified file is created.
 
+The suite opens the load menu with Escape only in the uniquely identified isolated game window. It stops if it cannot confirm the foreground window or menu. It requires `allow_menu_control` and `allow_save_operations`. Do not run it during normal gameplay.
+
 ## Format
 
 Version 1 remains supported. Version 2 adds parameters, repetition, conditions, waiting and cleanup. Commands are restricted to the API. Parameters replace values, never command names or step IDs.
+
+Optional `required_world` checks the name returned by `game_state`. `initial_save_slot` identifies the suite baseline. For a direct run, load the save first and confirm with `-BaselineRestored`. Repeat mutating sequences through a suite's `repeat` setting so every run starts from the baseline.
 
 ```json
 {
@@ -48,10 +52,20 @@ Read dialogue conditions with `npc_inspect` and `dialogue_choices`. Select a cur
 
 Use `spawn_npc` with confirmation, a valid instance and a waypoint to replace dedicated test NPCs. Spawned NPCs and dialogue effects require loading the baseline save. General deletion of story NPCs and ZEN editing are unsupported.
 
+Example of reading a variable and the journal in base Gothic II
+
+```powershell
+& .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\automated-story-observe.json -GameRoot $gameRoot -ResultPath .\build\story-observe.json
+```
+
+The example reads `CONSTANTINO_TEACHALCHEMY` and the journal. Pass `-ParametersJson` to select another symbol. Reading does not establish natural quest completion. That requires dialogue, action and a separate assertion of the effect.
+
 ## Results and safety
 
 JSON reports contain step responses, timing, failure categories, phases and available build information. Repeated runs include statistics. Suites write `suite.json`, `suite.md` and individual reports. Suite results include PASS, FAIL, PARTIAL, SKIPPED, ERROR and NOT RUN. Transport or setup failures do not establish a mod defect. Absence from a bounded event buffer does not prove an event never occurred.
 
 Mutations require `-AllowMutations`. A mutating suite also requires an explicit slot and `-ConfirmBaselineRestore`. Mutations with unknown outcomes are never automatically retried. Mutating sequences cannot automatically resume from a checkpoint. `test_setup restore` reverses supported entries and reports skipped operations. After an irreversible action, world change or ambiguous result, load the baseline save. Never overwrite user saves. Suite restoration stops after an unconfirmed load.
+
+Mutating v2 sequences check player availability, death, loading and world name before steps. A transition between samples can be missed. Reloading the same world can retain its name. Use a baseline and verify effects independently. Resuming a read-only sequence may include older observations.
 
 Limits include 64 steps, 16 cleanup steps, 20 sequence repetitions, 32 suite entries and 64 suite executions. Scenario files have a size limit. Do not put system code in scenario data. Reports may contain private mod data. Keep them locally outside the public repository.

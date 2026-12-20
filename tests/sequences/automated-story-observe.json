@@ -1,0 +1,17 @@
+{
+  "sequence_version": 2,
+  "name": "Observe a story variable and journal",
+  "description": "Read-only example for a base Gothic II world. Supply a global symbol from the loaded game.",
+  "max_duration_seconds": 45,
+  "requires_mutations": false,
+  "parameters": { "symbol": "CONSTANTINO_TEACHALCHEMY" },
+  "steps": [
+    { "id": "world", "phase": "precheck", "command": "game_state", "timeout_seconds": 8,
+      "assertions": [{ "path": "world_ready", "equals": true }] },
+    { "id": "variable", "phase": "verify", "command": "daedalus_read", "timeout_seconds": 8,
+      "payload": { "symbol": "${symbol}", "count": 1 },
+      "assertions": [{ "path": "value_available", "equals": true }] },
+    { "id": "journal", "phase": "verify", "command": "journal_read", "timeout_seconds": 8,
+      "payload": { "section": "all" }, "assertions": [{ "path": "ok", "equals": true }] }
+  ]
+}

@@ -15,9 +15,13 @@ Uruchom grę w testbedzie, wczytaj sterowalny świat i sprawdź `ping`. W poniż
 
 W drugim przykładzie slot 1 musi być istniejącym, dedykowanym zapisem testowym. Zestaw wczytuje go przed i po każdym teście zmieniającym stan. Nie zapisuje gry. Sprawdź zawartość sekwencji przed użyciem. `-ValidateOnly` sprawdza format bez połączenia z grą. `-CancelFile` przerywa kolejne kroki po utworzeniu wskazanego pliku.
 
+Zestaw otwiera menu wczytywania przez klawisz Escape wyłącznie w jednoznacznie wskazanym oknie izolowanej gry. Jeśli nie może potwierdzić aktywnego okna lub menu, zatrzymuje się. Wymaga włączonych `allow_menu_control` i `allow_save_operations`. Nie uruchamiaj go podczas zwykłej rozgrywki.
+
 ## Format
 
 Wersja 1 pozostaje obsługiwana. Wersja 2 dodaje parametry, powtórzenia, warunki, oczekiwanie i porządkowanie. Nazwy komend są ograniczone do API. Parametry zastępują wartości, nigdy nazwy komend lub identyfikatory kroków.
+
+Opcjonalne `required_world` sprawdza nazwę zwróconą przez `game_state`. `initial_save_slot` wskazuje zapis bazowy dla zestawu. Przy bezpośrednim uruchomieniu najpierw wczytaj ten zapis i potwierdź to przez `-BaselineRestored`. Powtórzenia sekwencji mutujących wykonuj przez `repeat` w zestawie, aby każda próba zaczynała się od zapisu bazowego.
 
 ```json
 {
@@ -48,10 +52,20 @@ Odczytuj warunki dialogu przez `npc_inspect` i `dialogue_choices`. Wybieraj aktu
 
 Do zastępowania NPC testowych użyj `spawn_npc` z potwierdzeniem i poprawną instancją oraz waypointem. Utworzony NPC i skutki dialogu wymagają wczytania bazowego zapisu. Nie ma bezpiecznego ogólnego usuwania fabularnych NPC ani edycji świata ZEN.
 
+Przykład odczytu zmiennej i dziennika w podstawowym Gothic II
+
+```powershell
+& .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\automated-story-observe.json -GameRoot $gameRoot -ResultPath .\build\story-observe.json
+```
+
+Przykład odczytuje `CONSTANTINO_TEACHALCHEMY` i dziennik. Inny symbol można podać przez `-ParametersJson`. Odczyt nie potwierdza naturalnego ukończenia zadania. Do tego potrzebne są dialog, działanie i osobna asercja skutku.
+
 ## Wyniki i bezpieczeństwo
 
 Raport JSON zawiera odpowiedzi kroków, czas, kategorie błędów, fazy i dostępne informacje o kompilacji. Przy powtórzeniach zawiera statystyki. Zestaw zapisuje `suite.json`, `suite.md` oraz raporty poszczególnych prób. Wyniki zestawu obejmują PASS, FAIL, PARTIAL, SKIPPED, ERROR i NOT RUN. Błędy transportu lub przygotowania nie dowodzą błędu moda. Brak zdarzenia w ograniczonym buforze nie dowodzi, że nie wystąpiło.
 
 Mutacje wymagają `-AllowMutations`. Zestaw mutujący wymaga dodatkowo jawnego slotu i `-ConfirmBaselineRestore`. Nie ponawia automatycznie mutacji o nieznanym wyniku. Sekwencje mutujące nie mogą być automatycznie wznawiane z checkpointu. `test_setup restore` cofa tylko obsługiwane wpisy i zgłasza pominięte operacje. Po nieodwracalnym działaniu, zmianie świata lub niejednoznacznym wyniku wczytaj zapis bazowy. Nie nadpisuj zapisów użytkownika. Przywracanie zestawu zatrzymuje się po niepotwierdzonym wczytaniu.
+
+Sekwencje v2 zmieniające stan sprawdzają przed krokami dostępność gracza, śmierć, ładowanie i nazwę świata. Zmiana świata w trakcie kroku między próbkami może pozostać niezauważona. Wczytanie tego samego świata również może mieć tę samą nazwę. Używaj zapisu bazowego i sprawdzaj skutki niezależnie. Wznowienie sekwencji tylko do odczytu może zawierać starsze obserwacje.
 
 Limity obejmują 64 kroki, 16 kroków porządkowania, 20 powtórzeń sekwencji, 32 pozycje i 64 wykonania zestawu. Pliki scenariuszy mają ograniczony rozmiar. Nie umieszczaj kodu systemowego w danych scenariusza. Raporty mogą zawierać prywatne dane moda. Przechowuj je lokalnie poza publicznym repozytorium.

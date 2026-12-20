@@ -50,6 +50,29 @@ Write-Output $json
     $spec.tests[0].sequence='../outside.json'
     $suitePath = Write-Json 'bad-suite.json' $spec
     Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $false 'suite rejects path traversal'
+    $guardClient = Join-Path $root 'guard-client.ps1'
+    [IO.File]::WriteAllText($guardClient,@'
+param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$GameRoot)
+$answer = @{ok=$true}
+if ($Command -eq 'game_state') {
+    $countFile = Join-Path $PSScriptRoot 'guard-count'
+    $count = if (Test-Path $countFile) { [int](Get-Content $countFile -Raw) } else { 0 }
+    $count++
+    [IO.File]::WriteAllText($countFile,[string]$count)
+    $answer = @{ok=$true;game_running=$true;world_ready=$true;player_ready=$true;world_name=if ($count -eq 1) {'A'} else {'B'}}
+}
+$json = $answer | ConvertTo-Json -Compress
+[IO.File]::WriteAllText($SaveJsonPath,$json)
+Write-Output $json
+'@)
+    $guardSequence = @{sequence_version=2;name='guard';max_duration_seconds=40;requires_mutations=$true
+        steps=@(@{id='change';command='test_setup';timeout_seconds=5;payload=@{action='set_attribute'}},
+                @{id='later';command='ping';timeout_seconds=5})
+        cleanup_steps=@(@{id='restore';command='test_setup';timeout_seconds=5;payload=@{action='restore'}})}
+    $path=Write-Json 'guard.json' $guardSequence
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$guardClient,'-GameRoot',$root,'-ResultPath',$result,'-AllowMutations') $false 'world change interrupts mutations'
+    $report=Get-Content -Raw $result | ConvertFrom-Json
+    if ($report.status -ne 'ERROR' -or $report.cleanup[0].status -ne 'PASS') { throw 'World guard cleanup mismatch.' }
 } finally {
     $full=[IO.Path]::GetFullPath($root)
     if ((Split-Path -Parent $full) -eq [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) -and
