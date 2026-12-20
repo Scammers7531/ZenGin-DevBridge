@@ -3508,11 +3508,17 @@ json npcWatchSignature(oCNpc* npc, zCWorld* world) {
     const json ai = inspected.value("ai", json::object());
     const json combat = inspected.value("combat", json::object());
     const json perception = inspected.value("perception", json::object());
-    return {{"state_id", ai.value("state_id", -1)}, {"state", ai.value("state", std::string{})},
+    std::string state = ai.value("state", std::string{});
+    // GetStateInfo appends a transient reference count, unrelated to AI state.
+    const auto ref = state.find(" Ref:");
+    if (ref != std::string::npos) state.erase(ref);
+    json enemy = combat.value("enemy", json(nullptr));
+    if (enemy.is_object()) enemy.erase("position");
+    return {{"state_id", ai.value("state_id", -1)}, {"state", state},
         {"routine", ai.value("routine", std::string{})}, {"routine_active", ai.value("routine_active", false)},
         {"action", ai.value("current_action", std::string{})}, {"next_action", ai.value("next_action", std::string{})},
         {"action_phase", ai.value("action_phase", -1)}, {"target_position", ai.value("target_position", json(nullptr))},
-        {"enemy", combat.value("enemy", json(nullptr))}, {"perception_active_raw", perception.value("active_raw", -1)}};
+        {"enemy", std::move(enemy)}, {"perception_active_raw", perception.value("active_raw", -1)}};
 }
 
 // Read a bounded journal signature on the game thread. No script is executed.
