@@ -15,4 +15,7 @@ if ($diagnostics -notmatch 'conditions_evaluated", false') { throw 'Dialogue con
 if ($trace -notmatch 'max_duration_ms' -or $trace -notmatch 'max_calls' -or $trace -notmatch 'limit_or_world_changed') {
     throw 'Trace bounds or lifecycle guard missing.'
 }
+if ($diagnostics -notmatch '(?s)json codeMasterTriggeredSlaves\(.*?flags\.orderRelevant\s*\?.*?:\s*MAX_SLAVES') {
+    throw 'Unordered CodeMaster slots must be inspected independently of the ordered counter.'
+}
 Write-Output 'PASS: 83 unique client commands, diagnostic routes, defaults and bounds (source contracts only).'

@@ -1487,7 +1487,10 @@ void __fastcall BridgeMobInterOnUntrigger(oCMobInter* self, void* edx, zCVob* ot
 json codeMasterTriggeredSlaves(zCCodeMaster* self) {
     json slaves = json::array();
     if (!self) return slaves;
-    const int count = std::max(0, std::min(MAX_SLAVES, self->numSlavesTriggered));
+    // In unordered mode ZenGin tracks each configured slave in its own slot;
+    // numSlavesTriggered is only advanced by the ordered activation path.
+    const int count = self->flags.orderRelevant
+        ? std::max(0, std::min(MAX_SLAVES, self->numSlavesTriggered)) : MAX_SLAVES;
     for (int index = 0; index < count; ++index) {
         zCVob* slave = self->slaveTriggeredList[index];
         slaves.push_back(slave ? json(vobHandle(slave)) : json(nullptr));
