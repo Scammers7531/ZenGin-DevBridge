@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Diagnostyka v0.6.0 — wydanie stabilne
+
+Integracja obejmuje śledzenie `DoStack`, obserwację zmiennych, NPC i dziennika, metadane dialogów oraz diagnostykę wizualną. [Macierz integracji](V0.6.0-DIAGNOSTICS-PLAN.md) i [przewodnik](SCRIPT-DIAGNOSTICS.md) opisują zakres. [Walidacja](V0.6.0-VALIDATION.md) zawiera wyniki z gry i pomiary. Walidacja CodeMaster potwierdziła łańcuch dwóch przełączników, listy triggerów i moverów. Dalsze badania mogą objąć krótkie stany między próbkami i głębsze łańcuchy zdarzeń.
+
 ## Nawigacja v0.5.5
 
 Wydanie v0.5.5 obejmuje kontroler nawigacji. [Walidacja](V0.5.5-NAVIGATION-VALIDATION.md)

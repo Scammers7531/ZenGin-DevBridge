@@ -1,4 +1,20 @@
-[🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v055)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v060) | [🇬🇧 English](#english-v060)
+
+<a id="english-v060"></a>
+## v0.6.0 — stable release
+
+**Windows x86 · protocol 1 · 83 API commands**
+
+- `script_trace` traces Daedalus calls with a bounded buffer and filters. `visual_diagnostics` provides inspection and bounded object scanning.
+- `monitor` observes variables, array elements, NPC states and the journal. Dialogue metadata and the quest diagnostics workflow were extended.
+- Events include observed state and variable changes and CodeMaster, trigger and mover callbacks. Unordered CodeMaster slot readout, exit confirmation and handle management were corrected.
+- Earlier combat and navigation features are retained. State-changing operations require permissions that are disabled by default.
+
+The [extended validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) distinguishes evidence from each DLL. Gothic II confirmed two CodeMaster inputs, the target list and both movers. The full farm scenario effect was not confirmed. Sampling can miss short states, dialogue inspection does not execute conditions, and API comparisons cover selected runtime behaviors.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
+
+SHA-256 DLL `C1F52CE7AFEED750115BC4783FC9109B0E3E49879B293003ACA62E1C5CB8D16B`.
 
 <a id="english-v055"></a>
 # ZenGin DevBridge v0.5.5

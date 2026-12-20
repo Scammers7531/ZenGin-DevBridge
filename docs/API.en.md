@@ -2,6 +2,12 @@
 
 # DevBridge file API
 
+## v0.6.0 diagnostics
+
+The API has 83 commands and protocol 1. The [diagnostics guide](SCRIPT-DIAGNOSTICS.en.md) describes the new `script_trace` and `visual_diagnostics` commands and extensions to `monitor` and `npc_inspect`. Tracing requires `allow_script_tracing:true`. The existing monitor without `action` retains its behavior.
+
+`monitor` with `action:"start"` and `target_type:"journal"` observes the journal in the background. The minimum interval is 1000 ms and the change limit is 16. A sample covers up to 64 topics, 32 entries per topic and 256 entries in total. `truncated` indicates a limited sample. With event recording active, changes emit `world.journal_state_transition`.
+
 ## v0.5.5 navigation
 
 The new `player_navigate` command moves the player to coordinates, a waypoint
@@ -484,6 +490,8 @@ Set `allow_menu_control:true` in local configuration to enable menu control. Rea
     {"command":"menu_open","confirm_item_id":"<selected_item_id>"}
     {"command":"menu_open","confirm_item_id":"<destructive_item_id>","confirm_destructive":true}
 
+The MENUITEM_LEAVE_GAME_YES item in the exit dialog also requires explicit confirmation.
+
 ### Game saves
 
 `save_list` returns pages of slots for the active mod (`offset` 0–100, `limit` 1–100), and `save_inspect` reads metadata for a slot (slot 0–99). Availability depends on the engine save manager being initialized; the plugin does not assume that profiles share a `saves` directory.
@@ -726,7 +734,7 @@ Runtime in Gothic with Orlan on build 43D4 confirmed a dagger sale and commit: p
 
 `trigger_search` accepts `name_contains` and `class_contains` up to 128 characters, `limit` 1–100 (default 25), `offset` 0–100000, and `scan_limit` 1–200000 (default 20000). The scan has an internal 15 ms limit and may return partial results (`scan_truncated`, `scan_time_limited`). Results contain the VOb handle, name, class, position, and configured target.
 
-`trigger_inspect` requires exactly one of `name` or `vob_id`. For triggers it reports available filters, counters, and delays, but `activation_history_available:false` and `dynamic_script_links_enumerated:false`. For `zCCodeMaster`, the `code_master` field contains the failure target name, the `order_relevant`, `untrigger_cancels`, and `first_false_is_failure` flags, a `configured_slaves` list with each index, name, resolved VOb reference, and name-lookup result, and the `num_slaves_configured`, `num_slaves_triggered_raw`, and `num_slaves_triggered_clamped` counts. `triggered_slave_vob_ids` reports the engine's current handle list; `triggered_list_truncated` signals a count outside the safe range. Other classes return `code_master:null`. These are configuration and state snapshots, not activation history; dynamic script links are still not enumerated. A successful inspection emits a `world.trigger_observed` snapshot while event recording is active. Inspection is passive: it does not activate a trigger or mover. There is no direct trigger-activation command.
+`trigger_inspect` requires exactly one of `name` or `vob_id`. For triggers it reports available filters, counters, and delays, but `activation_history_available:false` and `dynamic_script_links_enumerated:false`. For `zCCodeMaster`, the `code_master` field contains the failure target name, the `order_relevant`, `untrigger_cancels`, and `first_false_is_failure` flags, a `configured_slaves` list with each index, name, resolved VOb reference, and name-lookup result, and the `num_slaves_configured`, `num_slaves_triggered_raw`, and `num_slaves_triggered_clamped` counts. `triggered_slave_vob_ids` reports the engine's handle slots. When `order_relevant:false`, all slots are read, including empty (`null`) ones; the raw counter tracks ordered progress and may remain zero. In ordered mode the list is bounded by the counter. `triggered_list_truncated` signals a count outside the safe range. Other classes return `code_master:null`. These are configuration and state snapshots, not activation history; dynamic script links are still not enumerated. A successful inspection emits a `world.trigger_observed` snapshot while event recording is active. Inspection is passive: it does not activate a trigger or mover. There is no direct trigger-activation command.
 
 ### Events in v0.4.0
 

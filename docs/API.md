@@ -2,6 +2,12 @@
 
 # Plikowe API DevBridge
 
+## Diagnostyka v0.6.0
+
+API zawiera 83 komendy i protokół 1. Nowe komendy `script_trace` i `visual_diagnostics` oraz rozszerzenia `monitor` i `npc_inspect` opisuje [przewodnik diagnostyki](SCRIPT-DIAGNOSTICS.md). Śledzenie wymaga `allow_script_tracing:true`. Dotychczasowy monitor bez `action` zachowuje swoje działanie.
+
+`monitor` z `action:"start"` i `target_type:"journal"` obserwuje dziennik w tle. Minimalny odstęp wynosi 1000 ms, limit zmian 16. Próbka obejmuje do 64 tematów, 32 wpisów na temat i 256 wpisów łącznie. `truncated` wskazuje ograniczenie próbki. Przy aktywnym rejestrowaniu zmianę zgłasza `world.journal_state_transition`.
+
 ## Nawigacja v0.5.5
 
 Nowa komenda `player_navigate` prowadzi bohatera do współrzędnych, waypointu
@@ -484,6 +490,8 @@ Wymagana jest konfiguracja `allow_menu_control:true`. Najpierw odczytaj listę, 
     {"command":"menu_open","confirm_item_id":"<selected_item_id>"}
     {"command":"menu_open","confirm_item_id":"<destructive_item_id>","confirm_destructive":true}
 
+Pozycja MENUITEM_LEAVE_GAME_YES w oknie wyjścia również wymaga dodatkowego potwierdzenia.
+
 ### Zapisy gry
 
 `save_list` zwraca strony slotów aktywnego moda (`offset` 0–100, `limit` 1–100), a `save_inspect` odczytuje metadane jednego slotu (slot 0–99). Dostępność zależy od inicjalizacji menedżera zapisów silnika; plugin nie zakłada wspólnej ścieżki `saves` dla różnych profili.
@@ -726,7 +734,7 @@ Na buildzie 43D4 runtime Gothicu z handlarzem Orlanem potwierdził sprzedaż szt
 
 `trigger_search` obsługuje `name_contains` i `class_contains` do 128 znaków, `limit` 1–100 (domyślnie 25), `offset` 0–100000 oraz `scan_limit` 1–200000 (domyślnie 20000). Skan ma wewnętrzny limit 15 ms i może zwrócić częściowe wyniki (`scan_truncated`, `scan_time_limited`). Wyniki zawierają uchwyt VOba, nazwę, klasę, pozycję i skonfigurowany cel.
 
-`trigger_inspect` wymaga dokładnie jednego `name` albo `vob_id`. Dla triggerów raportuje dostępne filtry, liczniki i opóźnienia, lecz `activation_history_available:false` i `dynamic_script_links_enumerated:false`. Dla `zCCodeMaster` pole `code_master` zawiera nazwę celu porażki, flagi `order_relevant`, `untrigger_cancels` i `first_false_is_failure`, listę `configured_slaves` z indeksem, nazwą, rozwiązaną referencją VOba i wynikiem wyszukania po nazwie oraz liczniki `num_slaves_configured`, `num_slaves_triggered_raw` i `num_slaves_triggered_clamped`. `triggered_slave_vob_ids` przedstawia aktualną listę uchwytów silnika; `triggered_list_truncated` sygnalizuje wartość licznika poza bezpiecznym zakresem. Dla pozostałych klas `code_master` ma wartość `null`. Są to snapshoty konfiguracji i stanu, nie historia aktywacji; dynamiczne powiązania skryptowe nadal nie są enumerowane. Udana inspekcja podczas rejestrowania emituje `world.trigger_observed` jako snapshot. Inspekcja jest pasywna: nie aktywuje triggera ani movera. Nie istnieje komenda bezpośredniej aktywacji triggera.
+`trigger_inspect` wymaga dokładnie jednego `name` albo `vob_id`. Dla triggerów raportuje dostępne filtry, liczniki i opóźnienia, lecz `activation_history_available:false` i `dynamic_script_links_enumerated:false`. Dla `zCCodeMaster` pole `code_master` zawiera nazwę celu porażki, flagi `order_relevant`, `untrigger_cancels` i `first_false_is_failure`, listę `configured_slaves` z indeksem, nazwą, rozwiązaną referencją VOba i wynikiem wyszukania po nazwie oraz liczniki `num_slaves_configured`, `num_slaves_triggered_raw` i `num_slaves_triggered_clamped`. `triggered_slave_vob_ids` przedstawia sloty uchwytów silnika. Gdy `order_relevant:false`, odczytywane są wszystkie sloty, w tym puste (`null`); licznik surowy dotyczy postępu trybu uporządkowanego i może pozostać zerowy. W trybie uporządkowanym lista jest ograniczona licznikiem. `triggered_list_truncated` sygnalizuje wartość licznika poza bezpiecznym zakresem. Dla pozostałych klas `code_master` ma wartość `null`. Są to snapshoty konfiguracji i stanu, nie historia aktywacji; dynamiczne powiązania skryptowe nadal nie są enumerowane. Udana inspekcja podczas rejestrowania emituje `world.trigger_observed` jako snapshot. Inspekcja jest pasywna: nie aktywuje triggera ani movera. Nie istnieje komenda bezpośredniej aktywacji triggera.
 
 ### Zdarzenia w kandydacie v0.4.0
 

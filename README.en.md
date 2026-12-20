@@ -2,6 +2,10 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
+## v0.6.0 release
+
+ZenGin DevBridge v0.6.0 expands Daedalus, dialogue, NPC, journal and world-object diagnostics. `script_trace` traces calls, `visual_diagnostics` provides visual inspection, and `monitor` observes variables, NPCs and the journal. The API has 83 commands and protocol 1. The [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes runtime evidence and limitations.
+
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
 [![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey)
@@ -10,7 +14,7 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.5.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/SHA256SUMS-v0.5.5.txt)
+**[Download v0.6.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
 
 ## Who is it for?
 
@@ -63,7 +67,7 @@ DevBridge is not an AI model or a ready-made autonomous player. It provides the 
 
 **Requirements:** Windows 10 or later, Gothic II: Night of the Raven (x86), compatible Union. Verified setup: Gothic II 2.6 (fix) + Union 1.0M. The client requires PowerShell 5.1 or 7; route, sequence and monitoring helpers require PowerShell 7.
 
-1. Download and extract [v0.5.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip).
+1. Download and extract [v0.6.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip).
 2. Close the game and back up your Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `System\Autorun\` in the Gothic installation.
 4. Start the game and load a world. The plugin will create the `ZenGinDevBridge\` exchange directory.
@@ -92,7 +96,7 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 ## Project status
 
-**v0.5.5 — current public release:** 81 API commands, protocol 1. Combat retains the v0.4.5 mechanisms; adaptive mode and defense remain experimental.
+**v0.6.0 — current stable release:** 83 API commands, protocol 1. Script, dialogue, NPC, journal and world diagnostics are expanded. The [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) distinguishes results by DLL. Earlier combat and navigation features remain; defense is experimental.
 
 **New in v0.5.0:** expanded movement control, swimming, diving and surfacing, ledges and ladders, bows and crossbows, runes and scrolls, teacher lessons, smithing, alchemy, locks and world interactions. The test_setup command provides six test profiles and requires separate permission. The API has 80 commands and retains protocol 1.
 
@@ -140,7 +144,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.5.5
+git checkout v0.6.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

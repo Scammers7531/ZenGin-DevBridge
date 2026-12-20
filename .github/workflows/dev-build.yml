@@ -18,6 +18,8 @@ jobs:
         run: bash tests/cloud/Invoke-CombatCoreTests.sh
       - name: Portable navigation tests
         run: bash tests/Invoke-NavigationCoreTests.sh
+      - name: Portable diagnostic tests
+        run: bash tests/Invoke-DiagnosticsCoreTests.sh
 
   windows-x86-dll:
     runs-on: windows-2022
@@ -42,6 +44,8 @@ jobs:
           ./tests/Invoke-SessionWatcherTests.ps1
           ./tests/Invoke-ClientLockTests.ps1
           ./tests/Invoke-TestSetupValidationTests.ps1
+          ./tests/Invoke-DiagnosticsContractTests.ps1
+          ./tests/Invoke-MenuSafetyContractTests.ps1
       - name: Record DLL SHA-256
         shell: pwsh
         run: |
