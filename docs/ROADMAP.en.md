@@ -2,9 +2,9 @@
 
 # Backlog and follow-up research
 
-## v0.6.0 diagnostics
+## v0.6.0 diagnostics — stable release
 
-Integration covers `DoStack` tracing, variable, NPC and journal observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). The [validation report](V0.6.0-VALIDATION.en.md) contains game results and measurements. Follow-up research includes short states between samples, deeper event chains and CodeMaster.
+Integration covers `DoStack` tracing, variable, NPC and journal observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). The [validation report](V0.6.0-VALIDATION.en.md) contains game results and measurements. CodeMaster validation confirmed a chain of two switches, a trigger list and movers. Follow-up research may cover short states between samples and deeper event chains.
 
 ## Navigation v0.5.5
 

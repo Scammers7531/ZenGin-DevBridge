@@ -1,8 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.6.0 — w przygotowaniu
+## v0.6.0 — wydanie stabilne
 
-- Poprawiono wymaganie dodatkowego potwierdzenia pozycji wyjścia w menu.
+- Poprawiono wymaganie dodatkowego potwierdzenia pozycji wyjścia w menu oraz odczyt slotów CodeMaster bez wymaganej kolejności. [Rozszerzona walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) opisuje dowody i ograniczenia.
 
 - Dodano `script_trace` z ograniczonym buforem i filtrowaniem oraz `visual_diagnostics` z odczytem i skanowaniem.
 - Rozszerzono `npc_inspect` o metadane dialogów i `monitor` o nieblokującą obserwację zmiennych, stanów NPC oraz dziennika.

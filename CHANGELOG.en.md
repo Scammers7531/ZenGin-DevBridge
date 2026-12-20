@@ -1,8 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.6.0 — in development
+## v0.6.0 — stable release
 
-- Corrected the additional confirmation requirement for the leave-game menu item.
+- Corrected the additional confirmation requirement for the leave-game menu item and unordered CodeMaster slot readout. [Extended validation](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes the evidence and limitations.
 
 - Added bounded, filtered `script_trace` and read/scan `visual_diagnostics`.
 - Extended `npc_inspect` with dialogue metadata and `monitor` with nonblocking variable, NPC state and journal observation.

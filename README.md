@@ -2,9 +2,9 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-## Rozwój v0.6.0
+## Wydanie v0.6.0
 
-Gałąź rozwojowa dodaje śledzenie wywołań Daedalusa, obserwację zmiennych i NPC oraz diagnostykę wizualną. API obejmuje 83 komendy i zachowuje protokół 1. Szczegóły, ograniczenia i przebieg badania zadania opisuje [przewodnik diagnostyki](docs/SCRIPT-DIAGNOSTICS.md). Wydanie stabilne pozostaje dostępne poniżej.
+ZenGin DevBridge v0.6.0 rozszerza diagnostykę Daedalusa, dialogów, NPC, dziennika i obiektów świata. `script_trace` śledzi wywołania, `visual_diagnostics` udostępnia odczyt wizualny, a `monitor` obserwuje zmienne, NPC i dziennik. API obejmuje 83 komendy i protokół 1. [Walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) opisuje dowody runtime i ograniczenia.
 
 **Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
 
@@ -16,7 +16,7 @@ ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzię
 
 Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
-**[Pobierz v0.5.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/SHA256SUMS-v0.5.5.txt)
+**[Pobierz v0.6.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
 
 ## Do czego służy?
 
@@ -68,7 +68,7 @@ DevBridge sam nie jest modelem AI ani gotowym autonomicznym graczem. Dostarcza w
 
 **Wymagania:** Windows 10 lub nowszy, Gothic II: Noc Kruka (x86), kompatybilny Union. Zweryfikowana konfiguracja: Gothic II 2.6 (fix) + Union 1.0M. Klient wymaga PowerShell 5.1 lub 7; dodatkowe narzędzia tras, sekwencji i monitoringu wymagają PowerShell 7.
 
-1. Pobierz i rozpakuj [paczkę v0.5.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip).
+1. Pobierz i rozpakuj [paczkę v0.6.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip).
 2. Zamknij grę, zachowaj kopię konfiguracji Union i ewentualnej poprzedniej DLL.
 3. Skopiuj `ZenGinDevBridge.dll` do folderu `System\Autorun\` w katalogu Gothica.
 4. Uruchom grę i wczytaj świat. Plugin utworzy katalog wymiany `ZenGinDevBridge\`.
@@ -97,7 +97,7 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 
 ## Stan projektu
 
-**v0.5.5 — aktualne wydanie publiczne:** 81 komend API, protokół 1. Walka zachowuje mechanizmy v0.4.5; tryb adaptacyjny i obrona pozostają eksperymentalne.
+**v0.6.0 — aktualne wydanie stabilne:** 83 komendy API, protokół 1. Rozszerzono diagnostykę skryptów, dialogów, NPC, dziennika i świata. [Walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) rozróżnia wyniki poszczególnych DLL. Walka i nawigacja zachowują wcześniejsze funkcje; obrona pozostaje eksperymentalna.
 
 **Nowości v0.5.0:** rozszerzone sterowanie ruchem, pływanie, nurkowanie i wynurzanie, podciąganie i drabiny, łuki i kusze, runy i zwoje, nauka u nauczycieli, kowalstwo, alchemia, zamki i interakcje ze światem. Komenda test_setup udostępnia sześć profili testowych; wymaga osobnego uprawnienia. API obejmuje 80 komend i zachowuje protokół 1.
 
@@ -145,7 +145,7 @@ Wymagane: Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, N
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.5.5
+git checkout v0.6.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

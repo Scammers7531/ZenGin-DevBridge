@@ -1,8 +1,20 @@
-[🇵🇱 Polski](#polski-v055) | [🇬🇧 English](RELEASE-NOTES.en.md)
+[🇵🇱 Polski](#polski-v060) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v060)
 
-## v0.6.0 — kandydat w przygotowaniu
+<a id="polski-v060"></a>
+## v0.6.0 — wydanie stabilne
 
-Rozwój obejmuje diagnostykę Daedalusa, dialogów, NPC, dziennika i obiektów świata. Dodano `script_trace` i `visual_diagnostics`; `monitor` obsługuje obserwację tła. API ma 83 komendy i protokół 1. Śledzenie jest domyślnie wyłączone. Zakres dowodów i ograniczenia opisuje [walidacja](docs/V0.6.0-VALIDATION.md). Wydanie nie zostało opublikowane.
+**Windows x86 · protokół 1 · 83 komendy API**
+
+- `script_trace` śledzi wywołania Daedalusa z ograniczonym buforem i filtrami. `visual_diagnostics` udostępnia inspekcję i ograniczony skan obiektów.
+- `monitor` obserwuje zmienne, elementy tablic, stany NPC i dziennik. Rozszerzono metadane dialogów i przepływ diagnostyki zadań.
+- Zdarzenia obejmują zmiany obserwowanych stanów i zmiennych oraz callbacki CodeMaster, triggerów i moverów. Poprawiono odczyt slotów CodeMaster bez wymaganej kolejności, potwierdzenie wyjścia i obsługę uchwytów.
+- Zachowano wcześniejsze funkcje walki i nawigacji. Operacje zmieniające stan wymagają odpowiednich uprawnień, domyślnie wyłączonych.
+
+[Rozszerzona walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) rozróżnia wyniki poszczególnych DLL. W Gothic II potwierdzono dwa wejścia CodeMastera, wywołanie listy i ruch obu moverów. Pełnego efektu scenariusza farmy nie potwierdzono. Próbki mogą pomijać krótkie stany, inspekcja dialogów nie wykonuje warunków, a porównanie API obejmuje wybrane zachowania runtime.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
+
+SHA-256 DLL `C1F52CE7AFEED750115BC4783FC9109B0E3E49879B293003ACA62E1C5CB8D16B`.
 
 <a id="polski-v055"></a>
 # ZenGin DevBridge v0.5.5
