@@ -3488,6 +3488,7 @@ struct DiagnosticWatch {
     zCWorld* world = nullptr;
     zCParser* parserAtStart = nullptr;
     zCVob* npcAtStart = nullptr;
+    std::uint64_t worldGeneration = 0;
     std::uint64_t deadline = 0, nextSample = 0;
     int intervalMs = 500, limit = 64;
     std::uint64_t samples = 0, dropped = 0;
@@ -3563,7 +3564,8 @@ void pumpDiagnosticWatch() {
     if (!w.active) return;
     const auto now = GetTickCount64();
     zCWorld* world = currentWorld();
-    if (!world || world != w.world || !gameMan || !gameMan->IsGameRunning() ||
+    if (!world || world != w.world || w.worldGeneration != vobHandleRegistry.worldGeneration ||
+        !gameMan || !gameMan->IsGameRunning() ||
         (w.kind == "daedalus" && parser != w.parserAtStart)) {
         stopDiagnosticWatch("world_changed"); return;
     }
@@ -3607,6 +3609,7 @@ json diagnosticWatchResponse(const json& request) {
         DiagnosticWatch next;
         next.kind = request.value("target_type", std::string{});
         next.world = world;
+        next.worldGeneration = vobHandleRegistry.worldGeneration;
         next.intervalMs = boundedRequestInt(request, "interval_ms", 500, 250, 5000);
         next.limit = boundedRequestInt(request, "max_changes", 64, 1, 128);
         const int duration = boundedRequestInt(request, "duration_ms", 30000, 1000, 300000);

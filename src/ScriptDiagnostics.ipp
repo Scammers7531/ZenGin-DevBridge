@@ -8,6 +8,7 @@ zCParser* scriptTraceParser = nullptr;
 bool scriptTraceActive = false, scriptTracePreparing = false;
 int scriptTraceIndex = 0, scriptTraceSymbolCount = 0;
 std::uint64_t scriptTraceDeadline = 0, scriptTraceSession = 0;
+std::uint64_t scriptTraceWorldGeneration = 0;
 std::uint64_t scriptTraceMaxCalls = 10000;
 std::uint64_t scriptTraceMaxDuration = 60000;
 std::string scriptTraceStopReason;
@@ -43,7 +44,7 @@ void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position) {
         return;
     }
     if (GetTickCount64() >= scriptTraceDeadline || scriptTraceData.totalCalls() >= scriptTraceMaxCalls ||
-        currentWorld() != scriptTraceWorld) {
+        currentWorld() != scriptTraceWorld || scriptTraceWorldGeneration != vobHandleRegistry.worldGeneration) {
         stopScriptTrace("limit_or_world_changed");
         ParserDoStackHook(self, edx, position);
         return;
@@ -71,7 +72,8 @@ void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position) {
 // retained across a world change, and no script condition is executed here.
 void pumpScriptTrace() {
     if (!scriptTraceActive && !scriptTracePreparing) return;
-    if (!currentWorld() || currentWorld() != scriptTraceWorld || parser != scriptTraceParser ||
+    if (!currentWorld() || currentWorld() != scriptTraceWorld ||
+        scriptTraceWorldGeneration != vobHandleRegistry.worldGeneration || parser != scriptTraceParser ||
         !gameMan || !gameMan->IsGameRunning()) {
         stopScriptTrace("world_changed");
         return;
@@ -150,6 +152,7 @@ json scriptTraceResponse(const json& request) {
         scriptTracePrefixes = std::move(prefixes);
         scriptTraceIndex = 0; scriptTraceSymbolCount = count;
         scriptTraceWorld = currentWorld(); scriptTraceParser = parser;
+        scriptTraceWorldGeneration = vobHandleRegistry.worldGeneration;
         scriptTraceMaxCalls = static_cast<std::uint64_t>(maxCalls);
         scriptTraceMaxDuration = static_cast<std::uint64_t>(duration);
         scriptTraceStopReason.clear();

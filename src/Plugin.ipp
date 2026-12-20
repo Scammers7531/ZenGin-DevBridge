@@ -748,6 +748,7 @@ struct CameraControl {
 CameraControl cameraControl;
 
 zCWorld* observedWorld = nullptr;
+std::string observedWorldName;
 bool observedWorldInitialized = false;
 
 struct BridgeError : std::runtime_error {
@@ -1250,6 +1251,11 @@ void processPendingScan() {
 }
 zCWorld* currentWorld() { return ogame != nullptr ? ogame->GetGameWorld() : nullptr; }
 
+std::string worldIdentityName(zCWorld* world) {
+    const char* name = world ? world->m_strlevelName.ToChar() : nullptr;
+    return name ? std::string(name) : std::string{};
+}
+
 struct CameraRestoreResult {
     bool worldMatched = false;
     bool transformRestored = false;
@@ -1290,18 +1296,21 @@ CameraRestoreResult releaseCameraOverride(bool restore) {
 
 void observeWorldChange() {
     zCWorld* world = currentWorld();
+    const std::string name = worldIdentityName(world);
     if (!observedWorldInitialized) {
         observedWorld = world;
+        observedWorldName = name;
         observedWorldInitialized = true;
         advanceVobHandleGeneration();
         return;
     }
-    if (world != observedWorld) {
+    if (world != observedWorld || name != observedWorldName) {
         releaseCameraOverride(false);
         advanceVobHandleGeneration();
         cameraControl.lastScenarioDispatched = 0;
         cameraControl.lastScenarioName.clear();
         observedWorld = world;
+        observedWorldName = name;
     }
 }
 
