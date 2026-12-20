@@ -1,4 +1,17 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v060) | [🇬🇧 English](#english-v060)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v065) | [🇬🇧 English](#english-v065)
+
+<a id="english-v065"></a>
+## v0.6.5 — development candidate
+
+**Windows x86 · protocol 1 · 83 API commands**
+
+- Repeatable sequences and test suites with assertions, bounded waiting, cancellation and baseline save restoration.
+- Extended guild setup and writable global Daedalus values. State-changing operations require explicit consent.
+- The [validation matrix](docs/V0.6.5-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
+
+Final DLL SHA-256 `546AC2E8CE35634F356CD6FBCF95665F042882FA42EFFE0A8272A5D720B8C87D`.
+
+---
 
 <a id="english-v060"></a>
 ## v0.6.0 — stable release

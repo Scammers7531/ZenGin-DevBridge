@@ -4,7 +4,7 @@
 
 - Extended sequences with phases, assertions, waiting, repetition and cleanup. Added suites with explicit baseline save restoration.
 - Extended test_setup with guild and controlled writes to global float and string variables. Retained 83 commands and protocol 1.
-- The [automation guide](docs/AUTOMATED-TESTING.en.md) describes the format and limitations.
+- The [automation guide](docs/AUTOMATED-TESTING.en.md) and [validation matrix](docs/V0.6.5-VALIDATION.en.md) describe the format, evidence and limitations.
 
 ## v0.6.0 — stable release
 

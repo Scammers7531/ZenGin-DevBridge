@@ -1,4 +1,17 @@
-[🇵🇱 Polski](#polski-v060) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v060)
+[🇵🇱 Polski](#polski-v065) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v065)
+
+<a id="polski-v065"></a>
+## v0.6.5 — kandydat rozwojowy
+
+**Windows x86 · protokół 1 · 83 komendy API**
+
+- Powtarzalne sekwencje i zestawy testów z asercjami, ograniczonym oczekiwaniem, anulowaniem i odtwarzaniem zapisu bazowego.
+- Rozszerzone przygotowanie gildii i zapisywalnych globalnych wartości Daedalusa. Operacje zmieniające stan wymagają jawnej zgody.
+- [Macierz walidacji](docs/V0.6.5-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
+
+SHA-256 końcowej DLL `546AC2E8CE35634F356CD6FBCF95665F042882FA42EFFE0A8272A5D720B8C87D`.
+
+---
 
 <a id="polski-v060"></a>
 ## v0.6.0 — wydanie stabilne

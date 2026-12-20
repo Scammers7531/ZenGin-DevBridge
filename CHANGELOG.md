@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.6.5 — rozwój
+
+- Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.
+- Rozszerzono test_setup o gildię oraz kontrolowany zapis globalnych zmiennych float i string. Zachowano 83 komendy i protokół 1.
+- [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) i [macierz walidacji](docs/V0.6.5-VALIDATION.md) opisują format, dowody i ograniczenia.
+
 ## v0.6.0 — wydanie stabilne
 
 - Poprawiono wymaganie dodatkowego potwierdzenia pozycji wyjścia w menu oraz odczyt slotów CodeMaster bez wymaganej kolejności. [Rozszerzona walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) opisuje dowody i ograniczenia.
@@ -26,12 +32,6 @@
   po zatrzymaniu.
 
 # Dziennik zmian
-
-## v0.6.5 — rozwój
-
-- Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.
-- Rozszerzono test_setup o gildię oraz kontrolowany zapis globalnych zmiennych float i string. Zachowano 83 komendy i protokół 1.
-- [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) opisuje format i ograniczenia.
 
 ## v0.5.0 — wydanie stabilne
 
