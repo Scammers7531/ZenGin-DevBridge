@@ -491,6 +491,17 @@ void processNavigationControl() {
     // Do not let those changes reset the physical movement deadline.
     if (n.motion.stalled(now, navigationVec(position))) {
         n.stallDetected = true;
+        // Short automatic routes start without a graph. If their local path
+        // proves unwalkable, build WayNet before deciding there is no route.
+        if (n.mode == "auto" && n.net && n.waypoints.empty() && n.replans < 3) {
+            prepareNavigationGraph(n.net);
+            if (!n.waypoints.empty()) {
+                ++n.replans; n.graphReady = false; n.graphFallback = false;
+                n.motion.reset(); n.lastProgress = now; n.bestDistance = 0;
+                control.inputKey = control.secondaryInputKey = 0; n.phase = "replanned";
+                return;
+            }
+        }
         // A graph connector can be geometrically plausible yet physically blocked.
         // Exclude the observed failed entry and try another graph route once per
         // entry, within the existing replan budget.
