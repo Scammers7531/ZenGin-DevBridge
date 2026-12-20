@@ -7,6 +7,8 @@
   for details and limitations.
 - Improved approach to objects behind obstacles and retention of a selected
   detour. Movement samples include additional steering and orientation data.
+- Limited repeated detours without progress and corrected approach height when
+  the engine does not provide a free interaction position.
 
 # Changelog
 

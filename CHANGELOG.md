@@ -7,6 +7,8 @@
   opisuje [nawigacja](docs/NAVIGATION.md).
 - Poprawiono podejście do obiektów za przeszkodami i zachowanie wybranego
   objazdu. Próbki ruchu zawierają dodatkowe dane sterowania i orientacji.
+- Ograniczono powtarzanie objazdów bez postępu i poprawiono wysokość
+  podejścia, gdy silnik nie podaje wolnej pozycji interakcji.
 
 # Dziennik zmian
 

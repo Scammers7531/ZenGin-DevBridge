@@ -73,3 +73,10 @@ Oczekiwanie podczas podążania zeruje pomiar.
 Pozycja interakcji jest pobierana z silnika w odległości do 300 jednostek od
 obiektu. Wybrany objazd pozostaje aktywny do osiągnięcia punktu lub wykrycia
 braku postępu. Gotowość do interakcji należy sprawdzić osobno.
+
+Jeżeli silnik nie poda wolnej pozycji, kontroler może wyznaczyć wysokość
+podejścia z podłoża pod obiektem i bieżącej wysokości bohatera nad podłożem.
+Nie potwierdza to gotowości do interakcji. Powtarzane objazdy bez poprawy
+odległości mogą uruchomić przeplanowanie. `navigation.detour_loop_detected`
+sygnalizuje wykrycie takiej pętli. Nie wszystkie przejścia między piętrami
+ani zamknięte przestrzenie dają się pokonać.

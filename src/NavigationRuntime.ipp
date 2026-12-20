@@ -21,6 +21,7 @@ struct NavigationState {
     nav::Graph graph;
     nav::PlanOptions options;
     std::set<int> excludedStarts;
+    std::set<int> excludedGoals;
     zCWaypoint* explicitWaypoint = nullptr;
     std::vector<int> route;
     std::size_t graphIndex = 0, routeIndex = 0;
@@ -28,7 +29,8 @@ struct NavigationState {
     std::unique_ptr<nav::LocalPlanner> local;
     std::unique_ptr<nav::RouteTracker> tracker;
     nav::MotionWatchdog motion;
-    bool stallDetected = false;
+    nav::DetourHistory detourHistory;
+    bool stallDetected = false, detourLoopDetected = false;
     std::vector<nav::Vec3> localPath;
     std::vector<Sample> samples;
     std::size_t localIndex = 0;
@@ -115,6 +117,7 @@ void appendNavigationResult(json& result) {
         {"route_index", navigation.routeIndex}, {"replans", navigation.replans},
         {"detours", navigation.detours}, {"geometry_probes", navigation.probes},
         {"local_expanded", navigation.localExpanded}, {"stall_detected", navigation.stallDetected},
+        {"detour_loop_detected", navigation.detourLoopDetected},
         {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
             json(navigation.interactionReady) : json(nullptr)}};
     auto& samples = result["navigation"]["position_samples"] = json::array();
@@ -179,6 +182,21 @@ std::vector<int> navigationConnectors(const nav::Graph& graph, const zVEC3& p) {
     return result;
 }
 
+// A virtual connector is not a real WayNet edge. Exclude the endpoint that
+// failed so the next plan cannot select the same inaccessible exit again.
+void excludeFailedNavigationLink(NavigationState& n) {
+    if (n.route.empty()) return;
+    if (n.routeIndex == 0) {
+        n.excludedStarts.insert(n.route.front());
+    } else if (n.routeIndex < n.route.size()) {
+        const int a = n.route[n.routeIndex - 1], b = n.route[n.routeIndex];
+        n.options.blockedEdges.insert({a, b});
+        n.options.blockedEdges.insert({b, a});
+    } else {
+        n.excludedGoals.insert(n.route.back());
+    }
+}
+
 bool planNavigation(const zVEC3& position) {
     // Virtual endpoints allow a choice of reachable graph entry/exit instead
     // of forcing the nearest waypoint. Local checks still validate movement.
@@ -193,6 +211,9 @@ bool planNavigation(const zVEC3& position) {
         if (found == navigation.indices.end()) return false;
         goals = {found->second};
     }
+    goals.erase(std::remove_if(goals.begin(), goals.end(), [](int node) {
+        return navigation.excludedGoals.count(node) != 0;
+    }), goals.end());
     if (starts.empty() || goals.empty()) return false;
     const int start = graph.addNode(navigationVec(position));
     const int goal = graph.addNode(navigationVec(navigation.goal));
@@ -331,6 +352,20 @@ void processNavigationControl() {
             navigationHorizontal(position, n.goal) <= 300.0f) {
             zVEC3 interaction;
             if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) n.goal = interaction;
+            else {
+                // A VOb origin may be above its floor. When the engine cannot
+                // supply a free position, approach the same floor using the
+                // player's measured origin offset. Readiness is still checked
+                // separately before any interaction is requested.
+                float playerFloor = 0, targetFloor = 0;
+                if (navigationGround(world, position, playerFloor) && navigationGround(world, n.goal, targetFloor)) {
+                    const float offset = position.n[1] - playerFloor;
+                    if (offset >= -35.0f && offset <= 180.0f &&
+                        std::abs(n.goal.n[1] - targetFloor) <= 260.0f &&
+                        std::abs(targetFloor - playerFloor) <= 180.0f)
+                        n.goal.n[1] = targetFloor + offset;
+                }
+            }
         } else if (!n.follow && classIsOrDerives(vob, oCNpc::classDef)) {
             // Approach a talking distance without trying to walk through the NPC.
             const float distance = navigationHorizontal(position, n.goal);
@@ -476,7 +511,12 @@ void processNavigationControl() {
         if (status == nav::LocalPlanner::Status::Searching) return;
         n.localExpanded += n.local->expanded();
         n.probing = false;
-        if (status == nav::LocalPlanner::Status::Found && n.detours < 12 && !n.local->path().empty()) {
+        bool usableDetour = status == nav::LocalPlanner::Status::Found && n.detours < 12 && !n.local->path().empty();
+        if (usableDetour && !n.detourHistory.accept(navigationVec(position), navigationVec(destination))) {
+            n.detourLoopDetected = true;
+            usableDetour = false;
+        }
+        if (usableDetour) {
             n.localPath = n.local->path(); n.localIndex = 0;
             const auto& p = n.localPath.front(); n.detour = zVEC3(p.x, p.y, p.z);
             n.local.reset(); n.detouring = true; ++n.detours;
@@ -484,13 +524,7 @@ void processNavigationControl() {
             return;
         }
         n.local.reset();
-        // Block only an observed failed graph edge. Virtual connectors are
-        // reconsidered from the current physical position on the next plan.
-        if (n.routeIndex > 0 && n.routeIndex < n.route.size()) {
-            const int a = n.route[n.routeIndex-1], b = n.route[n.routeIndex];
-            n.options.blockedEdges.insert({a,b}); n.options.blockedEdges.insert({b,a});
-        }
-        if (n.routeIndex < n.route.size()) n.excludedStarts.insert(n.route[n.routeIndex]);
+        excludeFailedNavigationLink(n);
         if (n.mode != "direct" && !n.graphFallback && n.net && n.replans < 3) {
             ++n.replans;
             if (n.waypoints.empty()) { prepareNavigationGraph(n.net); n.graphReady = false; }
@@ -520,16 +554,11 @@ void processNavigationControl() {
                 return;
             }
         }
-        // A graph connector can be geometrically plausible yet physically blocked.
-        // Exclude the observed failed entry and try another graph route once per
-        // entry, within the existing replan budget.
+        // A graph edge or virtual connector can be physically blocked. Exclude
+        // the failed link and try another route within the existing budget.
         if (n.mode != "direct" && n.graphReady && !n.graphFallback &&
-            n.routeIndex < n.route.size() && n.replans < 3) {
-            n.excludedStarts.insert(n.route[n.routeIndex]);
-            if (n.routeIndex > 0) {
-                const int a = n.route[n.routeIndex - 1], b = n.route[n.routeIndex];
-                n.options.blockedEdges.insert({a, b}); n.options.blockedEdges.insert({b, a});
-            }
+            !n.route.empty() && n.replans < 3) {
+            excludeFailedNavigationLink(n);
             ++n.replans;
             if (planNavigation(position)) {
                 n.motion.reset(); n.lastProgress = now; n.bestDistance = 0;

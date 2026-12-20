@@ -9,6 +9,8 @@ lub VObu. Opcjonalne podążanie wymaga celu NPC. Komenda wymaga
 `allow_player_control:true`. Przykłady, parametry, anulowanie i ograniczenia
 opisuje [nawigacja](NAVIGATION.md). Dotychczasowe 80 komend i protokół 1
 pozostają dostępne. Wersja rozwojowa dodaje jedną komendę.
+Pole `navigation.detour_loop_detected` w odpowiedzi `player_navigate` wskazuje,
+czy kontroler wykrył powtarzane objazdy bez poprawy odległości do celu.
 
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 

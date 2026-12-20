@@ -27,6 +27,16 @@ private:
     Vec3 anchor_;
 };
 
+// Reject repeated local searches from the same area towards the same destination
+// when they have not improved the best distance. Retreating once remains valid.
+class DetourHistory {
+public:
+    bool accept(const Vec3& start, const Vec3& destination);
+private:
+    struct Attempt { Vec3 start, destination; double distance; };
+    std::vector<Attempt> attempts_;
+};
+
 enum class PassageKind { Door, Ladder, Stairs };
 const char* toString(PassageKind kind);
 

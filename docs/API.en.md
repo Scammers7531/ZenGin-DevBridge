@@ -9,6 +9,8 @@ or a VOb. Optional following requires an NPC target. The command requires
 `allow_player_control:true`. See [navigation](NAVIGATION.en.md) for examples,
 parameters, cancellation and limitations. The existing 80 commands and protocol 1
 remain available. The development version adds one command.
+The `navigation.detour_loop_detected` field in `player_navigate` indicates whether
+the controller detected repeated detours without improvement in goal distance.
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 

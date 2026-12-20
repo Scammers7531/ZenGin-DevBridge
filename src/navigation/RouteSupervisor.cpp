@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace devbridge::navigation {
 
@@ -15,6 +16,26 @@ bool MotionWatchdog::stalled(std::uint64_t now, const Vec3& position) {
         return false;
     }
     return now - lastMovement_ >= 8000;
+}
+
+bool DetourHistory::accept(const Vec3& start, const Vec3& destination) {
+    const auto horizontal = [](const Vec3& a, const Vec3& b) {
+        return std::hypot(static_cast<double>(a.x) - b.x, static_cast<double>(a.z) - b.z);
+    };
+    const double remaining = horizontal(start, destination);
+    int nearby = 0;
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto& attempt : attempts_) {
+        if (horizontal(start, attempt.start) > 300.0 || std::abs(start.y - attempt.start.y) > 120.0f ||
+            horizontal(destination, attempt.destination) > 100.0 ||
+            std::abs(destination.y - attempt.destination.y) > 90.0f) continue;
+        ++nearby;
+        best = std::min(best, attempt.distance);
+    }
+    if (nearby >= 2 && remaining > best - 100.0) return false;
+    if (attempts_.size() == 12) attempts_.erase(attempts_.begin());
+    attempts_.push_back({start, destination, remaining});
+    return true;
 }
 
 namespace {

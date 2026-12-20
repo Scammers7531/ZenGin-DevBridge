@@ -68,6 +68,15 @@ SimResult simulate(const Graph& graph, int start, int target, std::set<std::pair
 
 int main() {
     {
+        DetourHistory history;
+        check(history.accept({0, 0, 0}, {500, 0, 0}), "first detour accepted");
+        check(history.accept({-100, 0, 0}, {500, 0, 0}), "temporary retreat accepted");
+        check(!history.accept({-30, 0, 0}, {500, 0, 0}), "repeated detour without progress rejected");
+        check(history.accept({110, 0, 0}, {500, 0, 0}), "improved distance accepted");
+        check(history.accept({0, 300, 0}, {500, 300, 0}), "different floor accepted");
+        check(history.accept({0, 0, 0}, {0, 0, 500}), "different destination accepted");
+    }
+    {
         MotionWatchdog motion;
         check(!motion.stalled(1000, {0, 0, 0}), "movement watch starts");
         check(!motion.stalled(8999, {0, 100, 0}), "vertical changes do not count as walking");

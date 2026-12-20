@@ -74,3 +74,10 @@ Waiting while following resets the measurement.
 The engine interaction position is queried within 300 units of the object.
 A selected detour remains active until its point is reached or lack of progress
 is detected. Check interaction readiness separately.
+
+If the engine cannot supply a free position, the controller can estimate the
+approach height from the ground below the object and the player's current height
+above ground. This does not confirm interaction readiness. Repeated detours
+without an improvement in distance can trigger replanning.
+`navigation.detour_loop_detected` reports this kind of loop. Some multi-level
+passages and enclosed spaces remain inaccessible.
