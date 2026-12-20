@@ -5,6 +5,8 @@
 - Added `player_navigate` with WayNet planning, local detour attempts,
   bounded replanning and NPC following. See [navigation](docs/NAVIGATION.en.md)
   for details and limitations.
+- Improved approach to objects behind obstacles and retention of a selected
+  detour. Movement samples include additional steering and orientation data.
 
 # Changelog
 

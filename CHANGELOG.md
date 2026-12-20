@@ -5,6 +5,8 @@
 - Dodano `player_navigate` z planowaniem WayNet, lokalnymi próbami obejścia,
   ograniczonym przeplanowaniem i podążaniem za NPC. Szczegóły i ograniczenia
   opisuje [nawigacja](docs/NAVIGATION.md).
+- Poprawiono podejście do obiektów za przeszkodami i zachowanie wybranego
+  objazdu. Próbki ruchu zawierają dodatkowe dane sterowania i orientacji.
 
 # Dziennik zmian
 

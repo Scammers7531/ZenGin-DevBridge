@@ -56,7 +56,10 @@ after combat or dialogue is unavailable. The `navigation_tick` and
 `navigation_geometry` counters appear in the `combat_status` performance data.
 The `local_expanded` field counts cells expanded in local searches.
 The `position_samples` field contains up to 100 position samples taken about
-every 2 seconds, with elapsed time since the request began.
+every 2 seconds, with elapsed time since the request began. The `steering`,
+`heading`, `phase` and `movement_requested` fields describe the steering point,
+character orientation, phase and movement request at the sample time. The first
+sample can contain a zero steering point before movement begins.
 Exhausting the local budget returns `navigation_blocked` without deciding reachability
 in the entire world. Runtime results and known limitations will be recorded
 in the version report.
@@ -67,3 +70,7 @@ Otherwise it ends the request with `navigation_blocked`. Changing a
 detour waypoint does not reset this measurement. `navigation.stall_detected`
 reports a stall even if the controller attempts another WayNet route.
 Waiting while following resets the measurement.
+
+The engine interaction position is queried within 300 units of the object.
+A selected detour remains active until its point is reached or lack of progress
+is detected. Check interaction readiness separately.

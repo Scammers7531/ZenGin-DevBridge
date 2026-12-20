@@ -3,7 +3,12 @@
 namespace nav = devbridge::navigation;
 
 struct NavigationState {
-    struct Sample { std::uint64_t elapsed; nav::Vec3 position; };
+    struct Sample {
+        std::uint64_t elapsed;
+        nav::Vec3 position, steering, heading;
+        std::string phase;
+        bool movementRequested;
+    };
     bool active = false, follow = false, graphReady = false, graphFallback = false, probing = false, detouring = false;
     bool readinessKnown = false, interactionReady = false;
     std::string mode, targetId, phase = "planning";
@@ -103,6 +108,7 @@ zVEC3 navigationToward(const zVEC3& from, const zVEC3& to, float distance) {
 
 void clearNavigationState() { navigation = NavigationState{}; }
 
+
 void appendNavigationResult(json& result) {
     result["navigation"] = {{"mode", navigation.mode}, {"phase", navigation.phase},
         {"goal", vec(navigation.goal)}, {"route_points", navigation.route.size()},
@@ -114,7 +120,10 @@ void appendNavigationResult(json& result) {
     auto& samples = result["navigation"]["position_samples"] = json::array();
     for (const auto& sample : navigation.samples)
         samples.push_back({{"elapsed_ms", sample.elapsed},
-            {"position", {sample.position.x, sample.position.y, sample.position.z}}});
+            {"position", {sample.position.x, sample.position.y, sample.position.z}},
+            {"steering", {sample.steering.x, sample.steering.y, sample.steering.z}},
+            {"heading", {sample.heading.x, sample.heading.y, sample.heading.z}},
+            {"phase", sample.phase}, {"movement_requested", sample.movementRequested}});
     if (navigation.follower) {
         result["navigation"]["follow_walk_ms"] = navigation.follower->walkMs();
         result["navigation"]["follow_hold_ms"] = navigation.follower->holdMs();
@@ -250,7 +259,8 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
             fail("invalid_request", "follow requires an NPC");
         if (vob == player) fail("invalid_request", "the player cannot be the navigation target");
         state.goal = vobPosition(vob);
-        if (classIsOrDerives(vob, oCMobInter::classDef)) {
+        if (classIsOrDerives(vob, oCMobInter::classDef) &&
+            navigationHorizontal(vobPosition(player), state.goal) <= 300.0f) {
             zVEC3 interaction;
             if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) state.goal = interaction;
         }
@@ -306,7 +316,8 @@ void processNavigationControl() {
     n.nextUpdate = now + (n.probing ? 16 : 120);
     const zVEC3 position = vobPosition(player);
     if (now >= n.nextSample && n.samples.size() < 100) {
-        n.samples.push_back({now - control.startMs, navigationVec(position)});
+        n.samples.push_back({now - control.startMs, navigationVec(position), navigationVec(n.steer),
+            navigationVec(player->GetAtVectorWorld()), n.phase, control.inputKey != 0});
         n.nextSample = now + 2000;
     }
     if (!n.targetId.empty() && now >= n.nextTargetUpdate) {
@@ -314,7 +325,10 @@ void processNavigationControl() {
         zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
         if (!vob) { finishPlayerControl(false, "target_lost"); return; }
         n.goal = vobPosition(vob);
-        if (classIsOrDerives(vob, oCMobInter::classDef)) {
+        // The engine's free-position query is intended for nearby interaction.
+        // Avoid repeatedly invoking it while the player is still travelling.
+        if (classIsOrDerives(vob, oCMobInter::classDef) &&
+            navigationHorizontal(position, n.goal) <= 300.0f) {
             zVEC3 interaction;
             if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) n.goal = interaction;
         } else if (!n.follow && classIsOrDerives(vob, oCNpc::classDef)) {
@@ -435,7 +449,11 @@ void processNavigationControl() {
     }
     const bool stuck = n.lastProgress && now - n.lastProgress > 2200;
     const zVEC3 shortGoal = navigationToward(position, steering, 220.0f);
-    const bool clear = n.probing || distance < 1.0f || navigationSegment(world, position, shortGoal);
+    // The local planner already checked every edge of a detour. Rechecking
+    // the same edge from the moving character's slightly different position
+    // can discard it before the engine advances even one frame. Commit to
+    // that edge until reached or physical progress stops.
+    const bool clear = n.probing || n.detouring || distance < 1.0f || navigationSegment(world, position, shortGoal);
     if ((!clear || stuck) && !n.probing) {
         n.probing = true; n.detouring = false;
         n.localPath.clear(); n.localIndex = 0;

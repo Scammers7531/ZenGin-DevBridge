@@ -55,7 +55,10 @@ wznowienia po walce lub dialogu. Liczniki `navigation_tick` i
 `navigation_geometry` są dostępne w danych wydajności `combat_status`.
 Pole `local_expanded` podaje liczbę rozwiniętych komórek lokalnych wyszukiwań.
 Pole `position_samples` zawiera do 100 próbek pozycji, pobieranych co około
-2 sekundy, wraz z czasem od rozpoczęcia żądania.
+2 sekundy, wraz z czasem od rozpoczęcia żądania. Pola `steering`, `heading`,
+`phase` i `movement_requested` opisują punkt sterowania, orientację postaci,
+fazę i żądanie ruchu w chwili próbki. Pierwsza próbka może zawierać zerowy
+punkt sterowania przed rozpoczęciem ruchu.
 Wyczerpanie lokalnego budżetu oznacza `navigation_blocked`, bez rozstrzygania
 osiągalności celu w całym świecie. Wyniki runtime i znane ograniczenia będą
 zapisane w raporcie wersji.
@@ -66,3 +69,7 @@ ma dostępny limit przeplanowań. W przeciwnym razie kończy żądanie z `naviga
 Zmiana punktu obejścia nie zeruje tego pomiaru. Pole `navigation.stall_detected`
 wskazuje wykryty postój, także gdy kontroler spróbuje innej trasy WayNet.
 Oczekiwanie podczas podążania zeruje pomiar.
+
+Pozycja interakcji jest pobierana z silnika w odległości do 300 jednostek od
+obiektu. Wybrany objazd pozostaje aktywny do osiągnięcia punktu lub wykrycia
+braku postępu. Gotowość do interakcji należy sprawdzić osobno.
