@@ -2,6 +2,10 @@
 
 # DevBridge file API
 
+## v0.6.5 test_setup extensions
+
+`set_guild` requires a `guild` index from the guild table. `set_daedalus_float` and `set_daedalus_string` require `symbol`, `value` and an optional `element_index` for arrays. As with `set_daedalus_int`, writes require the local `test_setup_symbols` allowlist and a writable global symbol of the matching type. Operations are rejected during active control. `restore` reverses supported ledger entries. [Test automation](AUTOMATED-TESTING.en.md) describes client sequences and suites.
+
 ## v0.6.0 diagnostics
 
 The API has 83 commands and protocol 1. The [diagnostics guide](SCRIPT-DIAGNOSTICS.en.md) describes the new `script_trace` and `visual_diagnostics` commands and extensions to `monitor` and `npc_inspect`. Tracing requires `allow_script_tracing:true`. The existing monitor without `action` retains its behavior.

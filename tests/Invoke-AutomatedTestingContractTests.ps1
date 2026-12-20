@@ -1,0 +1,59 @@
+$ErrorActionPreference = 'Stop'
+$runner = Join-Path $PSScriptRoot '../client/powershell/Invoke-DevBridgeTestSequence.ps1'
+$suite = Join-Path $PSScriptRoot '../client/powershell/Invoke-DevBridgeTestSuite.ps1'
+$root = Join-Path ([IO.Path]::GetTempPath()) ('DevBridge-contract-' + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($root)
+$pwsh = (Get-Command pwsh).Source
+function Write-Json([string]$Name, $Value) {
+    $path = Join-Path $root $Name
+    [IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $Value -Depth 30),[Text.UTF8Encoding]::new($false))
+    return $path
+}
+function Check-Exit([string[]]$Arguments, [bool]$Success, [string]$Name) {
+    & $pwsh -NoProfile @Arguments 2>$null | Out-Null
+    if (($LASTEXITCODE -eq 0) -ne $Success) { throw "Unexpected exit status for $Name." }
+    Write-Host "PASS: $Name"
+}
+try {
+    $client = Join-Path $root 'client.ps1'
+    [IO.File]::WriteAllText($client,@'
+param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds)
+$value = if ($Command -eq 'ping') { 1.25 } else { 2.5 }
+$json = @{ok=$true;value=$value} | ConvertTo-Json -Compress
+[IO.File]::WriteAllText($SaveJsonPath,$json)
+Write-Output $json
+'@)
+    $base = @{sequence_version=2;name='contract';max_duration_seconds=30;requires_mutations=$false
+        steps=@(@{id='a';command='ping';phase='precheck';timeout_seconds=5},
+                @{id='b';command='game_state';phase='verify';timeout_seconds=5
+                  assertions=@(@{path='value';approximately=@{value=2.49;tolerance=0.02}},@{path='value';changed_from='a.value'})})}
+    $path = Write-Json 'valid.json' $base
+    $result = Join-Path $root 'result.json'
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client,'-ResultPath',$result) $true 'numeric and change assertions'
+    $report = Get-Content -Raw $result | ConvertFrom-Json
+    if ($report.status -ne 'PASS' -or $report.evidence.verification.Count -ne 1) { throw 'Evidence summary mismatch.' }
+    $base.steps[1].command='player_move'
+    $base.requires_mutations=$true
+    $path = Write-Json 'unsafe.json' $base
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ValidateOnly') $false 'verification cannot mutate'
+    $base.steps[1].phase='action'
+    $base.steps[1].retry_on_transport_error=1
+    $path = Write-Json 'retry.json' $base
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ValidateOnly') $false 'mutations cannot be retried'
+    $base.steps[1].retry_on_transport_error=0
+    $path = Write-Json 'mutating.json' $base
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client) $false 'mutations require consent'
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client,'-AllowMutations','-Resume','-CheckpointPath',(Join-Path $root 'checkpoint.json')) $false 'mutating resume is forbidden'
+    $spec = @{suite_version=1;name='suite';max_duration_seconds=60;tests=@(@{id='a';sequence='valid.json';repeat=2})}
+    $suitePath = Write-Json 'suite.json' $spec
+    Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $true 'suite validation'
+    $spec.tests[0].sequence='../outside.json'
+    $suitePath = Write-Json 'bad-suite.json' $spec
+    Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $false 'suite rejects path traversal'
+} finally {
+    $full=[IO.Path]::GetFullPath($root)
+    if ((Split-Path -Parent $full) -eq [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) -and
+        (Split-Path -Leaf $full) -match '^DevBridge-contract-[0-9a-f]{32}$') {
+        Remove-Item -LiteralPath $full -Recurse -Force
+    } else { throw 'Refusing to remove unexpected temporary path.' }
+}

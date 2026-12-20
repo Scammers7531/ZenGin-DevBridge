@@ -2,6 +2,10 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
+## Rozwój v0.6.5
+
+Klient PowerShell wykonuje powtarzalne sekwencje i zestawy testów z asercjami, porządkowaniem i odtwarzaniem zapisu bazowego. API zachowuje 83 komendy i protokół 1. [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) opisuje format, zabezpieczenia i ograniczenia. v0.6.5 jest wersją rozwojową.
+
 ## Wydanie v0.6.0
 
 ZenGin DevBridge v0.6.0 rozszerza diagnostykę Daedalusa, dialogów, NPC, dziennika i obiektów świata. `script_trace` śledzi wywołania, `visual_diagnostics` udostępnia odczyt wizualny, a `monitor` obserwuje zmienne, NPC i dziennik. API obejmuje 83 komendy i protokół 1. [Walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) opisuje dowody runtime i ograniczenia.

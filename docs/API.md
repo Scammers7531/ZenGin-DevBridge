@@ -2,6 +2,10 @@
 
 # Plikowe API DevBridge
 
+## Rozszerzenia test_setup w v0.6.5
+
+`set_guild` wymaga indeksu `guild` z tabeli gildii. `set_daedalus_float` i `set_daedalus_string` wymagają `symbol`, `value` i opcjonalnego `element_index` dla tablic. Tak jak `set_daedalus_int`, zapis wymagają lokalnej listy `test_setup_symbols` i zapisywalnego globalnego symbolu właściwego typu. Operacje są odrzucane podczas aktywnego sterowania. `restore` cofa obsługiwane wpisy dziennika. [Automatyzacja testów](AUTOMATED-TESTING.md) opisuje sekwencje i zestawy klienta.
+
 ## Diagnostyka v0.6.0
 
 API zawiera 83 komendy i protokół 1. Nowe komendy `script_trace` i `visual_diagnostics` oraz rozszerzenia `monitor` i `npc_inspect` opisuje [przewodnik diagnostyki](SCRIPT-DIAGNOSTICS.md). Śledzenie wymaga `allow_script_tracing:true`. Dotychczasowy monitor bez `action` zachowuje swoje działanie.

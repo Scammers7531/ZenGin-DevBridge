@@ -27,6 +27,12 @@
 
 # Dziennik zmian
 
+## v0.6.5 — rozwój
+
+- Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.
+- Rozszerzono test_setup o gildię oraz kontrolowany zapis globalnych zmiennych float i string. Zachowano 83 komendy i protokół 1.
+- [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) opisuje format i ograniczenia.
+
 ## v0.5.0 — wydanie stabilne
 
 - Rozszerzono ruch, pływanie, nurkowanie, wynurzanie, podciąganie i obsługę drabin.

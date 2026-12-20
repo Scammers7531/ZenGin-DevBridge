@@ -1,0 +1,194 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$SuitePath,
+    [Parameter(Mandatory)][string]$ResultDirectory,
+    [string]$GameRoot,
+    [switch]$AllowMutations,
+    [int]$BaselineSlot = -1,
+    [switch]$ConfirmBaselineRestore,
+    [switch]$ValidateOnly,
+    [string]$CancelFile
+)
+$ErrorActionPreference = 'Stop'
+$runner = Join-Path $PSScriptRoot 'Invoke-DevBridgeTestSequence.ps1'
+$client = Join-Path $PSScriptRoot 'Query-DevBridge.ps1'
+$pwsh = (Get-Command pwsh -ErrorAction Stop).Source
+$suiteFile = [IO.Path]::GetFullPath($SuitePath)
+$suiteRoot = Split-Path -Parent $suiteFile
+if ((Get-Item -LiteralPath $suiteFile).Length -gt 65536) { throw 'Suite exceeds 64 KiB.' }
+$suite = Get-Content -LiteralPath $suiteFile -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+foreach ($key in $suite.Keys) {
+    if ($key -notin @('suite_version','name','max_duration_seconds','tests')) { throw "Unknown suite property $key." }
+}
+if ($suite.suite_version -ne 1 -or [string]::IsNullOrWhiteSpace($suite.name) -or $suite.name.Length -gt 100) { throw 'Invalid suite header.' }
+if ($suite.max_duration_seconds -isnot [long] -and $suite.max_duration_seconds -isnot [int]) { throw 'Invalid suite duration.' }
+if ($suite.max_duration_seconds -lt 1 -or $suite.max_duration_seconds -gt 7200) { throw 'Suite duration must be 1–7200 seconds.' }
+if ($suite.tests -isnot [array] -or $suite.tests.Count -lt 1 -or $suite.tests.Count -gt 32) { throw 'Suite needs 1–32 tests.' }
+$entries = [Collections.Generic.List[object]]::new()
+$ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$total = 0
+foreach ($test in $suite.tests) {
+    foreach ($key in $test.Keys) { if ($key -notin @('id','sequence','repeat','parameters')) { throw "Unknown test property $key." } }
+    if ([string]$test.id -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$' -or -not $ids.Add([string]$test.id)) { throw 'Invalid or duplicate test ID.' }
+    if ([string]$test.sequence -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.json$') { throw 'Sequence must be a JSON filename in the suite directory.' }
+    $path = Join-Path $suiteRoot $test.sequence
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing sequence $($test.sequence)." }
+    $repeat = if ($test.Contains('repeat')) { $test.repeat } else { 1 }
+    if (($repeat -isnot [long] -and $repeat -isnot [int]) -or $repeat -lt 1 -or $repeat -gt 10) { throw 'Repeat must be 1–10.' }
+    if ($test.Contains('parameters') -and $test.parameters -isnot [System.Collections.IDictionary]) { throw 'Parameters must be an object.' }
+    $args = @('-NoProfile','-File',$runner,'-SequencePath',$path,'-ValidateOnly')
+    if ($test.Contains('parameters')) { $args += @('-ParametersJson',(ConvertTo-Json -InputObject $test.parameters -Compress -Depth 20)) }
+    $validation = & $pwsh @args
+    if ($LASTEXITCODE -ne 0) { throw "Invalid sequence $($test.sequence)." }
+    $info = $validation | ConvertFrom-Json
+    $total += [int]$repeat
+    $entries.Add([pscustomobject]@{ test=$test; path=$path; repeat=[int]$repeat; mutates=[bool]$info.contains_mutations })
+}
+if ($total -gt 64) { throw 'Suite exceeds 64 executions.' }
+$mutations = @($entries | Where-Object mutates).Count -gt 0
+if ($ValidateOnly) {
+    @{ valid=$true; tests=$entries.Count; executions=$total; contains_mutations=$mutations } | ConvertTo-Json -Compress
+    exit 0
+}
+if (-not $GameRoot) { throw '-GameRoot is required.' }
+if ($mutations -and (-not $AllowMutations -or -not $ConfirmBaselineRestore -or $BaselineSlot -lt 0)) {
+    throw 'Mutating suites require -AllowMutations, -BaselineSlot and -ConfirmBaselineRestore.'
+}
+if ($BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
+$resultRoot = [IO.Path]::GetFullPath($ResultDirectory)
+if (Test-Path -LiteralPath $resultRoot) {
+    if (@(Get-ChildItem -LiteralPath $resultRoot -Force).Count) { throw 'Result directory must be empty.' }
+} else { [void][IO.Directory]::CreateDirectory($resultRoot) }
+$deadline = [DateTime]::UtcNow.AddSeconds([int]$suite.max_duration_seconds)
+$rows = [Collections.Generic.List[object]]::new()
+$stopped = $false
+function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
+    $raw = & $client -GameRoot $GameRoot -Command $Command -PayloadJson (ConvertTo-Json $Payload -Compress -Depth 12) -TimeoutSeconds 20
+    if ($LASTEXITCODE -ne 0 -or -not $raw) { throw "IPC failure for $Command." }
+    $answer = $raw | ConvertFrom-Json
+    if (-not $answer.ok) { throw "API rejected $Command." }
+    return $answer
+}
+function Restore-Baseline {
+    $menu = Invoke-Api menu_state
+    if (-not $menu.active) {
+        # Post Escape only to the uniquely identified isolated game window.
+        $exe = [IO.Path]::GetFullPath((Join-Path $GameRoot 'System/Gothic2.exe'))
+        $games = @(Get-Process -Name Gothic2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+        if ($games.Count -ne 1 -or -not $games[0].MainWindowHandle) { throw 'Cannot identify one isolated game window.' }
+        if (-not ('DevBridgeWindowMessages' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DevBridgeWindowMessages {
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr h, uint msg, UIntPtr w, IntPtr l);
+}
+'@
+        }
+        $handle = $games[0].MainWindowHandle
+        if (-not [DevBridgeWindowMessages]::PostMessage($handle,0x100,[UIntPtr]::new(27),[IntPtr]0x00010001)) { throw 'Cannot open isolated game menu.' }
+        Start-Sleep -Milliseconds 150
+        if (-not [DevBridgeWindowMessages]::PostMessage($handle,0x101,[UIntPtr]::new(27),[IntPtr]0xC0010001)) { throw 'Cannot release isolated game menu key.' }
+        $until = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 500
+            $menu = Invoke-Api menu_state
+        } while (-not $menu.active -and [DateTime]::UtcNow -lt $until)
+        if (-not $menu.active) { throw 'The isolated game did not open its menu.' }
+    }
+    $list = Invoke-Api menu_list
+    $load = @($list.items | Where-Object { $_.item_id -match 'LOAD|LADEN' -and $_.visible -and $_.selectable -and -not $_.disabled })
+    if ($load.Count -ne 1) { throw 'Cannot identify one available load menu item.' }
+    $null = Invoke-Api menu_select @{menu_id=$list.menu_id;item_id=$load[0].item_id}
+    $null = Invoke-Api menu_open @{confirm_item_id=$load[0].item_id}
+    $until = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        Start-Sleep -Milliseconds 500
+        $menu = Invoke-Api menu_state
+    } while ($menu.menu_id -notmatch 'LOAD|LADEN' -and [DateTime]::UtcNow -lt $until)
+    $id = 'suite-' + [Guid]::NewGuid().ToString('N')
+    $null = Invoke-Api save_load @{ slot=$BaselineSlot; confirm_load_slot=$BaselineSlot; operation_id=$id }
+    $until = [DateTime]::UtcNow.AddSeconds(90)
+    do {
+        Start-Sleep -Seconds 2
+        $status = Invoke-Api save_status
+        if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -eq 'completed') {
+            $state = Invoke-Api game_state
+            if ($state.player_ready -and $state.game_running -and -not $state.active_menu) { return }
+        }
+        if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -in @('failed','cancelled')) { break }
+    } while ([DateTime]::UtcNow -lt $until)
+    throw 'Baseline restore was not confirmed; stopping the suite.'
+}
+$started = [DateTime]::UtcNow
+try {
+    $ping = Invoke-Api ping
+    $dllPath = Join-Path $GameRoot 'System/Autorun/ZenGinDevBridge.dll'
+    $dllHash = if (Test-Path -LiteralPath $dllPath -PathType Leaf) { (Get-FileHash -LiteralPath $dllPath -Algorithm SHA256).Hash } else { $null }
+    foreach ($entry in $entries) {
+        for ($iteration=1; $iteration -le $entry.repeat; $iteration++) {
+            $id = [string]$entry.test.id
+            $row = [ordered]@{ id=$id; iteration=$iteration; status='NOT RUN'; reason=$null; report=$null }
+            if ($stopped -or [DateTime]::UtcNow -ge $deadline -or ($CancelFile -and (Test-Path -LiteralPath $CancelFile))) {
+                $row.reason='Suite stopped, cancelled or timed out.'
+                $rows.Add($row); continue
+            }
+            $reportPath = Join-Path $resultRoot ("{0}-{1}.json" -f $id,$iteration)
+            $cancelPath = Join-Path $resultRoot ("{0}-{1}.cancel" -f $id,$iteration)
+            $baselineReady = $false
+            try {
+                if ($entry.mutates) { Restore-Baseline; $baselineReady=$true }
+                $args = @('-NoProfile','-File',$runner,'-SequencePath',$entry.path,'-GameRoot',$GameRoot,'-ResultPath',$reportPath,'-CancelFile',$cancelPath)
+                if ($entry.mutates) { $args += '-AllowMutations' }
+                if ($entry.test.Contains('parameters')) { $args += @('-ParametersJson',(ConvertTo-Json -InputObject $entry.test.parameters -Compress -Depth 20)) }
+                $start = [Diagnostics.ProcessStartInfo]::new($pwsh)
+                $start.UseShellExecute=$false
+                $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
+                foreach ($arg in $args) { [void]$start.ArgumentList.Add([string]$arg) }
+                $process = [Diagnostics.Process]::new(); $process.StartInfo=$start
+                try {
+                    [void]$process.Start()
+                    $out = $process.StandardOutput.ReadToEndAsync(); $err = $process.StandardError.ReadToEndAsync()
+                    $cancelAt = $null
+                    while (-not $process.WaitForExit(250)) {
+                        if ([DateTime]::UtcNow -ge $deadline -or ($CancelFile -and (Test-Path -LiteralPath $CancelFile))) {
+                            if (-not $cancelAt) { [IO.File]::WriteAllText($cancelPath,'cancel'); $cancelAt=[DateTime]::UtcNow }
+                            if (([DateTime]::UtcNow-$cancelAt).TotalSeconds -gt 150) { $process.Kill($true); throw 'Runner did not stop after cancellation; outcome unknown.' }
+                        }
+                    }
+                    if (-not (Test-Path -LiteralPath $reportPath)) { throw ("Runner failed: " + $err.GetAwaiter().GetResult()) }
+                } finally { $process.Dispose() }
+                $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $row.status = switch ($report.status) {
+                    'PASS' { 'PASS' } 'FAIL' { 'FAIL' } 'UNAVAILABLE' { 'PARTIAL' }
+                    'SKIPPED' { 'SKIPPED' } default { 'ERROR' }
+                }
+                $row.reason = [string]$report.status
+                $row.report = Split-Path -Leaf $reportPath
+                if ($report.status -in @('AMBIGUOUS','CANCELLED','TIMEOUT','ERROR')) { $stopped=$true }
+            } catch {
+                $row.status='ERROR'; $row.reason=$_.Exception.Message; $stopped=$true
+            } finally {
+                if ($baselineReady) {
+                    try { Restore-Baseline }
+                    catch { $row.status='ERROR'; $row.reason="Restore failed: $($_.Exception.Message)"; $stopped=$true }
+                }
+            }
+            $rows.Add($row)
+        }
+    }
+} catch {
+    $stopped=$true
+    $rows.Add([ordered]@{ id='infrastructure'; iteration=0; status='ERROR'; reason=$_.Exception.Message; report=$null })
+}
+$summary = [ordered]@{ suite=$suite.name; started_utc=$started.ToString('o'); duration_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
+    plugin_version=$ping.plugin_version; protocol_version=$ping.protocol_version; dll_sha256=$dllHash; stopped=$stopped; results=$rows.ToArray() }
+$summary.counts = [ordered]@{}
+foreach ($status in @('PASS','FAIL','PARTIAL','SKIPPED','ERROR','NOT RUN')) { $summary.counts[$status]=@($rows | Where-Object { $_.status -eq $status }).Count }
+[IO.File]::WriteAllText((Join-Path $resultRoot 'suite.json'),(ConvertTo-Json $summary -Depth 20),[Text.UTF8Encoding]::new($false))
+$lines = @("# $($suite.name)",'', '| Test | Run | Status | Reason |','|---|---:|---|---|')
+foreach ($row in $rows) { $lines += "| $($row.id) | $($row.iteration) | $($row.status) | $(([string]$row.reason) -replace '[\r\n|]',' ') |" }
+[IO.File]::WriteAllText((Join-Path $resultRoot 'suite.md'),($lines -join "`n"),[Text.UTF8Encoding]::new($false))
+$summary | ConvertTo-Json -Compress -Depth 20
+if ($summary.counts.FAIL -or $summary.counts.ERROR -or $summary.counts.PARTIAL -or $summary.counts.'NOT RUN') { exit 1 }

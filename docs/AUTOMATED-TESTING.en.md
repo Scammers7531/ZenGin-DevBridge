@@ -1,0 +1,57 @@
+[🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
+
+# Automated mod testing
+
+The PowerShell 7 client executes sequences. The plugin still handles one IPC request at a time. Running a sequence needs no active AI agent. Use an isolated Gothic II copy and a dedicated baseline save. State-changing operations require plugin configuration and explicit client consent.
+
+## First run
+
+Start the testbed game, load a controllable world and check `ping`. In these examples `$gameRoot` points to the isolated game and `$results` to a new empty results directory.
+
+```powershell
+& .\client\powershell\Invoke-DevBridgeTestSequence.ps1 -SequencePath .\tests\sequences\automated-readonly.json -GameRoot $gameRoot -ResultPath .\build\readiness.json
+& .\client\powershell\Invoke-DevBridgeTestSuite.ps1 -SuitePath .\tests\sequences\automated-suite.json -ResultDirectory $results -GameRoot $gameRoot -AllowMutations -BaselineSlot 1 -ConfirmBaselineRestore
+```
+
+In the second example slot 1 must be an existing dedicated test save. The suite loads it before and after each state-changing test. It does not save the game. Review the sequence first. `-ValidateOnly` checks the format without connecting to the game. `-CancelFile` stops subsequent steps when the specified file is created.
+
+## Format
+
+Version 1 remains supported. Version 2 adds parameters, repetition, conditions, waiting and cleanup. Commands are restricted to the API. Parameters replace values, never command names or step IDs.
+
+```json
+{
+  "sequence_version": 2,
+  "name": "Readiness",
+  "max_duration_seconds": 45,
+  "requires_mutations": false,
+  "parameters": { "expected": 1 },
+  "repeat": { "count": 2, "stop_on_failure": true },
+  "steps": [
+    { "id": "ping", "phase": "precheck", "command": "ping", "timeout_seconds": 8,
+      "assertions": [{ "path": "protocol_version", "equals": "${expected}" }] }
+  ]
+}
+```
+
+`phase` identifies `prepare`, `precheck`, `action`, `verify` or `cleanup`. `precheck` and `verify` steps must be read-only. Place cleanup in `cleanup_steps`. Command acceptance alone does not confirm an effect. Check the effect with a separate read. `test_setup` denotes artificial preparation and does not prove a natural quest progression.
+
+A value of `"${name}"` retains the parameter type. An object `{"$ref":"step.path"}` retrieves a value from a previous response. `run_if` checks an earlier response using `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, `exists` or `truthy`. Conditions can be combined with `all` and `any`.
+
+Assertions support those operators plus `approximately` with `value` and a nonnegative `tolerance`, and `changed_from` with a `step.path` reference. `wait_for` contains a read-only command, `timeout_seconds`, optional `interval_ms`, `payload` and `assertions`. The sequence deadline bounds waiting. `expect_error_code` checks an expected rejection.
+
+## Preparation and story
+
+`test_setup` is disabled by default. Enable `allow_test_setup` in the isolated configuration. [Test setup](TEST-SETUP.en.md) describes profiles and actions. Set attributes, talents, progression, guild and items as initial conditions. `set_daedalus_int`, `set_daedalus_float` and `set_daedalus_string` require an explicit local `test_setup_symbols` allowlist. Arrays require `element_index`. Only matching nonconstant global variables can be written. Strings must be representable in Windows-1250.
+
+Read dialogue conditions with `npc_inspect` and `dialogue_choices`. Select a current topic with `dialogue_select` and check effects using `journal_read`, `daedalus_read` and `inventory_list`. `script_trace`, `monitor` and `events_read` provide additional evidence. Changing a variable does not execute dependent scripts and may not reconstruct the full story state. Do not set the tested quest outcome during preparation.
+
+Use `spawn_npc` with confirmation, a valid instance and a waypoint to replace dedicated test NPCs. Spawned NPCs and dialogue effects require loading the baseline save. General deletion of story NPCs and ZEN editing are unsupported.
+
+## Results and safety
+
+JSON reports contain step responses, timing, failure categories, phases and available build information. Repeated runs include statistics. Suites write `suite.json`, `suite.md` and individual reports. Suite results include PASS, FAIL, PARTIAL, SKIPPED, ERROR and NOT RUN. Transport or setup failures do not establish a mod defect. Absence from a bounded event buffer does not prove an event never occurred.
+
+Mutations require `-AllowMutations`. A mutating suite also requires an explicit slot and `-ConfirmBaselineRestore`. Mutations with unknown outcomes are never automatically retried. Mutating sequences cannot automatically resume from a checkpoint. `test_setup restore` reverses supported entries and reports skipped operations. After an irreversible action, world change or ambiguous result, load the baseline save. Never overwrite user saves. Suite restoration stops after an unconfirmed load.
+
+Limits include 64 steps, 16 cleanup steps, 20 sequence repetitions, 32 suite entries and 64 suite executions. Scenario files have a size limit. Do not put system code in scenario data. Reports may contain private mod data. Keep them locally outside the public repository.

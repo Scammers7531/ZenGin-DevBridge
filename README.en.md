@@ -2,6 +2,10 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
+## v0.6.5 development
+
+The PowerShell client runs repeatable sequences and suites with assertions, cleanup and baseline save restoration. The API retains 83 commands and protocol 1. The [automation guide](docs/AUTOMATED-TESTING.en.md) describes the format, safeguards and limitations. v0.6.5 is a development version.
+
 ## v0.6.0 release
 
 ZenGin DevBridge v0.6.0 expands Daedalus, dialogue, NPC, journal and world-object diagnostics. `script_trace` traces calls, `visual_diagnostics` provides visual inspection, and `monitor` observes variables, NPCs and the journal. The API has 83 commands and protocol 1. The [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes runtime evidence and limitations.

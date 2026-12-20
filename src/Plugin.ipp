@@ -4,6 +4,7 @@
 #include "json.hpp"
 #include <windows.h>
 #include "../third_party/gothic-api/ZenGin/Gothic_II_Addon/API/oLogManager.h"
+#include "../third_party/gothic-api/ZenGin/Gothic_II_Addon/API/oGuilds.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>

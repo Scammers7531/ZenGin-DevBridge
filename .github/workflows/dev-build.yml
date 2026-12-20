@@ -40,6 +40,8 @@ jobs:
         run: |
           ./tests/CombatLifecycleRegressionTests.ps1
           ./tests/Invoke-SequenceRunnerValidationTests.ps1
+          ./tests/Invoke-SequenceV2Tests.ps1
+          ./tests/Invoke-AutomatedTestingContractTests.ps1
           ./tests/Invoke-RouteRunnerValidationTests.ps1
           ./tests/Invoke-SessionWatcherTests.ps1
           ./tests/Invoke-ClientLockTests.ps1

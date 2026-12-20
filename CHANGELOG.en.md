@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.6.5 — development
+
+- Extended sequences with phases, assertions, waiting, repetition and cleanup. Added suites with explicit baseline save restoration.
+- Extended test_setup with guild and controlled writes to global float and string variables. Retained 83 commands and protocol 1.
+- The [automation guide](docs/AUTOMATED-TESTING.en.md) describes the format and limitations.
+
 ## v0.6.0 — stable release
 
 - Corrected the additional confirmation requirement for the leave-game menu item and unordered CodeMaster slot readout. [Extended validation](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes the evidence and limitations.

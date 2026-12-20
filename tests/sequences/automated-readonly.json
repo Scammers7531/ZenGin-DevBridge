@@ -1,0 +1,11 @@
+{
+  "sequence_version": 2,
+  "name": "Runtime readiness",
+  "max_duration_seconds": 45,
+  "requires_mutations": false,
+  "repeat": { "count": 2, "stop_on_failure": true },
+  "steps": [
+    { "id": "ping", "phase": "precheck", "command": "ping", "timeout_seconds": 8, "assertions": [{ "path": "protocol_version", "equals": 1 }] },
+    { "id": "world", "phase": "verify", "command": "game_state", "timeout_seconds": 8, "assertions": [{ "path": "world_ready", "equals": true }] }
+  ]
+}
