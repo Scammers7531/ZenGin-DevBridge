@@ -38,6 +38,7 @@ foreach ($relative in @(
     'docs/ROADMAP.md','docs/ROADMAP.en.md','docs/NAVIGATION.md','docs/NAVIGATION.en.md',
     'docs/SCRIPT-DIAGNOSTICS.md','docs/SCRIPT-DIAGNOSTICS.en.md',
     'docs/V0.6.0-VALIDATION.md','docs/V0.6.0-VALIDATION.en.md',
+    'docs/V0.6.0-EXTENDED-VALIDATION.md','docs/V0.6.0-EXTENDED-VALIDATION.en.md',
     'docs/V0.6.0-DIAGNOSTICS-PLAN.md','docs/V0.6.0-DIAGNOSTICS-PLAN.en.md',
     'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeStoryDiagnostics.ps1',
     'client/powershell/Invoke-DevBridgeTestProfile.ps1','client/powershell/Invoke-DevBridgeTestSequence.ps1',

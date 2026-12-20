@@ -46,6 +46,8 @@ The journal watch samples at most once per second and stores up to 16 changes. I
 
 Use `functions`, `prefixes` and `tracepoints` as needed. Replace the example prefix with one from the mod. A filter covering more than 4096 positions stops preparation with `filter_limit`; use a narrower prefix or names from `npc_inspect`. Buffers are bounded and responses report dropped functions and hits. Results do not assign functions to NPCs without evidence.
 
+`recent_calls` retains the last 256 selected completed calls in completion order. The timestamp indicates entry. Overwriting this buffer has no separate counter. `dropped_functions` counts skipped calls whose functions cannot be added to the table, and `dropped_hits` counts hits beyond the limit of 32. The hook can return `limit_or_world_changed` for elapsed time, the call limit or a world change. This code alone cannot distinguish the causes.
+
 ## Dialogue, journal and world
 
 `npc_inspect` with `include_dialogue_infos:true` returns info metadata, condition and function names, flags and `told`. `conditions_evaluated:false` means dialogue availability has not been evaluated. Use `dialogue_choices` to read current options. `journal_read` reads the journal and, while `events_start` is active, compares successive reads of the same page. Journal events are sampled on reads.
@@ -55,6 +57,8 @@ Use `functions`, `prefixes` and `tracepoints` as needed. Replace the example pre
 ```json
 {"command":"visual_diagnostics","mode":"inspect","name":"PC_HERO"}
 ```
+
+`elapsed_ms` and `budget_ms` cover the analysis loop after object-list collection. The whole request can take longer even with a small budget. Hook timing also includes list collection and result preparation.
 
 ## Investigating a quest
 

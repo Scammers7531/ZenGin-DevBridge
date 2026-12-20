@@ -2,6 +2,8 @@
 
 ## v0.6.0 — in development
 
+- Corrected the additional confirmation requirement for the leave-game menu item.
+
 - Added bounded, filtered `script_trace` and read/scan `visual_diagnostics`.
 - Extended `npc_inspect` with dialogue metadata and `monitor` with nonblocking variable, NPC state and journal observation.
 - Retained protocol 1 and the previous 81 commands. The API now has 83 commands. See the [validation report](docs/V0.6.0-VALIDATION.en.md).

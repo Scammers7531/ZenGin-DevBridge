@@ -45,6 +45,7 @@ jobs:
           ./tests/Invoke-ClientLockTests.ps1
           ./tests/Invoke-TestSetupValidationTests.ps1
           ./tests/Invoke-DiagnosticsContractTests.ps1
+          ./tests/Invoke-MenuSafetyContractTests.ps1
       - name: Record DLL SHA-256
         shell: pwsh
         run: |

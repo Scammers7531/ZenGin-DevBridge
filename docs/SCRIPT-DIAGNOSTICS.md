@@ -46,6 +46,8 @@ Monitor dziennika próbkuje nie częściej niż raz na sekundę i przechowuje do
 
 Można użyć `functions`, `prefixes` i `tracepoints`. Zastąp przykładowy prefiks nazwą z moda. Filtr obejmujący ponad 4096 pozycji kończy przygotowanie z `filter_limit`; użyj węższego prefiksu lub nazw z `npc_inspect`. Bufory mają limity, a odpowiedź podaje liczniki utraconych funkcji i trafień. Wyniki nie przypisują funkcji do NPC bez dowodu.
 
+`recent_calls` przechowuje ostatnie 256 zakończonych, wybranych wywołań w kolejności zakończenia. Znacznik czasu wskazuje wejście. Nadpisanie tego bufora nie ma osobnego licznika. `dropped_functions` zlicza pominięte wywołania funkcji, których nie można już dodać do tabeli, a `dropped_hits` pominięte trafienia ponad limit 32. Hook może zwrócić `limit_or_world_changed` dla upływu czasu, limitu wywołań lub zmiany świata. Sam kod nie rozróżnia przyczyn.
+
 ## Dialog, dziennik i świat
 
 `npc_inspect` z `include_dialogue_infos:true` zwraca metadane informacji, nazwy warunków i funkcji, flagi oraz stan `told`. `conditions_evaluated:false` oznacza, że dostępność dialogu nie została obliczona. Użyj `dialogue_choices` do odczytu aktualnych opcji. `journal_read` odczytuje dziennik, a podczas aktywnego `events_start` porównuje kolejne odczyty tej samej strony. Zdarzenia dziennika są próbkowane przy odczycie.
@@ -55,6 +57,8 @@ Można użyć `functions`, `prefixes` i `tracepoints`. Zastąp przykładowy pref
 ```json
 {"command":"visual_diagnostics","mode":"inspect","name":"PC_HERO"}
 ```
+
+`elapsed_ms` i `budget_ms` dotyczą pętli analizy po zebraniu listy obiektów. Całe żądanie może trwać dłużej, także przy małym budżecie. Pomiar kosztu hooka obejmuje również zebranie listy i przygotowanie wyniku.
 
 ## Przebieg badania zadania
 
