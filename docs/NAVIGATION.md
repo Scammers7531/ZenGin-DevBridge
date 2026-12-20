@@ -59,6 +59,8 @@ osiągalności celu w całym świecie. Wyniki runtime i znane ograniczenia będ�
 zapisane w raporcie wersji.
 
 Jeżeli po rozpoczęciu sterowania bohater nie przemieści się poziomo o co najmniej
-30 jednostek w ciągu 8 sekund, kontroler kończy żądanie z `navigation_blocked`.
+30 jednostek w ciągu 8 sekund, kontroler próbuje innego wejścia WayNet, jeśli
+ma dostępny limit przeplanowań. W przeciwnym razie kończy żądanie z `navigation_blocked`.
 Zmiana punktu obejścia nie zeruje tego pomiaru. Pole `navigation.stall_detected`
-wskazuje takie zakończenie. Oczekiwanie podczas podążania zeruje pomiar.
+wskazuje wykryty postój, także gdy kontroler spróbuje innej trasy WayNet.
+Oczekiwanie podczas podążania zeruje pomiar.

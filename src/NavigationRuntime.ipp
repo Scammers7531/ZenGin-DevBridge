@@ -490,7 +490,25 @@ void processNavigationControl() {
     // Steering targets and replans can change while the player remains fixed.
     // Do not let those changes reset the physical movement deadline.
     if (n.motion.stalled(now, navigationVec(position))) {
-        n.stallDetected = true; n.phase = "blocked";
+        n.stallDetected = true;
+        // A graph connector can be geometrically plausible yet physically blocked.
+        // Exclude the observed failed entry and try another graph route once per
+        // entry, within the existing replan budget.
+        if (n.mode != "direct" && n.graphReady && !n.graphFallback &&
+            n.routeIndex < n.route.size() && n.replans < 3) {
+            n.excludedStarts.insert(n.route[n.routeIndex]);
+            if (n.routeIndex > 0) {
+                const int a = n.route[n.routeIndex - 1], b = n.route[n.routeIndex];
+                n.options.blockedEdges.insert({a, b}); n.options.blockedEdges.insert({b, a});
+            }
+            ++n.replans;
+            if (planNavigation(position)) {
+                n.motion.reset(); n.lastProgress = now; n.bestDistance = 0;
+                control.inputKey = control.secondaryInputKey = 0; n.phase = "replanned";
+                return;
+            }
+        }
+        n.phase = "blocked";
         control.targetPosition = n.goal;
         finishPlayerControl(false, "navigation_blocked"); return;
     }

@@ -60,6 +60,8 @@ in the entire world. Runtime results and known limitations will be recorded
 in the version report.
 
 If the player fails to move at least 30 horizontal units within 8 seconds of
-steering, the controller ends the request with `navigation_blocked`. Changing a
+steering, the controller tries another WayNet entry if its replan budget permits.
+Otherwise it ends the request with `navigation_blocked`. Changing a
 detour waypoint does not reset this measurement. `navigation.stall_detected`
-identifies this outcome. Waiting while following resets the measurement.
+reports a stall even if the controller attempts another WayNet route.
+Waiting while following resets the measurement.
