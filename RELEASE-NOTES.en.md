@@ -1,7 +1,9 @@
 [🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v055)
 
 <a id="english-v055"></a>
-# ZenGin DevBridge v0.5.5 — local candidate
+# ZenGin DevBridge v0.5.5
+
+**Stable release · Windows x86 · protocol 1 · 81 API commands**
 
 The `player_navigate` command supports WayNet routes, local obstacle avoidance,
 following and object approaches. Protocol 1 retains the previous 80 commands
@@ -12,8 +14,8 @@ and 1 PARTIAL. Two of three switch approaches completed the interaction.
 The third safely released input. The controller cannot find every route.
 See the [navigation guide](docs/NAVIGATION.en.md) for details.
 
-The x86 candidate DLL has SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25EAA6`.
-The release has not been published.
+The x86 DLL has SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25EAA6`.
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/SHA256SUMS-v0.5.5.txt)
 
 ---
 

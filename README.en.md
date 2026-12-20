@@ -10,7 +10,7 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.5.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
+**[Download v0.5.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/SHA256SUMS-v0.5.5.txt)
 
 ## Who is it for?
 
@@ -35,15 +35,15 @@ Modders can automatically check whether an NPC reaches its destination, a switch
 
 The v0.5.0 matrix contains 157 PASS, 2 PARTIAL and 0 FAIL. Runtime evidence includes B5 and focused B6 trials. BS_CASTING and full behavioral equivalence of all commands remain partially verified. See the [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) and [validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md). See the [test report](docs/TESTBED-STATUS.en.md) for verified scenarios and limitations.
 
-## Navigation development v0.5.5
+## Navigation v0.5.5
 
-The development branch contains the experimental `player_navigate` controller
+The `player_navigate` command provides navigation control
 with WayNet planning, local obstacle avoidance and NPC following. See the
 [navigation guide](docs/NAVIGATION.en.md) for scope and limitations.
 The [validation report](docs/V0.5.5-NAVIGATION-VALIDATION.en.md) contains
-20 PASS and 1 PARTIAL. The local candidate has a GO recommendation, with
-limited repeatability when approaching a switch behind an obstacle.
-The published release remains v0.5.0.
+20 PASS and 1 PARTIAL, with limited repeatability when approaching a switch
+behind an obstacle. The API has 81 commands and retains protocol 1.
+Player control is disabled by default.
 
 ## How does it work?
 
@@ -63,7 +63,7 @@ DevBridge is not an AI model or a ready-made autonomous player. It provides the 
 
 **Requirements:** Windows 10 or later, Gothic II: Night of the Raven (x86), compatible Union. Verified setup: Gothic II 2.6 (fix) + Union 1.0M. The client requires PowerShell 5.1 or 7; route, sequence and monitoring helpers require PowerShell 7.
 
-1. Download and extract [v0.5.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip).
+1. Download and extract [v0.5.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip).
 2. Close the game and back up your Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `System\Autorun\` in the Gothic installation.
 4. Start the game and load a world. The plugin will create the `ZenGinDevBridge\` exchange directory.
@@ -92,7 +92,7 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 ## Project status
 
-**v0.5.0 — current public release:** 80 API commands, protocol 1. Combat retains the v0.4.5 mechanisms; adaptive mode and defense remain experimental.
+**v0.5.5 — current public release:** 81 API commands, protocol 1. Combat retains the v0.4.5 mechanisms; adaptive mode and defense remain experimental.
 
 **New in v0.5.0:** expanded movement control, swimming, diving and surfacing, ledges and ladders, bows and crossbows, runes and scrolls, teacher lessons, smithing, alchemy, locks and world interactions. The test_setup command provides six test profiles and requires separate permission. The API has 80 commands and retains protocol 1.
 
@@ -140,7 +140,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.5.0
+git checkout v0.5.5
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

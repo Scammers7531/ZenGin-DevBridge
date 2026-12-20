@@ -4,10 +4,10 @@
 
 ## Navigation v0.5.5
 
-The controller and local test candidate are on the development branch.
-The [validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) confirms recovery
-after a physical stall. The candidate has a GO recommendation with limited
-switch approach repeatability. Publication requires owner approval.
+Release v0.5.5 includes the navigation controller. The [validation report](V0.5.5-NAVIGATION-VALIDATION.en.md)
+confirms recovery after a physical stall. Switch approach behind an obstacle
+had limited repeatability. Follow-up research includes narrow passages and
+dynamic obstacles.
 
 ## Status after v0.5.0
 

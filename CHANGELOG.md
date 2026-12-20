@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.5.5 — w rozwoju
+## v0.5.5 — wydanie stabilne
 
 - Podejście do obiektu może ponowić próbę po niestabilnym zatrzymaniu.
   Odpowiedź nawigacji podaje maksymalne poziome i pionowe przesunięcie

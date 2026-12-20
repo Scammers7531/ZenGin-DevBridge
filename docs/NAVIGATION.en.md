@@ -1,6 +1,6 @@
 [🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
 
-# Autonomous navigation v0.5.5 — development version
+# Autonomous navigation v0.5.5
 
 See the [navigation validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) for results and limitations.
 

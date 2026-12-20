@@ -2,13 +2,13 @@
 
 # Plikowe API DevBridge
 
-## Nawigacja v0.5.5 (rozwój)
+## Nawigacja v0.5.5
 
 Nowa komenda `player_navigate` prowadzi bohatera do współrzędnych, waypointu
 lub VObu. Opcjonalne podążanie wymaga celu NPC. Komenda wymaga
 `allow_player_control:true`. Przykłady, parametry, anulowanie i ograniczenia
 opisuje [nawigacja](NAVIGATION.md). Dotychczasowe 80 komend i protokół 1
-pozostają dostępne. Wersja rozwojowa dodaje jedną komendę.
+pozostają dostępne. Wersja v0.5.5 dodaje jedną komendę, łącznie 81.
 Pole `navigation.detour_loop_detected` w odpowiedzi `player_navigate` wskazuje,
 czy kontroler wykrył powtarzane objazdy bez poprawy odległości do celu.
 Dla obiektu interaktywnego powód `interaction_ready` oznacza gotowość

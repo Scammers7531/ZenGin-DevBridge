@@ -1,6 +1,6 @@
 [🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
 
-# Nawigacja autonomiczna v0.5.5 — wersja rozwojowa
+# Nawigacja autonomiczna v0.5.5
 
 Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
 

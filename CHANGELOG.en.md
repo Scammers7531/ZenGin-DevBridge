@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.5.5 — in development
+## v0.5.5 — stable release
 
 - Object approach can retry after an unstable stop. The navigation response
   reports maximum horizontal and vertical displacement between samples of the

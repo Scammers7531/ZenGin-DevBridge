@@ -2,13 +2,13 @@
 
 # DevBridge file API
 
-## v0.5.5 navigation (development)
+## v0.5.5 navigation
 
 The new `player_navigate` command moves the player to coordinates, a waypoint
 or a VOb. Optional following requires an NPC target. The command requires
 `allow_player_control:true`. See [navigation](NAVIGATION.en.md) for examples,
 parameters, cancellation and limitations. The existing 80 commands and protocol 1
-remain available. The development version adds one command.
+remain available. Version v0.5.5 adds one command, for 81 in total.
 The `navigation.detour_loop_detected` field in `player_navigate` indicates whether
 the controller detected repeated detours without improvement in goal distance.
 For an interactive object, `interaction_ready` means readiness was confirmed

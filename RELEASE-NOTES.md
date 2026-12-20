@@ -1,7 +1,9 @@
 [🇵🇱 Polski](#polski-v055) | [🇬🇧 English](RELEASE-NOTES.en.md)
 
 <a id="polski-v055"></a>
-# ZenGin DevBridge v0.5.5 — kandydat lokalny
+# ZenGin DevBridge v0.5.5
+
+**Wydanie stabilne · Windows x86 · protokół 1 · 81 komend API**
 
 Nawigacja `player_navigate` obsługuje trasy WayNet, lokalne omijanie przeszkód,
 podążanie i podejście do obiektów. Protokół 1 zachowuje 80 wcześniejszych
@@ -12,8 +14,8 @@ Dwa z trzech podejść do przełącznika zakończyły się interakcją. Trzecie
 bezpiecznie zwolniło wejście. Nie każda droga zostanie odnaleziona.
 Szczegóły opisuje [przewodnik nawigacji](docs/NAVIGATION.md).
 
-Kandydat DLL x86 ma SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25EAA6`.
-Wydanie nie zostało opublikowane.
+DLL x86 ma SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25EAA6`.
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/ZenGinDevBridge-0.5.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.5/SHA256SUMS-v0.5.5.txt)
 
 ---
 
