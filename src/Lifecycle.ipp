@@ -6262,14 +6262,21 @@ zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
 }
 
 zCPar_Symbol* testSetupAllowedSymbol(const BridgeSettings& settings, const std::string& name, int elementIndex, int type) {
+    const auto identifierStart = [](unsigned char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+    };
+    const auto identifierPart = [&](unsigned char c) { return identifierStart(c) || (c >= '0' && c <= '9'); };
+    if (name.empty() || !identifierStart(static_cast<unsigned char>(name.front())) ||
+        !std::all_of(name.begin(), name.end(), identifierPart))
+        fail("invalid_request", "only global Daedalus identifiers can be set");
     if (std::find(settings.testSetupSymbols.begin(), settings.testSetupSymbols.end(), name) == settings.testSetupSymbols.end())
         fail("symbol_not_allowed", "symbol is not listed in test_setup_symbols in the local configuration");
     if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
     const int index = parser->GetIndex(zSTRING(name.c_str()));
     zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
     if (!symbol) fail("configured_symbol_missing", "symbol was not found");
-    if (symbol->type != type || (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
-        fail("invalid_request", "only matching non-const, non-class Daedalus variables can be set");
+    if (symbol->type != type || symbol->parent || (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
+        fail("invalid_request", "only matching non-const global Daedalus variables can be set");
     if (elementIndex < 0 && symbol->ele != 1)
         fail("invalid_request", "array variables require an explicit element_index");
     if (elementIndex >= 0 && (elementIndex >= symbol->ele || elementIndex >= 4096))
@@ -6400,7 +6407,7 @@ json testSetupRestore(oCNpc* player) {
 json testSetupResponse(const json& request, zCWorld* world) {
     const BridgeSettings& settings = bridgeSettings();
     if (!request.contains("action") || !request["action"].is_string())
-        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+        fail("invalid_request", "test_setup requires a supported action; use status to inspect the setup ledger");
     const std::string action = request["action"].get<std::string>();
     if (action == "status") {
         return {{"ok", true}, {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
@@ -6642,7 +6649,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         appendRuntimeEvent("testsetup.restored", outcome);
         return outcome;
     } else {
-        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+        fail("invalid_request", "unsupported test_setup action");
     }
     record["world_generation"] = vobHandleRegistry.worldGeneration;
     testSetupLedger.push_back(record);
