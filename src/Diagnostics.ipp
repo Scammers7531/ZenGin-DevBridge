@@ -3515,6 +3515,43 @@ json npcWatchSignature(oCNpc* npc, zCWorld* world) {
         {"enemy", combat.value("enemy", json(nullptr))}, {"perception_active_raw", perception.value("active_raw", -1)}};
 }
 
+// Read a bounded journal signature on the game thread. No script is executed.
+json journalWatchSignature() {
+    constexpr int maxTopics = 64, maxEntriesPerTopic = 32, maxEntriesTotal = 256;
+    auto& manager = oCLogManager::GetLogManager();
+    auto* node = &manager.m_lstTopics;
+    json topics = json::array();
+    bool truncated = false;
+    int totalEntries = 0;
+    for (int count = 0; node && count < maxTopics; ++count, node = node->next) {
+        const auto* topic = node->data;
+        if (!topic) continue;
+        std::uint64_t hash = 14695981039346656037ull;
+        int entries = 0;
+        auto* entry = &topic->m_lstEntries;
+        for (; entry && entries < maxEntriesPerTopic && totalEntries < maxEntriesTotal;
+             entry = entry->next, ++entries, ++totalEntries) {
+            if (!entry->data) continue;
+            const char* text = entry->data->m_strDescription.ToChar();
+            int i = 0;
+            for (; text && text[i] && i < 1024; ++i) {
+                hash ^= static_cast<unsigned char>(text[i]);
+                hash *= 1099511628211ull;
+            }
+            if (text && text[i]) truncated = true;
+            hash ^= 0xff;
+            hash *= 1099511628211ull;
+        }
+        if (entry) truncated = true;
+        topics.push_back({{"title", transcode(topic->m_strDescription.ToChar(), 1250, CP_UTF8)},
+            {"section", static_cast<int>(topic->m_enuSection)},
+            {"status", static_cast<int>(topic->m_enuStatus)}, {"entry_count_sampled", entries},
+            {"entries_fingerprint", std::to_string(hash)}});
+    }
+    if (node) truncated = true;
+    return {{"topics", std::move(topics)}, {"truncated", truncated}};
+}
+
 void pumpDiagnosticWatch() {
     auto& w = diagnosticWatch;
     if (!w.active) return;
@@ -3530,6 +3567,7 @@ void pumpDiagnosticWatch() {
     try {
         json value;
         if (w.kind == "daedalus") value = readMonitorSymbols(w.selectors);
+        else if (w.kind == "journal") value = journalWatchSignature();
         else {
             zCVob* target = findVobByName(world, w.target);
             if (!target || target != w.npcAtStart || className(target).find("oCNpc") == std::string::npos) {
@@ -3545,7 +3583,8 @@ void pumpDiagnosticWatch() {
                 {"observation_method", "bounded_watch_sampling"}};
             if (w.changes.size() < static_cast<std::size_t>(w.limit)) w.changes.push_back(change);
             else ++w.dropped;
-            appendRuntimeEvent(w.kind == "daedalus" ? "script.variable_changed" : "world.npc_state_transition", change);
+            appendRuntimeEvent(w.kind == "daedalus" ? "script.variable_changed" :
+                w.kind == "journal" ? "world.journal_state_transition" : "world.npc_state_transition", change);
             w.previous = std::move(value);
         }
         w.nextSample = now + static_cast<std::uint64_t>(w.intervalMs);
@@ -3594,7 +3633,11 @@ json diagnosticWatchResponse(const json& request) {
             if (!next.npcAtStart || className(next.npcAtStart).find("oCNpc") == std::string::npos)
                 fail("target_not_found", "NPC target was not found");
             next.previous = npcWatchSignature(static_cast<oCNpc*>(next.npcAtStart), world);
-        } else fail("invalid_request", "target_type must be daedalus or npc");
+        } else if (next.kind == "journal") {
+            if (next.intervalMs < 1000) next.intervalMs = 1000;
+            if (next.limit > 16) next.limit = 16;
+            next.previous = journalWatchSignature();
+        } else fail("invalid_request", "target_type must be daedalus, npc or journal");
         const auto now = GetTickCount64();
         next.active = true; next.deadline = now + duration; next.nextSample = now + next.intervalMs;
         w = std::move(next);
