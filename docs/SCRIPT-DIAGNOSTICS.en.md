@@ -27,7 +27,7 @@ Choose one watch. `status` returns counters, `read` returns the latest sample an
 `script_trace` requires local `allow_script_tracing:true` and is disabled by default. The `zCParser::DoStack` hook records interpreter entries. Names are mapped from parser stack positions. Internal jumps need not pass through the hook. The stack describes observed nesting. Check `active` after `start` because indexing takes several frames. The call limit includes calls outside the filter.
 
 ```json
-{"command":"script_trace","action":"start","prefixes":["DIA_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}
+{"command":"script_trace","action":"start","prefixes":["MY_QUEST_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}
 ```
 
 ```json
@@ -38,7 +38,7 @@ Choose one watch. `status` returns counters, `read` returns the latest sample an
 {"command":"script_trace","action":"stop"}
 ```
 
-Use `functions`, `prefixes` and `tracepoints` as needed. Buffers are bounded and responses report dropped functions and hits. Results do not assign functions to NPCs without evidence.
+Use `functions`, `prefixes` and `tracepoints` as needed. Replace the example prefix with one from the mod. A filter covering more than 4096 positions stops preparation with `filter_limit`; use a narrower prefix or names from `npc_inspect`. Buffers are bounded and responses report dropped functions and hits. Results do not assign functions to NPCs without evidence.
 
 ## Dialogue, journal and world
 

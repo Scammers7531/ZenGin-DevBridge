@@ -38,6 +38,14 @@ try {
         $r = Invoke-StoryQuery 'script_trace' @{action='start';max_duration_ms=300000;max_calls=100000}
         if (-not $r.ok) { throw 'Script tracing could not start.' }
         $traceStarted = $true
+        $deadline = [DateTime]::UtcNow.AddSeconds(120)
+        do {
+            $r = Invoke-StoryQuery 'script_trace' @{action='status'}
+            if ($r.active) { break }
+            if (-not $r.ok -or -not $r.preparing) { throw 'Script tracing stopped before becoming active.' }
+            Start-Sleep -Milliseconds 250
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if (-not $r.active) { throw 'Script tracing did not become active before the deadline.' }
     }
     $query = { param($Command, $Payload = @{}) Invoke-StoryQuery $Command $Payload }
     $report.action_result = @(& $Action $query)
@@ -53,8 +61,8 @@ try {
                 $report.trace = Invoke-StoryQuery 'script_trace' @{action='read';limit=64}
             }
             if ($step -eq 'events' -and $eventsStarted) {
-                $report.events = Invoke-StoryQuery 'events_read' @{limit=128}
-                $null = Invoke-StoryQuery 'events_stop'
+                try { $report.events = Invoke-StoryQuery 'events_read' @{limit=128} }
+                finally { $null = Invoke-StoryQuery 'events_stop' }
             }
         } catch { $report.cleanup_errors += "$step : $($_.Exception.Message)" }
     }

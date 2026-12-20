@@ -27,7 +27,7 @@ Wybierz jeden z powyższych monitorów. `status` podaje liczniki, `read` zwraca 
 `script_trace` wymaga lokalnego `allow_script_tracing:true` i jest domyślnie wyłączone. Hook `zCParser::DoStack` rejestruje wejścia do interpretera. Nazwy są mapowane z pozycji stosu parsera. Nie każdy wewnętrzny skok musi przechodzić przez hook. Stos opisuje zaobserwowane zagnieżdżenia. Sprawdź `active` po `start`, ponieważ indeksowanie trwa kilka klatek. Limit wywołań obejmuje również wywołania spoza filtra.
 
 ```json
-{"command":"script_trace","action":"start","prefixes":["DIA_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}
+{"command":"script_trace","action":"start","prefixes":["MY_QUEST_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}
 ```
 
 ```json
@@ -38,7 +38,7 @@ Wybierz jeden z powyższych monitorów. `status` podaje liczniki, `read` zwraca 
 {"command":"script_trace","action":"stop"}
 ```
 
-Można użyć `functions`, `prefixes` i `tracepoints`. Bufory mają limity, a odpowiedź podaje liczniki utraconych funkcji i trafień. Wyniki nie przypisują funkcji do NPC bez dowodu.
+Można użyć `functions`, `prefixes` i `tracepoints`. Zastąp przykładowy prefiks nazwą z moda. Filtr obejmujący ponad 4096 pozycji kończy przygotowanie z `filter_limit`; użyj węższego prefiksu lub nazw z `npc_inspect`. Bufory mają limity, a odpowiedź podaje liczniki utraconych funkcji i trafień. Wyniki nie przypisują funkcji do NPC bez dowodu.
 
 ## Dialog, dziennik i świat
 
