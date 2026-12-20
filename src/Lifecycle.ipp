@@ -4699,6 +4699,7 @@ json menuOpenResponse(const json& request) {
     const bool loadAction = upper.find("LOAD") != std::string::npos || upper.find("LADEN") != std::string::npos;
     const bool destructive = upper.find("NEW") != std::string::npos || upper.find("QUIT") != std::string::npos ||
         upper.find("EXIT") != std::string::npos || upper.find("DELETE") != std::string::npos ||
+        upper == "MENUITEM_LEAVE_GAME_YES" ||
         (upper.find("SAVE") != std::string::npos && !loadAction);
     if (destructive && (!request.contains("confirm_destructive") || !request["confirm_destructive"].is_boolean() ||
         !request["confirm_destructive"].get<bool>()))

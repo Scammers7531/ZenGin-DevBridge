@@ -490,6 +490,8 @@ Set `allow_menu_control:true` in local configuration to enable menu control. Rea
     {"command":"menu_open","confirm_item_id":"<selected_item_id>"}
     {"command":"menu_open","confirm_item_id":"<destructive_item_id>","confirm_destructive":true}
 
+The MENUITEM_LEAVE_GAME_YES item in the exit dialog also requires explicit confirmation.
+
 ### Game saves
 
 `save_list` returns pages of slots for the active mod (`offset` 0–100, `limit` 1–100), and `save_inspect` reads metadata for a slot (slot 0–99). Availability depends on the engine save manager being initialized; the plugin does not assume that profiles share a `saves` directory.

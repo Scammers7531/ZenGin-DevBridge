@@ -490,6 +490,8 @@ Wymagana jest konfiguracja `allow_menu_control:true`. Najpierw odczytaj listę, 
     {"command":"menu_open","confirm_item_id":"<selected_item_id>"}
     {"command":"menu_open","confirm_item_id":"<destructive_item_id>","confirm_destructive":true}
 
+Pozycja MENUITEM_LEAVE_GAME_YES w oknie wyjścia również wymaga dodatkowego potwierdzenia.
+
 ### Zapisy gry
 
 `save_list` zwraca strony slotów aktywnego moda (`offset` 0–100, `limit` 1–100), a `save_inspect` odczytuje metadane jednego slotu (slot 0–99). Dostępność zależy od inicjalizacji menedżera zapisów silnika; plugin nie zakłada wspólnej ścieżki `saves` dla różnych profili.
