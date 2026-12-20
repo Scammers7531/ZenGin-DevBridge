@@ -126,7 +126,7 @@ try {
     $mockSource = @'
 param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$ExchangeDirectory,[string]$GameRoot,[string]$CancelFile)
 $response = @{ ok=$true; command=$Command }
-if ($CancelFile) {
+if ($CancelFile -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'exercise-cancel.flag'))) {
   [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'cancel-client-started.flag'),'started',[Text.UTF8Encoding]::new($false))
   $cancelDeadline=[DateTime]::UtcNow.AddSeconds(15)
   while (-not (Test-Path -LiteralPath $CancelFile -PathType Leaf) -and [DateTime]::UtcNow -lt $cancelDeadline) { Start-Sleep -Milliseconds 25 }
@@ -240,6 +240,7 @@ Write-Output $json
 '@
     [IO.File]::WriteAllText($cancelSequencePath,$cancelSequenceSource,[Text.UTF8Encoding]::new($false))
     $cancelFile = Join-Path $tempRoot 'cancel-sequence.flag'
+    [IO.File]::WriteAllText((Join-Path $tempRoot 'exercise-cancel.flag'),'enabled',[Text.UTF8Encoding]::new($false))
     $cancelReport = Join-Path $tempRoot 'cancel-sequence-result.json'
     $cancelStart = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
     $cancelStart.UseShellExecute=$false; $cancelStart.RedirectStandardOutput=$true; $cancelStart.RedirectStandardError=$true
@@ -286,7 +287,11 @@ Write-Output $json
         if ($noResponseResult.status -ne 'CANCELLED' -or $noResponseResult.steps[0].status -ne 'CANCELLED' -or $noResponseResult.steps[1].status -ne 'SKIPPED') {
             throw 'Sequence runner did not report CANCELLED and skip remaining steps when the API gave no response.'
         }
-    } finally { $cancelNoResponseProcess.Dispose(); Remove-Item -LiteralPath $noResponseMode -Force -ErrorAction SilentlyContinue }
+    } finally {
+        $cancelNoResponseProcess.Dispose()
+        Remove-Item -LiteralPath $noResponseMode -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path $tempRoot 'exercise-cancel.flag') -Force -ErrorAction SilentlyContinue
+    }
 
     $waitTimeoutReport = Join-Path $tempRoot 'wait-timeout-result.json'
     $waitTimeoutRun = Invoke-Runner $waitTimeoutPath $mockClient $waitTimeoutReport
