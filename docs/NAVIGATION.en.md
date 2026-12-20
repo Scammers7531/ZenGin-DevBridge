@@ -2,6 +2,8 @@
 
 # Autonomous navigation v0.5.5 — development version
 
+See the [navigation validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) for results and limitations.
+
 The `player_navigate` command moves the player using ordinary input. It requires
 `allow_player_control:true` in the local configuration. The protocol remains version 1.
 Existing commands retain their contracts.

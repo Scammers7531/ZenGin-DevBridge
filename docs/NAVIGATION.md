@@ -2,6 +2,8 @@
 
 # Nawigacja autonomiczna v0.5.5 — wersja rozwojowa
 
+Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
+
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
 `allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.
 Dotychczasowe komendy zachowują swoje kontrakty.
