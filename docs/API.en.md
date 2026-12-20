@@ -13,6 +13,9 @@ The `navigation.detour_loop_detected` field in `player_navigate` indicates wheth
 the controller detected repeated detours without improvement in goal distance.
 For an interactive object, `interaction_ready` means readiness was confirmed
 after stopping. See [navigation](NAVIGATION.en.md) for approach details.
+The response also includes `settlement_max_horizontal_step` and
+`settlement_max_vertical_step` for the last settling phase. Object approach may
+resume movement after an unstable stop, within the attempt limit.
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 

@@ -13,6 +13,9 @@ Pole `navigation.detour_loop_detected` w odpowiedzi `player_navigate` wskazuje,
 czy kontroler wykrył powtarzane objazdy bez poprawy odległości do celu.
 Dla obiektu interaktywnego powód `interaction_ready` oznacza gotowość
 potwierdzoną po zatrzymaniu. Szczegóły podejścia opisuje [nawigacja](NAVIGATION.md).
+Odpowiedź zawiera też `settlement_max_horizontal_step` i
+`settlement_max_vertical_step` dla ostatniej fazy zatrzymywania. Po nieudanym
+zatrzymaniu podejście do obiektu może ponowić ruch w granicach limitu prób.
 
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 

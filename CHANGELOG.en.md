@@ -2,6 +2,11 @@
 
 ## v0.5.5 — in development
 
+- Object approach can retry after an unstable stop. The navigation response
+  reports maximum horizontal and vertical displacement between samples of the
+  last settling phase. Candidate validation records 20 PASS and 1 PARTIAL,
+  with limited repeatability of switch approach.
+
 - Added `player_navigate` with WayNet planning, local detour attempts,
   bounded replanning and NPC following. See [navigation](docs/NAVIGATION.en.md)
   for details and limitations.

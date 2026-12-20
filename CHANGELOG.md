@@ -2,6 +2,11 @@
 
 ## v0.5.5 — w rozwoju
 
+- Podejście do obiektu może ponowić próbę po niestabilnym zatrzymaniu.
+  Odpowiedź nawigacji podaje maksymalne poziome i pionowe przesunięcie
+  między próbkami ostatniej fazy zatrzymywania. Walidacja kandydata obejmuje
+  20 PASS i 1 PARTIAL, z ograniczoną powtarzalnością podejścia do przełącznika.
+
 - Dodano `player_navigate` z planowaniem WayNet, lokalnymi próbami obejścia,
   ograniczonym przeplanowaniem i podążaniem za NPC. Szczegóły i ograniczenia
   opisuje [nawigacja](docs/NAVIGATION.md).

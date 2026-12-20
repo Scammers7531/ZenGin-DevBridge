@@ -87,3 +87,9 @@ readiness. Repeated detours
 without an improvement in distance can trigger replanning.
 `navigation.detour_loop_detected` reports this kind of loop. Some multi-level
 passages and enclosed spaces remain inaccessible.
+
+After an unstable stop, object approach may select another position and resume
+movement within the attempt limit. `settlement_max_horizontal_step` and
+`settlement_max_vertical_step` report the largest displacement between samples
+of the last settling phase, in world units. Engine readiness does not guarantee
+interaction success. Check the result of the separate interaction command.

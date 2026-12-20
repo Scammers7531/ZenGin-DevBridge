@@ -5,9 +5,9 @@
 ## Nawigacja v0.5.5
 
 Kontroler i testowy kandydat lokalny są dostępne w gałęzi rozwojowej.
-[Walidacja](V0.5.5-NAVIGATION-VALIDATION.md) pozostawia otwarte odzyskanie
-po fizycznym postoju i powtarzalność podejścia do przełącznika. Wydanie
-pozostaje wstrzymane do rozstrzygnięcia tych prób.
+[Walidacja](V0.5.5-NAVIGATION-VALIDATION.md) potwierdza odzyskanie po
+fizycznym postoju. Kandydat uzyskał GO z ograniczoną powtarzalnością
+podejścia do przełącznika. Publikacja wymaga zgody właściciela.
 
 ## Stan po v0.5.0
 

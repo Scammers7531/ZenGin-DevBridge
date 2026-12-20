@@ -86,3 +86,9 @@ Nie potwierdza to gotowości do interakcji. Powtarzane objazdy bez poprawy
 odległości mogą uruchomić przeplanowanie. `navigation.detour_loop_detected`
 sygnalizuje wykrycie takiej pętli. Nie wszystkie przejścia między piętrami
 ani zamknięte przestrzenie dają się pokonać.
+
+Po niestabilnym zatrzymaniu podejście do obiektu może wybrać inną pozycję
+i wznowić ruch w granicach limitu prób. Pola `settlement_max_horizontal_step`
+i `settlement_max_vertical_step` podają największe przesunięcia między
+próbkami ostatniej fazy zatrzymywania, w jednostkach świata. Gotowość silnika
+nie gwarantuje wykonania interakcji. Sprawdź jej wynik osobnym poleceniem.

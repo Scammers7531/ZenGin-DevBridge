@@ -41,8 +41,8 @@ The development branch contains the experimental `player_navigate` controller
 with WayNet planning, local obstacle avoidance and NPC following. See the
 [navigation guide](docs/NAVIGATION.en.md) for scope and limitations.
 The [validation report](docs/V0.5.5-NAVIGATION-VALIDATION.en.md) contains
-19 PASS and 2 PARTIAL. The candidate remains experimental, with recovery after
-a stall and repeatability of switch approach still under investigation.
+20 PASS and 1 PARTIAL. The local candidate has a GO recommendation, with
+limited repeatability when approaching a switch behind an obstacle.
 The published release remains v0.5.0.
 
 ## How does it work?
