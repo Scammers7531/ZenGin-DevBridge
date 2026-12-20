@@ -432,6 +432,8 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
     for ($attempt=1; $attempt -le $attemptLimit; $attempt++) {
         $responsePath = Join-Path $TempRoot ("{0}.{1}.json" -f $Step.id, $attempt)
         if ([IO.File]::Exists($responsePath)) { [IO.File]::Delete($responsePath) }
+        $stopPath = $responsePath + '.cancel'
+        if ([IO.File]::Exists($stopPath)) { [IO.File]::Delete($stopPath) }
         $start = [Diagnostics.ProcessStartInfo]::new($PowerShellPath)
         $start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
         foreach ($argument in @('-NoProfile','-File',$script:ClientScript,'-Command',[string]$Step.command,
@@ -439,19 +441,25 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
         if ($payload.Count -gt 0) { [void]$start.ArgumentList.Add('-PayloadJson'); [void]$start.ArgumentList.Add($payloadJson) }
         if ($script:ExchangeDirectory) { [void]$start.ArgumentList.Add('-ExchangeDirectory'); [void]$start.ArgumentList.Add($script:ExchangeDirectory) }
         elseif ($script:GameRoot) { [void]$start.ArgumentList.Add('-GameRoot'); [void]$start.ArgumentList.Add($script:GameRoot) }
-        if ($CancelSignal) { [void]$start.ArgumentList.Add('-CancelFile'); [void]$start.ArgumentList.Add($CancelSignal) }
+        [void]$start.ArgumentList.Add('-CancelFile'); [void]$start.ArgumentList.Add($stopPath)
         $process = [Diagnostics.Process]::new(); $process.StartInfo = $start
         try {
             [void]$process.Start()
             $stdout = $process.StandardOutput.ReadToEndAsync(); $stderr = $process.StandardError.ReadToEndAsync()
-            $processTimeoutMs = ([int]$Step.timeout_seconds + 8) * 1000
-            if ($Deadline -ne [DateTime]::MinValue) {
-                $remainingMs = [int][Math]::Max(1, ($Deadline - [DateTime]::UtcNow).TotalMilliseconds)
-                $processTimeoutMs = [Math]::Min($processTimeoutMs, $remainingMs)
-            }
-            if (-not $process.WaitForExit($processTimeoutMs)) {
-                try { $process.Kill($true) } catch {}
-                return [pscustomobject]@{ status='TIMEOUT'; response=$null; error='client process exceeded its bounded step deadline'; attempt=$attempt }
+            $clientDeadline = [DateTime]::UtcNow.AddSeconds(([int]$Step.timeout_seconds + 8))
+            if ($Deadline -ne [DateTime]::MinValue -and $Deadline -lt $clientDeadline) { $clientDeadline = $Deadline }
+            $stopReason = $null
+            while (-not $process.WaitForExit(100)) {
+                if ($CancelSignal -and (Test-Path -LiteralPath $CancelSignal -PathType Leaf)) { $stopReason='CANCELLED' }
+                elseif ([DateTime]::UtcNow -ge $clientDeadline) { $stopReason='TIMEOUT' }
+                if ($stopReason) {
+                    # Let the client forward cancellation and release its IPC lock before terminating it.
+                    [IO.File]::WriteAllText($stopPath, 'cancel')
+                    if (-not $process.WaitForExit(5000)) {
+                        try { $process.Kill($true); [void]$process.WaitForExit(2000) } catch {}
+                    }
+                    return [pscustomobject]@{ status=$stopReason; response=$null; error='client cancellation requested at the bounded deadline'; attempt=$attempt }
+                }
             }
             $outText = $stdout.GetAwaiter().GetResult(); $errText = $stderr.GetAwaiter().GetResult()
             if (Test-Path -LiteralPath $responsePath -PathType Leaf) {
@@ -474,6 +482,7 @@ function Test-WorldGuard([string]$TempRoot, [string]$PowerShellPath, [DateTime]$
     if (-not $script:GuardEnabled) { return @{ ok=$true } }
     $probe = @{ id='world_guard'; command='game_state'; timeout_seconds=8 }
     $result = Invoke-SequenceStep $probe @{} $TempRoot $PowerShellPath $script:CancelFile $Deadline
+    if ($result.status -eq 'CANCELLED') { return @{ ok=$false; cancelled=$true; reason='Sequence cancellation requested.' } }
     if ($result.status -ne 'RESPONSE' -or -not $result.response.ok) { return @{ ok=$false; reason='World guard lost IPC.' } }
     $state = $result.response
     if (-not $state.game_running -or -not $state.world_ready -or -not $state.player_ready -or
@@ -506,7 +515,7 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
     while ([DateTime]::UtcNow -lt $deadline -and $polls -lt 256) {
         if ($CancelSignal -and (Test-Path -LiteralPath $CancelSignal -PathType Leaf)) { $status='CANCELLED'; $reason='Sequence cancellation requested.'; break }
         $guard = Test-WorldGuard $TempRoot $PowerShellPath $deadline
-        if (-not $guard.ok) { $status='ERROR'; $reason=$guard.reason; break }
+        if (-not $guard.ok) { $status=if ($guard.cancelled) { 'CANCELLED' } else { 'ERROR' }; $reason=$guard.reason; break }
         $remainingSeconds = [Math]::Max(1, [Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalSeconds))
         $pollStep.timeout_seconds = [int][Math]::Min([int]$Wait.timeout_seconds, $remainingSeconds)
         $invoked = Invoke-SequenceStep $pollStep $Previous $TempRoot $PowerShellPath $CancelSignal $deadline
@@ -611,8 +620,10 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
         }
         $guard = Test-WorldGuard $TempRoot $PowerShellPath $GlobalDeadline
         if (-not $guard.ok) {
-            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='ERROR'; failure_kind='precondition'; reason=$guard.reason; duration_ms=0 })
-            $State.overall='ERROR'; $State.skip=$true; $State['guard_failed']=$true; continue
+            $guardStatus=if ($guard.cancelled) { 'CANCELLED' } else { 'ERROR' }
+            $guardKind=if ($guard.cancelled) { 'cancelled' } else { 'precondition' }
+            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$guardStatus; failure_kind=$guardKind; reason=$guard.reason; duration_ms=0 })
+            $State.overall=$guardStatus; $State.skip=$true; $State['guard_failed']=$true; continue
         }
         if ($step.Contains('run_if') -and -not (Test-RunCondition $step.run_if $Previous)) {
             $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason='run_if condition was false or its source was unavailable'; duration_ms=0 })

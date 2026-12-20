@@ -66,6 +66,8 @@ JSON reports contain step responses, timing, failure categories, phases and avai
 
 Mutations require `-AllowMutations`. A mutating suite also requires an explicit slot and `-ConfirmBaselineRestore`. Mutations with unknown outcomes are never automatically retried. Mutating sequences cannot automatically resume from a checkpoint. `test_setup restore` reverses supported entries and reports skipped operations. After an irreversible action, world change or ambiguous result, load the baseline save. Never overwrite user saves. Suite restoration stops after an unconfirmed load.
 
+Cancellation or a deadline signals the active IPC client and gives it a short period to release its lock. An unknown outcome of a state-changing operation is marked `AMBIGUOUS`. Read-only status observations during loading can be retried within the deadline.
+
 Mutating v2 sequences check player availability, death, loading and world name before steps. A transition between samples can be missed. Reloading the same world can retain its name. Use a baseline and verify effects independently. Resuming a read-only sequence may include older observations.
 
 Limits include 64 steps, 16 cleanup steps, 20 sequence repetitions, 32 suite entries and 64 suite executions. Scenario files have a size limit. Do not put system code in scenario data. Reports may contain private mod data. Keep them locally outside the public repository.

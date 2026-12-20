@@ -37,6 +37,12 @@ $response = @{ ok=$true; command=$Command; calls=$count; value=7 }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-second-ping.flag')) -and $count -eq 2) { $response.ok=$false; $response.error_code='boom' }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-all-pings.flag'))) { $response.ok=$false; $response.error_code='boom' }
 if ($Command -eq 'test_setup' -and (Test-Path -LiteralPath (Join-Path $dir 'hang-test-setup.flag'))) { [Console]::Error.WriteLine('simulated lost response'); exit 7 }
+if ($Command -eq 'player_move' -and (Test-Path -LiteralPath (Join-Path $dir 'wait-cancel.flag'))) {
+    $until=[DateTime]::UtcNow.AddSeconds(12)
+    while ($CancelFile -and -not (Test-Path -LiteralPath $CancelFile) -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 50 }
+    if ($CancelFile -and (Test-Path -LiteralPath $CancelFile)) { [IO.File]::WriteAllText((Join-Path $dir 'cancel-observed.txt'),'yes') }
+    exit 7
+}
 $json = ConvertTo-Json -InputObject $response -Compress
 [IO.File]::WriteAllText($SaveJsonPath, $json)
 Write-Output $json
@@ -136,6 +142,14 @@ try {
     Check ($r.Code -ne 0 -and $r.Err -match 'cannot be resumed automatically') 'resume refuses after an ambiguous mutating step'
     $r = Invoke-Runner @('-SequencePath',$rep,'-ClientScript',$mock,'-CheckpointPath',$ckpt)
     Check ($r.Code -ne 0 -and $r.Err -match 'without repeat') 'checkpoints cannot be combined with repeat'
+
+    Reset-Mock
+    $cancelObserved=Join-Path $root 'cancel-observed.txt'
+    if (Test-Path -LiteralPath $cancelObserved) { Remove-Item -LiteralPath $cancelObserved }
+    Write-Text (Join-Path $root 'wait-cancel.flag') '1'
+    $deadlineSeq=Seq 'deadline-cancel' '{"sequence_version":2,"name":"deadline","max_duration_seconds":4,"requires_mutations":true,"steps":[{"id":"move","command":"player_move","timeout_seconds":20}]}'
+    $x=Run $deadlineSeq @('-AllowMutations')
+    Check ((Test-Path -LiteralPath $cancelObserved) -and $x.Report.steps[0].status -eq 'AMBIGUOUS') 'deadline signals the active client before terminating and marks mutation ambiguous'
 
     # ---- summary ----
     Reset-Mock

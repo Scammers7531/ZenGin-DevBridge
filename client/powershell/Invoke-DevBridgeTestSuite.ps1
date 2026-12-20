@@ -123,12 +123,17 @@ public static class DevBridgeWindowMessages {
     $until = [DateTime]::UtcNow.AddSeconds(90)
     do {
         Start-Sleep -Seconds 2
-        $status = Invoke-Api save_status
-        if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -eq 'completed') {
-            $state = Invoke-Api game_state
-            if ($state.player_ready -and $state.game_running -and -not $state.active_menu) { return }
+        try {
+            $status = Invoke-Api save_status
+            if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -eq 'completed') {
+                $state = Invoke-Api game_state
+                if ($state.player_ready -and $state.game_running -and -not $state.active_menu) { return }
+            }
+            if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -in @('failed','cancelled')) { break }
+        } catch {
+            # Loading can temporarily block the game thread. Retry only these read-only
+            # observations, within the original deadline, without replacing pending IPC.
         }
-        if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -in @('failed','cancelled')) { break }
     } while ([DateTime]::UtcNow -lt $until)
     throw 'Baseline restore was not confirmed; stopping the suite.'
 }

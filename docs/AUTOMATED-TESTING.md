@@ -66,6 +66,8 @@ Raport JSON zawiera odpowiedzi kroków, czas, kategorie błędów, fazy i dostę
 
 Mutacje wymagają `-AllowMutations`. Zestaw mutujący wymaga dodatkowo jawnego slotu i `-ConfirmBaselineRestore`. Nie ponawia automatycznie mutacji o nieznanym wyniku. Sekwencje mutujące nie mogą być automatycznie wznawiane z checkpointu. `test_setup restore` cofa tylko obsługiwane wpisy i zgłasza pominięte operacje. Po nieodwracalnym działaniu, zmianie świata lub niejednoznacznym wyniku wczytaj zapis bazowy. Nie nadpisuj zapisów użytkownika. Przywracanie zestawu zatrzymuje się po niepotwierdzonym wczytaniu.
 
+Anulowanie lub przekroczenie limitu czasu przekazuje sygnał aktywnemu klientowi IPC i daje mu krótki czas na zwolnienie blokady. Nieznany wynik operacji zmieniającej stan jest oznaczany jako `AMBIGUOUS`. Odczyty stanu podczas wczytywania zapisu mogą być ponawiane w granicach limitu czasu.
+
 Sekwencje v2 zmieniające stan sprawdzają przed krokami dostępność gracza, śmierć, ładowanie i nazwę świata. Zmiana świata w trakcie kroku między próbkami może pozostać niezauważona. Wczytanie tego samego świata również może mieć tę samą nazwę. Używaj zapisu bazowego i sprawdzaj skutki niezależnie. Wznowienie sekwencji tylko do odczytu może zawierać starsze obserwacje.
 
 Limity obejmują 64 kroki, 16 kroków porządkowania, 20 powtórzeń sekwencji, 32 pozycje i 64 wykonania zestawu. Pliki scenariuszy mają ograniczony rozmiar. Nie umieszczaj kodu systemowego w danych scenariusza. Raporty mogą zawierać prywatne dane moda. Przechowuj je lokalnie poza publicznym repozytorium.
