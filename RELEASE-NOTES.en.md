@@ -1,3 +1,22 @@
+[🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v055)
+
+<a id="english-v055"></a>
+# ZenGin DevBridge v0.5.5 — local candidate
+
+The `player_navigate` command supports WayNet routes, local obstacle avoidance,
+following and object approaches. Protocol 1 retains the previous 80 commands
+and adds one, for 81 in total. Player control is disabled by default.
+
+The [validation report](docs/V0.5.5-NAVIGATION-VALIDATION.en.md) records 20 PASS
+and 1 PARTIAL. Two of three switch approaches completed the interaction.
+The third safely released input. The controller cannot find every route.
+See the [navigation guide](docs/NAVIGATION.en.md) for details.
+
+The x86 candidate DLL has SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25EAA6`.
+The release has not been published.
+
+---
+
 [🇵🇱 Polski](RELEASE-NOTES.md) | [🇬🇧 English](#english-v050)
 
 <a id="english-v050"></a>

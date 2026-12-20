@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$ExpectedDllSha256,
-    [string]$DllPath = (Join-Path $PSScriptRoot '..\build\g2a-release\ZenGinDevBridge.dll'),
+    [string]$DllPath = (Join-Path $PSScriptRoot '..\build\navigation-v0.5.5\checkpoint-AC764E06.dll'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\build\releases\v0.5.5-candidate')
 )
 
@@ -47,8 +47,8 @@ foreach ($license in Get-ChildItem -LiteralPath (Join-Path $root 'LICENSES') -Fi
 foreach ($file in $files.Values) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing candidate file: $file" }
 }
-$zip = Join-Path $output 'ZenGinDevBridge-0.5.5-candidate-win32.zip'
-$sums = Join-Path $output 'SHA256SUMS-v0.5.5-candidate.txt'
+$zip = Join-Path $output 'ZenGinDevBridge-0.5.5-win32.zip'
+$sums = Join-Path $output 'SHA256SUMS-v0.5.5.txt'
 if ((Test-Path -LiteralPath $zip) -or (Test-Path -LiteralPath $sums)) { throw 'Release output already exists.' }
 [void][IO.Directory]::CreateDirectory($output)
 Add-Type -AssemblyName System.IO.Compression.FileSystem
