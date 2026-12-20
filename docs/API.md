@@ -6,6 +6,8 @@
 
 API zawiera 83 komendy i protokół 1. Nowe komendy `script_trace` i `visual_diagnostics` oraz rozszerzenia `monitor` i `npc_inspect` opisuje [przewodnik diagnostyki](SCRIPT-DIAGNOSTICS.md). Śledzenie wymaga `allow_script_tracing:true`. Dotychczasowy monitor bez `action` zachowuje swoje działanie.
 
+`monitor` z `action:"start"` i `target_type:"journal"` obserwuje dziennik w tle. Minimalny odstęp wynosi 1000 ms, limit zmian 16. Próbka obejmuje do 64 tematów, 32 wpisów na temat i 256 wpisów łącznie. `truncated` wskazuje ograniczenie próbki. Przy aktywnym rejestrowaniu zmianę zgłasza `world.journal_state_transition`.
+
 ## Nawigacja v0.5.5
 
 Nowa komenda `player_navigate` prowadzi bohatera do współrzędnych, waypointu

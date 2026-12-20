@@ -4,7 +4,7 @@
 
 ## Diagnostyka v0.6.0
 
-Integracja obejmuje śledzenie `DoStack`, obserwację zmiennych i NPC, metadane dialogów oraz diagnostykę wizualną. Plan i ograniczenia opisuje [macierz integracji](V0.6.0-DIAGNOSTICS-PLAN.md) i [przewodnik](SCRIPT-DIAGNOSTICS.md). Walidacja wymaga dowodów z silnika oraz pomiarów wydajności.
+Integracja obejmuje śledzenie `DoStack`, obserwację zmiennych, NPC i dziennika, metadane dialogów oraz diagnostykę wizualną. [Macierz integracji](V0.6.0-DIAGNOSTICS-PLAN.md) i [przewodnik](SCRIPT-DIAGNOSTICS.md) opisują zakres. [Walidacja](V0.6.0-VALIDATION.md) zawiera wyniki z gry i pomiary. Dalsze badania obejmują krótkie stany między próbkami, głębsze łańcuchy zdarzeń i CodeMaster.
 
 ## Nawigacja v0.5.5
 

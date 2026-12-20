@@ -6,6 +6,8 @@
 
 The API has 83 commands and protocol 1. The [diagnostics guide](SCRIPT-DIAGNOSTICS.en.md) describes the new `script_trace` and `visual_diagnostics` commands and extensions to `monitor` and `npc_inspect`. Tracing requires `allow_script_tracing:true`. The existing monitor without `action` retains its behavior.
 
+`monitor` with `action:"start"` and `target_type:"journal"` observes the journal in the background. The minimum interval is 1000 ms and the change limit is 16. A sample covers up to 64 topics, 32 entries per topic and 256 entries in total. `truncated` indicates a limited sample. With event recording active, changes emit `world.journal_state_transition`.
+
 ## v0.5.5 navigation
 
 The new `player_navigate` command moves the player to coordinates, a waypoint

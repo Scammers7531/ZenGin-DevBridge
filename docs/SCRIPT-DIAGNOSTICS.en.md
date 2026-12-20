@@ -16,7 +16,13 @@ The examples are JSON request bodies. Replace symbol and NPC names with names fr
 {"command":"monitor","action":"start","target_type":"npc","target":"NPC_VOB_NAME","duration_ms":30000}
 ```
 
+```json
+{"command":"monitor","action":"start","target_type":"journal","duration_ms":30000,"interval_ms":1000,"max_changes":16}
+```
+
 Choose one watch. `status` returns counters, `read` returns the latest sample and changes, and `stop` ends observation and returns results. Sampling lasts at most 300 s, at intervals of at least 250 ms. The watch stores up to 128 changes. Changes between samples can be missed. World changes or save loads stop observation.
+
+The journal watch samples at most once per second and stores up to 16 changes. It covers up to 64 topics, 32 entries per topic and 256 entries in total. `truncated` indicates a limited sample. Changes emit `world.journal_state_transition` when event recording is enabled.
 
 ```json
 {"command":"monitor","action":"read"}

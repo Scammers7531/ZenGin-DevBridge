@@ -4,7 +4,7 @@
 
 ## v0.6.0 diagnostics
 
-Integration covers `DoStack` tracing, variable and NPC observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). Validation requires engine evidence and performance measurements.
+Integration covers `DoStack` tracing, variable, NPC and journal observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). The [validation report](V0.6.0-VALIDATION.en.md) contains game results and measurements. Follow-up research includes short states between samples, deeper event chains and CodeMaster.
 
 ## Navigation v0.5.5
 

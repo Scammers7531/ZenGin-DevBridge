@@ -16,7 +16,13 @@ Przykłady to treści żądań JSON. Zastąp nazwy symboli i NPC nazwami ze swoj
 {"command":"monitor","action":"start","target_type":"npc","target":"NPC_VOB_NAME","duration_ms":30000}
 ```
 
+```json
+{"command":"monitor","action":"start","target_type":"journal","duration_ms":30000,"interval_ms":1000,"max_changes":16}
+```
+
 Wybierz jeden z powyższych monitorów. `status` podaje liczniki, `read` zwraca ostatnią próbkę i zmiany, a `stop` zatrzymuje obserwację i zwraca wyniki. Próbkowanie trwa maksymalnie 300 s, w odstępach co najmniej 250 ms. Monitor zapisuje do 128 zmian. Zmiany między próbkami mogą zostać pominięte. Zmiana świata lub wczytanie zapisu zatrzymuje obserwację.
+
+Monitor dziennika próbkuje nie częściej niż raz na sekundę i przechowuje do 16 zmian. Obejmuje do 64 tematów, 32 wpisów na temat i 256 wpisów łącznie. Pole `truncated` sygnalizuje ograniczenie próbki. Zmiany emitują `world.journal_state_transition`, gdy rejestrowanie zdarzeń jest włączone.
 
 ```json
 {"command":"monitor","action":"read"}
