@@ -100,9 +100,12 @@ struct PendingPlayerControl {
     std::uint64_t settleLastSampleMs = 0;
     float lastDistance = 0.0f;
     float tolerance = 0.0f;
+    float settleMaxHorizontalStep = 0.0f;
+    float settleMaxVerticalStep = 0.0f;
     zVEC3 startPosition;
     zVEC3 targetPosition;
     zVEC3 settleStablePosition;
+    zVEC3 settleLastPosition;
     zVEC3 originalHeading = zVEC3(0.0f, 0.0f, 1.0f);
     zVEC3 movementHeading = zVEC3(0.0f, 0.0f, 1.0f);
 };
@@ -2544,6 +2547,8 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
     }
     if (finished.command == "player_navigate") {
+        response["settlement_max_horizontal_step"] = finished.settleMaxHorizontalStep;
+        response["settlement_max_vertical_step"] = finished.settleMaxVerticalStep;
         appendNavigationResult(response);
         clearNavigationState();
     }
@@ -2588,6 +2593,8 @@ void finishPlayerControl(bool success, const std::string& reason) {
     pendingPlayerControl.settleStableSinceMs = now;
     pendingPlayerControl.settleLastSampleMs = now;
     pendingPlayerControl.settleStablePosition = vobPosition(player);
+    pendingPlayerControl.settleLastPosition = pendingPlayerControl.settleStablePosition;
+    pendingPlayerControl.settleMaxHorizontalStep = pendingPlayerControl.settleMaxVerticalStep = 0.0f;
     pendingPlayerControl.settlePositionValid = true;
 }
 
@@ -2620,6 +2627,11 @@ void processPlayerControlSettlement() {
         pendingPlayerControl.settleLastSampleMs = now;
     } else if (now - pendingPlayerControl.settleLastSampleMs >= sampleIntervalMs) {
         const zVEC3 position = vobPosition(player);
+        const zVEC3 delta = subVec(position, pendingPlayerControl.settleLastPosition);
+        pendingPlayerControl.settleMaxHorizontalStep = std::max(pendingPlayerControl.settleMaxHorizontalStep,
+            std::sqrt(delta.n[0] * delta.n[0] + delta.n[2] * delta.n[2]));
+        pendingPlayerControl.settleMaxVerticalStep = std::max(pendingPlayerControl.settleMaxVerticalStep, std::abs(delta.n[1]));
+        pendingPlayerControl.settleLastPosition = position;
         if (distanceBetween(position, pendingPlayerControl.settleStablePosition) > stableRadius) {
             pendingPlayerControl.settleStablePosition = position;
             pendingPlayerControl.settleStableSinceMs = now;
@@ -2669,7 +2681,7 @@ void processPlayerControlSettlement() {
         }
     }
     if (reason == "interaction_ready" && (!positionSettled || !confirmNavigationInteraction(world, player))) {
-        if (positionSettled && retryInteractionApproach(now)) {
+        if (retryInteractionApproach(now)) {
             pendingPlayerControl.settling = false;
             pendingPlayerControl.settlementReason.clear();
             return;
