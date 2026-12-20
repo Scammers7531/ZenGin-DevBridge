@@ -2,6 +2,13 @@
 
 # Backlog i dalsze badania
 
+## Nawigacja v0.5.5
+
+Kontroler i testowy kandydat lokalny są dostępne w gałęzi rozwojowej.
+[Walidacja](V0.5.5-NAVIGATION-VALIDATION.md) pozostawia otwarte odzyskanie
+po fizycznym postoju i powtarzalność podejścia do przełącznika. Wydanie
+pozostaje wstrzymane do rozstrzygnięcia tych prób.
+
 ## Stan po v0.5.0
 
 Wydanie obejmuje 80 komend i protokół 1. Rozszerzono ruch, mechaniki wyposażenia i interakcji oraz dodano sześć profili testowych. [Macierz](V0.5.0-TEST-COVERAGE.md) zawiera 157 PASS, 2 PARTIAL i 0 FAIL. Dalsze badania obejmują obserwację BS_CASTING, szersze porównanie zachowania API i pomiary wydajności w innych scenach. Obrona pozostaje eksperymentalna.

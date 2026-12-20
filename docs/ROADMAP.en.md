@@ -2,6 +2,13 @@
 
 # Backlog and follow-up research
 
+## Navigation v0.5.5
+
+The controller and local test candidate are on the development branch.
+The [validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) leaves recovery
+after a physical stall and switch approach repeatability open. Release remains
+on hold until these trials are resolved.
+
 ## Status after v0.5.0
 
 The release has 80 commands and protocol 1. Movement, equipment and interactions were expanded, and six test profiles were added. The [matrix](V0.5.0-TEST-COVERAGE.en.md) records 157 PASS, 2 PARTIAL and 0 FAIL. Follow-up research includes BS_CASTING observation, broader API behavioral comparisons and performance measurements in other scenes. Defense remains experimental.

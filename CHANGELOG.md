@@ -9,6 +9,8 @@
   objazdu. Próbki ruchu zawierają dodatkowe dane sterowania i orientacji.
 - Ograniczono powtarzanie objazdów bez postępu i poprawiono wysokość
   podejścia, gdy silnik nie podaje wolnej pozycji interakcji.
+- Dodano wybór alternatywnych pozycji przy obiektach i potwierdzanie gotowości
+  po zatrzymaniu.
 
 # Dziennik zmian
 

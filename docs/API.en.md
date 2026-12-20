@@ -11,6 +11,8 @@ parameters, cancellation and limitations. The existing 80 commands and protocol 
 remain available. The development version adds one command.
 The `navigation.detour_loop_detected` field in `player_navigate` indicates whether
 the controller detected repeated detours without improvement in goal distance.
+For an interactive object, `interaction_ready` means readiness was confirmed
+after stopping. See [navigation](NAVIGATION.en.md) for approach details.
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 

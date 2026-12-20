@@ -11,6 +11,12 @@ struct NavigationState {
     };
     bool active = false, follow = false, graphReady = false, graphFallback = false, probing = false, detouring = false;
     bool readinessKnown = false, interactionReady = false;
+    bool interactionTarget = false, interactionGoalSet = false, interactionSearching = false;
+    int interactionCandidate = 0, interactionAttempts = 0;
+    zVEC3 interactionOrigin = zVEC3(0, 0, 0), interactionBest = zVEC3(0, 0, 0);
+    float interactionCost = 0;
+    bool interactionHasCandidate = false;
+    std::vector<zVEC3> rejectedInteractionGoals;
     std::string mode, targetId, phase = "planning";
     zCWorld* world = nullptr;
     zCWayNet* net = nullptr;
@@ -109,6 +115,94 @@ zVEC3 navigationToward(const zVEC3& from, const zVEC3& to, float distance) {
 }
 
 void clearNavigationState() { navigation = NavigationState{}; }
+
+// Select a standing position, never the centre of a mob. The native position
+// is preferred; some switches do not provide one until the player is close.
+// Probe one alternative per update so collision queries stay off the frame budget.
+void beginInteractionApproach(zCWorld* world, oCNpc* player, zCVob* vob, const zVEC3& position) {
+    auto& n = navigation;
+    n.interactionOrigin = vobPosition(vob);
+    n.interactionGoalSet = false; n.interactionSearching = true;
+    n.interactionCandidate = -1; n.interactionHasCandidate = false;
+    zVEC3 native;
+    if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, native) &&
+        navigationHorizontal(native, n.interactionOrigin) <= 200.0f &&
+        std::abs(native.n[1] - position.n[1]) <= 180.0f) {
+        bool rejected = false;
+        for (const auto& p : n.rejectedInteractionGoals)
+            if (navigationHorizontal(p, native) < 45.0f) rejected = true;
+        if (!rejected) {
+            n.goal = native; n.interactionGoalSet = true; n.interactionSearching = false;
+        }
+    }
+    (void)world;
+}
+
+bool stepInteractionApproach(zCWorld* world, zCVob* vob, const zVEC3& position) {
+    auto& n = navigation;
+    // Sample three rings in front of, beside and behind the object.
+    if (n.interactionCandidate < 0) n.interactionCandidate = 0;
+    const int i = n.interactionCandidate++;
+    if (i < 36) {
+        const float radius = i < 12 ? 75.0f : (i < 24 ? 105.0f : 145.0f);
+        const float angle = static_cast<float>(i % 12) * 0.5235987756f;
+        const zVEC3 at = vob->GetAtVectorWorld(), right = vob->GetRightVectorWorld();
+        const zVEC3 candidate(n.interactionOrigin.n[0] - radius * std::cos(angle) * at.n[0] + radius * std::sin(angle) * right.n[0],
+            position.n[1], n.interactionOrigin.n[2] - radius * std::cos(angle) * at.n[2] + radius * std::sin(angle) * right.n[2]);
+        float floor = 0, playerFloor = 0;
+        if (navigationGround(world, position, playerFloor) && navigationGround(world, candidate, floor)) {
+            const float offset = position.n[1] - playerFloor;
+            zVEC3 goal(candidate.n[0], floor + offset, candidate.n[2]);
+            bool rejected = offset < -35.0f || offset > 180.0f || std::abs(floor - playerFloor) > 180.0f ||
+                std::abs(n.interactionOrigin.n[1] - floor) > 300.0f;
+            for (const auto& p : n.rejectedInteractionGoals)
+                if (navigationHorizontal(p, goal) < 45.0f) rejected = true;
+            const float distance = navigationHorizontal(position, goal);
+            if (!rejected && distance <= 650.0f) {
+                const bool direct = distance < 1.0f || navigationSegment(world, position, goal);
+                const float cost = distance + (direct ? 0.0f : 500.0f) +
+                    (1.0f - std::cos(angle)) * 30.0f + radius * 0.15f;
+                if (!n.interactionHasCandidate || cost < n.interactionCost) {
+                    n.interactionHasCandidate = true; n.interactionCost = cost; n.interactionBest = goal;
+                }
+            }
+        }
+        return false;
+    }
+    n.interactionSearching = false;
+    if (!n.interactionHasCandidate) return false;
+    n.goal = n.interactionBest; n.interactionGoalSet = true;
+    return true;
+}
+
+bool retryInteractionApproach(std::uint64_t now) {
+    auto& n = navigation;
+    if (!n.interactionTarget || !n.interactionGoalSet || n.interactionAttempts >= 3) return false;
+    n.rejectedInteractionGoals.push_back(n.goal);
+    ++n.interactionAttempts;
+    n.interactionGoalSet = n.interactionSearching = false;
+    n.readinessKnown = n.interactionReady = false;
+    n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    n.motion.reset(); n.lastProgress = now; n.bestDistance = 0; n.nextTargetUpdate = 0;
+    n.phase = "retrying_interaction_position";
+    pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
+    return true;
+}
+
+bool confirmNavigationInteraction(zCWorld* world, oCNpc* player) {
+    auto& n = navigation;
+    if (!world || !player || !n.interactionTarget || n.targetId.empty()) return false;
+    zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
+    if (vob && classIsOrDerives(vob, oCMobInter::classDef)) {
+        zVEC3 direction;
+        if (unitHorizontalDirection(subVec(vobPosition(vob), vobPosition(player)), direction))
+            player->SetHeadingAtWorld(direction);
+    }
+    n.readinessKnown = true;
+    n.interactionReady = vob && classIsOrDerives(vob, oCMobInter::classDef) &&
+        static_cast<oCMobInter*>(vob)->CanInteractWith(player) != 0;
+    return n.interactionReady;
+}
 
 
 void appendNavigationResult(json& result) {
@@ -279,12 +373,8 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
         if (state.follow && !classIsOrDerives(vob, oCNpc::classDef))
             fail("invalid_request", "follow requires an NPC");
         if (vob == player) fail("invalid_request", "the player cannot be the navigation target");
+        state.interactionTarget = classIsOrDerives(vob, oCMobInter::classDef);
         state.goal = vobPosition(vob);
-        if (classIsOrDerives(vob, oCMobInter::classDef) &&
-            navigationHorizontal(vobPosition(player), state.goal) <= 300.0f) {
-            zVEC3 interaction;
-            if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) state.goal = interaction;
-        }
     }
     if (state.follow && state.targetId.empty()) fail("invalid_request", "follow requires vob_id");
     const int duration = boundedRequestInt(request, "duration_ms", state.follow ? 30000 : 120000, 1000, 175000);
@@ -334,7 +424,10 @@ void processNavigationControl() {
         finishPlayerControl(n.follow, n.follow ? "follow_completed" : "movement_timeout"); return;
     }
     if (now < n.nextUpdate) return;
-    n.nextUpdate = now + (n.probing ? 16 : 120);
+    // Build the graph in bounded slices on successive frames, so a long route
+    // does not wait a full steering interval between every slice.
+    const bool buildingGraph = !n.waypoints.empty() && !n.graphReady;
+    n.nextUpdate = now + ((n.probing || buildingGraph) ? 16 : 120);
     const zVEC3 position = vobPosition(player);
     if (now >= n.nextSample && n.samples.size() < 100) {
         n.samples.push_back({now - control.startMs, navigationVec(position), navigationVec(n.steer),
@@ -345,28 +438,19 @@ void processNavigationControl() {
         n.nextTargetUpdate = now + 500;
         zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
         if (!vob) { finishPlayerControl(false, "target_lost"); return; }
-        n.goal = vobPosition(vob);
-        // The engine's free-position query is intended for nearby interaction.
-        // Avoid repeatedly invoking it while the player is still travelling.
-        if (classIsOrDerives(vob, oCMobInter::classDef) &&
-            navigationHorizontal(position, n.goal) <= 300.0f) {
-            zVEC3 interaction;
-            if (static_cast<oCMobInter*>(vob)->GetFreePosition(player, interaction)) n.goal = interaction;
-            else {
-                // A VOb origin may be above its floor. When the engine cannot
-                // supply a free position, approach the same floor using the
-                // player's measured origin offset. Readiness is still checked
-                // separately before any interaction is requested.
-                float playerFloor = 0, targetFloor = 0;
-                if (navigationGround(world, position, playerFloor) && navigationGround(world, n.goal, targetFloor)) {
-                    const float offset = position.n[1] - playerFloor;
-                    if (offset >= -35.0f && offset <= 180.0f &&
-                        std::abs(n.goal.n[1] - targetFloor) <= 260.0f &&
-                        std::abs(targetFloor - playerFloor) <= 180.0f)
-                        n.goal.n[1] = targetFloor + offset;
-                }
+        const zVEC3 target = vobPosition(vob);
+        if (classIsOrDerives(vob, oCMobInter::classDef)) {
+            if ((n.interactionGoalSet || n.interactionSearching) && navigationHorizontal(target, n.interactionOrigin) > 50.0f) {
+                n.interactionGoalSet = n.interactionSearching = false;
+                n.rejectedInteractionGoals.clear(); n.interactionAttempts = 0;
+            }
+            if (!n.interactionGoalSet && !n.interactionSearching) {
+                n.goal = target;
+                if (navigationHorizontal(position, target) <= 300.0f)
+                    beginInteractionApproach(world, player, vob, position);
             }
         } else if (!n.follow && classIsOrDerives(vob, oCNpc::classDef)) {
+            n.goal = target;
             // Approach a talking distance without trying to walk through the NPC.
             const float distance = navigationHorizontal(position, n.goal);
             if (distance > 160.0f) {
@@ -374,13 +458,28 @@ void processNavigationControl() {
                 n.goal = zVEC3(n.goal.n[0] + (position.n[0]-n.goal.n[0])*f, n.goal.n[1],
                     n.goal.n[2] + (position.n[2]-n.goal.n[2])*f);
             } else n.goal = position;
-        }
+        } else n.goal = target;
         // A moving target can leave a local detour behind while it is being
         // searched or followed. Discard that detour before steering to it.
         if ((n.probing || n.detouring) && navigationHorizontal(n.localDestination, n.goal) > 220.0f) {
             n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
             n.lastProgress = now; n.bestDistance = 0;
         }
+    }
+    if (n.interactionSearching) {
+        control.inputKey = control.secondaryInputKey = 0;
+        n.phase = "finding_interaction_position";
+        zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
+        if (!vob || !classIsOrDerives(vob, oCMobInter::classDef)) {
+            finishPlayerControl(false, "target_lost"); return;
+        }
+        stepInteractionApproach(world, vob, position);
+        if (!n.interactionSearching && !n.interactionGoalSet) {
+            finishPlayerControl(false, "interaction_unavailable"); return;
+        }
+        n.nextUpdate = now + 16;
+        n.lastProgress = now; n.bestDistance = 0;
+        return;
     }
     const float goalDistance = distanceBetween(position, n.goal);
     if (!n.follow && navigationHorizontal(position, n.goal) < 20.0f &&
@@ -396,7 +495,7 @@ void processNavigationControl() {
             n.local.reset(); n.localPath.clear(); n.localIndex = 0;
             return;
         }
-    } else if (goalDistance <= control.tolerance &&
+    } else if ((!n.interactionTarget || n.interactionGoalSet) && goalDistance <= control.tolerance &&
                (goalDistance < 20.0f || navigationSegment(world, position, n.goal))) {
         if (!n.targetId.empty()) {
             zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
@@ -404,8 +503,10 @@ void processNavigationControl() {
             if (vob && unitHorizontalDirection(subVec(vobPosition(vob), position), direction))
                 player->SetHeadingAtWorld(direction);
             if (vob && classIsOrDerives(vob, oCMobInter::classDef)) {
-                n.readinessKnown = true;
-                n.interactionReady = static_cast<oCMobInter*>(vob)->CanInteractWith(player) != 0;
+                // Stop first. The movement hook otherwise keeps steering toward
+                // the standing position while the engine is checking focus.
+                n.phase = "arrived"; control.targetPosition = n.goal;
+                finishPlayerControl(true, "interaction_ready"); return;
             } else if (vob && classIsOrDerives(vob, oCNpc::classDef)) {
                 auto* npc = static_cast<oCNpc*>(vob);
                 n.readinessKnown = true;
@@ -413,7 +514,7 @@ void processNavigationControl() {
             }
         }
         n.phase = "arrived"; control.targetPosition = n.goal;
-        finishPlayerControl(true, "target_reached"); return;
+        finishPlayerControl(true, n.interactionTarget ? "interaction_ready" : "target_reached"); return;
     }
     if (!n.waypoints.empty() && !n.graphReady) {
         n.phase = "building_graph"; control.inputKey = control.secondaryInputKey = 0;
@@ -536,6 +637,7 @@ void processNavigationControl() {
                 n.lastProgress = now; n.bestDistance = 0; n.phase = "replanned"; return;
             }
         }
+        if (retryInteractionApproach(now)) return;
         n.phase = "blocked"; control.targetPosition = n.goal;
         finishPlayerControl(false, "navigation_blocked"); return;
     }
@@ -566,6 +668,7 @@ void processNavigationControl() {
                 return;
             }
         }
+        if (retryInteractionApproach(now)) return;
         n.phase = "blocked";
         control.targetPosition = n.goal;
         finishPlayerControl(false, "navigation_blocked"); return;

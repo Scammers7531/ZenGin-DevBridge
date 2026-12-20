@@ -26,8 +26,13 @@ Provide exactly one of `target`, `waypoint`, or `vob_id`. A VOb identifier
 belongs to the current world. `follow` requires an NPC identifier. `mode` accepts
 `auto`, `direct`, or `waynet`. Automatic mode tries WayNet for longer trips
 and handles short segments locally. An interactive target uses its free
-interaction position when the engine provides one. Arrival does not trigger
-interaction or dialogue. Check readiness with the corresponding command.
+interaction position when the engine provides one. Otherwise, the controller
+checks a bounded set of positions around the object using its orientation,
+ground and walkability. It can retry from another side. The `interaction_ready`
+reason means the engine confirmed readiness after stopping. `target_reached`
+and `target_distance` still describe reaching the positional tolerance. Arrival
+does not trigger interaction or dialogue. Check readiness with the corresponding
+command before interacting.
 
 `duration_ms` ranges from 1000 to 175000 ms, and the IPC deadline also limits
 the request. `tolerance` ranges from 30 to 600 units. Following stops movement
@@ -38,7 +43,7 @@ the phase, replan and detour counts, and geometry probe count.
 
 ## Algorithm and limitations
 
-The WayNet graph is built in batches. The Dijkstra planner considers several
+The WayNet graph is built in batches across successive updates. The Dijkstra planner considers several
 possible graph entry and exit points. Short segments use rays across the
 character corridor and ground samples. On detecting an obstacle, the controller
 uses local A* search on a bounded grid. It checks transitions with rays across
@@ -75,9 +80,10 @@ The engine interaction position is queried within 300 units of the object.
 A selected detour remains active until its point is reached or lack of progress
 is detected. Check interaction readiness separately.
 
-If the engine cannot supply a free position, the controller can estimate the
-approach height from the ground below the object and the player's current height
-above ground. This does not confirm interaction readiness. Repeated detours
+If the engine cannot supply a free position, the controller samples candidates
+using the ground and the player's height above it. The search is spread across
+updates and bounded by an attempt limit. This does not confirm interaction
+readiness. Repeated detours
 without an improvement in distance can trigger replanning.
 `navigation.detour_loop_detected` reports this kind of loop. Some multi-level
 passages and enclosed spaces remain inaccessible.

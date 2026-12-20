@@ -9,6 +9,8 @@
   detour. Movement samples include additional steering and orientation data.
 - Limited repeated detours without progress and corrected approach height when
   the engine does not provide a free interaction position.
+- Added alternative interaction positions and readiness confirmation after
+  stopping.
 
 # Changelog
 

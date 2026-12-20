@@ -42,6 +42,9 @@ Macierz v0.5.0 obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Dowody runtime pochodzą z
 Gałąź rozwojowa zawiera eksperymentalny kontroler `player_navigate` z
 planowaniem WayNet, lokalnym omijaniem przeszkód i podążaniem za NPC.
 Zakres i ograniczenia opisuje [przewodnik nawigacji](docs/NAVIGATION.md).
+[Walidacja](docs/V0.5.5-NAVIGATION-VALIDATION.md) obejmuje 19 PASS i 2 PARTIAL.
+Kandydat pozostaje testowy, z otwartą weryfikacją odzyskania po utknięciu
+i powtarzalności podejścia do przełącznika.
 Opublikowane wydanie pozostaje v0.5.0.
 
 ## Jak to działa?

@@ -568,6 +568,8 @@ void sampleLedgeAnimations(oCNpc* player, std::vector<std::string>& observed);
 void samplePlayerControlFrame(oCNpc* player);
 void finishPlayerControl(bool success, const std::string& reason);
 void processNavigationControl();
+bool confirmNavigationInteraction(zCWorld* world, oCNpc* player);
+bool retryInteractionApproach(std::uint64_t now);
 void appendNavigationResult(json& result);
 void clearNavigationState();
 
@@ -2607,6 +2609,10 @@ void processPlayerControlSettlement() {
     constexpr std::uint64_t maximumSettleMs = 1200;
     constexpr float stableRadius = 3.0f;
     const std::uint64_t now = unixTimeMs();
+    // Keep the final facing direction while the released character settles.
+    if (pendingPlayerControl.settlementReason == "interaction_ready" &&
+        now - pendingPlayerControl.settleLastSampleMs >= sampleIntervalMs)
+        confirmNavigationInteraction(world, player);
     if (!pendingPlayerControl.settlePositionValid) {
         pendingPlayerControl.settleStablePosition = vobPosition(player);
         pendingPlayerControl.settlePositionValid = true;
@@ -2661,6 +2667,15 @@ void processPlayerControlSettlement() {
             success = false;
             finalReason = "target_overshot";
         }
+    }
+    if (reason == "interaction_ready" && (!positionSettled || !confirmNavigationInteraction(world, player))) {
+        if (positionSettled && retryInteractionApproach(now)) {
+            pendingPlayerControl.settling = false;
+            pendingPlayerControl.settlementReason.clear();
+            return;
+        }
+        success = false;
+        finalReason = positionSettled ? "interaction_unavailable" : "movement_unsettled";
     }
     completePlayerControl(success, finalReason, positionSettled, now - pendingPlayerControl.settleStartedMs);
 }

@@ -26,8 +26,13 @@ Podaj dokładnie jedno z pól `target`, `waypoint`, `vob_id`. Identyfikator VOb
 pochodzi z bieżącego świata. `follow` wymaga NPC i identyfikatora. `mode` przyjmuje
 `auto`, `direct` lub `waynet`. W trybie automatycznym dłuższe podróże próbują
 WayNetu, a krótkie odcinki są realizowane lokalnie. Cel interaktywny korzysta
-z wolnej pozycji interakcji, jeśli silnik ją udostępnia. Dojście nie uruchamia
-interakcji ani dialogu. Gotowość należy sprawdzić przez odpowiednią komendę.
+z wolnej pozycji interakcji, jeśli silnik ją udostępnia. W przeciwnym razie
+kontroler sprawdza ograniczony zestaw pozycji wokół obiektu, uwzględniając jego
+orientację, podłoże i przechodniość. Może ponowić podejście z innej strony.
+`interaction_ready` jako powód zakończenia oznacza, że silnik potwierdził
+gotowość po zatrzymaniu. `target_reached` i `target_distance` nadal opisują
+osiągnięcie tolerancji pozycji. Dojście nie uruchamia interakcji ani dialogu.
+Gotowość należy sprawdzić przez odpowiednią komendę przed interakcją.
 
 `duration_ms` wynosi 1000–175000 ms, a czas żądania ogranicza również termin
 IPC. `tolerance` wynosi 30–600 jednostek. Podążanie zatrzymuje ruch wewnątrz
@@ -38,7 +43,7 @@ objazdów i pomiarów geometrii.
 
 ## Algorytm i ograniczenia
 
-Graf WayNet jest budowany porcjami. Planer Dijkstry rozważa kilka możliwych
+Graf WayNet jest budowany porcjami w kolejnych aktualizacjach. Planer Dijkstry rozważa kilka możliwych
 wejść i wyjść z grafu. Krótkie odcinki sprawdzają promienie w korytarzu
 postaci i próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
 wyszukiwanie A* na ograniczonej siatce. Sprawdza przejścia promieniami
@@ -74,8 +79,9 @@ Pozycja interakcji jest pobierana z silnika w odległości do 300 jednostek od
 obiektu. Wybrany objazd pozostaje aktywny do osiągnięcia punktu lub wykrycia
 braku postępu. Gotowość do interakcji należy sprawdzić osobno.
 
-Jeżeli silnik nie poda wolnej pozycji, kontroler może wyznaczyć wysokość
-podejścia z podłoża pod obiektem i bieżącej wysokości bohatera nad podłożem.
+Jeżeli silnik nie poda wolnej pozycji, kontroler wyznacza kandydatów na
+podstawie podłoża i wysokości bohatera nad podłożem. Wyszukiwanie jest
+rozłożone na kolejne aktualizacje i ograniczone liczbą prób.
 Nie potwierdza to gotowości do interakcji. Powtarzane objazdy bez poprawy
 odległości mogą uruchomić przeplanowanie. `navigation.detour_loop_detected`
 sygnalizuje wykrycie takiej pętli. Nie wszystkie przejścia między piętrami
