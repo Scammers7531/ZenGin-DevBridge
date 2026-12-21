@@ -12,6 +12,8 @@
   "steps": [
     { "id": "waypoint", "phase": "precheck", "command": "waypoint_inspect", "timeout_seconds": 10,
       "payload": { "name": "${waypoint}" } },
+    { "id": "approach", "phase": "prepare", "command": "player_teleport", "timeout_seconds": 15,
+      "payload": { "waypoint": "${waypoint}", "confirm_teleport": true } },
     { "id": "before", "phase": "precheck", "command": "npc_search", "timeout_seconds": 15,
       "payload": { "instance_contains": "${npc_instance}", "center": { "$ref": "waypoint.position" }, "radius": 200, "limit": 10, "scan_limit": 200000 },
       "assertions": [{ "path": "matches_scanned", "equals": 0 }, { "path": "scan_truncated", "equals": false }] },
@@ -22,7 +24,7 @@
       "payload": { "action": "spawn_npc", "instance": "${npc_instance}", "waypoint": "${waypoint}", "confirm_spawn": true } },
     { "id": "observe", "phase": "verify", "command": "npc_search", "timeout_seconds": 15,
       "payload": { "instance_contains": "${npc_instance}", "center": { "$ref": "waypoint.position" }, "radius": 200, "limit": 10, "scan_limit": 200000 },
-      "wait_for": { "command": "npc_search", "timeout_seconds": 15, "interval_ms": 500,
+      "wait_for": { "command": "npc_search", "timeout_seconds": 30, "interval_ms": 1000,
         "payload": { "instance_contains": "${npc_instance}", "center": { "$ref": "waypoint.position" }, "radius": 200, "limit": 10, "scan_limit": 200000 },
         "assertions": [{ "path": "results[0].instance", "equals": "${npc_instance}" }] } },
     { "id": "inventory", "phase": "verify", "command": "inventory_list", "timeout_seconds": 10,

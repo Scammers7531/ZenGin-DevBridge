@@ -131,7 +131,10 @@ try {
     Reset-Mock
     $cond = Seq 'conditions' '{"sequence_version":2,"name":"cond","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"a","command":"ping","timeout_seconds":5},{"id":"runs","command":"game_state","timeout_seconds":5,"run_if":{"all":[{"step":"a","path":"ok","equals":true},{"step":"a","path":"value","greater_than":3},{"step":"a","path":"command","contains":"pin"}]}},{"id":"skipped","command":"game_state","timeout_seconds":5,"run_if":{"any":[{"step":"a","path":"value","less_than":3},{"step":"a","path":"ok","not_equals":true}]}}]}'
     $x = Run $cond
-    Check ($x.Report.steps[1].status -eq 'PASS' -and $x.Report.steps[2].status -eq 'SKIPPED') 'all/any with greater_than, less_than, contains, not_equals select steps correctly'
+    Check ($x.Report.status -eq 'PASS' -and $x.Report.steps[1].status -eq 'PASS' -and $x.Report.steps[2].status -eq 'SKIPPED') 'all/any with greater_than, less_than, contains, not_equals select steps correctly'
+    $unknown = Seq 'unknown-condition' '{"sequence_version":2,"name":"unknown","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"a","command":"ping","timeout_seconds":5},{"id":"b","command":"game_state","timeout_seconds":5,"run_if":{"step":"a","path":"missing","equals":true}}]}'
+    $x=Run $unknown
+    Check ($x.Report.status -eq 'UNAVAILABLE' -and $x.Report.steps[1].status -eq 'SKIPPED') 'missing condition evidence remains unavailable'
 
     # ---- cleanup runs after a failure ----
     Reset-Mock

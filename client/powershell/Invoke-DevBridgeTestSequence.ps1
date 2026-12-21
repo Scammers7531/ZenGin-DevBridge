@@ -511,14 +511,25 @@ function Test-Assertion($Response, $Assertion, [string]$StepId, [hashtable]$Prev
 
 function Test-RunCondition($Condition, [hashtable]$Previous) {
     if ($Condition.Contains('all')) {
-        foreach ($item in $Condition.all) { if (-not (Test-RunCondition $item $Previous)) { return $false } }
-        return $true
+        $unknown=$false
+        foreach ($item in $Condition.all) {
+            $value=Test-RunCondition $item $Previous
+            if ($null -eq $value) { $unknown=$true } elseif (-not $value) { return $false }
+        }
+        if ($unknown) { return $null }; return $true
     }
     if ($Condition.Contains('any')) {
-        foreach ($item in $Condition.any) { if (Test-RunCondition $item $Previous) { return $true } }
-        return $false
+        $unknown=$false
+        foreach ($item in $Condition.any) {
+            $value=Test-RunCondition $item $Previous
+            if ($null -eq $value) { $unknown=$true } elseif ($value) { return $true }
+        }
+        if ($unknown) { return $null }; return $false
     }
-    if (-not $Previous.ContainsKey([string]$Condition.step)) { return $false }
+    if (-not $Previous.ContainsKey([string]$Condition.step)) { return $null }
+    $found=$false
+    $null=Get-JsonPathValue $Previous[[string]$Condition.step] ([string]$Condition.path) ([ref]$found)
+    if (-not $found -and -not $Condition.Contains('exists')) { return $null }
     $assertion = [ordered]@{ path=$Condition.path }
     foreach ($operator in @('equals','not_equals','greater_than','less_than','contains','exists','truthy')) {
         if ($Condition.Contains($operator)) { $assertion[$operator]=$Condition[$operator] }
@@ -788,10 +799,14 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status=$guardStatus; failure_kind=$guardKind; reason=$guard.reason; duration_ms=0 })
             $State.overall=$guardStatus; $State.skip=$true; $State['guard_failed']=$true; continue
         }
-        if ($step.Contains('run_if') -and -not (Test-RunCondition $step.run_if $Previous)) {
-            $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason='run_if condition was false or its source was unavailable'; duration_ms=0 })
-            if ($State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
-            continue
+        if ($step.Contains('run_if')) {
+            $condition=Test-RunCondition $step.run_if $Previous
+            if ($null -eq $condition -or -not $condition) {
+                $reason=if ($null -eq $condition) { 'run_if source was unavailable' } else { 'run_if condition was false' }
+                $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason=$reason; duration_ms=0 })
+                if ($null -eq $condition -and $State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
+                continue
+            }
         }
         if ($BeforeStep) { & $BeforeStep $step }
         $stepStarted=[DateTime]::UtcNow
