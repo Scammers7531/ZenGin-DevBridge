@@ -1,5 +1,9 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+`menu_open` z `open_main_menu:true` i `confirm_open_main_menu:true` zleca otwarcie menu gry, gdy nie ma aktywnego menu. Wymaga `allow_menu_control:true` i stabilnego świata z żywym bohaterem. Odpowiedź `submitted` wymaga sprawdzenia `menu_state`. Zwykła aktywacja wybranej pozycji nadal wymaga `confirm_item_id`.
+
+Wynik `save_status.last_operation` może zawierać `engine_load_returned` i `engine_load_method`, gdy zaobserwowano powrót z procedury ładowania silnika. Potwierdzenie procedury nie identyfikuje zawartości zapisu. Sprawdź również niezależne warunki stanu.
+
 # Plikowe API DevBridge
 
 ## Rozszerzenia test_setup w v0.6.5

@@ -2,6 +2,8 @@
 
 ## v0.6.5 — rozwój
 
+- Ujednolicono ścisłe porównywanie typów JSON w asercjach. Klient sprawdza odwołania przed wykonaniem, ogranicza porządkowanie po błędach i sprawdza stan bazowy po wczytaniu. Otwieranie menu korzysta z lokalnego mechanizmu gry.
+
 - Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.
 - Rozszerzono test_setup o gildię oraz kontrolowany zapis globalnych zmiennych float i string. Zachowano 83 komendy i protokół 1.
 - [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) i [macierz walidacji](docs/V0.6.5-VALIDATION.md) opisują format, dowody i ograniczenia.

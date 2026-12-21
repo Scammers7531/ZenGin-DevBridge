@@ -32,6 +32,14 @@ Write-Output $json
     Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client,'-ResultPath',$result) $true 'numeric and change assertions'
     $report = Get-Content -Raw $result | ConvertFrom-Json
     if ($report.status -ne 'PASS' -or $report.evidence.verification.Count -ne 1) { throw 'Evidence summary mismatch.' }
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client,'-ResultPath',$result) $false 'existing reports cannot be overwritten'
+    $base.steps[1].assertions=@(@{path='value';changed_from='future.value'})
+    $badReference=Write-Json 'forward.json' $base
+    Check-Exit @('-File',$runner,'-SequencePath',$badReference,'-ValidateOnly') $false 'forward references are rejected before execution'
+    $base.steps[1].assertions=@(@{path='value';approximately=@{value='2.5';tolerance=0.1}})
+    $badType=Write-Json 'numeric-string.json' $base
+    Check-Exit @('-File',$runner,'-SequencePath',$badType,'-ValidateOnly') $false 'numeric strings cannot satisfy numeric assertions'
+    $base.steps[1].assertions=@(@{path='value';approximately=@{value=2.49;tolerance=0.02}},@{path='value';changed_from='a.value'})
     $base.steps[1].command='player_move'
     $base.requires_mutations=$true
     $path = Write-Json 'unsafe.json' $base
@@ -47,6 +55,7 @@ Write-Output $json
     $spec = @{suite_version=1;name='suite';max_duration_seconds=60;tests=@(@{id='a';sequence='valid.json';repeat=2})}
     $suitePath = Write-Json 'suite.json' $spec
     Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $true 'suite validation'
+    Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly','-BaselineChecksJson','[{"command":"save_load","path":"ok","equals":true}]') $false 'baseline checks cannot execute mutations'
     $spec.tests[0].sequence='../outside.json'
     $suitePath = Write-Json 'bad-suite.json' $spec
     Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $false 'suite rejects path traversal'
@@ -54,6 +63,7 @@ Write-Output $json
     [IO.File]::WriteAllText($guardClient,@'
 param([string]$Command,[string]$PayloadJson,[string]$SaveJsonPath,[int]$TimeoutSeconds,[string]$GameRoot)
 $answer = @{ok=$true}
+if ($Command -eq 'player_state') { $answer.vob_id='w1-v1' }
 if ($Command -eq 'game_state') {
     $countFile = Join-Path $PSScriptRoot 'guard-count'
     $count = if (Test-Path $countFile) { [int](Get-Content $countFile -Raw) } else { 0 }
@@ -70,9 +80,21 @@ Write-Output $json
                 @{id='later';command='ping';timeout_seconds=5})
         cleanup_steps=@(@{id='restore';command='test_setup';timeout_seconds=5;payload=@{action='restore'}})}
     $path=Write-Json 'guard.json' $guardSequence
+    $result=Join-Path $root 'guard-result.json'
     Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$guardClient,'-GameRoot',$root,'-ResultPath',$result,'-AllowMutations') $false 'world change interrupts mutations'
     $report=Get-Content -Raw $result | ConvertFrom-Json
-    if ($report.status -ne 'ERROR' -or $report.cleanup[0].status -ne 'PASS') { throw 'World guard cleanup mismatch.' }
+    if ($report.status -ne 'ERROR' -or $report.cleanup[0].status -ne 'SKIPPED') { throw 'World guard cleanup mismatch.' }
+    Remove-Item -LiteralPath (Join-Path $root 'guard-count')
+    $generationClient=Join-Path $root 'generation-client.ps1'
+    $guardSource=Get-Content -LiteralPath $guardClient -Raw
+    $guardSource=$guardSource.Replace("world_name=if (`$count -eq 1) {'A'} else {'B'}", "world_name='A'")
+    $guardSource=$guardSource.Replace("`$answer.vob_id='w1-v1'", "`$n=[int](Get-Content (Join-Path `$PSScriptRoot 'guard-count') -Raw); `$answer.vob_id='w'+`$n+'-v1'")
+    [IO.File]::WriteAllText($generationClient,$guardSource)
+    $result=Join-Path $root 'generation-result.json'
+    Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$generationClient,'-GameRoot',$root,'-ResultPath',$result,'-AllowMutations') $false 'same-name world reload interrupts mutations'
+    $report=Get-Content -Raw $result | ConvertFrom-Json
+    if ($report.status -ne 'ERROR' -or $report.cleanup[0].status -ne 'SKIPPED' -or
+        $report.steps[-1].reason -notlike '*generation*') { throw 'World generation guard mismatch.' }
 } finally {
     $full=[IO.Path]::GetFullPath($root)
     if ((Split-Path -Parent $full) -eq [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) -and

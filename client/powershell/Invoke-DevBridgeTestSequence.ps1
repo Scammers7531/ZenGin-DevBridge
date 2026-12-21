@@ -164,6 +164,54 @@ function Test-RunIfDefinition($Condition, $PriorIds, [string]$StepId, [int]$Dept
     foreach ($key in $Condition.Keys) { if ($key -notin (@('step','path') + $operators)) { throw "Unsupported run_if property '$key' in '$StepId'." } }
     $selected = @($operators | Where-Object { $Condition.Contains($_) })
     if ($selected.Count -ne 1) { throw "run_if for '$StepId' must specify exactly one operator." }
+    $assertion = [ordered]@{ path=$Condition.path; ($selected[0])=$Condition[$selected[0]] }
+    Test-AssertionDefinition $assertion $PriorIds $StepId
+}
+
+function Test-AssertionDefinition($Assertion, $PriorIds, [string]$StepId) {
+    if ($Assertion -isnot [System.Collections.IDictionary] -or $Assertion.path -isnot [string] -or
+        $Assertion.path.Length -gt 256 -or $Assertion.path -notmatch '^[A-Za-z_][A-Za-z0-9_-]*(?:\[\d{1,6}\]|\.[A-Za-z_][A-Za-z0-9_-]*)*$') {
+        throw "Invalid assertion path in '$StepId'."
+    }
+    $operators = @('equals','not_equals','greater_than','less_than','contains','exists','truthy','approximately','changed_from')
+    foreach ($key in $Assertion.Keys) { if ($key -notin (@('path') + $operators)) { throw "Unsupported assertion property '$key' in '$StepId'." } }
+    $selected = @($operators | Where-Object { $Assertion.Contains($_) })
+    if ($selected.Count -ne 1) { throw "Assertion in '$StepId' must specify exactly one operator." }
+    $operator = $selected[0]; $value = $Assertion[$operator]
+    if ($operator -in @('exists','truthy') -and $value -isnot [bool]) { throw "$operator requires a JSON boolean." }
+    if ($operator -in @('greater_than','less_than') -and -not (Test-JsonNumber $value)) { throw "$operator requires a finite JSON number." }
+    if ($operator -eq 'approximately') {
+        if ($value -isnot [System.Collections.IDictionary] -or $value.Count -ne 2 -or
+            -not (Test-JsonNumber $value.value) -or -not (Test-JsonNumber $value.tolerance) -or $value.tolerance -lt 0) {
+            throw 'approximately requires finite numeric value and nonnegative tolerance.'
+        }
+    }
+    if ($operator -eq 'changed_from') { Test-ResponseReference ([string]$value) $PriorIds $StepId }
+}
+
+function Test-ResponseReference([string]$Reference, $PriorIds, [string]$StepId) {
+    $separator = $Reference.IndexOf('.')
+    if ($separator -lt 1 -or $Reference.Substring(0,$separator) -notin $PriorIds) {
+        throw "Invalid or forward response reference '$Reference' in '$StepId'."
+    }
+    $path = $Reference.Substring($separator+1)
+    if ($path.Length -gt 256 -or $path -notmatch '^[A-Za-z_][A-Za-z0-9_-]*(?:\[\d{1,6}\]|\.[A-Za-z_][A-Za-z0-9_-]*)*$') {
+        throw "Invalid response path '$Reference' in '$StepId'."
+    }
+}
+
+function Test-PayloadReferences($Value, $PriorIds, [string]$StepId, [int]$Depth = 0) {
+    if ($Depth -gt 32) { throw "Payload is nested too deeply in '$StepId'." }
+    if ($Value -is [System.Collections.IDictionary]) {
+        if ($Value.Contains('$ref')) {
+            if ($Value.Count -ne 1 -or $Value['$ref'] -isnot [string]) { throw "Invalid response reference in '$StepId'." }
+            Test-ResponseReference $Value['$ref'] $PriorIds $StepId
+        } else {
+            foreach ($key in $Value.Keys) { Test-PayloadReferences $Value[$key] $PriorIds $StepId ($Depth+1) }
+        }
+    } elseif ($Value -is [array]) {
+        foreach ($item in $Value) { Test-PayloadReferences $item $PriorIds $StepId ($Depth+1) }
+    }
 }
 
 function Read-Sequence([string]$Path, $Overrides) {
@@ -175,7 +223,7 @@ function Read-Sequence([string]$Path, $Overrides) {
     if ($sequence -isnot [System.Collections.IDictionary]) { throw 'Sequence root must be a JSON object.' }
     $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps','required_world','initial_save_slot')
     foreach ($key in $sequence.Keys) { if ($key -notin $rootKeys) { throw "Unsupported sequence property: $key" } }
-    if ($sequence.sequence_version -notin @(1, 2)) { throw 'sequence_version must be 1 or 2.' }
+    if (($sequence.sequence_version -isnot [int] -and $sequence.sequence_version -isnot [long]) -or $sequence.sequence_version -notin @(1, 2)) { throw 'sequence_version must be 1 or 2.' }
     $isV2 = $sequence.sequence_version -eq 2
     foreach ($v2Key in @('parameters','repeat','cleanup_steps','required_world','initial_save_slot')) {
         if ($sequence.Contains($v2Key) -and -not $isV2) { throw "$v2Key requires sequence_version 2." }
@@ -237,10 +285,15 @@ function Read-Sequence([string]$Path, $Overrides) {
         if ($retries -lt 0 -or $retries -gt 2) { throw "retry_on_transport_error for '$($step.id)' must be between 0 and 2." }
         if ($retries -gt 0 -and (Test-StepMutates $step)) { throw "Mutating step '$($step.id)' cannot be retried automatically." }
         if ($step.Contains('payload') -and $step.payload -isnot [System.Collections.IDictionary]) { throw "payload for '$($step.id)' must be a JSON object." }
+        if ($step.Contains('payload')) { Test-PayloadReferences $step.payload $priorIds ([string]$step.id) }
         if ($isV2 -and $step.command -eq 'test_setup' -and $step.payload.action -eq 'remove_item' -and $step.payload.confirm_remove -ne $true) {
             throw "Removing items in '$($step.id)' requires confirm_remove:true."
         }
         if ($step.Contains('assertions') -and $step.assertions -isnot [array]) { throw "assertions for '$($step.id)' must be an array." }
+        if ($step.Contains('assertions')) {
+            if ($step.assertions.Count -gt 16) { throw 'At most 16 assertions are allowed per step.' }
+            foreach ($assertion in $step.assertions) { Test-AssertionDefinition $assertion $priorIds ([string]$step.id) }
+        }
         if ($step.Contains('wait_for')) {
             $wait = $step.wait_for
             if ($wait -isnot [System.Collections.IDictionary]) { throw "wait_for for '$($step.id)' must be an object." }
@@ -271,6 +324,9 @@ function Read-Sequence([string]$Path, $Overrides) {
             if ($wait.assertions -isnot [array] -or $wait.assertions.Count -lt 1 -or $wait.assertions.Count -gt 16) {
                 throw "wait_for assertions for '$($step.id)' must contain between 1 and 16 entries."
             }
+            $waitIds = @($priorIds) + @([string]$step.id)
+            foreach ($assertion in $wait.assertions) { Test-AssertionDefinition $assertion $waitIds ([string]$step.id) }
+            if ($wait.Contains('payload')) { Test-PayloadReferences $wait.payload $waitIds ([string]$step.id) }
         }
         if ($step.Contains('run_if')) { Test-RunIfDefinition $step.run_if $priorIds ([string]$step.id) 0 }
         if ($step.Contains('expect_error_code') -and [string]::IsNullOrWhiteSpace([string]$step.expect_error_code)) { throw "expect_error_code for '$($step.id)' must be a non-empty string." }
@@ -285,6 +341,10 @@ function Read-Sequence([string]$Path, $Overrides) {
 }
 
 function Get-JsonPathValue($Object, [string]$Path, [ref]$Found) {
+    if ($Path.Length -gt 256 -or $Path -notmatch '^[A-Za-z_][A-Za-z0-9_-]*(?:\[\d{1,6}\]|\.[A-Za-z_][A-Za-z0-9_-]*)*$') {
+        $Found.Value = $false
+        return $null
+    }
     $tokens = [Collections.Generic.List[object]]::new()
     foreach ($match in [regex]::Matches($Path, '(?:^|\.)([^.\[\]]+)|\[(\d+)\]')) {
         if ($match.Groups[2].Success) { $tokens.Add([int]$match.Groups[2].Value) }
@@ -308,6 +368,53 @@ function Get-JsonPathValue($Object, [string]$Path, [ref]$Found) {
     }
     $Found.Value = $true
     return ,$value
+}
+
+function Test-JsonNumber($Value) {
+    return (($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) -and
+        [double]::IsFinite([double]$Value))
+}
+
+function Test-JsonEqual($Left, $Right, [int]$Depth = 0) {
+    if ($Depth -gt 32) { return $false }
+    if ($null -eq $Left -or $null -eq $Right) { return ($null -eq $Left -and $null -eq $Right) }
+    if ((Test-JsonNumber $Left) -or (Test-JsonNumber $Right)) {
+        if (-not (Test-JsonNumber $Left) -or -not (Test-JsonNumber $Right)) { return $false }
+        if (($Left -is [int] -or $Left -is [long]) -and ($Right -is [int] -or $Right -is [long])) {
+            return ([decimal]$Left -eq [decimal]$Right)
+        }
+        return ([double]$Left -eq [double]$Right)
+    }
+    if ($Left -is [bool] -or $Right -is [bool]) {
+        return ($Left -is [bool] -and $Right -is [bool] -and $Left -eq $Right)
+    }
+    if ($Left -is [string] -or $Right -is [string]) {
+        return ($Left -is [string] -and $Right -is [string] -and $Left -ceq $Right)
+    }
+    if ($Left -is [array] -or $Right -is [array]) {
+        if ($Left -isnot [array] -or $Right -isnot [array] -or $Left.Count -ne $Right.Count) { return $false }
+        for ($i=0; $i -lt $Left.Count; $i++) {
+            if (-not (Test-JsonEqual $Left[$i] $Right[$i] ($Depth+1))) { return $false }
+        }
+        return $true
+    }
+    if ($Left -is [System.Collections.IDictionary] -or $Right -is [System.Collections.IDictionary]) {
+        if ($Left -isnot [System.Collections.IDictionary] -or $Right -isnot [System.Collections.IDictionary] -or $Left.Count -ne $Right.Count) { return $false }
+        foreach ($key in $Left.Keys) {
+            if (-not $Right.Contains($key) -or -not (Test-JsonEqual $Left[$key] $Right[$key] ($Depth+1))) { return $false }
+        }
+        return $true
+    }
+    return $false
+}
+
+function Get-JsonTruth($Value) {
+    if ($null -eq $Value) { return $false }
+    if ($Value -is [bool]) { return $Value }
+    if ($Value -is [string]) { return $Value.Length -gt 0 }
+    if ($Value -is [array] -or $Value -is [System.Collections.IDictionary]) { return $Value.Count -gt 0 }
+    if (Test-JsonNumber $Value) { return ([double]$Value -ne 0) }
+    return $false
 }
 
 function Resolve-PayloadValue($Value, [hashtable]$Previous) {
@@ -348,9 +455,10 @@ function Test-Assertion($Response, $Assertion, [string]$StepId, [hashtable]$Prev
         'approximately' {
             $comparison = $Assertion.approximately
             if ($comparison -isnot [System.Collections.IDictionary] -or -not $comparison.Contains('value') -or -not $comparison.Contains('tolerance')) { throw 'approximately requires value and tolerance.' }
+            if (-not (Test-JsonNumber $comparison.value) -or -not (Test-JsonNumber $comparison.tolerance)) { throw 'approximately requires finite JSON numbers.' }
             $tolerance = [double]$comparison.tolerance
             if (-not [double]::IsFinite($tolerance) -or $tolerance -lt 0) { throw 'Invalid numeric tolerance.' }
-            if (-not $found -or $null -eq $actual) { return $false }
+            if (-not $found -or -not (Test-JsonNumber $actual)) { return $false }
             $number = [double]$actual; $expected = [double]$comparison.value
             return ([double]::IsFinite($number) -and [double]::IsFinite($expected) -and [Math]::Abs($number-$expected) -le $tolerance)
         }
@@ -360,32 +468,39 @@ function Test-Assertion($Response, $Assertion, [string]$StepId, [hashtable]$Prev
             if ($separator -lt 1 -or -not $Previous.ContainsKey($reference.Substring(0,$separator))) { return $false }
             $priorFound = $false
             $prior = Get-JsonPathValue $Previous[$reference.Substring(0,$separator)] $reference.Substring($separator+1) ([ref]$priorFound)
-            return ($found -and $priorFound -and (ConvertTo-Json -InputObject $actual -Compress -Depth 20) -cne (ConvertTo-Json -InputObject $prior -Compress -Depth 20))
+            return ($found -and $priorFound -and -not (Test-JsonEqual $actual $prior))
         }
-        'exists' { return ($found -eq [bool]$Assertion.exists) }
+        'exists' {
+            if ($Assertion.exists -isnot [bool]) { throw 'exists requires a JSON boolean.' }
+            return ($found -eq $Assertion.exists)
+        }
         'equals' {
             if (-not $found) { return $false }
-            return ((ConvertTo-Json -InputObject $actual -Compress -Depth 20) -ceq (ConvertTo-Json -InputObject $Assertion.equals -Compress -Depth 20))
+            return (Test-JsonEqual $actual $Assertion.equals)
         }
         'not_equals' {
-            if (-not $found) { return $true }
-            return ((ConvertTo-Json -InputObject $actual -Compress -Depth 20) -cne (ConvertTo-Json -InputObject $Assertion.not_equals -Compress -Depth 20))
+            if (-not $found) { return $false }
+            return (-not (Test-JsonEqual $actual $Assertion.not_equals))
         }
         'contains' {
             if (-not $found) { return $false }
-            if ($actual -is [string]) { return $actual.Contains([string]$Assertion.contains, [StringComparison]::OrdinalIgnoreCase) }
-            if ($actual -is [array]) { return (@($actual | Where-Object { [string]$_ -ceq [string]$Assertion.contains }).Count -gt 0) }
+            if ($actual -is [string] -and $Assertion.contains -is [string]) { return $actual.Contains($Assertion.contains, [StringComparison]::OrdinalIgnoreCase) }
+            if ($actual -is [array]) {
+                foreach ($item in $actual) { if (Test-JsonEqual $item $Assertion.contains) { return $true } }
+            }
             return $false
         }
-        'greater_than' { return ($found -and [double]$actual -gt [double]$Assertion.greater_than) }
-        'less_than' { return ($found -and [double]$actual -lt [double]$Assertion.less_than) }
+        'greater_than' {
+            if (-not (Test-JsonNumber $Assertion.greater_than)) { throw 'greater_than requires a finite JSON number.' }
+            return ($found -and (Test-JsonNumber $actual) -and [double]$actual -gt [double]$Assertion.greater_than)
+        }
+        'less_than' {
+            if (-not (Test-JsonNumber $Assertion.less_than)) { throw 'less_than requires a finite JSON number.' }
+            return ($found -and (Test-JsonNumber $actual) -and [double]$actual -lt [double]$Assertion.less_than)
+        }
         'truthy' {
-            if (-not $found) { return (-not [bool]$Assertion.truthy) }
-            $truth = $false
-            if ($actual -is [bool]) { $truth = $actual }
-            elseif ($actual -is [string]) { $truth = -not [string]::IsNullOrEmpty($actual) }
-            elseif ($null -ne $actual) { $truth = ([double]$actual -ne 0) }
-            return ($truth -eq [bool]$Assertion.truthy)
+            if ($Assertion.truthy -isnot [bool]) { throw 'truthy requires a JSON boolean.' }
+            return ($found -and (Get-JsonTruth $actual) -eq $Assertion.truthy)
         }
     }
 }
@@ -400,27 +515,11 @@ function Test-RunCondition($Condition, [hashtable]$Previous) {
         return $false
     }
     if (-not $Previous.ContainsKey([string]$Condition.step)) { return $false }
-    $found = $false
-    $actual = Get-JsonPathValue $Previous[[string]$Condition.step] ([string]$Condition.path) ([ref]$found)
-    if ($Condition.Contains('exists')) { return ($found -eq [bool]$Condition.exists) }
-    if ($Condition.Contains('truthy')) {
-        $truth = $false
-        if ($found -and $actual -is [bool]) { $truth=$actual }
-        elseif ($found -and $actual -is [string]) { $truth=-not [string]::IsNullOrEmpty($actual) }
-        elseif ($found -and $null -ne $actual) { $truth=([double]$actual -ne 0) }
-        return ($truth -eq [bool]$Condition.truthy)
+    $assertion = [ordered]@{ path=$Condition.path }
+    foreach ($operator in @('equals','not_equals','greater_than','less_than','contains','exists','truthy')) {
+        if ($Condition.Contains($operator)) { $assertion[$operator]=$Condition[$operator] }
     }
-    if (-not $found) { return $false }
-    if ($Condition.Contains('greater_than')) { return ([double]$actual -gt [double]$Condition.greater_than) }
-    if ($Condition.Contains('less_than')) { return ([double]$actual -lt [double]$Condition.less_than) }
-    if ($Condition.Contains('contains')) {
-        if ($actual -is [string]) { return $actual.Contains([string]$Condition.contains, [StringComparison]::OrdinalIgnoreCase) }
-        if ($actual -is [array]) { return (@($actual | Where-Object { [string]$_ -ceq [string]$Condition.contains }).Count -gt 0) }
-        return $false
-    }
-    $actualJson = ConvertTo-Json -InputObject $actual -Compress -Depth 20
-    if ($Condition.Contains('not_equals')) { return ($actualJson -cne (ConvertTo-Json -InputObject $Condition.not_equals -Compress -Depth 20)) }
-    return ($actualJson -ceq (ConvertTo-Json -InputObject $Condition.equals -Compress -Depth 20))
+    return (Test-Assertion $Previous[[string]$Condition.step] $assertion 'run_if' $Previous)
 }
 
 function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [string]$PowerShellPath, [string]$CancelSignal, [DateTime]$Deadline) {
@@ -492,6 +591,15 @@ function Test-WorldGuard([string]$TempRoot, [string]$PowerShellPath, [DateTime]$
     }
     if ($null -eq $script:GuardWorld) { $script:GuardWorld = [string]$state.world_name }
     if ($script:GuardWorld -ne [string]$state.world_name) { return @{ ok=$false; reason='World changed during the sequence.' } }
+    # VOb handles carry the registry generation. A save can reload the same world name.
+    $identity = Invoke-SequenceStep @{ id='world_identity'; command='player_state'; timeout_seconds=8 } @{} $TempRoot $PowerShellPath $script:CancelFile $Deadline
+    if ($identity.status -ne 'RESPONSE' -or -not $identity.response.ok -or
+        [string]$identity.response.vob_id -notmatch '^w([0-9]+)-v[0-9]+$') {
+        return @{ ok=$false; reason='World generation could not be verified.' }
+    }
+    $generation = $Matches[1]
+    if ($null -eq $script:GuardGeneration) { $script:GuardGeneration = $generation }
+    if ($script:GuardGeneration -ne $generation) { return @{ ok=$false; reason='World generation changed during the sequence.' } }
     return @{ ok=$true }
 }
 
@@ -592,9 +700,22 @@ function Write-SequenceCheckpoint([string]$Path, $Document) {
     $full = [IO.Path]::GetFullPath($Path)
     $parent = Split-Path -Parent $full
     if ($parent -and -not (Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
-    $temp = $full + '.tmp'
-    [IO.File]::WriteAllText($temp, (ConvertTo-Json -InputObject $Document -Depth 30), [Text.UTF8Encoding]::new($false))
-    [IO.File]::Move($temp, $full, $true)
+    $temp = $full + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes((ConvertTo-Json -InputObject $Document -Depth 30))
+        $stream = [IO.File]::Open($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+        try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+        [IO.File]::Move($temp, $full, $true)
+    } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+}
+
+function Write-NewReport([string]$Path, [string]$Text) {
+    $full = [IO.Path]::GetFullPath($Path)
+    $parent = Split-Path -Parent $full
+    if ($parent) { [void][IO.Directory]::CreateDirectory($parent) }
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($Text)
+    $stream = [IO.File]::Open($full, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
 }
 
 function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$State, [string]$TempRoot, [string]$PowerShellPath,
@@ -749,6 +870,18 @@ try {
         [pscustomobject]@{ valid=$true; name=$sequence.name; sequence_version=$sequence.sequence_version; steps=$sequence.steps.Count; cleanup_steps=@($validated.CleanupSteps).Count; repeat=$validated.RepeatCount; contains_mutations=$validated.ContainsMutations; max_duration_seconds=$sequence.max_duration_seconds; initial_save_slot=$sequence.initial_save_slot } | ConvertTo-Json -Compress
         exit 0
     }
+    $outputPaths = @($ResultPath, $SummaryPath, $CheckpointPath | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) })
+    if (@($outputPaths | Sort-Object -Unique).Count -ne $outputPaths.Count) { throw 'Output paths must be distinct.' }
+    foreach ($path in $outputPaths) {
+        if ($path -eq $validated.Path -or $path -eq $script:ClientScript) { throw 'Output must not replace an input script or sequence.' }
+        if ($GameRoot) {
+            $saves = [IO.Path]::GetFullPath((Join-Path $GameRoot 'saves')) + [IO.Path]::DirectorySeparatorChar
+            if ($path.StartsWith($saves, [StringComparison]::OrdinalIgnoreCase)) { throw 'Output must not be written into game saves.' }
+        }
+        if ((Test-Path -LiteralPath $path) -and -not ($Resume -and $CheckpointPath -and $path -eq [IO.Path]::GetFullPath($CheckpointPath))) {
+            throw "Output already exists: $path"
+        }
+    }
     if ($sequence.Contains('initial_save_slot') -and -not $BaselineRestored) { throw 'Load the declared baseline first, then specify -BaselineRestored, or run through a confirmed suite.' }
 
     $restored = @{}
@@ -781,8 +914,9 @@ try {
     [void][IO.Directory]::CreateDirectory($tempRoot)
     $started = [DateTime]::UtcNow
     $globalDeadline = $started.AddSeconds([int]$sequence.max_duration_seconds)
-    $script:GuardEnabled = $sequence.sequence_version -eq 2 -and $validated.ContainsMutations -and [bool]($script:GameRoot -or $script:ExchangeDirectory)
+    $script:GuardEnabled = $validated.ContainsMutations -and [bool]($script:GameRoot -or $script:ExchangeDirectory)
     $script:GuardWorld = $null
+    $script:GuardGeneration = $null
     $iterations = [Collections.Generic.List[object]]::new()
     $lastResults = $null; $lastCleanup = $null
     $checkpointSteps = [Collections.Generic.List[object]]::new()
@@ -826,19 +960,22 @@ try {
                 $savedGuard = $script:GuardEnabled
                 try {
                     $script:CancelFile = $null
-                    $script:GuardEnabled = $false
-                    $cleanupSteps = @($validated.CleanupSteps)
-                    if ($state.guard_failed) {
-                        $safeSteps = @()
-                        foreach ($cleanup in $cleanupSteps) {
-                            $safe = $cleanup.command -in @('combat_cancel','events_stop','camera_restore') -or
-                                ($cleanup.command -in @('test_setup','monitor','script_trace') -and $cleanup.payload.action -in @('restore','stop'))
-                            if ($safe) { $safeSteps += $cleanup }
-                            else { $cleanupResults.Add([pscustomobject]@{ id=$cleanup.id; command=$cleanup.command; status='SKIPPED'; failure_kind='precondition'; reason='World changed; cleanup is not a safe release operation.'; duration_ms=0 }) }
+                    $cleanupDeadline = [DateTime]::UtcNow.AddSeconds(120)
+                    foreach ($cleanup in @($validated.CleanupSteps)) {
+                        $releaseOnly = -not (Test-StepMutates $cleanup) -or
+                            $cleanup.command -in @('combat_cancel','events_stop','camera_restore') -or
+                            ($cleanup.command -in @('monitor','script_trace') -and $cleanup.payload.action -eq 'stop')
+                        $guardedRestore = $savedGuard -and $state.overall -eq 'FAIL' -and
+                            $cleanup.command -eq 'test_setup' -and $cleanup.payload.action -eq 'restore'
+                        if (-not $releaseOnly -and (-not $guardedRestore -and $state.overall -ne 'PASS' -or $state.guard_failed -or $cleanupState.guard_failed)) {
+                            $cleanupResults.Add([pscustomobject]@{ id=$cleanup.id; command=$cleanup.command; status='SKIPPED'; failure_kind='precondition'; reason='State is uncertain; restore the baseline before further mutations.'; duration_ms=0 })
+                            continue
                         }
-                        $cleanupSteps = $safeSteps
+                        # Release operations use their own engine-side guards. Other cleanup
+                        # operations must recheck the world before execution.
+                        $script:GuardEnabled = if ($releaseOnly) { $false } else { $savedGuard }
+                        Invoke-StepList @($cleanup) $previous $cleanupResults $cleanupState $tempRoot $powerShell $cleanupDeadline $null $null
                     }
-                    Invoke-StepList $cleanupSteps $previous $cleanupResults $cleanupState $tempRoot $powerShell ([DateTime]::UtcNow.AddSeconds(120)) $null $null
                 } finally { $script:CancelFile = $savedCancelFile; $script:GuardEnabled = $savedGuard }
                 if ($cleanupState.overall -ne 'PASS' -and $state.overall -eq 'PASS') { $state.overall = 'FAIL' }
             } }
@@ -904,12 +1041,12 @@ try {
     if ($ResultPath) {
         $resultFull=[IO.Path]::GetFullPath($ResultPath); $parent=Split-Path -Parent $resultFull
         if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
-        [IO.File]::WriteAllText($resultFull,$reportJson,[Text.UTF8Encoding]::new($false))
+        Write-NewReport $resultFull $reportJson
     }
     if ($SummaryPath) {
         $summaryFull=[IO.Path]::GetFullPath($SummaryPath); $parent=Split-Path -Parent $summaryFull
         if ($parent -and -not(Test-Path -LiteralPath $parent)) { [void][IO.Directory]::CreateDirectory($parent) }
-        [IO.File]::WriteAllText($summaryFull,(New-SequenceSummary $report),[Text.UTF8Encoding]::new($false))
+        Write-NewReport $summaryFull (New-SequenceSummary $report)
     }
     $steps = $report.steps
     [pscustomobject]@{ sequence=$report.sequence; status=$overall; duration_ms=$report.duration_ms

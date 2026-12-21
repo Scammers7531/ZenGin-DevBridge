@@ -5,6 +5,7 @@ param(
     [string]$GameRoot,
     [switch]$AllowMutations,
     [int]$BaselineSlot = -1,
+    [string]$BaselineChecksJson,
     [switch]$ConfirmBaselineRestore,
     [switch]$ValidateOnly,
     [string]$CancelFile
@@ -48,6 +49,22 @@ foreach ($test in $suite.tests) {
 }
 if ($total -gt 64) { throw 'Suite exceeds 64 executions.' }
 $mutations = @($entries | Where-Object mutates).Count -gt 0
+if ($BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
+$baselineChecks = @()
+if ($BaselineChecksJson) {
+    if ($BaselineChecksJson.Length -gt 8192) { throw 'Baseline checks exceed 8 KiB.' }
+    $baselineChecks = @($BaselineChecksJson | ConvertFrom-Json -AsHashtable)
+    if ($baselineChecks.Count -gt 16) { throw 'At most 16 baseline checks are allowed.' }
+    foreach ($check in $baselineChecks) {
+        if ($check -isnot [System.Collections.IDictionary] -or
+            @($check.Keys | Where-Object { $_ -notin @('command','payload','path','equals') }).Count -or
+            $check.command -notin @('player_state','inventory_list','daedalus_read','journal_read') -or
+            $check.path -isnot [string] -or $check.path -notmatch '^[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$' -or
+            -not $check.Contains('equals') -or ($check.Contains('payload') -and $check.payload -isnot [System.Collections.IDictionary])) {
+            throw 'Invalid baseline check.'
+        }
+    }
+}
 if ($ValidateOnly) {
     @{ valid=$true; tests=$entries.Count; executions=$total; contains_mutations=$mutations } | ConvertTo-Json -Compress
     exit 0
@@ -56,8 +73,13 @@ if (-not $GameRoot) { throw '-GameRoot is required.' }
 if (@($entries | Where-Object requires_baseline).Count -gt 0 -and (-not $AllowMutations -or -not $ConfirmBaselineRestore -or @($entries | Where-Object { $_.requires_baseline -and $_.slot -lt 0 }).Count -gt 0)) {
     throw 'Mutating suites require -AllowMutations, -BaselineSlot and -ConfirmBaselineRestore.'
 }
-if ($BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
 $resultRoot = [IO.Path]::GetFullPath($ResultDirectory)
+if ($GameRoot) {
+    $saveRoot = [IO.Path]::GetFullPath((Join-Path $GameRoot 'saves')) + [IO.Path]::DirectorySeparatorChar
+    if (($resultRoot + [IO.Path]::DirectorySeparatorChar).StartsWith($saveRoot,[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Suite results must not be written into game saves.'
+    }
+}
 if (Test-Path -LiteralPath $resultRoot) {
     if (@(Get-ChildItem -LiteralPath $resultRoot -Force).Count) { throw 'Result directory must be empty.' }
 } else { [void][IO.Directory]::CreateDirectory($resultRoot) }
@@ -71,33 +93,55 @@ function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
     if (-not $answer.ok) { throw "API rejected $Command." }
     return $answer
 }
+$script:baselineFingerprint = $null
+function Get-WorldGeneration($State) {
+    if ([string]$State.vob_id -notmatch '^w([0-9]+)-v[0-9]+$') { throw 'World generation is unavailable.' }
+    return $Matches[1]
+}
+function Confirm-BaselineState([string]$PreviousGeneration) {
+    $state = Invoke-Api player_state
+    if ((Get-WorldGeneration $state) -eq $PreviousGeneration) { throw 'World generation did not change after loading.' }
+    if (-not $state.progression -or -not $state.progression.guild) { throw 'Baseline player state is unavailable.' }
+    $items = @()
+    $offset = 0
+    do {
+        $page = Invoke-Api inventory_list @{offset=$offset;limit=100}
+        if (-not $page.available -or $page.total -gt 4096) { throw 'Baseline inventory is unavailable or exceeds the supported limit.' }
+        $items += @($page.items | ForEach-Object { @{instance=$_.instance;amount=$_.amount} })
+        $offset += @($page.items).Count
+        if ($offset -lt $page.total -and @($page.items).Count -eq 0) { throw 'Incomplete baseline inventory.' }
+    } while ($offset -lt $page.total)
+    $fingerprint = @{ progression=$state.progression; items=@($items | Sort-Object { $_.instance }, { $_.amount }) } |
+        ConvertTo-Json -Compress -Depth 20
+    if ($null -eq $script:baselineFingerprint) { $script:baselineFingerprint = $fingerprint }
+    elseif ($script:baselineFingerprint -cne $fingerprint) { throw 'Restored player state differs from the first confirmed baseline.' }
+    foreach ($check in $baselineChecks) {
+        $payload = if ($check.Contains('payload')) { $check.payload } else { @{} }
+        $response = Invoke-Api $check.command $payload
+        $value = $response
+        foreach ($part in $check.path.Split('.')) {
+            $property = $value.PSObject.Properties[$part]
+            if ($null -eq $property) { throw "Baseline field is missing: $($check.path)." }
+            $value = $property.Value
+        }
+        if ((ConvertTo-Json -InputObject $value -Compress -Depth 20) -cne
+            (ConvertTo-Json -InputObject $check.equals -Compress -Depth 20)) {
+            throw "Baseline check failed: $($check.command).$($check.path)."
+        }
+    }
+}
 function Restore-Baseline([int]$Slot) {
+    $previousGeneration = Get-WorldGeneration (Invoke-Api player_state)
     $menu = Invoke-Api menu_state
     if (-not $menu.active) {
-        # Send Escape only while the uniquely identified isolated game is foreground.
+        # Use the game-local API. No operating-system keyboard events are sent.
         $exe = [IO.Path]::GetFullPath((Join-Path $GameRoot 'System/Gothic2.exe'))
+        if (-not (Test-Path -LiteralPath (Join-Path $GameRoot '.devbridge-testbed') -PathType Leaf)) {
+            throw 'Menu opening requires an explicitly marked isolated testbed.'
+        }
         $games = @(Get-Process -Name Gothic2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
-        if ($games.Count -ne 1 -or -not $games[0].MainWindowHandle) { throw 'Cannot identify one isolated game window.' }
-        if (-not ('DevBridgeWindowMessages' -as [type])) {
-            Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class DevBridgeWindowMessages {
-            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-}
-'@
-        }
-        $handle = $games[0].MainWindowHandle
-        if ([DevBridgeWindowMessages]::GetForegroundWindow() -ne $handle) {
-            [void][DevBridgeWindowMessages]::SetForegroundWindow($handle)
-            Start-Sleep -Milliseconds 250
-        }
-        if ([DevBridgeWindowMessages]::GetForegroundWindow() -ne $handle) { throw 'Isolated game is not the foreground window.' }
-        [DevBridgeWindowMessages]::keybd_event(27,1,0,[UIntPtr]::Zero)
-        try { Start-Sleep -Milliseconds 150 }
-        finally { [DevBridgeWindowMessages]::keybd_event(27,1,2,[UIntPtr]::Zero) }
+        if ($games.Count -ne 1) { throw 'Cannot identify one isolated game process.' }
+        $null = Invoke-Api menu_open @{open_main_menu=$true;confirm_open_main_menu=$true}
         $until = [DateTime]::UtcNow.AddSeconds(15)
         do {
             Start-Sleep -Milliseconds 500
@@ -123,16 +167,26 @@ public static class DevBridgeWindowMessages {
     $until = [DateTime]::UtcNow.AddSeconds(90)
     do {
         Start-Sleep -Seconds 2
+        $loaded = $false
         try {
             $status = Invoke-Api save_status
-            if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -eq 'completed') {
+            if ($status.last_operation.operation_id -eq $id -and $status.last_operation.slot -eq $Slot -and
+                $status.last_operation.status -eq 'completed' -and $status.last_operation.result_confirmed -eq $true) {
                 $state = Invoke-Api game_state
-                if ($state.player_ready -and $state.game_running -and -not $state.active_menu) { return }
+                if ($state.player_ready -and $state.game_running -and -not $state.active_menu) {
+                    $loaded = $true
+                }
             }
             if ($status.last_operation.operation_id -eq $id -and $status.last_operation.status -in @('failed','cancelled')) { break }
         } catch {
             # Loading can temporarily block the game thread. Retry only these read-only
             # observations, within the original deadline, without replacing pending IPC.
+        }
+        if ($loaded) {
+            Confirm-BaselineState $previousGeneration
+            return @{ operation_id=$id; slot=$Slot; status='confirmed';
+                engine_load_returned=$status.last_operation.engine_load_returned;
+                world_generation_changed=$true; additional_checks=$baselineChecks.Count }
         }
     } while ([DateTime]::UtcNow -lt $until)
     throw 'Baseline restore was not confirmed; stopping the suite.'
@@ -154,7 +208,7 @@ try {
             $cancelPath = Join-Path $resultRoot ("{0}-{1}.cancel" -f $id,$iteration)
             $baselineReady = $false
             try {
-                if ($entry.requires_baseline) { Restore-Baseline $entry.slot; $baselineReady=$true }
+                if ($entry.requires_baseline) { $row['baseline_before']=Restore-Baseline $entry.slot; $baselineReady=$true }
                 $args = @('-NoProfile','-File',$runner,'-SequencePath',$entry.path,'-GameRoot',$GameRoot,'-ResultPath',$reportPath,'-CancelFile',$cancelPath)
                 if ($entry.mutates) { $args += '-AllowMutations' }
                 if ($baselineReady) { $args += '-BaselineRestored' }
@@ -188,7 +242,7 @@ try {
                 $row.status='ERROR'; $row.reason=$_.Exception.Message; $stopped=$true
             } finally {
                 if ($baselineReady) {
-                    try { Restore-Baseline $entry.slot }
+                    try { $row['baseline_after']=Restore-Baseline $entry.slot }
                     catch { $row.status='ERROR'; $row.reason="Restore failed: $($_.Exception.Message)"; $stopped=$true }
                 }
             }

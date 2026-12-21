@@ -119,6 +119,10 @@ PendingTradeTransfer pendingTradeTransfer;
 std::string pendingLoadOperationId;
 zCWorld* pendingLoadStartWorld = nullptr;
 oCNpc* pendingLoadStartPlayer = nullptr;
+std::uint64_t engineLoadCompletedSerial = 0;
+std::uint64_t pendingLoadStartSerial = 0;
+unsigned int engineLoadDepth = 0;
+const char* lastEngineLoadMethod = "";
 
 bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore) {
     if (!playerNpc) return false;
@@ -4682,6 +4686,20 @@ json menuSelectResponse(const json& request) {
 json menuOpenResponse(const json& request) {
     requireMenuControl();
     zCMenu* menu = activeMenu();
+    if (request.contains("open_main_menu")) {
+        if (!request["open_main_menu"].is_boolean() || !request["open_main_menu"].get<bool>() ||
+            !request.contains("confirm_open_main_menu") || !request["confirm_open_main_menu"].is_boolean() ||
+            !request["confirm_open_main_menu"].get<bool>())
+            fail("menu_action_confirmation_required", "opening the main menu requires explicit confirmation");
+        zCWorld* world = currentWorld();
+        if (menu || !gameMan || !gameMan->IsGameRunning() || !world || !ogame || ogame->inLoadSaveGame ||
+            !oCNpc::player || oCNpc::player->IsDead() || oCNpc::player->IsUnconscious())
+            fail("menu_unavailable", "main menu can only be opened in an active, stable game");
+        if (pendingMainMenuWorld) fail("operation_in_progress", "main menu opening is already pending");
+        pendingMainMenuWorld = world;
+        return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
+                {"result_requires_observation", true}};
+    }
     if (!menu) fail("menu_unavailable", "there is no active menu");
     zCMenuItem* item = menu->GetActiveItem();
     if (!item) fail("menu_item_unavailable", "active menu has no selected item");
@@ -4790,11 +4808,14 @@ void updatePendingSaveLoad(bool loading) {
         operation["status"] = "loading";
         operation["transition_observed"] = true;
     } else if (gameMan && gameMan->IsGameRunning() && currentWorld() && oCNpc::player &&
-               (currentWorld() != pendingLoadStartWorld || oCNpc::player != pendingLoadStartPlayer)) {
+               (currentWorld() != pendingLoadStartWorld || oCNpc::player != pendingLoadStartPlayer ||
+                engineLoadCompletedSerial != pendingLoadStartSerial)) {
         operation["status"] = "completed";
         operation["completed_at_unix_ms"] = unixTimeMs();
         operation["world_ready"] = currentWorld() != nullptr;
         operation["transition_observed"] = pendingLoadSawTransition;
+        operation["engine_load_returned"] = engineLoadCompletedSerial != pendingLoadStartSerial;
+        if (engineLoadCompletedSerial != pendingLoadStartSerial) operation["engine_load_method"] = lastEngineLoadMethod;
         operation["result_confirmed"] = true;
         pendingLoadOperationId.clear();
         pendingLoadStartWorld = nullptr;
@@ -4955,6 +4976,7 @@ json saveLoadResponse(const json& request) {
     pendingLoadOperationId = id;
     pendingLoadStartWorld = currentWorld();
     pendingLoadStartPlayer = oCNpc::player;
+    pendingLoadStartSerial = engineLoadCompletedSerial;
     pendingLoadSawTransition = false;
     pendingLoadStartedMs = unixTimeMs();
     json operation = {{"operation_id", id}, {"type", "save_load"}, {"status", "loading"},
@@ -6638,6 +6660,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["symbol"] = name;
         record["before"] = before;
         record["after"] = after;
+        record["confirmed"] = true;
         if (elementIndex >= 0) record["element_index"] = elementIndex;
         record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}, {"element_index", elementIndex}};
         record["note"] = "script variable written directly; scripts that already read it keep their own state";

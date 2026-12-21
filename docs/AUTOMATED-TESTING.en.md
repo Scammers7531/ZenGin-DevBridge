@@ -1,5 +1,13 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+## Strict comparisons and restoration
+
+Comparisons preserve JSON types. Numbers, strings and booleans are distinct. A missing field does not satisfy `equals`, `not_equals` or `truthy`; use `exists` to check it. Numeric operators require finite numbers. Null, false, zero, empty strings and empty collections are false for `truthy`. Invalid forward references and malformed assertion definitions are rejected before execution.
+
+The suite checks the operation ID, slot and load confirmation, then compares attributes, guild and inventory with the first confirmed baseline state. Optional `-BaselineChecksJson` accepts an array of objects with `command`, `payload`, `path` and `equals` to check additional conditions such as story variables. The first read alone cannot establish the save's contents. A mismatch stops the suite. The game-local API opens the menu in the marked testbed. Restoration fails if the menu does not open.
+
+After an error the sequence skips unsafe cleanup operations. Reversing `test_setup` after an ordinary failed assertion requires a fresh world check. Reload the baseline after an ambiguous mutation or world change. Reports do not overwrite existing files.
+
 # Automated mod testing
 
 The PowerShell 7 client executes sequences. The plugin still handles one IPC request at a time. Running a sequence needs no active AI agent. Use an isolated Gothic II copy and a dedicated baseline save. State-changing operations require plugin configuration and explicit client consent.
@@ -68,6 +76,6 @@ Mutations require `-AllowMutations`. A mutating suite also requires an explicit 
 
 Cancellation or a deadline signals the active IPC client and gives it a short period to release its lock. An unknown outcome of a state-changing operation is marked `AMBIGUOUS`. Read-only status observations during loading can be retried within the deadline.
 
-Mutating v2 sequences check player availability, death, loading and world name before steps. A transition between samples can be missed. Reloading the same world can retain its name. Use a baseline and verify effects independently. Resuming a read-only sequence may include older observations.
+Mutating v2 sequences check player availability, death, loading, world name and player handle generation before steps. A transition between samples can be missed. Use a baseline and verify effects independently. Resuming a read-only sequence may include older observations.
 
 Limits include 64 steps, 16 cleanup steps, 20 sequence repetitions, 32 suite entries and 64 suite executions. Scenario files have a size limit. Do not put system code in scenario data. Reports may contain private mod data. Keep them locally outside the public repository.

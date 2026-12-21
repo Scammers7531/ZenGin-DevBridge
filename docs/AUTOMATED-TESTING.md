@@ -1,5 +1,13 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+## Ścisłe porównania i przywracanie
+
+Porównania zachowują typy JSON. Liczba, tekst i wartość logiczna są odrębne. Brak pola nie spełnia `equals`, `not_equals` ani `truthy`; sprawdzaj go przez `exists`. Operatory liczbowe wymagają skończonych liczb. Wartości `null`, `false`, zero, pusty tekst i puste kolekcje mają fałszywą wartość `truthy`. Nieprawidłowe odwołania do przyszłych kroków i błędne definicje asercji są odrzucane przed wykonaniem.
+
+Zestaw sprawdza identyfikator operacji, slot i potwierdzenie wczytania, a następnie porównuje statystyki, gildię i ekwipunek z pierwszym potwierdzonym stanem bazowym. Opcjonalny `-BaselineChecksJson` przyjmuje tablicę obiektów `command`, `payload`, `path`, `equals` do sprawdzania dodatkowych warunków, na przykład zmiennych fabularnych. Pierwszy odczyt sam w sobie nie identyfikuje zawartości zapisu. Po niezgodności zestaw się zatrzymuje. Menu jest otwierane przez lokalne API gry w oznaczonym testbedzie. Brak potwierdzenia otwarcia kończy przywracanie błędem.
+
+Po błędzie sekwencja pomija niebezpieczne operacje porządkowania. Cofnięcie `test_setup` po zwykłej nieudanej asercji wymaga ponownego potwierdzenia świata. Po niejednoznacznej mutacji lub zmianie świata przywróć zapis bazowy. Raporty nie nadpisują istniejących plików.
+
 # Automatyczne testowanie modów
 
 Sekwencje wykonuje klient PowerShell 7. Plugin nadal obsługuje pojedyncze żądanie IPC na raz. Wykonanie sekwencji nie wymaga działającego agenta AI. Używaj izolowanej kopii Gothic II i osobnego zapisu bazowego. Operacje zmieniające stan wymagają konfiguracji pluginu oraz jawnej zgody klienta.
@@ -68,6 +76,6 @@ Mutacje wymagają `-AllowMutations`. Zestaw mutujący wymaga dodatkowo jawnego s
 
 Anulowanie lub przekroczenie limitu czasu przekazuje sygnał aktywnemu klientowi IPC i daje mu krótki czas na zwolnienie blokady. Nieznany wynik operacji zmieniającej stan jest oznaczany jako `AMBIGUOUS`. Odczyty stanu podczas wczytywania zapisu mogą być ponawiane w granicach limitu czasu.
 
-Sekwencje v2 zmieniające stan sprawdzają przed krokami dostępność gracza, śmierć, ładowanie i nazwę świata. Zmiana świata w trakcie kroku między próbkami może pozostać niezauważona. Wczytanie tego samego świata również może mieć tę samą nazwę. Używaj zapisu bazowego i sprawdzaj skutki niezależnie. Wznowienie sekwencji tylko do odczytu może zawierać starsze obserwacje.
+Sekwencje v2 zmieniające stan sprawdzają przed krokami dostępność gracza, śmierć, ładowanie, nazwę świata i generację uchwytu gracza. Zmiana między próbkami może pozostać niezauważona. Używaj zapisu bazowego i sprawdzaj skutki niezależnie. Wznowienie sekwencji tylko do odczytu może zawierać starsze obserwacje.
 
 Limity obejmują 64 kroki, 16 kroków porządkowania, 20 powtórzeń sekwencji, 32 pozycje i 64 wykonania zestawu. Pliki scenariuszy mają ograniczony rozmiar. Nie umieszczaj kodu systemowego w danych scenariusza. Raporty mogą zawierać prywatne dane moda. Przechowuj je lokalnie poza publicznym repozytorium.
