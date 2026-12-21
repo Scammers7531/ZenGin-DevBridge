@@ -2,6 +2,7 @@
 
 ## v0.6.5 — development
 
+- Corrected classification of mismatched expected errors and rejected invalid types for the expected error code.
 - Made JSON type comparisons strict in assertions. The client validates references before execution, restricts cleanup after errors and checks the baseline state after loading. Menu opening uses the game-local mechanism.
 
 - Extended sequences with phases, assertions, waiting, repetition and cleanup. Added suites with explicit baseline save restoration.

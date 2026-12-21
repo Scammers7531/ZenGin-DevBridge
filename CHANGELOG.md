@@ -2,6 +2,7 @@
 
 ## v0.6.5 — rozwój
 
+- Poprawiono klasyfikację niezgodnego kodu oczekiwanego błędu i odrzucanie niepoprawnego typu tego pola.
 - Ujednolicono ścisłe porównywanie typów JSON w asercjach. Klient sprawdza odwołania przed wykonaniem, ogranicza porządkowanie po błędach i sprawdza stan bazowy po wczytaniu. Otwieranie menu korzysta z lokalnego mechanizmu gry.
 
 - Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.

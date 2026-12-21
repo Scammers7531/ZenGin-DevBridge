@@ -329,7 +329,7 @@ function Read-Sequence([string]$Path, $Overrides) {
             if ($wait.Contains('payload')) { Test-PayloadReferences $wait.payload $waitIds ([string]$step.id) }
         }
         if ($step.Contains('run_if')) { Test-RunIfDefinition $step.run_if $priorIds ([string]$step.id) 0 }
-        if ($step.Contains('expect_error_code') -and [string]::IsNullOrWhiteSpace([string]$step.expect_error_code)) { throw "expect_error_code for '$($step.id)' must be a non-empty string." }
+        if ($step.Contains('expect_error_code') -and ($step.expect_error_code -isnot [string] -or [string]::IsNullOrWhiteSpace($step.expect_error_code))) { throw "expect_error_code for '$($step.id)' must be a non-empty string." }
         if ($step.Contains('continue_on_failure') -and $step.continue_on_failure -isnot [bool]) { throw "continue_on_failure for '$($step.id)' must be a JSON boolean." }
         if (Test-StepMutates $step) { $hasMutation = $true }
     }
@@ -774,6 +774,8 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
                 else { $status='PASS' }
             } elseif ($step.Contains('expect_error_code') -and $errorCode -ceq [string]$step.expect_error_code) {
                 $status='PASS'; $reason="expected error $errorCode"
+            } elseif ($step.Contains('expect_error_code')) {
+                $status='FAIL'; $reason="expected error '$($step.expect_error_code)', received '$errorCode'"
             } elseif ($errorCode -in $script:UnavailableErrors) {
                 $status='UNAVAILABLE'; $reason="command unavailable: $errorCode"
             } else {
