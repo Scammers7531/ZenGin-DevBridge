@@ -17,6 +17,8 @@ function Check([bool]$Condition,[string]$Name) {
     Write-Host "PASS: $Name"
 }
 try {
+    $stamp=Save 'timestamp.json' @{ value='2026-12-21T20:01:02.1234560Z' }
+    Check ((Read-DevBridgeArtifact $stamp).value -ceq '2026-12-21T20:01:02.1234560Z') 'timestamps retain their exact representation'
     $stats=Get-DevBridgeDurationStats @(1..20)
     Check ($stats.median -eq 10.5 -and $stats.p90 -eq 18 -and $stats.p95 -eq 19 -and $null -eq $stats.p99) 'percentiles and median'
     $runs=Get-DevBridgeRunStats @(@{status='PASS';duration_ms=10},@{status='FAIL';duration_ms=20;steps=@(@{id='check';status='FAIL';reason='assertion'})})

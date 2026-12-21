@@ -32,7 +32,38 @@ function Get-DevBridgeObjectHash($Value) {
 function Read-DevBridgeArtifact([string]$Path) {
     $file = Get-Item -LiteralPath $Path -ErrorAction Stop
     if ($file.PSIsContainer -or $file.Length -gt 33554432) { throw 'Report must be a file no larger than 32 MiB.' }
-    return Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 50
+    $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
+    # ISO timestamps are data. Date conversion changes their spelling and breaks checkpoint hashes.
+    if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) {
+        return ConvertFrom-Json -InputObject $text -AsHashtable -Depth 50 -DateKind String -NoEnumerate
+    }
+    function Convert-ArtifactElement([System.Text.Json.JsonElement]$Element) {
+        switch ($Element.ValueKind.ToString()) {
+            'Object' {
+                $map = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+                foreach ($property in $Element.EnumerateObject()) {
+                    if ($map.Contains($property.Name)) { throw 'Duplicate artifact property.' }
+                    $map.Add($property.Name, (Convert-ArtifactElement $property.Value))
+                }
+                return $map
+            }
+            'Array' {
+                $items = @()
+                foreach ($item in $Element.EnumerateArray()) { $items += ,(Convert-ArtifactElement $item) }
+                return ,$items
+            }
+            'String' { return $Element.GetString() }
+            'Number' { $number = 0L; if ($Element.TryGetInt64([ref]$number)) { return $number }; return $Element.GetDouble() }
+            'True' { return $true }
+            'False' { return $false }
+            'Null' { return $null }
+            default { throw 'Invalid artifact value.' }
+        }
+    }
+    $options = [System.Text.Json.JsonDocumentOptions]::new()
+    $options.MaxDepth = 50
+    $document = [System.Text.Json.JsonDocument]::Parse($text, $options)
+    try { return ,(Convert-ArtifactElement $document.RootElement) } finally { $document.Dispose() }
 }
 
 function Write-DevBridgeArtifact([string]$Path, [string]$Text) {
