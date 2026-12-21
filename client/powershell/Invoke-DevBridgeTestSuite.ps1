@@ -6,6 +6,7 @@ param(
     [switch]$AllowMutations,
     [int]$BaselineSlot = -1,
     [string]$BaselineChecksJson,
+    [string]$BaselineChecksBySlotJson,
     [switch]$ConfirmBaselineRestore,
     [switch]$ValidateOnly,
     [string]$CancelFile
@@ -49,21 +50,39 @@ foreach ($test in $suite.tests) {
 }
 if ($total -gt 64) { throw 'Suite exceeds 64 executions.' }
 $mutations = @($entries | Where-Object mutates).Count -gt 0
-if ($BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
-$baselineChecks = @()
-if ($BaselineChecksJson) {
-    if ($BaselineChecksJson.Length -gt 8192) { throw 'Baseline checks exceed 8 KiB.' }
-    $baselineChecks = @($BaselineChecksJson | ConvertFrom-Json -AsHashtable)
-    if ($baselineChecks.Count -gt 16) { throw 'At most 16 baseline checks are allowed.' }
-    foreach ($check in $baselineChecks) {
+if ($BaselineSlot -lt -1 -or $BaselineSlot -gt 999) { throw 'Invalid baseline slot.' }
+function Test-BaselineChecks($Checks) {
+    if ($Checks -isnot [array] -or $Checks.Count -gt 16) { throw 'Baseline checks must be an array of at most 16 checks.' }
+    foreach ($check in $Checks) {
         if ($check -isnot [System.Collections.IDictionary] -or
-            @($check.Keys | Where-Object { $_ -notin @('command','payload','path','equals') }).Count -or
+            @($check.psbase.Keys | Where-Object { $_ -notin @('command','payload','path','equals') }).Count -or
             $check.command -notin @('player_state','inventory_list','daedalus_read','journal_read') -or
             $check.path -isnot [string] -or $check.path -notmatch '^[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$' -or
             -not $check.Contains('equals') -or ($check.Contains('payload') -and $check.payload -isnot [System.Collections.IDictionary])) {
             throw 'Invalid baseline check.'
         }
     }
+}
+$baselineChecks = @()
+$baselineChecksBySlot = @{}
+if ($BaselineChecksJson) {
+    if ($BaselineChecksJson.Length -gt 8192) { throw 'Baseline checks exceed 8 KiB.' }
+    $baselineChecks = ConvertFrom-Json -InputObject $BaselineChecksJson -AsHashtable -NoEnumerate
+    if ($baselineChecks -is [System.Collections.IDictionary]) { $baselineChecks = @($baselineChecks) }
+    Test-BaselineChecks $baselineChecks
+}
+if ($BaselineChecksBySlotJson) {
+    if ($BaselineChecksBySlotJson.Length -gt 32768) { throw 'Slot baseline checks exceed 32 KiB.' }
+    $bySlot = ConvertFrom-Json -InputObject $BaselineChecksBySlotJson -AsHashtable -NoEnumerate
+    if ($bySlot -isnot [System.Collections.IDictionary] -or $bySlot.psbase.Count -gt 64) { throw 'Invalid slot baseline checks.' }
+    foreach ($slotKey in $bySlot.psbase.Keys) {
+        if ([string]$slotKey -notmatch '^(0|[1-9][0-9]{0,2})$') { throw 'Invalid baseline check slot.' }
+        Test-BaselineChecks ($bySlot[$slotKey])
+        $baselineChecksBySlot[[int]$slotKey] = $bySlot[$slotKey]
+    }
+}
+foreach ($entry in $entries) {
+    if ($entry.requires_baseline -and $entry.slot -lt 0) { throw 'Mutating suites require a baseline slot.' }
 }
 if ($ValidateOnly) {
     @{ valid=$true; tests=$entries.Count; executions=$total; contains_mutations=$mutations } | ConvertTo-Json -Compress
@@ -93,12 +112,12 @@ function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
     if (-not $answer.ok) { throw "API rejected $Command." }
     return $answer
 }
-$script:baselineFingerprint = $null
+$script:baselineFingerprints = @{}
 function Get-WorldGeneration($State) {
     if ([string]$State.vob_id -notmatch '^w([0-9]+)-v[0-9]+$') { throw 'World generation is unavailable.' }
     return $Matches[1]
 }
-function Confirm-BaselineState([string]$PreviousGeneration) {
+function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration) {
     $state = Invoke-Api player_state
     if ((Get-WorldGeneration $state) -eq $PreviousGeneration) { throw 'World generation did not change after loading.' }
     if (-not $state.progression -or -not $state.progression.guild) { throw 'Baseline player state is unavailable.' }
@@ -113,9 +132,12 @@ function Confirm-BaselineState([string]$PreviousGeneration) {
     } while ($offset -lt $page.total)
     $fingerprint = @{ progression=$state.progression; items=@($items | Sort-Object { $_.instance }, { $_.amount }) } |
         ConvertTo-Json -Compress -Depth 20
-    if ($null -eq $script:baselineFingerprint) { $script:baselineFingerprint = $fingerprint }
-    elseif ($script:baselineFingerprint -cne $fingerprint) { throw 'Restored player state differs from the first confirmed baseline.' }
-    foreach ($check in $baselineChecks) {
+    if ($script:baselineFingerprints.ContainsKey($Slot) -and $script:baselineFingerprints[$Slot] -cne $fingerprint) {
+        throw "Restored player state differs from the confirmed baseline for slot $Slot."
+    }
+    $checks = @($baselineChecks)
+    if ($baselineChecksBySlot.ContainsKey($Slot)) { $checks += @($baselineChecksBySlot[$Slot]) }
+    foreach ($check in $checks) {
         $payload = if ($check.Contains('payload')) { $check.payload } else { @{} }
         $response = Invoke-Api $check.command $payload
         $value = $response
@@ -129,6 +151,8 @@ function Confirm-BaselineState([string]$PreviousGeneration) {
             throw "Baseline check failed: $($check.command).$($check.path)."
         }
     }
+    # A failed check must never establish a trusted fingerprint.
+    $script:baselineFingerprints[$Slot] = $fingerprint
 }
 function Restore-Baseline([int]$Slot) {
     $previousGeneration = Get-WorldGeneration (Invoke-Api player_state)
@@ -183,10 +207,10 @@ function Restore-Baseline([int]$Slot) {
             # observations, within the original deadline, without replacing pending IPC.
         }
         if ($loaded) {
-            Confirm-BaselineState $previousGeneration
+            Confirm-BaselineState $Slot $previousGeneration
             return @{ operation_id=$id; slot=$Slot; status='confirmed';
                 engine_load_returned=$status.last_operation.engine_load_returned;
-                world_generation_changed=$true; additional_checks=$baselineChecks.Count }
+                world_generation_changed=$true; additional_checks=($baselineChecks.Count + $(if ($baselineChecksBySlot.ContainsKey($Slot)) { $baselineChecksBySlot[$Slot].Count } else { 0 })) }
         }
     } while ([DateTime]::UtcNow -lt $until)
     throw 'Baseline restore was not confirmed; stopping the suite.'

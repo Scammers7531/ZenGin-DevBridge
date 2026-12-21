@@ -5533,6 +5533,18 @@ json inventoryActionResponse(const json& request, const std::string& command) {
         }
     }
     if (!item) fail("inventory_item_not_found", "requested item is not currently present in player inventory");
+    if (command == "item_drop") {
+        // ZenGin's drop path removes by instance, even when the message contains
+        // a pointer. With duplicate entries it can free a different entry while
+        // continuing to use the message pointer.
+        int matches = 0;
+        zCListSort<oCItem>* scan = &player->inventory2.inventory;
+        for (int count = 0; scan && count < 4096; ++count, scan = scan->next) {
+            if (scan->data && scan->data->instanz == instanceId && ++matches > 1)
+                fail("ambiguous_inventory_item", "drop requires a unique inventory entry for this instance");
+        }
+        if (scan) fail("inventory_scan_limit", "inventory could not be checked safely");
+    }
     if (!gameMan || !gameMan->IsGameRunning() || !player->human_ai || player->IsDead() || player->IsUnconscious())
         fail("game_state_blocked", "inventory action requires an interactive player");
     zCEventManager* eventManager = player->GetEM();

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('ping','vob','raycast','raycast_batch','surface_grid','scenario_start','scenario_status','camera_get','camera_set','camera_restore','vob_search','vob_hierarchy','npc_search','npc_inspect','player_state','player_collision','waypoint_search','waypoint_inspect','waynet_nearest','waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search','trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','trade_transfer','trade_commit','trade_cancel','player_teleport','player_turn','player_move','player_walk_to','player_navigate','screenshot','monitor','game_state','menu_state','menu_list','menu_select','menu_open','menu_back','save_list','save_inspect','save_create','save_load','save_status','dialogue_state','dialogue_choices','dialogue_select','dialogue_advance','dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list','inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop','combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block','combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','script_trace','visual_diagnostics')][string]$Command,
+    [Parameter(Mandatory=$true)][ValidateSet('ping','vob','raycast','raycast_batch','surface_grid','scenario_start','scenario_status','camera_get','camera_set','camera_restore','vob_search','vob_hierarchy','npc_search','npc_inspect','player_state','player_collision','waypoint_search','waypoint_inspect','waynet_nearest','waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search','trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','trade_transfer','trade_commit','trade_cancel','player_teleport','player_turn','player_move','player_walk_to','player_navigate','screenshot','monitor','game_state','menu_state','menu_list','menu_select','menu_open','menu_back','save_list','save_inspect','save_create','save_load','save_status','dialogue_state','dialogue_choices','dialogue_select','dialogue_advance','dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list','inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop','combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block','combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','script_trace','visual_diagnostics','audio_diagnostics','resource_diagnostics')][string]$Command,
     [string]$Name,
     [double[]]$Start,
     [double[]]$Direction,
@@ -146,7 +146,14 @@ try{
             if($cancelReason -eq 'external'){
                 throw "Cancelled after a cancellation marker was sent; no response arrived within 3 seconds. Check the request files in $ExchangeDirectory."
             }
-            throw "Timeout after $TimeoutSeconds seconds; cancellation was sent. Check the response and request files in $ExchangeDirectory."
+            $healthState='unavailable'
+            if($GameRoot){
+                try {
+                    $health= & (Join-Path $PSScriptRoot 'Get-DevBridgeRuntimeHealth.ps1') -GameRoot $GameRoot -ExchangeDirectory $ExchangeDirectory | ConvertFrom-Json
+                    $healthState=[string]$health.state
+                } catch {}
+            }
+            throw "Timeout after $TimeoutSeconds seconds; cancellation was sent. Runtime health: $healthState. The outcome is unconfirmed; do not retry mutations automatically. Check the response and request files in $ExchangeDirectory."
         }
         Start-Sleep -Milliseconds 100
     }

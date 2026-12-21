@@ -15,16 +15,18 @@ $testRoot = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-test-" + [Gui
 [void][IO.Directory]::CreateDirectory($testRoot)
 
 function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
-    Start-Job -ArgumentList $ExchangePath, $Mode -ScriptBlock {
+    $job = Start-Job -ArgumentList $ExchangePath, $Mode -ScriptBlock {
         param($dir, $mode)
+        $ErrorActionPreference = 'Stop'
         $requestPath = Join-Path $dir 'request.json'
         $responsePath = Join-Path $dir 'response.json'
         $capturePath = Join-Path $dir 'captured-request.json'
+        [IO.File]::WriteAllText((Join-Path $dir 'mock.ready'), 'ready')
         $deadline = [DateTime]::UtcNow.AddSeconds(45)
         while ([DateTime]::UtcNow -lt $deadline) {
             if (Test-Path -LiteralPath $requestPath) {
                 try {
-                    $request = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    $request = [IO.File]::ReadAllText($requestPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
                     [IO.File]::WriteAllText($capturePath, ($request | ConvertTo-Json -Compress -Depth 12), [Text.UTF8Encoding]::new($false))
                     if ($mode -eq 'ping') {
                         if ($request.protocol_version -ne 1 -or $request.expires_at_unix_ms -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
@@ -51,6 +53,10 @@ function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
                         Remove-Item -LiteralPath $cancelPath -Force -ErrorAction SilentlyContinue
                         return
                     }
+                } catch [System.IO.IOException] {
+                    # The client may still hold a Windows file handle during publication.
+                    Start-Sleep -Milliseconds 50
+                    continue
                 } catch {
                     throw "Mock bridge failed: $($_.Exception.Message)"
                 }
@@ -59,6 +65,18 @@ function Start-MockBridge([string]$ExchangePath, [string]$Mode) {
         }
         throw 'Mock bridge timed out waiting for a request or cancellation.'
     }
+    $ready = Join-Path $ExchangePath 'mock.ready'
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while (-not (Test-Path -LiteralPath $ready) -and $job.State -in @('Running','NotStarted') -and [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 50
+    }
+    if (-not (Test-Path -LiteralPath $ready)) {
+        if ($job.State -in @('Running','NotStarted')) { Stop-Job $job }
+        $detail = Receive-Job $job -ErrorAction SilentlyContinue | Out-String
+        Remove-Job $job -Force
+        throw "Mock bridge failed to start: $detail"
+    }
+    return $job
 }
 
 function ConvertTo-PsLiteral([string]$Value) {
@@ -162,7 +180,8 @@ try {
         }
         Wait-Job $commandJob -Timeout 15 | Out-Null
         if ($commandJob.State -ne 'Completed') {
-            throw "Mock responder did not complete for $command. Client exit=$($commandResult.ExitCode); stderr=$($commandResult.Stderr)"
+            $detail = Receive-Job $commandJob -Keep -ErrorAction SilentlyContinue 2>&1 | Out-String
+            throw "Mock responder did not complete for $command. Job=$($commandJob.State); detail=$detail; client exit=$($commandResult.ExitCode); stderr=$($commandResult.Stderr)"
         }
         $commandResponse = $commandResult.Stdout | ConvertFrom-Json
         if ($commandResult.ExitCode -ne 0 -or -not $commandResponse.ok) {

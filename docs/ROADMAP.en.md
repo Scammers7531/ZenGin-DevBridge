@@ -2,6 +2,10 @@
 
 # Backlog and follow-up research
 
+## Visual and audio diagnostics v0.7.0
+
+The stable release extends visual inspection and adds resource and audio reads. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes sampling limits, and [validation](V0.7.0-EXTENDED-VALIDATION.en.md) records measurements and responsiveness diagnostics. Further research may cover short-lived events and resource provenance.
+
 ## Automated testing v0.6.5 — stable release
 
 The scope includes sequences, suites, assertions and safe save restoration. The [extended validation](V0.6.5-EXTENDED-VALIDATION.en.md) describes evidence, same-world reload detection and limitations. Follow-up research may cover more precise observation of short-lived events and long-term memory profiling.

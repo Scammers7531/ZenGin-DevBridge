@@ -19,7 +19,7 @@ std::string visualKind(const std::string& visualName) {
     if (visualName.empty()) return "none";
     const std::string ext = visualExtension(visualName);
     if (ext == "3DS" || ext == "MRM" || ext == "MSH") return ext == "3DS" ? "mesh" : "progmesh";
-    if (ext == "MDL" || ext == "MDM" || ext == "MDH" || ext == "ASC") return "model";
+    if (ext == "MDL" || ext == "MDM" || ext == "MDH" || ext == "MDS" || ext == "ASC") return "model";
     if (ext == "PFX") return "particle";
     if (ext == "TGA" || ext == "TEX") return "decal";
     return "other";

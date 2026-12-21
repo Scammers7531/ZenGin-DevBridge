@@ -1,0 +1,22 @@
+{
+  "sequence_version": 2,
+  "name": "Visual and audio diagnostics",
+  "max_duration_seconds": 45,
+  "requires_mutations": false,
+  "parameters": {
+    "target": "PC_HERO",
+    "resource": "HUMANS.MDS"
+  },
+  "steps": [
+    { "id": "world", "phase": "precheck", "command": "game_state", "timeout_seconds": 8,
+      "assertions": [{ "path": "world_ready", "equals": true }] },
+    { "id": "model", "phase": "verify", "command": "visual_diagnostics", "timeout_seconds": 8,
+      "payload": { "mode": "inspect", "name": "${target}" },
+      "assertions": [{ "path": "ok", "equals": true }] },
+    { "id": "resource", "phase": "verify", "command": "resource_diagnostics", "timeout_seconds": 8,
+      "payload": { "names": ["${resource}"] },
+      "assertions": [{ "path": "available", "equals": true }] },
+    { "id": "audio", "phase": "verify", "command": "audio_diagnostics", "timeout_seconds": 8,
+      "payload": { "limit": 16 }, "assertions": [{ "path": "ok", "equals": true }] }
+  ]
+}

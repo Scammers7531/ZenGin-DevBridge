@@ -6,6 +6,16 @@
 
 # DevBridge file API
 
+On timeout the client reports an external observation of the process and window. Run it separately with `Get-DevBridgeRuntimeHealth.ps1 -GameRoot $gameRoot`. The script sends no input and does not change IPC files. A local snapshot reports render-hook and pump ages when the plugin provides data. Engine busy state remains unknown. Do not automatically retry mutations with an unconfirmed outcome.
+
+If a request remains in the IPC directory, the client preserves it and blocks another submission. Wait for a response with the same ID. After the game has closed, check the game state and ensure no client is running before manually removing only the confirmed expired request and its cancellation marker. Do not retry a mutation with an unknown outcome.
+
+## Visual and audio diagnostics v0.7.0
+
+The release exposes 85 commands and protocol 1. `resource_diagnostics` accepts `names` with 1–16 resource names and returns their availability in VDFS. `audio_diagnostics` accepts `limit` from 1 to 32 and optional `expected_sound`; it returns a sample of Miles sounds and music data. Observations do not establish audibility. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes the `visual_diagnostics` and `monitor` extensions, examples, limits and interpretation.
+
+
+
 ## v0.6.5 test_setup extensions
 
 `set_guild` requires a `guild` index from the guild table. `set_daedalus_float` and `set_daedalus_string` require `symbol`, `value` and an optional `element_index` for arrays. As with `set_daedalus_int`, writes require the local `test_setup_symbols` allowlist and a writable global symbol of the matching type. Operations are rejected during active control. `restore` reverses supported ledger entries. [Test automation](AUTOMATED-TESTING.en.md) describes client sequences and suites.
@@ -725,6 +735,8 @@ On DLL F2A7CD6C, a controller with `max_duration_seconds:5` against a live sheep
 ### Equipment, trade, and interactive objects
 
 `inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. `inventory_equip` and `item_drop` use the standard `oCMsgManipulate::EV_EQUIPITEM` and `oCMsgManipulate::EV_DROPVOB` messages; `inventory_unequip` calls `oCNpc::UnequipItem`. Check the change with `inventory_list`, `player_state`, or a VOb search. Equipping respects `CanUse`. Before unequipping a drawn weapon, use `weapon_sheath`; `inventory_unequip` does not remove an item from the hands.
+
+`item_drop` rejects multiple separate entries of the same instance with `ambiguous_inventory_item`. The engine can free the wrong entry during a drop. A single stack remains supported. Establish an unambiguous inventory state before retrying.
 
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}

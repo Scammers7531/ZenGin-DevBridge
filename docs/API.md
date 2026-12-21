@@ -6,6 +6,16 @@ Wynik `save_status.last_operation` może zawierać `engine_load_returned` i `eng
 
 # Plikowe API DevBridge
 
+Po przekroczeniu limitu klient podaje stan zewnętrznej obserwacji procesu i okna. Można ją wykonać osobno przez `Get-DevBridgeRuntimeHealth.ps1 -GameRoot $gameRoot`. Skrypt nie wysyła wejścia ani nie zmienia IPC. Lokalna migawka podaje wiek hooka renderowania i pompy, gdy plugin udostępnia dane. Zajętość silnika pozostaje nieznana. Nie ponawiaj automatycznie operacji zmieniających stan o niepotwierdzonym wyniku.
+
+Jeżeli żądanie pozostało w katalogu IPC, klient zachowuje je i blokuje kolejne wysłanie. Poczekaj na odpowiedź o tym samym identyfikatorze. Gdy gra została zamknięta, sprawdź stan gry i upewnij się, że nie działa żaden klient, zanim ręcznie usuniesz wyłącznie potwierdzone, wygasłe żądanie oraz jego znacznik anulowania. Nie ponawiaj mutacji o nieznanym wyniku.
+
+## Diagnostyka obrazu i audio v0.7.0
+
+Wydanie udostępnia 85 komend i protokół 1. `resource_diagnostics` przyjmuje `names` z 1–16 nazwami zasobów i zwraca ich dostępność w VDFS. `audio_diagnostics` przyjmuje `limit` od 1 do 32 i opcjonalne `expected_sound`; zwraca próbkę dźwięków Miles oraz dane muzyki. Odczyty nie potwierdzają słyszalności. Rozszerzenia `visual_diagnostics` i `monitor`, przykłady, limity oraz interpretację wyników opisuje [przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md).
+
+
+
 ## Rozszerzenia test_setup w v0.6.5
 
 `set_guild` wymaga indeksu `guild` z tabeli gildii. `set_daedalus_float` i `set_daedalus_string` wymagają `symbol`, `value` i opcjonalnego `element_index` dla tablic. Tak jak `set_daedalus_int`, zapis wymagają lokalnej listy `test_setup_symbols` i zapisywalnego globalnego symbolu właściwego typu. Operacje są odrzucane podczas aktywnego sterowania. `restore` cofa obsługiwane wpisy dziennika. [Automatyzacja testów](AUTOMATED-TESTING.md) opisuje sekwencje i zestawy klienta.
@@ -725,6 +735,8 @@ Pole `engine_frame_time` próbuje odczytać `ztimer->frameTimeFloatSecs` przy we
 ### Wyposażenie, handel i interaktywne obiekty
 
 `inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. `inventory_equip` i `item_drop` używają standardowych komunikatów `oCMsgManipulate::EV_EQUIPITEM` i `oCMsgManipulate::EV_DROPVOB`; `inventory_unequip` wywołuje `oCNpc::UnequipItem`. Sprawdź zmianę przez `inventory_list`, `player_state` albo wyszukanie VOba. Wyposażenie respektuje `CanUse`. Przed zdjęciem dobytej broni użyj `weapon_sheath`: `inventory_unequip` nie usuwa przedmiotu z dłoni.
+
+`item_drop` odrzuca wiele osobnych wpisów tej samej instancji kodem `ambiguous_inventory_item`. Silnik może zwolnić niewłaściwy wpis podczas odkładania. Pojedynczy stos pozostaje obsługiwany. Wybierz jednoznaczny stan ekwipunku przed ponowieniem.
 
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}

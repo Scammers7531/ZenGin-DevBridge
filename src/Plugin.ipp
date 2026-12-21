@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cwchar>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -43,6 +44,51 @@
 namespace GOTHIC_NAMESPACE {
 namespace {
 using json = nlohmann::json;
+
+// Read-only, process-local health snapshot. It contains no engine pointers.
+// The mapped view lives until process exit, including while IPC jobs finish.
+struct RuntimeHealthSnapshot {
+    volatile LONG magic, pid, renderTick, menuTick, pumpStart, pumpEnd;
+    volatile LONG workerStart, workerEnd, activeWorkers, activePump;
+};
+static_assert(sizeof(RuntimeHealthSnapshot) == 10 * sizeof(LONG), "health layout");
+std::atomic<RuntimeHealthSnapshot*> runtimeHealth{nullptr};
+HANDLE runtimeHealthMapping = nullptr;
+
+RuntimeHealthSnapshot* initializeRuntimeHealth() noexcept {
+    auto* existing = runtimeHealth.load(std::memory_order_acquire);
+    if (existing) return existing;
+    static std::atomic_flag attempted = ATOMIC_FLAG_INIT;
+    if (attempted.test_and_set()) return nullptr;
+    wchar_t name[80]{};
+    std::swprintf(name, sizeof(name) / sizeof(name[0]), L"Local\\ZenGinDevBridgeHealth-%lu", GetCurrentProcessId());
+    HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                        sizeof(RuntimeHealthSnapshot), name);
+    if (!mapping) return nullptr;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(mapping); return nullptr; }
+    auto* view = static_cast<RuntimeHealthSnapshot*>(MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0));
+    if (!view) { CloseHandle(mapping); return nullptr; }
+    // Keep the named section discoverable for read-only health clients.
+    runtimeHealthMapping = mapping;
+    InterlockedExchange(&view->pid, static_cast<LONG>(GetCurrentProcessId()));
+    InterlockedExchange(&view->magic, 0x44424831);
+    runtimeHealth.store(view, std::memory_order_release);
+    return view;
+}
+
+void healthTick(volatile LONG* value) noexcept {
+    InterlockedExchange(value, static_cast<LONG>(GetTickCount()));
+}
+
+struct RuntimeWorkerHealth {
+    RuntimeHealthSnapshot* state = runtimeHealth.load(std::memory_order_acquire);
+    RuntimeWorkerHealth() noexcept {
+        if (state) { InterlockedIncrement(&state->activeWorkers); healthTick(&state->workerStart); }
+    }
+    ~RuntimeWorkerHealth() {
+        if (state) { healthTick(&state->workerEnd); InterlockedDecrement(&state->activeWorkers); }
+    }
+};
 
 enum class RuntimePerfMetric : std::size_t {
     RenderHookTotal,
@@ -516,6 +562,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
 }
 
 DWORD WINAPI bridgeSettingsLoadWorker(void* parameter) {
+    RuntimeWorkerHealth health;
     auto* job = static_cast<BridgeSettingsLoadJob*>(parameter);
     if (!job) return 0;
     const std::uint64_t started = runtimePerfCounter();
@@ -960,6 +1007,7 @@ ResponseWriteResult publishBridgeResponse(const std::filesystem::path& dir,
 }
 
 DWORD WINAPI bridgeResponseWriteWorker(void* parameter) {
+    RuntimeWorkerHealth health;
     // This worker receives only immutable IPC data and filesystem paths. All
     // engine pointers and ZenGin calls remain confined to the game thread.
     auto* job = static_cast<ResponseWriteJob*>(parameter);
@@ -1334,7 +1382,7 @@ json bridgeCapabilities() {
         {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
         {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
         {"trade_state", true}, {"trade_items", true}, {"mob_inspect", true}, {"lock_state", true},
-        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}
+        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}, {"audio_diagnostics", true}, {"resource_diagnostics", true}
     };
     json mutating = {
         {"camera_set", settings.configValid && settings.allowCameraControl},
@@ -1399,6 +1447,7 @@ bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
     const std::string& targetVobId, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
 #include "VisualDiagnostics.ipp"
+#include "AudiovisualDiagnostics.ipp"
 #include "NavigationRuntime.ipp"
 void stopScriptTrace(const char* reason);
 // Menu opening is deferred until the request pump has returned.
@@ -1416,6 +1465,7 @@ bool validRequestId(const std::string& id) {
 }
 
 DWORD WINAPI bridgeRequestReadWorker(void* parameter) {
+    RuntimeWorkerHealth health;
     // This worker receives only a local IPC path. It must never inspect or call
     // ZenGin objects; parsed request data is handed back to the game thread.
     auto* job = static_cast<RequestReadJob*>(parameter);
@@ -1486,6 +1536,7 @@ DWORD WINAPI bridgeRequestReadWorker(void* parameter) {
 }
 
 DWORD WINAPI bridgeCancelMarkerCheckWorker(void* parameter) {
+    RuntimeWorkerHealth health;
     // Cancellation polling is filesystem-only and deliberately runs outside
     // the render hook. It may add up to 100 ms of cancellation observation.
     auto* job = static_cast<CancelMarkerCheckJob*>(parameter);
@@ -1506,6 +1557,7 @@ DWORD WINAPI bridgeCancelMarkerCheckWorker(void* parameter) {
 }
 
 DWORD WINAPI bridgeBackgroundFileWriteWorker(void* parameter) {
+    RuntimeWorkerHealth health;
     // Diagnostic/heartbeat jobs contain serialized text and a local path only.
     // They never dereference game state or call ZenGin from this worker.
     std::unique_ptr<BackgroundFileWriteJob> job(
@@ -1686,7 +1738,7 @@ void processRequest() {
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
                 "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
                 "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot",
-                "visual_diagnostics"
+                "visual_diagnostics", "audio_diagnostics", "resource_diagnostics"
             };
             if (!combatSafeCommands.contains(command))
                 fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
@@ -1831,6 +1883,11 @@ void processRequest() {
                 result = scriptTraceResponse(request);
             } else if (command == "visual_diagnostics") {
                 result = visualDiagnostics(request, world);
+            } else if (command == "audio_diagnostics") {
+                if (!world) fail("world_not_ready", "no world is currently loaded");
+                result = audioDiagnostics(request);
+            } else if (command == "resource_diagnostics") {
+                result = resourceDiagnostics(request);
             } else if (command == "mover_inspect") {
                 result = moverInspect(request, world);
                 if (result.value("ok", false)) appendRuntimeEvent("world.mover_observed", result);
@@ -2087,10 +2144,16 @@ void pumpBridgeRuntime() {
     static DWORD lastRequestPoll = 0;
     if (inBridgeRuntimePump) return;
     inBridgeRuntimePump = true;
+    RuntimeHealthSnapshot* health = runtimeHealth.load(std::memory_order_acquire);
+    if (health) { InterlockedIncrement(&health->activePump); healthTick(&health->pumpStart); }
     struct PumpExitGuard {
         bool& active;
-        ~PumpExitGuard() { active = false; }
-    } pumpExitGuard{inBridgeRuntimePump};
+        RuntimeHealthSnapshot* health;
+        ~PumpExitGuard() {
+            if (health) { healthTick(&health->pumpEnd); InterlockedDecrement(&health->activePump); }
+            active = false;
+        }
+    } pumpExitGuard{inBridgeRuntimePump, health};
 
     const auto runStage = [](const char* name, auto&& stage) noexcept {
         try {
@@ -2199,6 +2262,7 @@ void __fastcall BridgeRenderBlit(oCGame* self, void* vtable) {
         return;
     }
     inBridgeRenderBlit = true;
+    if (auto* health = initializeRuntimeHealth()) healthTick(&health->renderTick);
     struct HookExitGuard {
         bool& active;
         ~HookExitGuard() { active = false; }
@@ -2239,6 +2303,7 @@ void __fastcall BridgeMenuHandleFrame(zCMenu* self, void* edx, int frameTime) {
         return;
     }
     inBridgeMenuHandleFrame = true;
+    if (auto* health = initializeRuntimeHealth()) healthTick(&health->menuTick);
     struct MenuFrameExitGuard {
         bool& active;
         ~MenuFrameExitGuard() { active = false; }

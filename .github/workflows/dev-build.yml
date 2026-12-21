@@ -51,8 +51,12 @@ jobs:
             './tests/Invoke-RouteRunnerValidationTests.ps1',
             './tests/Invoke-SessionWatcherTests.ps1',
             './tests/Invoke-ClientLockTests.ps1',
+            './tests/Invoke-RuntimeHealthTests.ps1',
+            './tests/Invoke-MultiSlotBaselineTests.ps1',
+            './tests/Invoke-ItemDropSafetyTests.ps1',
             './tests/Invoke-TestSetupValidationTests.ps1',
             './tests/Invoke-DiagnosticsContractTests.ps1',
+            './tests/Invoke-VisualAudioExampleTests.ps1',
             './tests/Invoke-MenuSafetyContractTests.ps1'
           )
           foreach ($test in $tests) {

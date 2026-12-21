@@ -27,7 +27,7 @@ int main() {
     check(visualExtension("orc.mdl") == "MDL", "extension upper-cased");
     check(visualExtension("noext").empty() && visualExtension("trail.").empty(), "no extension");
     check(visualKind("A.3DS") == "mesh" && visualKind("A.MRM") == "progmesh", "mesh kinds");
-    check(visualKind("A.MDL") == "model" && visualKind("A.asc") == "model", "model kinds");
+    check(visualKind("A.MDL") == "model" && visualKind("A.MDS") == "model" && visualKind("A.asc") == "model", "model kinds");
     check(visualKind("A.PFX") == "particle" && visualKind("A.TGA") == "decal", "particle and decal kinds");
     check(visualKind("A.XYZ") == "other" && visualKind("") == "none", "other and none");
 

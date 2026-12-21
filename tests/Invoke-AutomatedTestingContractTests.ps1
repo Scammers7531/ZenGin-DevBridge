@@ -54,7 +54,7 @@ Write-Output $json
     Check-Exit @('-File',$runner,'-SequencePath',$path,'-ClientScript',$client,'-AllowMutations','-Resume','-CheckpointPath',(Join-Path $root 'checkpoint.json')) $false 'mutating resume is forbidden'
     $spec = @{suite_version=1;name='suite';max_duration_seconds=60;tests=@(@{id='a';sequence='valid.json';repeat=2})}
     $suitePath = Write-Json 'suite.json' $spec
-    Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly') $true 'suite validation'
+    Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-BaselineSlot','1','-ValidateOnly') $true 'suite validation'
     Check-Exit @('-File',$suite,'-SuitePath',$suitePath,'-ResultDirectory',(Join-Path $root 'out'),'-ValidateOnly','-BaselineChecksJson','[{"command":"save_load","path":"ok","equals":true}]') $false 'baseline checks cannot execute mutations'
     $spec.tests[0].sequence='../outside.json'
     $suitePath = Write-Json 'bad-suite.json' $spec

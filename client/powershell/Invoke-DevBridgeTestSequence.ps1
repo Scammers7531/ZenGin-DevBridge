@@ -28,7 +28,7 @@ $script:SupportedCommands = @(
     'dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list',
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
-    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','script_trace'
+    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','audio_diagnostics','resource_diagnostics','script_trace'
 )
 $script:ReadOnlyCommands = @(
     'ping','vob','raycast','raycast_batch','surface_grid','scenario_status','camera_get','vob_search','vob_hierarchy',
@@ -36,18 +36,20 @@ $script:ReadOnlyCommands = @(
     'waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search',
     'trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','game_state','menu_state','menu_list','save_list',
     'save_inspect','save_status','dialogue_state','dialogue_choices','dialogue_history','inventory_list','journal_read',
-    'events_read','combat_state','damage_history','combat_status','visual_diagnostics'
+    'events_read','combat_state','damage_history','combat_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )
 $script:MutatingCommands = @($script:SupportedCommands | Where-Object { $_ -notin $script:ReadOnlyCommands })
 function Test-StepMutates($Step) {
     if ($Step.command -eq 'test_setup' -and $Step.payload -is [System.Collections.IDictionary] -and $Step.payload.action -eq 'status') { return $false }
+    if ($Step.command -eq 'monitor' -and $Step.payload -is [System.Collections.IDictionary] -and
+        $Step.payload.action -is [string] -and $Step.payload.action -cin @('read','status')) { return $false }
     return ([string]$Step.command -notin $script:ReadOnlyCommands)
 }
 $script:WaitForCommands = @(
     'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
     'inventory_list','combat_state','combat_status','damage_history','events_read','dialogue_state',
     'dialogue_choices','trade_state','trade_items','mover_inspect','trigger_search','trigger_inspect','mob_inspect',
-    'lock_state','save_status','visual_diagnostics'
+    'lock_state','save_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )
 $script:UnavailableErrors = @('capability_disabled','game_not_running','world_unavailable','player_unavailable')
 
@@ -96,7 +98,7 @@ function Expand-ParameterValue($Value, [hashtable]$Values) {
     }
     if ($Value -is [System.Collections.IDictionary]) {
         $copy = [ordered]@{}
-        foreach ($key in $Value.Keys) {
+        foreach ($key in $Value.psbase.Keys) {
             if (([string]$key).Contains('${')) { throw 'Parameter references are not allowed in property names.' }
             $copy[$key] = Expand-ParameterValue $Value[$key] $Values
         }
@@ -114,7 +116,7 @@ function Resolve-SequenceParameters($Sequence, $Overrides) {
     if ($Sequence.Contains('parameters')) {
         $defs = $Sequence.parameters
         if ($defs -isnot [System.Collections.IDictionary] -or $defs.Count -gt 32) { throw 'parameters must be an object with at most 32 entries.' }
-        foreach ($name in $defs.Keys) {
+        foreach ($name in $defs.psbase.Keys) {
             if ([string]$name -notmatch $script:ParameterNamePattern) { throw "Invalid parameter name: $name" }
             $default = $defs[$name]
             if ($default -isnot [string] -and $default -isnot [bool] -and $default -isnot [int] -and $default -isnot [long] -and $default -isnot [double]) {
@@ -125,7 +127,7 @@ function Resolve-SequenceParameters($Sequence, $Overrides) {
         }
     }
     if ($Overrides) {
-        foreach ($name in $Overrides.Keys) {
+        foreach ($name in $Overrides.psbase.Keys) {
             if (-not $values.ContainsKey([string]$name)) { throw "Unknown parameter override: $name" }
             $values[[string]$name] = ConvertTo-ParameterValue $values[[string]$name] ([string]$Overrides[$name]) ([string]$name)
         }
@@ -161,7 +163,7 @@ function Test-RunIfDefinition($Condition, $PriorIds, [string]$StepId, [int]$Dept
         throw "run_if for '$StepId' must reference a prior step and a response path."
     }
     $operators = @('equals','not_equals','greater_than','less_than','contains','exists','truthy')
-    foreach ($key in $Condition.Keys) { if ($key -notin (@('step','path') + $operators)) { throw "Unsupported run_if property '$key' in '$StepId'." } }
+    foreach ($key in $Condition.psbase.Keys) { if ($key -notin (@('step','path') + $operators)) { throw "Unsupported run_if property '$key' in '$StepId'." } }
     $selected = @($operators | Where-Object { $Condition.Contains($_) })
     if ($selected.Count -ne 1) { throw "run_if for '$StepId' must specify exactly one operator." }
     $assertion = [ordered]@{ path=$Condition.path; ($selected[0])=$Condition[$selected[0]] }
@@ -174,7 +176,7 @@ function Test-AssertionDefinition($Assertion, $PriorIds, [string]$StepId) {
         throw "Invalid assertion path in '$StepId'."
     }
     $operators = @('equals','not_equals','greater_than','less_than','contains','exists','truthy','approximately','changed_from')
-    foreach ($key in $Assertion.Keys) { if ($key -notin (@('path') + $operators)) { throw "Unsupported assertion property '$key' in '$StepId'." } }
+    foreach ($key in $Assertion.psbase.Keys) { if ($key -notin (@('path') + $operators)) { throw "Unsupported assertion property '$key' in '$StepId'." } }
     $selected = @($operators | Where-Object { $Assertion.Contains($_) })
     if ($selected.Count -ne 1) { throw "Assertion in '$StepId' must specify exactly one operator." }
     $operator = $selected[0]; $value = $Assertion[$operator]
@@ -207,7 +209,7 @@ function Test-PayloadReferences($Value, $PriorIds, [string]$StepId, [int]$Depth 
             if ($Value.Count -ne 1 -or $Value['$ref'] -isnot [string]) { throw "Invalid response reference in '$StepId'." }
             Test-ResponseReference $Value['$ref'] $PriorIds $StepId
         } else {
-            foreach ($key in $Value.Keys) { Test-PayloadReferences $Value[$key] $PriorIds $StepId ($Depth+1) }
+            foreach ($key in $Value.psbase.Keys) { Test-PayloadReferences $Value[$key] $PriorIds $StepId ($Depth+1) }
         }
     } elseif ($Value -is [array]) {
         foreach ($item in $Value) { Test-PayloadReferences $item $PriorIds $StepId ($Depth+1) }
@@ -222,7 +224,7 @@ function Read-Sequence([string]$Path, $Overrides) {
     catch { throw "Sequence is not valid JSON: $($_.Exception.Message)" }
     if ($sequence -isnot [System.Collections.IDictionary]) { throw 'Sequence root must be a JSON object.' }
     $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps','required_world','initial_save_slot')
-    foreach ($key in $sequence.Keys) { if ($key -notin $rootKeys) { throw "Unsupported sequence property: $key" } }
+    foreach ($key in $sequence.psbase.Keys) { if ($key -notin $rootKeys) { throw "Unsupported sequence property: $key" } }
     if (($sequence.sequence_version -isnot [int] -and $sequence.sequence_version -isnot [long]) -or $sequence.sequence_version -notin @(1, 2)) { throw 'sequence_version must be 1 or 2.' }
     $isV2 = $sequence.sequence_version -eq 2
     foreach ($v2Key in @('parameters','repeat','cleanup_steps','required_world','initial_save_slot')) {
@@ -238,7 +240,7 @@ function Read-Sequence([string]$Path, $Overrides) {
     if ($sequence.Contains('repeat')) {
         $repeat = $sequence.repeat
         if ($repeat -isnot [System.Collections.IDictionary]) { throw 'repeat must be an object.' }
-        foreach ($key in $repeat.Keys) { if ($key -notin @('count','stop_on_failure')) { throw "Unsupported repeat property: $key" } }
+        foreach ($key in $repeat.psbase.Keys) { if ($key -notin @('count','stop_on_failure')) { throw "Unsupported repeat property: $key" } }
         if ($repeat.count -isnot [int] -and $repeat.count -isnot [long]) { throw 'repeat.count must be an integer.' }
         if ($repeat.count -lt 1 -or $repeat.count -gt 20) { throw 'repeat.count must be between 1 and 20.' }
         if ($repeat.Contains('stop_on_failure') -and $repeat.stop_on_failure -isnot [bool]) { throw 'repeat.stop_on_failure must be a JSON boolean.' }
@@ -266,7 +268,7 @@ function Read-Sequence([string]$Path, $Overrides) {
     foreach ($step in @($sequence.steps) + $cleanupSteps) {
         if ($step -isnot [System.Collections.IDictionary]) { throw 'Each step must be a JSON object.' }
         $stepKeys = @('id','command','timeout_seconds','payload','assertions','expect_error_code','retry_on_transport_error','continue_on_failure','run_if','wait_for','phase')
-        foreach ($key in $step.Keys) { if ($key -notin $stepKeys) { throw "Unsupported property '$key' in step '$($step.id)'." } }
+        foreach ($key in $step.psbase.Keys) { if ($key -notin $stepKeys) { throw "Unsupported property '$key' in step '$($step.id)'." } }
         if ([string]$step.id -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$') { throw 'Every step needs a valid id (1 to 48 safe characters).' }
         $priorIds = @($seen)
         if (-not $seen.Add([string]$step.id)) { throw "Duplicate step id: $($step.id)" }
@@ -297,7 +299,7 @@ function Read-Sequence([string]$Path, $Overrides) {
         if ($step.Contains('wait_for')) {
             $wait = $step.wait_for
             if ($wait -isnot [System.Collections.IDictionary]) { throw "wait_for for '$($step.id)' must be an object." }
-            foreach ($key in $wait.Keys) {
+            foreach ($key in $wait.psbase.Keys) {
                 if ($key -notin @('command','timeout_seconds','interval_ms','payload','assertions')) {
                     throw "Unsupported wait_for property '$key' in '$($step.id)'."
                 }
@@ -400,7 +402,7 @@ function Test-JsonEqual($Left, $Right, [int]$Depth = 0) {
     }
     if ($Left -is [System.Collections.IDictionary] -or $Right -is [System.Collections.IDictionary]) {
         if ($Left -isnot [System.Collections.IDictionary] -or $Right -isnot [System.Collections.IDictionary] -or $Left.Count -ne $Right.Count) { return $false }
-        foreach ($key in $Left.Keys) {
+        foreach ($key in $Left.psbase.Keys) {
             if (-not $Right.Contains($key) -or -not (Test-JsonEqual $Left[$key] $Right[$key] ($Depth+1))) { return $false }
         }
         return $true
@@ -432,7 +434,7 @@ function Resolve-PayloadValue($Value, [hashtable]$Previous) {
             return ,$resolved
         }
         $copy = [ordered]@{}
-        foreach ($key in $Value.Keys) { $copy[$key] = Resolve-PayloadValue $Value[$key] $Previous }
+        foreach ($key in $Value.psbase.Keys) { $copy[$key] = Resolve-PayloadValue $Value[$key] $Previous }
         return ,$copy
     }
     if ($Value -is [array]) {
@@ -446,7 +448,7 @@ function Test-Assertion($Response, $Assertion, [string]$StepId, [hashtable]$Prev
         throw "Assertions for '$StepId' need a path."
     }
     $ops = @('equals','not_equals','exists','contains','greater_than','less_than','truthy','approximately','changed_from')
-    foreach ($key in $Assertion.Keys) { if ($key -notin (@('path') + $ops)) { throw "Unsupported assertion property '$key' in '$StepId'." } }
+    foreach ($key in $Assertion.psbase.Keys) { if ($key -notin (@('path') + $ops)) { throw "Unsupported assertion property '$key' in '$StepId'." } }
     $selected = @($ops | Where-Object { $Assertion.Contains($_) })
     if ($selected.Count -ne 1) { throw "Each assertion for '$StepId' must specify exactly one supported operator." }
     $found = $false
@@ -1016,7 +1018,7 @@ try {
     }
     if ($validated.Parameters.Count -gt 0) { $report['parameters']=$validated.Parameters }
     if (@($validated.CleanupSteps).Count -gt 0) { $report['cleanup']=$lastCleanup.ToArray() }
-    if ($Resume) { $report['resumed_steps']=@($restored.Keys | Sort-Object) }
+    if ($Resume) { $report['resumed_steps']=@($restored.psbase.Keys | Sort-Object) }
     if ($validated.RepeatCount -gt 1 -or $iterations.Count -gt 1) {
         $perStep = [ordered]@{}
         foreach ($item in $iterations) {
@@ -1028,7 +1030,7 @@ try {
             }
         }
         $stepStats = [ordered]@{}; $flaky = @()
-        foreach ($key in $perStep.Keys) {
+        foreach ($key in $perStep.psbase.Keys) {
             $durations = $perStep[$key].durations
             $measure = $durations | Measure-Object -Minimum -Maximum -Average
             $stepStats[$key] = [ordered]@{ statuses=$perStep[$key].statuses; duration_ms_min=[int]$measure.Minimum; duration_ms_max=[int]$measure.Maximum; duration_ms_mean=[Math]::Round([double]$measure.Average, 1) }

@@ -1,4 +1,19 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v065) | [🇬🇧 English](#english-v065)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v070) | [🇬🇧 English](#english-v070)
+
+<a id="english-v070"></a>
+## v0.7.0 — stable release
+
+**Windows x86 · protocol 1 · 85 API commands**
+
+Model, animation, texture, material, effect, light and camera projection inspection has been extended. The new `audio_diagnostics` and `resource_diagnostics` commands provide active audio and music samples and VDFS resource availability. The monitor supports bounded audiovisual observation and automated diagnostic scenarios.
+
+Independent save-slot baseline fingerprints were corrected. Ambiguous item drops are guarded after a confirmed engine access violation. A local hook, pump and IPC worker snapshot helps diagnose loss of responsiveness.
+
+The previous 83 commands are retained. Six linked visual and dialogue runs and about 20 minutes of measurements were confirmed in game. The long phase averaged 16.6357 ms per frame, with no material frame-pacing regression in the measured conditions. Sampling can miss brief events. Full visibility, audibility and recovery from an arbitrary hang remain unconfirmed. A single cause for all historical window shrinking cases was not established.
+
+[Guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) · [Validation](docs/V0.7.0-EXTENDED-VALIDATION.en.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
+
+DLL SHA-256 `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` · ZIP `E34B3C5FA17D2F96AF8DC84B8175B7EDCD0D1D5CEFF1C28D3F44D937C9BBE8B8`.
 
 <a id="english-v065"></a>
 ## v0.6.5 — stable release

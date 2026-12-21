@@ -4,7 +4,13 @@
 
 Porównania zachowują typy JSON. Liczba, tekst i wartość logiczna są odrębne. Brak pola nie spełnia `equals`, `not_equals` ani `truthy`; sprawdzaj go przez `exists`. Operatory liczbowe wymagają skończonych liczb. Wartości `null`, `false`, zero, pusty tekst i puste kolekcje mają fałszywą wartość `truthy`. Nieprawidłowe odwołania do przyszłych kroków i błędne definicje asercji są odrzucane przed wykonaniem.
 
-Zestaw sprawdza identyfikator operacji, slot i potwierdzenie wczytania, a następnie porównuje statystyki, gildię i ekwipunek z pierwszym potwierdzonym stanem bazowym. Opcjonalny `-BaselineChecksJson` przyjmuje tablicę obiektów `command`, `payload`, `path`, `equals` do sprawdzania dodatkowych warunków, na przykład zmiennych fabularnych. Pierwszy odczyt sam w sobie nie identyfikuje zawartości zapisu. Po niezgodności zestaw się zatrzymuje. Menu jest otwierane przez lokalne API gry w oznaczonym testbedzie. Brak potwierdzenia otwarcia kończy przywracanie błędem.
+Zestaw sprawdza identyfikator operacji, slot, zmianę generacji świata i potwierdzenie wczytania, a następnie porównuje statystyki, gildię i ekwipunek z pierwszym potwierdzonym stanem danego slotu. Opcjonalny `-BaselineChecksJson` przyjmuje wspólną tablicę obiektów `command`, `payload`, `path`, `equals`. `-BaselineChecksBySlotJson` przyjmuje obiekt, którego kluczami są numery slotów, a wartościami tablice takich kontroli. Odcisk zostaje zapisany dopiero po zaliczeniu kontroli. Pierwszy odczyt sam w sobie nie identyfikuje zawartości zapisu. Po niezgodności zestaw się zatrzymuje. Menu jest otwierane przez lokalne API gry w oznaczonym testbedzie. Brak potwierdzenia otwarcia kończy przywracanie błędem.
+
+```powershell
+-BaselineChecksBySlotJson '{"1":[{"command":"player_state","path":"progression.attributes.strength","equals":10}],"2":[{"command":"player_state","path":"progression.attributes.strength","equals":35}]}'
+```
+
+Slot scenariusza `initial_save_slot` musi zgadzać się z `-BaselineSlot`, jeśli podano oba. Bez globalnego slotu każdy scenariusz mutujący musi wskazać własny. `-ValidateOnly` sprawdza strukturę i konflikty slotów bez uruchamiania gry.
 
 Po błędzie sekwencja pomija niebezpieczne operacje porządkowania. Cofnięcie `test_setup` po zwykłej nieudanej asercji wymaga ponownego potwierdzenia świata. Po niejednoznacznej mutacji lub zmianie świata przywróć zapis bazowy. Raporty nie nadpisują istniejących plików.
 

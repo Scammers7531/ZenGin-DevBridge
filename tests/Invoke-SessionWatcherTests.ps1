@@ -168,7 +168,12 @@ try {
         $probeDeadline = [DateTime]::UtcNow.AddSeconds(10)
         while (-not (Test-Path -LiteralPath $probeRequestPath -PathType Leaf) -and [DateTime]::UtcNow -lt $probeDeadline) { Start-Sleep -Milliseconds 50 }
         if (-not (Test-Path -LiteralPath $probeRequestPath -PathType Leaf)) { throw 'Watcher did not publish its opt-in ping request.' }
-        $probeRequest = Get-Content -LiteralPath $probeRequestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $probeRequest = $null
+        while (-not $probeRequest -and [DateTime]::UtcNow -lt $probeDeadline) {
+            try { $probeRequest = Get-Content -LiteralPath $probeRequestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+            catch [System.IO.IOException] { Start-Sleep -Milliseconds 50 }
+        }
+        if (-not $probeRequest) { throw 'Watcher request could not be read before the deadline.' }
         if ($probeRequest.command -ne 'ping' -or $probeRequest.protocol_version -ne 1 -or [string]::IsNullOrWhiteSpace([string]$probeRequest.id)) { throw 'Watcher probe did not publish a protocol v1 ping request.' }
         $probeResponse = [ordered]@{ ok=$true; id=[string]$probeRequest.id; command='ping'; protocol_version=1; plugin_version='0.4.0'; world_ready=$true }
         [IO.File]::WriteAllText((Join-Path $exchangePath 'response.json'),($probeResponse | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
