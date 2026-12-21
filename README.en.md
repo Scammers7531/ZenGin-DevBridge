@@ -10,13 +10,13 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.6.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/SHA256SUMS-v0.6.5.txt)
+**[Download v0.7.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
-## v0.7.0 — development candidate
+## v0.7.0 — stable release
 
-Extended model, animation, material, camera, audio and resource diagnostics help inspect the running engine. The new `resource_diagnostics` and `audio_diagnostics` commands and extensions to `visual_diagnostics` and `monitor` are described in the [guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md). The candidate exposes 85 commands and protocol 1. A resource or audio state observation does not establish presentation to the user. v0.6.5 remains the stable public release.
+Extended model, animation, material, camera, audio and resource diagnostics help inspect the running engine. The new `resource_diagnostics` and `audio_diagnostics` commands and extensions to `visual_diagnostics` and `monitor` are described in the [guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md). The release exposes 85 commands and protocol 1, retaining the previous 83 commands. Sampling may miss brief events. Full visibility and audibility remain unconfirmed.
 
 ## Who is it for?
 
@@ -59,7 +59,7 @@ DevBridge is not an AI model or a ready-made autonomous player. It provides the 
 
 **Requirements:** Windows 10 or later, Gothic II: Night of the Raven (x86), compatible Union. Verified setup: Gothic II 2.6 (fix) + Union 1.0M. The client requires PowerShell 5.1 or 7; route, sequence and monitoring helpers require PowerShell 7.
 
-1. Download and extract [v0.6.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip).
+1. Download and extract [v0.7.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip).
 2. Close the game and back up your Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `System\Autorun\` in the Gothic installation.
 4. Start the game and load a world. The plugin will create the `ZenGinDevBridge\` exchange directory.
@@ -88,7 +88,9 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 ## Project status
 
-**v0.6.5 — current stable release:** 83 API commands, protocol 1. Sequences and test suites automate scenarios without an active AI model. They include assertions, bounded waiting, supported state preparation and save restoration, plus JSON and Markdown reports. `test_setup` supports guilds and global int, float and string values, including array elements and Windows-1250 text. See the [automation guide](docs/AUTOMATED-TESTING.en.md) and [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md). Earlier combat and navigation features remain; defense is experimental.
+**v0.7.0 — current stable release:** 85 API commands, protocol 1. [Extended validation](docs/V0.7.0-EXTENDED-VALIDATION.en.md) describes game tests, frame measurements and diagnostic limits.
+
+Existing sequences and test suites automate scenarios without an active AI model. They include assertions, bounded waiting, supported state preparation and save restoration, plus JSON and Markdown reports. `test_setup` supports guilds and global int, float and string values, including array elements and Windows-1250 text. See the [automation guide](docs/AUTOMATED-TESTING.en.md). Earlier combat and navigation features remain; defense is experimental.
 
 DevBridge does not guarantee victory in every fight, effective defense or automatic obstacle avoidance. Fully autonomous gameplay requires an external agent and further development. See the [release notes](RELEASE-NOTES.en.md) and [roadmap](docs/ROADMAP.en.md).
 
@@ -136,7 +138,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.6.5
+git checkout v0.7.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

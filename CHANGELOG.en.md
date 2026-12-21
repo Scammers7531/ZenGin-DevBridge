@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.7.0 — development candidate
+## v0.7.0 — stable release
 
 - Protected `item_drop` against separate entries of the same instance after a confirmed engine access violation. Rejection reports `ambiguous_inventory_item`.
 - Added a local hook, pump and IPC worker activity snapshot readable by `Get-DevBridgeRuntimeHealth.ps1`.

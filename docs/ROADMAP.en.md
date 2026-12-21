@@ -4,7 +4,7 @@
 
 ## Visual and audio diagnostics v0.7.0
 
-The candidate extends visual inspection and adds resource and audio reads. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes sampling limits. Further research may cover short-lived events and resource provenance.
+The stable release extends visual inspection and adds resource and audio reads. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes sampling limits, and [validation](V0.7.0-EXTENDED-VALIDATION.en.md) records measurements and responsiveness diagnostics. Further research may cover short-lived events and resource provenance.
 
 ## Automated testing v0.6.5 — stable release
 

@@ -4,7 +4,7 @@
 
 ## Diagnostyka obrazu i audio v0.7.0
 
-Kandydat rozszerza inspekcję wizualną i dodaje odczyty zasobów oraz audio. [Przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia próbkowania. Dalsze badania mogą objąć dokładniejsze rozpoznawanie krótkich zdarzeń i źródeł zasobów.
+Wydanie stabilne rozszerza inspekcję wizualną i dodaje odczyty zasobów oraz audio. [Przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia próbkowania, a [walidacja](V0.7.0-EXTENDED-VALIDATION.md) wyniki pomiarów i diagnostykę responsywności. Dalsze badania mogą objąć dokładniejsze rozpoznawanie krótkich zdarzeń i źródeł zasobów.
 
 ## Automatyczne testowanie v0.6.5 — wydanie stabilne
 

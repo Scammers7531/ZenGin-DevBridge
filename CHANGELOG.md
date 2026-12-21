@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.7.0 — kandydat rozwojowy
+## v0.7.0 — wydanie stabilne
 
 - Zabezpieczono `item_drop` przed osobnymi wpisami tej samej instancji po potwierdzonym błędzie dostępu silnika. Odrzucenie zgłasza `ambiguous_inventory_item`.
 - Dodano lokalną migawkę aktywności hooków, pompy i pracowników IPC do odczytu przez `Get-DevBridgeRuntimeHealth.ps1`.

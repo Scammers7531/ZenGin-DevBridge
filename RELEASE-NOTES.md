@@ -1,13 +1,19 @@
 [🇵🇱 Polski](#polski-v070) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v070)
 
 <a id="polski-v070"></a>
-## v0.7.0 — kandydat rozwojowy
+## v0.7.0 — wydanie stabilne
 
 **Windows x86 · protokół 1 · 85 komend API**
 
-Rozszerzono inspekcję modeli, animacji, materiałów, efektów i projekcji względem kamery. Dodano odczyty aktywnego audio, muzyki i dostępności zasobów VDFS oraz ograniczoną obserwację zmian. Wyniki opisują stan silnika, bez gwarancji rzeczywistej widoczności lub słyszalności.
+Rozszerzono inspekcję modeli, animacji, tekstur, materiałów, efektów, świateł i projekcji względem kamery. Nowe komendy `audio_diagnostics` i `resource_diagnostics` udostępniają próbki aktywnego audio i muzyki oraz dostępność zasobów VDFS. Monitor obsługuje ograniczoną obserwację zmian audiowizualnych i automatyczne scenariusze diagnostyczne.
 
-[Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) · [Walidacja](docs/V0.7.0-VALIDATION.md)
+Poprawiono niezależne odciski bazowe slotów zapisów. Zabezpieczono niejednoznaczne odkładanie przedmiotów po potwierdzonym błędzie dostępu silnika. Lokalna migawka hooka, pompy i pracowników IPC pomaga diagnozować utratę responsywności.
+
+Zachowano wcześniejsze 83 komendy. W grze potwierdzono sześć powiązanych przebiegów wizualnych i dialogowych oraz około 20 minut pomiarów. W długiej fazie średni czas klatki wyniósł 16,6357 ms, bez istotnej regresji płynności w zmierzonych warunkach. Próbkowanie może pomijać krótkie zdarzenia. Pełna widoczność, słyszalność i odzyskanie gry po dowolnym zawieszeniu pozostają niepotwierdzone. Nie ustalono jednej przyczyny wszystkich historycznych przypadków zmniejszenia okna.
+
+[Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) · [Walidacja](docs/V0.7.0-EXTENDED-VALIDATION.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
+
+SHA-256 DLL `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` · ZIP `E34B3C5FA17D2F96AF8DC84B8175B7EDCD0D1D5CEFF1C28D3F44D937C9BBE8B8`.
 
 <a id="polski-v065"></a>
 ## v0.6.5 — wydanie stabilne
