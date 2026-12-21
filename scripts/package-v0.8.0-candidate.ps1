@@ -32,6 +32,7 @@ try {
 
 $files = [ordered]@{ 'ZenGinDevBridge.dll' = $dll }
 foreach ($relative in @(
+    'config/ZenGinDevBridge.config.example.json',
     'client/powershell/DevBridge.TestArtifacts.psm1','client/powershell/Compare-DevBridgeSequenceResults.ps1',
     'client/powershell/Export-DevBridgeReplay.ps1','client/powershell/Invoke-DevBridgeReplay.ps1',
     'docs/ADVANCED-TESTING.md','docs/ADVANCED-TESTING.en.md','docs/V0.8.0-VALIDATION.md','docs/V0.8.0-VALIDATION.en.md',

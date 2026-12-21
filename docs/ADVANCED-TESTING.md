@@ -4,6 +4,8 @@
 
 Narzędzia klienta PowerShell 7 działają lokalnie. Raporty mogą zawierać dane świata i odpowiedzi API. Przechowuj je poza publicznym repozytorium i paczkami. Scenariusze wykonuj w izolowanym testbedzie z osobnymi zapisami.
 
+Przykład `config/ZenGinDevBridge.config.example.json` zawiera wyłączone uprawnienia mutujące. W razie potrzeby skopiuj go do katalogu głównego izolowanej gry jako `ZenGinDevBridge.config.json` i włącz wyłącznie wymagane uprawnienia przed uruchomieniem gry.
+
 ## Porównanie
 
 ```powershell

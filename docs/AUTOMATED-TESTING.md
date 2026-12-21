@@ -58,7 +58,7 @@ Opcjonalne `required_world` sprawdza nazwę zwróconą przez `game_state`. `init
 
 Wartość `"${name}"` zachowuje typ parametru. Obiekt `{"$ref":"step.path"}` pobiera wartość z wcześniejszej odpowiedzi. `run_if` sprawdza wcześniejszą odpowiedź przy użyciu `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, `exists` lub `truthy`. Warunki można łączyć przez `all` i `any`.
 
-Warunek o znanej wartości fałszywej pomija krok i zachowuje wynik scenariusza. Brak danych potrzebnych do rozstrzygnięcia warunku oznacza `UNAVAILABLE`.
+Fałszywy warunek pomija krok. Pominięcie warunkowego kroku oznacza `UNAVAILABLE` dla scenariusza. Raport odróżnia niespełniony warunek od brakujących danych.
 
 Asercje obsługują powyższe operatory oraz `approximately` z obiektem `value` i nieujemnym `tolerance` oraz `changed_from` z odwołaniem `step.path`. `wait_for` zawiera komendę tylko do odczytu, `timeout_seconds`, opcjonalne `interval_ms`, `payload` i `assertions`. Oczekiwanie jest ograniczone czasem całej sekwencji. `expect_error_code` pozwala sprawdzić oczekiwane odrzucenie.
 

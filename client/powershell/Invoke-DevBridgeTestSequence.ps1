@@ -804,7 +804,8 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             if ($null -eq $condition -or -not $condition) {
                 $reason=if ($null -eq $condition) { 'run_if source was unavailable' } else { 'run_if condition was false' }
                 $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; status='SKIPPED'; failure_kind='none'; reason=$reason; duration_ms=0 })
-                if ($null -eq $condition -and $State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
+                # Skipped branches do not establish that the requested behavior was observed.
+                if ($State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
                 continue
             }
         }

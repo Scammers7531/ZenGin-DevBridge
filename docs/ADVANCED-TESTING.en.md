@@ -4,6 +4,8 @@
 
 The PowerShell 7 tools run locally. Reports may contain world data and API responses. Keep them outside public repositories and packages. Run scenarios in an isolated testbed with separate saves.
 
+The `config/ZenGinDevBridge.config.example.json` example disables mutation permissions. If needed, copy it to the isolated game root as `ZenGinDevBridge.config.json` and enable only the required permissions before starting the game.
+
 ## Comparison
 
 ```powershell

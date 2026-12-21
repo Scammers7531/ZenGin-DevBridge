@@ -58,7 +58,7 @@ Optional `required_world` checks the name returned by `game_state`. `initial_sav
 
 A value of `"${name}"` retains the parameter type. An object `{"$ref":"step.path"}` retrieves a value from a previous response. `run_if` checks an earlier response using `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, `exists` or `truthy`. Conditions can be combined with `all` and `any`.
 
-A condition known to be false skips the step without changing the scenario result. Missing data needed to evaluate a condition results in `UNAVAILABLE`.
+A false condition skips the step. A skipped conditional step makes the scenario `UNAVAILABLE`. The report distinguishes a false condition from missing data.
 
 Assertions support those operators plus `approximately` with `value` and a nonnegative `tolerance`, and `changed_from` with a `step.path` reference. `wait_for` contains a read-only command, `timeout_seconds`, optional `interval_ms`, `payload` and `assertions`. The sequence deadline bounds waiting. `expect_error_code` checks an expected rejection.
 
