@@ -26,6 +26,8 @@ Rozszerzenia v0.7.0 działają na wątku gry i służą do odczytu. Nie ładują
 
 Przykładowe sekwencje znajdują się w `tests/sequences/visual-audio-readonly.json` i `visual-audio-observe.json`. Druga wymaga izolowanego, sterowalnego świata i jawnego zezwolenia na ruch. Zestaw `visual-audio-observe-suite.json` można uruchomić z potwierdzonym przywracaniem zapisu bazowego zgodnie z [przewodnikiem automatyzacji](AUTOMATED-TESTING.md).
 
+Sekwencja `visual-audio-negative.json` celowo sprawdza fałszywe oczekiwanie. Przy dostępnej diagnostyce jej wynik powinien być `FAIL` z błędem asercji. Pozwala sprawdzić klasyfikację nieudanego testu.
+
 ## Interpretacja i koszty
 
 Istnienie zasobu w VDFS nie dowodzi jego poprawności, załadowania ani użycia. Nazwy muszą być prostymi nazwami plików z obsługiwanym rozszerzeniem. Ścieżki, symbole wieloznaczne i nazwy urządzeń są odrzucane.

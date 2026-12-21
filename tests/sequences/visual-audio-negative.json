@@ -1,0 +1,16 @@
+{
+  "sequence_version": 2,
+  "name": "Visual diagnostics intentional assertion failure",
+  "max_duration_seconds": 30,
+  "requires_mutations": false,
+  "steps": [
+    {
+      "id": "intentional_failure",
+      "phase": "verify",
+      "command": "visual_diagnostics",
+      "timeout_seconds": 8,
+      "payload": { "mode": "inspect", "name": "PC_HERO" },
+      "assertions": [{ "path": "ok", "equals": false }]
+    }
+  ]
+}

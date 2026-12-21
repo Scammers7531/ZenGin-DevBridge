@@ -3,7 +3,7 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $runner = Join-Path $root 'client/powershell/Invoke-DevBridgeTestSequence.ps1'
 $suiteRunner = Join-Path $root 'client/powershell/Invoke-DevBridgeTestSuite.ps1'
-foreach ($name in @('visual-audio-readonly.json','visual-audio-observe.json')) {
+foreach ($name in @('visual-audio-readonly.json','visual-audio-observe.json','visual-audio-negative.json')) {
     & $pwsh -NoProfile -File $runner -SequencePath (Join-Path $root "tests/sequences/$name") -ValidateOnly
     if ($LASTEXITCODE -ne 0) { throw "Invalid sequence: $name" }
 }

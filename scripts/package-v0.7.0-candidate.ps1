@@ -55,7 +55,8 @@ foreach ($relative in @(
     'docs/VISUAL-AUDIO-DIAGNOSTICS.md','docs/VISUAL-AUDIO-DIAGNOSTICS.en.md',
     'docs/V0.7.0-VALIDATION.md','docs/V0.7.0-VALIDATION.en.md',
     'tests/sequences/visual-audio-readonly.json','tests/sequences/visual-audio-suite.json',
-    'tests/sequences/visual-audio-observe.json','tests/sequences/visual-audio-observe-suite.json'
+    'tests/sequences/visual-audio-observe.json','tests/sequences/visual-audio-observe-suite.json',
+    'tests/sequences/visual-audio-negative.json'
 )) { $files[$relative] = Join-Path $root $relative }
 foreach ($license in Get-ChildItem -LiteralPath (Join-Path $root 'LICENSES') -File | Sort-Object Name) {
     $files['LICENSES/' + $license.Name] = $license.FullName
