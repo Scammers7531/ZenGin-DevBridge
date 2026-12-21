@@ -33,7 +33,17 @@ $countPath = Join-Path $dir ("calls-$Command.txt")
 $count = 0; if (Test-Path -LiteralPath $countPath) { $count = [int](Get-Content -LiteralPath $countPath -Raw) }
 $count++; [IO.File]::WriteAllText($countPath, [string]$count)
 if ($PayloadJson) { [IO.File]::WriteAllText((Join-Path $dir "payload-$Command.json"), $PayloadJson) }
-$response = @{ ok=$true; command=$Command; calls=$count; value=7 }
+$response = @{ ok=$true; command=$Command; value=7 }
+if ($Command -eq 'game_state') {
+    $response.game_running=$true; $response.world_ready=$true; $response.player_ready=$true
+    $response.world_name='TEST'
+    if (Test-Path -LiteralPath (Join-Path $dir 'changed-world.flag')) { $response.world_name='OTHER' }
+}
+if ($Command -eq 'player_state') {
+    $response.vob_id='w1-v1'; $response.progression=@{guild=1}
+    if (Test-Path -LiteralPath (Join-Path $dir 'changed-player.flag')) { $response.progression.guild=2 }
+}
+if ($Command -eq 'inventory_list') { $response.available=$true; $response.total=0; $response.items=@() }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-second-ping.flag')) -and $count -eq 2) { $response.ok=$false; $response.error_code='boom' }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-all-pings.flag'))) { $response.ok=$false; $response.error_code='boom' }
 if ($Command -eq 'test_setup' -and (Test-Path -LiteralPath (Join-Path $dir 'hang-test-setup.flag'))) { [Console]::Error.WriteLine('simulated lost response'); exit 7 }
@@ -147,12 +157,14 @@ try {
     Check ($x.Code -eq 0 -and $x.Report.steps[0].status -eq 'RESUMED' -and $x.Report.steps[1].status -eq 'RESUMED' -and $x.Report.steps[2].status -eq 'PASS' -and $x.Report.status -eq 'PASS') 'resume skips completed passing steps and reruns the failed one'
     $changed = Seq 'checkpoint-changed' '{"sequence_version":2,"name":"cp changed","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"s1","command":"game_state","timeout_seconds":5},{"id":"s2","command":"ping","timeout_seconds":5},{"id":"s3","command":"ping","timeout_seconds":5}]}'
     $r = Invoke-Runner @('-SequencePath',$changed,'-ClientScript',$mock,'-CheckpointPath',$ckpt,'-Resume')
+    if ($r.Err -notmatch 'SHA-256 mismatch') { Write-Host "Checkpoint refusal: $($r.Err)" }
     Check ($r.Code -ne 0 -and $r.Err -match 'SHA-256 mismatch') 'resume refuses a checkpoint from a different sequence file'
     Reset-Mock; Write-Text (Join-Path $root 'hang-test-setup.flag') '1'
     $ckpt2 = Join-Path $root 'cp2.json'
     $null = Run $amb @('-AllowMutations','-CheckpointPath',$ckpt2)
     Remove-Item -LiteralPath (Join-Path $root 'hang-test-setup.flag') -Force
     $r = Invoke-Runner @('-SequencePath',$amb,'-ClientScript',$mock,'-AllowMutations','-CheckpointPath',$ckpt2,'-Resume')
+    if ($r.Err -notmatch 'cannot be resumed automatically') { Write-Host "Mutation refusal: $($r.Err)" }
     Check ($r.Code -ne 0 -and $r.Err -match 'cannot be resumed automatically') 'resume refuses after an ambiguous mutating step'
     $r = Invoke-Runner @('-SequencePath',$rep,'-ClientScript',$mock,'-CheckpointPath',$ckpt)
     Check ($r.Code -ne 0 -and $r.Err -match 'without repeat') 'checkpoints cannot be combined with repeat'

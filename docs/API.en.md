@@ -1,5 +1,7 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+The v0.8.0 client tools compare reports and replay scenarios through the existing API. Protocol 1 and 85 commands remain unchanged. See the [guide](ADVANCED-TESTING.en.md).
+
 `menu_open` with `open_main_menu:true` and `confirm_open_main_menu:true` requests the game menu when no menu is active. It requires `allow_menu_control:true` and a stable world with a living player. A `submitted` response requires a subsequent `menu_state` check. Activating a selected item still requires `confirm_item_id`.
 
 `save_status.last_operation` may contain `engine_load_returned` and `engine_load_method` when the engine load procedure has returned. This observation does not identify the save contents. Check independent state conditions as well.

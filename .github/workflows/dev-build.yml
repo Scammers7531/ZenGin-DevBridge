@@ -57,6 +57,7 @@ jobs:
             './tests/Invoke-TestSetupValidationTests.ps1',
             './tests/Invoke-DiagnosticsContractTests.ps1',
             './tests/Invoke-VisualAudioExampleTests.ps1',
+            './tests/Invoke-AdvancedAutomationTests.ps1',
             './tests/Invoke-MenuSafetyContractTests.ps1'
           )
           foreach ($test in $tests) {

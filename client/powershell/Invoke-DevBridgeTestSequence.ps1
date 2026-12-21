@@ -12,10 +12,12 @@ param(
     [string]$ParametersJson,
     [string]$CheckpointPath,
     [switch]$Resume,
+    [string]$StopAfterStep,
     [string]$SummaryPath
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
 $script:SupportedCommands = @(
     'ping','vob','raycast','raycast_batch','surface_grid','scenario_start','scenario_status',
     'camera_get','camera_set','camera_restore','vob_search','vob_hierarchy','npc_search','npc_inspect',
@@ -720,8 +722,46 @@ function Write-NewReport([string]$Path, [string]$Text) {
     try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
 }
 
+function Get-CheckpointState([string]$TempRoot, [string]$PowerShellPath, [DateTime]$Deadline) {
+    function Read-Probe([string]$Command, $Payload) {
+        $probe = @{ id=('checkpoint_' + $Command); command=$Command; timeout_seconds=8; payload=$Payload }
+        $answer = Invoke-SequenceStep $probe @{} $TempRoot $PowerShellPath $script:CancelFile $Deadline
+        if ($answer.status -ne 'RESPONSE' -or -not $answer.response.ok) { throw "Cannot verify checkpoint state through $Command." }
+        return $answer.response
+    }
+    $game = Read-Probe 'game_state' @{}
+    if (-not $game.game_running -or -not $game.world_ready -or -not $game.player_ready -or
+        $game.active_menu -or $game.player_dead -or $game.player_unconscious -or $game.save_load_active -or
+        $game.world_transition_active -or [string]::IsNullOrWhiteSpace([string]$game.world_name)) {
+        throw 'Checkpoint requires a ready, controllable world.'
+    }
+    $player = Read-Probe 'player_state' @{}
+    if ([string]$player.vob_id -notmatch '^w([0-9]+)-v[0-9]+$' -or -not $player.progression) {
+        throw 'Checkpoint requires player progression and world generation.'
+    }
+    $generation = $Matches[1]
+    $items = @(); $offset = 0
+    do {
+        $page = Read-Probe 'inventory_list' @{ offset=$offset; limit=100 }
+        if (-not $page.available -or $page.total -gt 4096 -or ($offset -lt $page.total -and @($page.items).Count -eq 0)) {
+            throw 'Checkpoint inventory is unavailable or incomplete.'
+        }
+        $items += @($page.items | ForEach-Object { [ordered]@{ instance=$_.instance; amount=$_.amount } })
+        $offset += @($page.items).Count
+    } while ($offset -lt $page.total)
+    $state = [ordered]@{ world=[string]$game.world_name; generation=$generation; progression=$player.progression
+        items=@($items | Sort-Object { $_.instance }, { $_.amount }) }
+    return @{ state=$state; sha256=Get-DevBridgeObjectHash $state }
+}
+
+function Save-CheckpointDocument([string]$Path, $Document) {
+    $Document['checksum'] = $null
+    $Document['checksum'] = Get-DevBridgeObjectHash $Document
+    Write-SequenceCheckpoint $Path $Document
+}
+
 function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$State, [string]$TempRoot, [string]$PowerShellPath,
-    [DateTime]$GlobalDeadline, [hashtable]$Restored, [scriptblock]$AfterStep) {
+    [DateTime]$GlobalDeadline, [hashtable]$Restored, [scriptblock]$AfterStep, [scriptblock]$BeforeStep = $null) {
     foreach ($step in $Steps) {
         if ($Restored -and $Restored.ContainsKey([string]$step.id)) {
             $entry = $Restored[[string]$step.id]
@@ -753,10 +793,12 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             if ($State.overall -eq 'PASS') { $State.overall='UNAVAILABLE' }
             continue
         }
+        if ($BeforeStep) { & $BeforeStep $step }
         $stepStarted=[DateTime]::UtcNow
         $invoked=Invoke-SequenceStep $step $Previous $TempRoot $PowerShellPath $script:CancelFile $GlobalDeadline
         $status=$invoked.status; $reason=$invoked.error; $response=$invoked.response
         $waitReport = $null
+        $assertionResults = [Collections.Generic.List[object]]::new()
         $mutating = Test-StepMutates $step
         if ($status -eq 'CANCELLED' -and $mutating) {
             $status='AMBIGUOUS'; $reason='mutating request cancelled without a trustworthy response'
@@ -786,7 +828,9 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             $Previous[[string]$step.id]=$response
             if ($status -eq 'PASS' -and $step.Contains('assertions')) {
                 foreach ($assertion in $step.assertions) {
-                    if (-not (Test-Assertion $response $assertion ([string]$step.id) $Previous)) {
+                    $matched = Test-Assertion $response $assertion ([string]$step.id) $Previous
+                    $assertionResults.Add([ordered]@{ definition=$assertion; passed=[bool]$matched })
+                    if (-not $matched) {
                         $status='FAIL'; $reason="assertion failed at '$($assertion.path)'"; break
                     }
                 }
@@ -806,8 +850,11 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
             }
         }
         $kind = Get-FailureKind $status ([string]$reason) $invoked $waitReport
-        $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; phase=$step.phase; artificial_setup=([string]$step.command -eq 'test_setup'); status=$status; failure_kind=$kind; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; wait_for=$waitReport })
+        $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; phase=$step.phase; artificial_setup=([string]$step.command -eq 'test_setup'); status=$status; failure_kind=$kind; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; assertions=$assertionResults.ToArray(); wait_for=$waitReport })
         if ($AfterStep) { & $AfterStep $step $status $response }
+        if ($script:StopAfterStep -and $step.id -eq $script:StopAfterStep -and $status -eq 'PASS') {
+            $State.overall='CANCELLED'; $State.skip=$true; continue
+        }
         if ($status -eq 'CANCELLED') { $State.overall='CANCELLED'; $State.skip=$true; continue }
         if ($status -eq 'AMBIGUOUS') {
             if ($State.overall -in @('PASS','UNAVAILABLE')) { $State.overall='AMBIGUOUS' }
@@ -865,7 +912,14 @@ try {
     if ($ExchangeDirectory) { $script:ExchangeDirectory = [IO.Path]::GetFullPath($ExchangeDirectory) }
     if ($CancelFile) { $script:CancelFile = [IO.Path]::GetFullPath($CancelFile) }
     if ($Resume -and -not $CheckpointPath) { throw '-Resume requires -CheckpointPath.' }
-    if ($Resume -and $validated.ContainsMutations) { throw 'Mutating sequences cannot be resumed automatically; restore the baseline save first.' }
+    if ($StopAfterStep -and (-not $CheckpointPath -or $validated.ContainsMutations -or
+        $StopAfterStep -notin @($sequence.steps | ForEach-Object { $_.id }))) {
+        throw '-StopAfterStep requires a checkpoint and a read-only sequence with that step.'
+    }
+    $script:StopAfterStep = $StopAfterStep
+    if ($CheckpointPath -and @($validated.CleanupSteps | Where-Object { Test-StepMutates $_ }).Count) {
+        throw 'Checkpointing with mutating cleanup is not supported; restore the baseline instead.'
+    }
     if ($CheckpointPath -and $validated.RepeatCount -gt 1) { throw 'Checkpoints are supported only for sequences without repeat.' }
     if ($validated.ContainsMutations -and -not $ValidateOnly -and -not $AllowMutations) {
         throw 'This sequence mutates game state. Review its steps and rerun with -AllowMutations only in a dedicated test world.'
@@ -893,20 +947,23 @@ try {
     if ($Resume) {
         $checkpointFull = [IO.Path]::GetFullPath($CheckpointPath)
         if (-not (Test-Path -LiteralPath $checkpointFull -PathType Leaf)) { throw "Checkpoint not found: $checkpointFull" }
-        try { $checkpointDocument = Get-Content -LiteralPath $checkpointFull -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable }
+        try { $checkpointDocument = Read-DevBridgeArtifact $checkpointFull }
         catch { throw 'Checkpoint is not valid JSON.' }
-        if ($checkpointDocument.checkpoint_version -ne 1 -or $checkpointDocument.steps -isnot [array]) { throw 'Checkpoint format is not supported.' }
-        if ((ConvertTo-Json -InputObject $checkpointDocument.parameters -Compress -Depth 20) -ne (ConvertTo-Json -InputObject $validated.Parameters -Compress -Depth 20)) { throw 'Checkpoint parameters differ; refusing to resume.' }
+        if ($checkpointDocument.checkpoint_version -ne 2 -or $checkpointDocument.steps -isnot [array]) { throw 'Checkpoint format is not supported; restore the baseline and start again.' }
+        $checksum = $checkpointDocument.checksum
+        $checkpointDocument['checksum'] = $null
+        if (-not $checksum -or (Get-DevBridgeObjectHash $checkpointDocument) -cne $checksum) { throw 'Checkpoint checksum mismatch.' }
+        if ((Get-DevBridgeObjectHash $checkpointDocument.parameters) -cne (Get-DevBridgeObjectHash $validated.Parameters)) { throw 'Checkpoint parameters differ; refusing to resume.' }
         if ([string]$checkpointDocument.sequence_sha256 -ne $validated.Sha256) { throw 'Checkpoint belongs to a different version of this sequence file (SHA-256 mismatch); refusing to resume.' }
+        if ($checkpointDocument.pending -or $checkpointDocument.mutation_started -or -not $checkpointDocument.snapshot) {
+            throw 'An operation may have been executed; cannot be resumed automatically. Restore the baseline first.'
+        }
         $position = 0
         foreach ($entry in $checkpointDocument.steps) {
             if ($position -ge $sequence.steps.Count -or [string]$entry.id -ne [string]$sequence.steps[$position].id) { throw 'Checkpoint step order does not match the sequence.' }
             $definition = $sequence.steps[$position]
-            if ([string]$entry.status -ne 'PASS') {
-                if ([string]$definition.command -in $script:MutatingCommands) {
-                    throw "Step '$($entry.id)' is a mutating step with status $($entry.status); its effect on the game is unknown, so the sequence cannot be resumed automatically."
-                }
-                break
+            if ([string]$entry.status -ne 'PASS' -or (Test-StepMutates $definition)) {
+                throw 'Checkpoint contains an unsafe step; restore the baseline first.'
             }
             $restored[[string]$entry.id] = $entry
             $position++
@@ -925,13 +982,65 @@ try {
     $lastResults = $null; $lastCleanup = $null
     $checkpointSteps = [Collections.Generic.List[object]]::new()
     foreach ($step in $sequence.steps) { if ($restored.ContainsKey([string]$step.id)) { $checkpointSteps.Add($restored[[string]$step.id]) } }
-    $afterStep = $null
+    $afterStep = $null; $beforeStep = $null
     if ($CheckpointPath) {
+        $snapshot = Get-CheckpointState $tempRoot $powerShell $globalDeadline
+        if ($Resume -and $snapshot.sha256 -cne $checkpointDocument.snapshot.sha256) {
+            throw 'Current world or player state differs from the checkpoint; restore the baseline first.'
+        }
+        if ($Resume) {
+            # Re-read completed steps and validate their assertions before using their responses.
+            $validatedPrevious = @{}
+            foreach ($definition in $sequence.steps) {
+                if (-not $restored.ContainsKey([string]$definition.id)) { break }
+                if ($definition.Contains('wait_for') -or
+                    ($definition.Contains('run_if') -and -not (Test-RunCondition $definition.run_if $validatedPrevious))) {
+                    throw "Completed step '$($definition.id)' cannot be safely revalidated."
+                }
+                $observed = Invoke-SequenceStep $definition $validatedPrevious $tempRoot $powerShell $script:CancelFile $globalDeadline
+                if ($observed.status -ne 'RESPONSE' -or
+                    (-not $observed.response.ok -and (-not $definition.Contains('expect_error_code') -or
+                    $observed.response.error_code -cne $definition.expect_error_code))) {
+                    throw "Completed observation '$($definition.id)' changed; restore the baseline and start again."
+                }
+                $validatedPrevious[[string]$definition.id] = $observed.response
+                foreach ($assertion in @($definition.assertions)) {
+                    if ($null -ne $assertion -and -not (Test-Assertion $observed.response $assertion ([string]$definition.id) $validatedPrevious)) {
+                        throw "Completed assertion '$($definition.id)' changed; restore the baseline and start again."
+                    }
+                }
+                $restored[[string]$definition.id].response = $observed.response
+            }
+        }
+        $checkpointState = [ordered]@{
+            checkpoint_version=2; sequence=$sequence.name; sequence_version=$sequence.sequence_version
+            sequence_sha256=$validated.Sha256; parameters=$validated.Parameters
+            initial_save_slot=$sequence.initial_save_slot; required_world=$sequence.required_world
+            snapshot=$snapshot; steps=$checkpointSteps; pending=$null; mutation_started=$false
+            interruption_reason=$null; updated_utc=[DateTime]::UtcNow.ToString('o'); checksum=$null
+        }
+        $beforeStep = {
+            param($step)
+            $checkpointState.pending = @{ id=[string]$step.id; command=[string]$step.command; mutating=[bool](Test-StepMutates $step) }
+            if (Test-StepMutates $step) { $checkpointState.mutation_started = $true }
+            $checkpointState.interruption_reason = 'operation in flight'
+            $checkpointState.updated_utc = [DateTime]::UtcNow.ToString('o')
+            Save-CheckpointDocument $CheckpointPath $checkpointState
+        }
         $afterStep = {
             param($step, $status, $response)
-            $checkpointSteps.Add([ordered]@{ id=[string]$step.id; command=[string]$step.command; status=[string]$status; response=$response })
-            Write-SequenceCheckpoint $CheckpointPath ([ordered]@{ checkpoint_version=1; sequence=$sequence.name; sequence_sha256=$validated.Sha256; parameters=$validated.Parameters; updated_utc=[DateTime]::UtcNow.ToString('o'); steps=$checkpointSteps.ToArray() })
-        }.GetNewClosure()
+            if ($status -eq 'PASS') {
+                $checkpointSteps.Add([ordered]@{ id=[string]$step.id; command=[string]$step.command; status=[string]$status; response=$response })
+                if (-not $checkpointState.mutation_started) { $checkpointState.snapshot = Get-CheckpointState $tempRoot $powerShell $globalDeadline }
+            }
+            $checkpointState.steps = $checkpointSteps.ToArray()
+            $checkpointState.pending = $null
+            $checkpointState.interruption_reason = if ($status -ne 'PASS') { [string]$status } elseif ($step.id -eq $script:StopAfterStep) { 'controlled stop' } else { $null }
+            $checkpointState.updated_utc = [DateTime]::UtcNow.ToString('o')
+            Save-CheckpointDocument $CheckpointPath $checkpointState
+        }
+        $checkpointState.steps = $checkpointSteps.ToArray()
+        if (-not $Resume) { Save-CheckpointDocument $CheckpointPath $checkpointState }
     }
     try {
         for ($iteration = 1; $iteration -le $validated.RepeatCount; $iteration++) {
@@ -953,7 +1062,7 @@ try {
                         $results[0].reason = 'Required world is unavailable or does not match.'
                     }
                 }
-                Invoke-StepList $sequence.steps $previous $results $state $tempRoot $powerShell $globalDeadline $(if ($iteration -eq 1) { $restored } else { $null }) $afterStep
+                Invoke-StepList $sequence.steps $previous $results $state $tempRoot $powerShell $globalDeadline $(if ($iteration -eq 1) { $restored } else { $null }) $afterStep $beforeStep
             } catch {
                 $state.overall = 'ERROR'
                 $state.skip = $true
@@ -1000,7 +1109,7 @@ try {
     foreach ($item in $iterations) { if ($script:StatusRank[[string]$item.status] -gt $script:StatusRank[$overall]) { $overall = [string]$item.status } }
     $failureKinds = @{}
     foreach ($item in $iterations) { foreach ($step in $item.steps) { if ($step.failure_kind -ne 'none') { $failureKinds[[string]$step.failure_kind] = 1 + [int]$failureKinds[[string]$step.failure_kind] } } }
-    $report=[ordered]@{ sequence=$sequence.name; sequence_version=[int]$sequence.sequence_version; status=$overall; started_utc=$started.ToString('o'); duration_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
+    $report=[ordered]@{ report_version=2; sequence=$sequence.name; sequence_version=[int]$sequence.sequence_version; sequence_sha256=$validated.Sha256; parameters=$validated.Parameters; status=$overall; started_utc=$started.ToString('o'); duration_ms=[int]([DateTime]::UtcNow-$started).TotalMilliseconds
         failure_kinds=$failureKinds; steps=$lastResults.ToArray() }
     $versionStep = $lastResults | Where-Object { $_.response.plugin_version } | Select-Object -First 1
     $dllPath = if ($script:GameRoot) { Join-Path $script:GameRoot 'System/Autorun/ZenGinDevBridge.dll' } else { $null }
@@ -1033,13 +1142,13 @@ try {
         foreach ($key in $perStep.psbase.Keys) {
             $durations = $perStep[$key].durations
             $measure = $durations | Measure-Object -Minimum -Maximum -Average
-            $stepStats[$key] = [ordered]@{ statuses=$perStep[$key].statuses; duration_ms_min=[int]$measure.Minimum; duration_ms_max=[int]$measure.Maximum; duration_ms_mean=[Math]::Round([double]$measure.Average, 1) }
+            $stepStats[$key] = [ordered]@{ statuses=$perStep[$key].statuses; duration_ms_min=[int]$measure.Minimum; duration_ms_max=[int]$measure.Maximum; duration_ms_mean=[Math]::Round([double]$measure.Average, 1); duration_stats=Get-DevBridgeDurationStats $durations }
             if ($perStep[$key].statuses.Count -gt 1) { $flaky += $key }
         }
         $passed = @($iterations | Where-Object { $_.status -eq 'PASS' }).Count
         $report['iterations_run'] = $iterations.Count
-        $report['iterations'] = @($iterations | ForEach-Object { [ordered]@{ iteration=$_.iteration; status=$_.status; duration_ms=$_.duration_ms; steps=@($_.steps | ForEach-Object { [ordered]@{ id=$_.id; status=$_.status; failure_kind=$_.failure_kind } }) } })
-        $report['aggregate'] = [ordered]@{ requested=$validated.RepeatCount; completed=$iterations.Count; passed=$passed; pass_rate=[Math]::Round($passed / [double]$iterations.Count, 3); per_step=$stepStats; flaky_steps=$flaky }
+        $report['iterations'] = $iterations.ToArray()
+        $report['aggregate'] = [ordered]@{ requested=$validated.RepeatCount; completed=$iterations.Count; passed=$passed; pass_rate=[Math]::Round($passed / [double]$iterations.Count, 3); per_step=$stepStats; flaky_steps=$flaky; runs=Get-DevBridgeRunStats $iterations.ToArray() }
     }
     $reportJson=ConvertTo-Json -InputObject $report -Depth 30
     if ($ResultPath) {
@@ -1058,6 +1167,7 @@ try {
         cancelled=@($steps|Where-Object status -eq 'CANCELLED').Count; unavailable=@($steps|Where-Object status -eq 'UNAVAILABLE').Count
         ambiguous=@($steps|Where-Object status -eq 'AMBIGUOUS').Count; iterations=$iterations.Count } | ConvertTo-Json -Compress
     if ($overall -notin @('PASS','UNAVAILABLE')) { exit 1 }
+    exit 0
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     if ($_.ScriptStackTrace) { [Console]::Error.WriteLine($_.ScriptStackTrace) }

@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.8.0 — kandydat lokalny
+
+- Dodano porównywanie raportów sekwencji i zestawów, rozdzielanie regresji i problemów infrastruktury oraz agregację z medianą i percentylami.
+- Rozszerzono checkpointy o sprawdzanie stanu i operacji w toku. Replay przywraca zweryfikowaną bazę przed wykonaniem scenariusza.
+- Zachowano 85 komend API, protokół 1 i formaty sekwencji v1/v2. [Przewodnik](docs/ADVANCED-TESTING.md) opisuje ograniczenia.
+
 ## v0.7.0 — wydanie stabilne
 
 - Zabezpieczono `item_drop` przed osobnymi wpisami tej samej instancji po potwierdzonym błędzie dostępu silnika. Odrzucenie zgłasza `ambiguous_inventory_item`.

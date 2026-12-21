@@ -1,5 +1,7 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+The [v0.8.0 guide](ADVANCED-TESTING.en.md) covers comparison, statistics, checkpoints and replay.
+
 ## Strict comparisons and restoration
 
 Comparisons preserve JSON types. Numbers, strings and booleans are distinct. A missing field does not satisfy `equals`, `not_equals` or `truthy`; use `exists` to check it. Numeric operators require finite numbers. Null, false, zero, empty strings and empty collections are false for `truthy`. Invalid forward references and malformed assertion definitions are rejected before execution.

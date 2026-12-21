@@ -90,6 +90,8 @@ try {
     if($r.code -ne 0){throw "Multi-slot execution failed: $($r.err) $($r.out); mock=$($job.State) $(Receive-Job $job -Keep -ErrorAction SilentlyContinue)"}
     $summary=Get-Content (Join-Path $out 'suite.json') -Raw|ConvertFrom-Json
     if($summary.counts.PASS -ne 4 -or @($summary.results|Where-Object {$_.baseline_before.status -ne 'confirmed' -or $_.baseline_after.status -ne 'confirmed'}).Count) {throw 'Restore confirmation missing.'}
+    if ($summary.aggregate.per_test.a1.attempts -ne 1 -or $summary.aggregate.per_test.b2.passed -ne 1 -or
+        $summary.baseline_checks.by_slot.'2'[0].equals -ne 35) { throw 'Per-test aggregation or baseline checks missing.' }
     $loads=@(Get-Content (Join-Path $root 'loads.txt'))
     if(($loads -join ',') -ne '1,1,2,2,1,1,2,2'){throw "Unexpected load order: $loads"}
     [IO.File]::WriteAllText((Join-Path $root 'bad-slot2'),'1')

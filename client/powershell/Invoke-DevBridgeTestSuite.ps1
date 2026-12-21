@@ -12,6 +12,7 @@ param(
     [string]$CancelFile
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
 $runner = Join-Path $PSScriptRoot 'Invoke-DevBridgeTestSequence.ps1'
 $client = Join-Path $PSScriptRoot 'Query-DevBridge.ps1'
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
@@ -30,7 +31,10 @@ $entries = [Collections.Generic.List[object]]::new()
 $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $total = 0
 foreach ($test in $suite.tests) {
-    foreach ($key in $test.Keys) { if ($key -notin @('id','sequence','repeat','parameters')) { throw "Unknown test property $key." } }
+    foreach ($key in $test.Keys) { if ($key -notin @('id','sequence','repeat','parameters','expected_baseline_sha256','expected_baseline_world')) { throw "Unknown test property $key." } }
+    if ($test.Contains('expected_baseline_sha256') -and [string]$test.expected_baseline_sha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Invalid expected baseline fingerprint.' }
+    if ($test.Contains('expected_baseline_world') -and ($test.expected_baseline_world -isnot [string] -or
+        [string]::IsNullOrWhiteSpace($test.expected_baseline_world) -or $test.expected_baseline_world.Length -gt 128)) { throw 'Invalid expected baseline world.' }
     if ([string]$test.id -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$' -or -not $ids.Add([string]$test.id)) { throw 'Invalid or duplicate test ID.' }
     if ([string]$test.sequence -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.json$') { throw 'Sequence must be a JSON filename in the suite directory.' }
     $path = Join-Path $suiteRoot $test.sequence
@@ -126,11 +130,11 @@ function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration) {
     do {
         $page = Invoke-Api inventory_list @{offset=$offset;limit=100}
         if (-not $page.available -or $page.total -gt 4096) { throw 'Baseline inventory is unavailable or exceeds the supported limit.' }
-        $items += @($page.items | ForEach-Object { @{instance=$_.instance;amount=$_.amount} })
+        $items += @($page.items | ForEach-Object { [ordered]@{instance=$_.instance;amount=$_.amount} })
         $offset += @($page.items).Count
         if ($offset -lt $page.total -and @($page.items).Count -eq 0) { throw 'Incomplete baseline inventory.' }
     } while ($offset -lt $page.total)
-    $fingerprint = @{ progression=$state.progression; items=@($items | Sort-Object { $_.instance }, { $_.amount }) } |
+    $fingerprint = [ordered]@{ progression=$state.progression; items=@($items | Sort-Object { $_.instance }, { $_.amount }) } |
         ConvertTo-Json -Compress -Depth 20
     if ($script:baselineFingerprints.ContainsKey($Slot) -and $script:baselineFingerprints[$Slot] -cne $fingerprint) {
         throw "Restored player state differs from the confirmed baseline for slot $Slot."
@@ -153,6 +157,7 @@ function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration) {
     }
     # A failed check must never establish a trusted fingerprint.
     $script:baselineFingerprints[$Slot] = $fingerprint
+    return (Get-DevBridgeObjectHash $fingerprint)
 }
 function Restore-Baseline([int]$Slot) {
     $previousGeneration = Get-WorldGeneration (Invoke-Api player_state)
@@ -207,8 +212,11 @@ function Restore-Baseline([int]$Slot) {
             # observations, within the original deadline, without replacing pending IPC.
         }
         if ($loaded) {
-            Confirm-BaselineState $Slot $previousGeneration
+            if ([string]::IsNullOrWhiteSpace([string]$state.world_name)) { throw 'Loaded world identity is unavailable.' }
+            $fingerprintHash = Confirm-BaselineState $Slot $previousGeneration
             return @{ operation_id=$id; slot=$Slot; status='confirmed';
+                fingerprint_sha256=$fingerprintHash;
+                world_name=[string]$state.world_name;
                 engine_load_returned=$status.last_operation.engine_load_returned;
                 world_generation_changed=$true; additional_checks=($baselineChecks.Count + $(if ($baselineChecksBySlot.ContainsKey($Slot)) { $baselineChecksBySlot[$Slot].Count } else { 0 })) }
         }
@@ -232,7 +240,18 @@ try {
             $cancelPath = Join-Path $resultRoot ("{0}-{1}.cancel" -f $id,$iteration)
             $baselineReady = $false
             try {
-                if ($entry.requires_baseline) { $row['baseline_before']=Restore-Baseline $entry.slot; $baselineReady=$true }
+                if ($entry.requires_baseline) {
+                    $row['baseline_before']=Restore-Baseline $entry.slot
+                    if ($entry.test.Contains('expected_baseline_sha256') -and
+                        $row.baseline_before.fingerprint_sha256 -cne ([string]$entry.test.expected_baseline_sha256).ToUpperInvariant()) {
+                        throw 'Restored baseline does not match the recorded fingerprint; stopping before scenario mutations.'
+                    }
+                    if ($entry.test.Contains('expected_baseline_world') -and
+                        $row.baseline_before.world_name -cne $entry.test.expected_baseline_world) {
+                        throw 'Restored world does not match the recorded world; stopping before scenario mutations.'
+                    }
+                    $baselineReady=$true
+                }
                 $args = @('-NoProfile','-File',$runner,'-SequencePath',$entry.path,'-GameRoot',$GameRoot,'-ResultPath',$reportPath,'-CancelFile',$cancelPath)
                 if ($entry.mutates) { $args += '-AllowMutations' }
                 if ($baselineReady) { $args += '-BaselineRestored' }
@@ -260,6 +279,9 @@ try {
                     'SKIPPED' { 'SKIPPED' } default { 'ERROR' }
                 }
                 $row.reason = [string]$report.status
+                $row['duration_ms'] = $report.duration_ms
+                $row['sequence_sha256'] = $report.sequence_sha256
+                $row['parameters'] = $report.parameters
                 $row.report = Split-Path -Leaf $reportPath
                 if ($report.status -in @('AMBIGUOUS','CANCELLED','TIMEOUT','ERROR')) { $stopped=$true }
             } catch {
@@ -281,9 +303,22 @@ $summary = [ordered]@{ suite=$suite.name; started_utc=$started.ToString('o'); du
     plugin_version=$ping.plugin_version; protocol_version=$ping.protocol_version; dll_sha256=$dllHash; stopped=$stopped; results=$rows.ToArray() }
 $summary.counts = [ordered]@{}
 foreach ($status in @('PASS','FAIL','PARTIAL','SKIPPED','ERROR','NOT RUN')) { $summary.counts[$status]=@($rows | Where-Object { $_.status -eq $status }).Count }
+$summary['report_version'] = 2
+$reportedSlotChecks = [ordered]@{}
+foreach ($key in $baselineChecksBySlot.Keys) { $reportedSlotChecks[[string]$key] = $baselineChecksBySlot[$key] }
+$summary['baseline_checks'] = @{ common=$baselineChecks; by_slot=$reportedSlotChecks }
+$summary['aggregate'] = [ordered]@{ runs=Get-DevBridgeRunStats $rows.ToArray(); per_test=@{} }
+$groups = @{}
+foreach ($row in $rows) {
+    $key = [string]$row['id']
+    if (-not $groups.ContainsKey($key)) { $groups[$key] = [Collections.Generic.List[object]]::new() }
+    $groups[$key].Add($row)
+}
+foreach ($key in $groups.Keys) { $summary.aggregate.per_test[$key] = Get-DevBridgeRunStats $groups[$key].ToArray() }
 [IO.File]::WriteAllText((Join-Path $resultRoot 'suite.json'),(ConvertTo-Json $summary -Depth 20),[Text.UTF8Encoding]::new($false))
 $lines = @("# $($suite.name)",'', '| Test | Run | Status | Reason |','|---|---:|---|---|')
 foreach ($row in $rows) { $lines += "| $($row.id) | $($row.iteration) | $($row.status) | $(([string]$row.reason) -replace '[\r\n|]',' ') |" }
 [IO.File]::WriteAllText((Join-Path $resultRoot 'suite.md'),($lines -join "`n"),[Text.UTF8Encoding]::new($false))
 $summary | ConvertTo-Json -Compress -Depth 20
 if ($summary.counts.FAIL -or $summary.counts.ERROR -or $summary.counts.PARTIAL -or $summary.counts.'NOT RUN') { exit 1 }
+exit 0

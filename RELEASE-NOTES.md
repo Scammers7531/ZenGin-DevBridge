@@ -1,5 +1,9 @@
 [🇵🇱 Polski](#polski-v070) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v070)
 
+## v0.8.0 — kandydat lokalny
+
+Rozszerzono porównywanie raportów, agregację prób, checkpointy i replay z przywracaniem zapisu bazowego. Narzędzia korzystają z 85 komend API i protokołu 1. Checkpointy wznawiają wyłącznie zweryfikowane odczyty. Replay nie gwarantuje identycznego przebiegu AI ani pełnego stanu świata. [Przewodnik](docs/ADVANCED-TESTING.md) · [Walidacja](docs/V0.8.0-VALIDATION.md)
+
 <a id="polski-v070"></a>
 ## v0.7.0 — wydanie stabilne
 

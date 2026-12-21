@@ -1,5 +1,7 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+Porównania, statystyki, checkpointy i replay opisuje [przewodnik v0.8.0](ADVANCED-TESTING.md).
+
 ## Ścisłe porównania i przywracanie
 
 Porównania zachowują typy JSON. Liczba, tekst i wartość logiczna są odrębne. Brak pola nie spełnia `equals`, `not_equals` ani `truthy`; sprawdzaj go przez `exists`. Operatory liczbowe wymagają skończonych liczb. Wartości `null`, `false`, zero, pusty tekst i puste kolekcje mają fałszywą wartość `truthy`. Nieprawidłowe odwołania do przyszłych kroków i błędne definicje asercji są odrzucane przed wykonaniem.
