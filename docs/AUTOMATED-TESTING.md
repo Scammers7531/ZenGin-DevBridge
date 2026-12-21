@@ -23,7 +23,7 @@ Uruchom grę w testbedzie, wczytaj sterowalny świat i sprawdź `ping`. W poniż
 
 W drugim przykładzie slot 1 musi być istniejącym, dedykowanym zapisem testowym. Zestaw wczytuje go przed i po każdym teście zmieniającym stan. Nie zapisuje gry. Sprawdź zawartość sekwencji przed użyciem. `-ValidateOnly` sprawdza format bez połączenia z grą. `-CancelFile` przerywa kolejne kroki po utworzeniu wskazanego pliku.
 
-Zestaw otwiera menu wczytywania przez klawisz Escape wyłącznie w jednoznacznie wskazanym oknie izolowanej gry. Jeśli nie może potwierdzić aktywnego okna lub menu, zatrzymuje się. Wymaga włączonych `allow_menu_control` i `allow_save_operations`. Nie uruchamiaj go podczas zwykłej rozgrywki.
+Zestaw otwiera menu wczytywania przez API gry w oznaczonym, izolowanym testbedzie. Jeśli nie może potwierdzić procesu lub menu, zatrzymuje się. Wymaga włączonych `allow_menu_control` i `allow_save_operations`. Nie uruchamiaj go podczas zwykłej rozgrywki.
 
 ## Format
 

@@ -34,6 +34,7 @@ $files = [ordered]@{ 'ZenGinDevBridge.dll' = $dll }
 foreach ($relative in @(
     'README.md','README.en.md','CHANGELOG.md','CHANGELOG.en.md','RELEASE-NOTES.md','RELEASE-NOTES.en.md','LICENSE',
     'THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.en.md','docs/V0.6.5-VALIDATION.md','docs/V0.6.5-VALIDATION.en.md',
+    'docs/V0.6.5-EXTENDED-VALIDATION.md','docs/V0.6.5-EXTENDED-VALIDATION.en.md',
     'docs/API.md','docs/API.en.md','docs/TEST-SETUP.md','docs/TEST-SETUP.en.md',
     'docs/ROADMAP.md','docs/ROADMAP.en.md','docs/NAVIGATION.md','docs/NAVIGATION.en.md',
     'docs/SCRIPT-DIAGNOSTICS.md','docs/SCRIPT-DIAGNOSTICS.en.md',

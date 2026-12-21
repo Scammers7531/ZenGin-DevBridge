@@ -23,7 +23,7 @@ Start the testbed game, load a controllable world and check `ping`. In these exa
 
 In the second example slot 1 must be an existing dedicated test save. The suite loads it before and after each state-changing test. It does not save the game. Review the sequence first. `-ValidateOnly` checks the format without connecting to the game. `-CancelFile` stops subsequent steps when the specified file is created.
 
-The suite opens the load menu with Escape only in the uniquely identified isolated game window. It stops if it cannot confirm the foreground window or menu. It requires `allow_menu_control` and `allow_save_operations`. Do not run it during normal gameplay.
+The suite opens the load menu through the game API in a marked, isolated testbed. It stops if it cannot confirm the process or menu. It requires `allow_menu_control` and `allow_save_operations`. Do not run it during normal gameplay.
 
 ## Format
 

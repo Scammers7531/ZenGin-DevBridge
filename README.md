@@ -4,7 +4,7 @@
 
 ## Rozwój v0.6.5
 
-Klient PowerShell wykonuje powtarzalne sekwencje i zestawy testów z asercjami, porządkowaniem i odtwarzaniem zapisu bazowego. API zachowuje 83 komendy i protokół 1. [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) opisuje format, zabezpieczenia i ograniczenia. [Macierz walidacji](docs/V0.6.5-VALIDATION.md) rozróżnia wyniki runtime i testy automatyczne. v0.6.5 jest wersją rozwojową.
+Klient PowerShell wykonuje powtarzalne sekwencje i zestawy testów z asercjami, porządkowaniem i odtwarzaniem zapisu bazowego. API zachowuje 83 komendy i protokół 1. [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) opisuje format, zabezpieczenia i ograniczenia. [Rozszerzona walidacja](docs/V0.6.5-EXTENDED-VALIDATION.md) rozróżnia dowody runtime i testy automatyczne. v0.6.5 pozostaje kandydatem rozwojowym.
 
 ## Wydanie v0.6.0
 

@@ -4,7 +4,7 @@
 
 ## Automated testing v0.6.5 — candidate
 
-The scope includes sequences, suites, assertions and safe save restoration. The [matrix](V0.6.5-VALIDATION.en.md) describes evidence and limitations. Follow-up research may cover detecting reloads of the same world and more precise observation of short-lived events.
+The scope includes sequences, suites, assertions and safe save restoration. The [extended validation](V0.6.5-EXTENDED-VALIDATION.en.md) describes evidence, same-world reload detection and limitations. Follow-up research may cover more precise observation of short-lived events and long-term memory profiling.
 
 ## v0.6.0 diagnostics — stable release
 

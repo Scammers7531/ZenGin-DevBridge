@@ -3,11 +3,12 @@
 ## v0.6.5 — development
 
 - Corrected classification of mismatched expected errors and rejected invalid types for the expected error code.
+- Extended B9 validation covered 10 restoration cycles, an autonomous eight-scenario suite and a roughly 23-minute session. [Results and limitations](docs/V0.6.5-EXTENDED-VALIDATION.en.md) include intentional FAIL and ERROR outcomes.
 - Made JSON type comparisons strict in assertions. The client validates references before execution, restricts cleanup after errors and checks the baseline state after loading. Menu opening uses the game-local mechanism.
 
 - Extended sequences with phases, assertions, waiting, repetition and cleanup. Added suites with explicit baseline save restoration.
 - Extended test_setup with guild and controlled writes to global float and string variables. Retained 83 commands and protocol 1.
-- The [automation guide](docs/AUTOMATED-TESTING.en.md) and [validation matrix](docs/V0.6.5-VALIDATION.en.md) describe the format, evidence and limitations.
+- The [automation guide](docs/AUTOMATED-TESTING.en.md), [validation matrix](docs/V0.6.5-VALIDATION.en.md) and [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) describe the format, evidence and limitations.
 
 ## v0.6.0 — stable release
 

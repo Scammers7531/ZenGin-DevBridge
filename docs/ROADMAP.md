@@ -4,7 +4,7 @@
 
 ## Automatyczne testowanie v0.6.5 — kandydat
 
-Zakres obejmuje sekwencje, zestawy, asercje i bezpieczne odtwarzanie zapisu. [Macierz](V0.6.5-VALIDATION.md) opisuje dowody i ograniczenia. Dalsze badania mogą objąć wykrywanie ponownego wczytania tego samego świata i dokładniejsze obserwacje krótkotrwałych zdarzeń.
+Zakres obejmuje sekwencje, zestawy, asercje i bezpieczne odtwarzanie zapisu. [Rozszerzona walidacja](V0.6.5-EXTENDED-VALIDATION.md) opisuje dowody, wykrywanie wczytania tego samego świata i ograniczenia. Dalsze badania mogą objąć dokładniejsze obserwacje krótkotrwałych zdarzeń i długotrwałe profilowanie pamięci.
 
 ## Diagnostyka v0.6.0 — wydanie stabilne
 

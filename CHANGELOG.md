@@ -3,11 +3,12 @@
 ## v0.6.5 — rozwój
 
 - Poprawiono klasyfikację niezgodnego kodu oczekiwanego błędu i odrzucanie niepoprawnego typu tego pola.
+- Rozszerzona walidacja B9 objęła 10 cykli odtwarzania, autonomiczny zestaw ośmiu scenariuszy i sesję około 23 minut. [Wyniki i ograniczenia](docs/V0.6.5-EXTENDED-VALIDATION.md) uwzględniają celowe FAIL i ERROR.
 - Ujednolicono ścisłe porównywanie typów JSON w asercjach. Klient sprawdza odwołania przed wykonaniem, ogranicza porządkowanie po błędach i sprawdza stan bazowy po wczytaniu. Otwieranie menu korzysta z lokalnego mechanizmu gry.
 
 - Rozszerzono sekwencje o fazy, asercje, oczekiwanie, powtórzenia i porządkowanie. Dodano zestawy z jawnym przywracaniem zapisu bazowego.
 - Rozszerzono test_setup o gildię oraz kontrolowany zapis globalnych zmiennych float i string. Zachowano 83 komendy i protokół 1.
-- [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md) i [macierz walidacji](docs/V0.6.5-VALIDATION.md) opisują format, dowody i ograniczenia.
+- [Przewodnik automatyzacji](docs/AUTOMATED-TESTING.md), [macierz walidacji](docs/V0.6.5-VALIDATION.md) i [rozszerzona walidacja](docs/V0.6.5-EXTENDED-VALIDATION.md) opisują format, dowody i ograniczenia.
 
 ## v0.6.0 — wydanie stabilne
 

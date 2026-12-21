@@ -7,9 +7,9 @@
 
 - Powtarzalne sekwencje i zestawy testów z asercjami, ograniczonym oczekiwaniem, anulowaniem i odtwarzaniem zapisu bazowego.
 - Rozszerzone przygotowanie gildii i zapisywalnych globalnych wartości Daedalusa. Operacje zmieniające stan wymagają jawnej zgody.
-- [Macierz walidacji](docs/V0.6.5-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
+- [Rozszerzona walidacja](docs/V0.6.5-EXTENDED-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
 
-SHA-256 końcowej DLL `546AC2E8CE35634F356CD6FBCF95665F042882FA42EFFE0A8272A5D720B8C87D`.
+SHA-256 kandydata B9 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D`.
 
 ---
 

@@ -7,9 +7,9 @@
 
 - Repeatable sequences and test suites with assertions, bounded waiting, cancellation and baseline save restoration.
 - Extended guild setup and writable global Daedalus values. State-changing operations require explicit consent.
-- The [validation matrix](docs/V0.6.5-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
+- The [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
 
-Final DLL SHA-256 `546AC2E8CE35634F356CD6FBCF95665F042882FA42EFFE0A8272A5D720B8C87D`.
+B9 candidate DLL SHA-256 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D`.
 
 ---
 

@@ -4,7 +4,7 @@
 
 ## v0.6.5 development
 
-The PowerShell client runs repeatable sequences and suites with assertions, cleanup and baseline save restoration. The API retains 83 commands and protocol 1. The [automation guide](docs/AUTOMATED-TESTING.en.md) describes the format, safeguards and limitations. The [validation matrix](docs/V0.6.5-VALIDATION.en.md) distinguishes runtime results from automated tests. v0.6.5 is a development version.
+The PowerShell client runs repeatable sequences and suites with assertions, cleanup and baseline save restoration. The API retains 83 commands and protocol 1. The [automation guide](docs/AUTOMATED-TESTING.en.md) describes the format, safeguards and limitations. The [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) distinguishes runtime evidence from automated tests. v0.6.5 remains a development candidate.
 
 ## v0.6.0 release
 
