@@ -1,4 +1,13 @@
-[🇵🇱 Polski](#polski-v065) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v065)
+[🇵🇱 Polski](#polski-v070) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v070)
+
+<a id="polski-v070"></a>
+## v0.7.0 — kandydat rozwojowy
+
+**Windows x86 · protokół 1 · 85 komend API**
+
+Rozszerzono inspekcję modeli, animacji, materiałów, efektów i projekcji względem kamery. Dodano odczyty aktywnego audio, muzyki i dostępności zasobów VDFS oraz ograniczoną obserwację zmian. Wyniki opisują stan silnika, bez gwarancji rzeczywistej widoczności lub słyszalności.
+
+[Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) · [Walidacja](docs/V0.7.0-VALIDATION.md)
 
 <a id="polski-v065"></a>
 ## v0.6.5 — wydanie stabilne

@@ -1,4 +1,13 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v065) | [🇬🇧 English](#english-v065)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v070) | [🇬🇧 English](#english-v070)
+
+<a id="english-v070"></a>
+## v0.7.0 — development candidate
+
+**Windows x86 · protocol 1 · 85 API commands**
+
+Model, animation, material, effect and camera projection inspection has been extended. Active audio, music and VDFS resource availability reads and bounded change observation have been added. Results describe engine state without guaranteeing actual visibility or audibility.
+
+[Guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) · [Validation](docs/V0.7.0-VALIDATION.en.md)
 
 <a id="english-v065"></a>
 ## v0.6.5 — stable release

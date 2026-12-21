@@ -14,6 +14,10 @@ Modders can automatically check whether an NPC reaches its destination, a switch
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
+## v0.7.0 — development candidate
+
+Extended model, animation, material, camera, audio and resource diagnostics help inspect the running engine. The new `resource_diagnostics` and `audio_diagnostics` commands and extensions to `visual_diagnostics` and `monitor` are described in the [guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md). The candidate exposes 85 commands and protocol 1. A resource or audio state observation does not establish presentation to the user. v0.6.5 remains the stable public release.
+
 ## Who is it for?
 
 | Audience | Example use |

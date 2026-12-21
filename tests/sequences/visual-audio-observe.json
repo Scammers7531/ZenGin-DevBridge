@@ -1,0 +1,92 @@
+{
+  "sequence_version": 2,
+  "name": "Observe movement and animation",
+  "description": "Isolated testbed only. Use a controllable world and restore a verified baseline through the suite runner.",
+  "max_duration_seconds": 45,
+  "requires_mutations": true,
+  "steps": [
+    {
+      "id": "world",
+      "phase": "precheck",
+      "command": "game_state",
+      "timeout_seconds": 8,
+      "assertions": [
+        {
+          "path": "world_ready",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "watch",
+      "phase": "prepare",
+      "command": "monitor",
+      "timeout_seconds": 8,
+      "payload": {
+        "action": "start",
+        "target_type": "visual",
+        "target": "PC_HERO",
+        "duration_ms": 15000,
+        "interval_ms": 250,
+        "max_changes": 32
+      },
+      "assertions": [
+        {
+          "path": "active",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "phase": "action",
+      "command": "player_move",
+      "timeout_seconds": 12,
+      "payload": {
+        "direction": "forward",
+        "duration_ms": 1200
+      },
+      "assertions": [
+        {
+          "path": "input_released",
+          "equals": true
+        },
+        {
+          "path": "distance_moved",
+          "greater_than": 0
+        }
+      ]
+    },
+    {
+      "id": "observations",
+      "phase": "verify",
+      "command": "monitor",
+      "timeout_seconds": 8,
+      "payload": {
+        "action": "read"
+      },
+      "assertions": [
+        {
+          "path": "sample_count",
+          "greater_than": 0
+        }
+      ]
+    }
+  ],
+  "cleanup_steps": [
+    {
+      "id": "stop",
+      "phase": "cleanup",
+      "command": "monitor",
+      "timeout_seconds": 8,
+      "run_if": {
+        "step": "watch",
+        "path": "active",
+        "equals": true
+      },
+      "payload": {
+        "action": "stop"
+      }
+    }
+  ]
+}

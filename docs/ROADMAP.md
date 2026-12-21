@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Diagnostyka obrazu i audio v0.7.0
+
+Kandydat rozszerza inspekcję wizualną i dodaje odczyty zasobów oraz audio. [Przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia próbkowania. Dalsze badania mogą objąć dokładniejsze rozpoznawanie krótkich zdarzeń i źródeł zasobów.
+
 ## Automatyczne testowanie v0.6.5 — wydanie stabilne
 
 Zakres obejmuje sekwencje, zestawy, asercje i bezpieczne odtwarzanie zapisu. [Rozszerzona walidacja](V0.6.5-EXTENDED-VALIDATION.md) opisuje dowody, wykrywanie wczytania tego samego świata i ograniczenia. Dalsze badania mogą objąć dokładniejsze obserwacje krótkotrwałych zdarzeń i długotrwałe profilowanie pamięci.

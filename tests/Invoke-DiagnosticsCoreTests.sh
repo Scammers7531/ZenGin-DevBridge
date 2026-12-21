@@ -10,3 +10,6 @@ for component in ScriptTrace VisualFindings; do
     "$root/tests/cloud/${component}Tests.cpp" "$root/src/$dir/$component.cpp" -o "$out/$component"
   "$out/$component"
 done
+"$cxx" -std=c++20 -Wall -Wextra -pedantic -I "$root/src" \
+  "$root/tests/cloud/ResourceNameTests.cpp" -o "$out/ResourceNameTests"
+"$out/ResourceNameTests"

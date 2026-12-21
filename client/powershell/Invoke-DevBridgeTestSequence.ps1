@@ -28,7 +28,7 @@ $script:SupportedCommands = @(
     'dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list',
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
-    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','script_trace'
+    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','audio_diagnostics','resource_diagnostics','script_trace'
 )
 $script:ReadOnlyCommands = @(
     'ping','vob','raycast','raycast_batch','surface_grid','scenario_status','camera_get','vob_search','vob_hierarchy',
@@ -36,7 +36,7 @@ $script:ReadOnlyCommands = @(
     'waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search',
     'trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','game_state','menu_state','menu_list','save_list',
     'save_inspect','save_status','dialogue_state','dialogue_choices','dialogue_history','inventory_list','journal_read',
-    'events_read','combat_state','damage_history','combat_status','visual_diagnostics'
+    'events_read','combat_state','damage_history','combat_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )
 $script:MutatingCommands = @($script:SupportedCommands | Where-Object { $_ -notin $script:ReadOnlyCommands })
 function Test-StepMutates($Step) {
@@ -47,7 +47,7 @@ $script:WaitForCommands = @(
     'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
     'inventory_list','combat_state','combat_status','damage_history','events_read','dialogue_state',
     'dialogue_choices','trade_state','trade_items','mover_inspect','trigger_search','trigger_inspect','mob_inspect',
-    'lock_state','save_status','visual_diagnostics'
+    'lock_state','save_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )
 $script:UnavailableErrors = @('capability_disabled','game_not_running','world_unavailable','player_unavailable')
 

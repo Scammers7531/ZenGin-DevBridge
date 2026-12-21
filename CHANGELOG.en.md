@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.7.0 — development candidate
+
+- Extended inspection of models, active animations, materials, effects and camera projection.
+- Added VDFS resource availability and active audio and music samples. The monitor supports bounded visual and audio sampling.
+- Preserved protocol 1 and the existing 83 commands. The new reads bring the command count to 85. The [guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) describes observation limits.
+
 ## v0.6.5 — stable release
 
 - Corrected classification of mismatched expected errors and rejected invalid types for the expected error code.

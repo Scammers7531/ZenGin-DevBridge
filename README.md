@@ -16,6 +16,10 @@ Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa prze
 
 [Szybki start](#szybki-start) · [Integracja AI](#korzystanie-z-ai) · [API](docs/API.md) · [Współtworzenie](CONTRIBUTING.md)
 
+## v0.7.0 — kandydat rozwojowy
+
+Rozszerzona diagnostyka modeli, animacji, materiałów, kamery, audio i zasobów pomaga badać stan działającego silnika. Nowe komendy `resource_diagnostics` i `audio_diagnostics` oraz rozszerzenia `visual_diagnostics` i `monitor` są opisane w [przewodniku](docs/VISUAL-AUDIO-DIAGNOSTICS.md). Kandydat udostępnia 85 komend i protokół 1. Odczyt zasobu lub stanu audio nie potwierdza jego prezentacji użytkownikowi. Wydanie v0.6.5 pozostaje stabilnym wydaniem publicznym.
+
 ## Do czego służy?
 
 | Dla kogo? | Przykładowe zastosowanie |

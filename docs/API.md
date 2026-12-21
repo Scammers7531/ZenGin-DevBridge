@@ -6,6 +6,12 @@ Wynik `save_status.last_operation` może zawierać `engine_load_returned` i `eng
 
 # Plikowe API DevBridge
 
+## Diagnostyka obrazu i audio v0.7.0
+
+Kandydat udostępnia 85 komend i protokół 1. `resource_diagnostics` przyjmuje `names` z 1–16 nazwami zasobów i zwraca ich dostępność w VDFS. `audio_diagnostics` przyjmuje `limit` od 1 do 32 i opcjonalne `expected_sound`; zwraca próbkę dźwięków Miles oraz dane muzyki. Odczyty nie potwierdzają słyszalności. Rozszerzenia `visual_diagnostics` i `monitor`, przykłady, limity oraz interpretację wyników opisuje [przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md).
+
+
+
 ## Rozszerzenia test_setup w v0.6.5
 
 `set_guild` wymaga indeksu `guild` z tabeli gildii. `set_daedalus_float` i `set_daedalus_string` wymagają `symbol`, `value` i opcjonalnego `element_index` dla tablic. Tak jak `set_daedalus_int`, zapis wymagają lokalnej listy `test_setup_symbols` i zapisywalnego globalnego symbolu właściwego typu. Operacje są odrzucane podczas aktywnego sterowania. `restore` cofa obsługiwane wpisy dziennika. [Automatyzacja testów](AUTOMATED-TESTING.md) opisuje sekwencje i zestawy klienta.

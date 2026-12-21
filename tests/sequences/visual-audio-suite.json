@@ -1,0 +1,9 @@
+{
+  "suite_version": 1,
+  "name": "Visual and audio smoke",
+  "max_duration_seconds": 90,
+  "tests": [
+    { "id": "diagnostics", "sequence": "visual-audio-readonly.json" },
+    { "id": "repeat", "sequence": "visual-audio-readonly.json" }
+  ]
+}

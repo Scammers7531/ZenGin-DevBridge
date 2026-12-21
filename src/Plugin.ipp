@@ -1334,7 +1334,7 @@ json bridgeCapabilities() {
         {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
         {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
         {"trade_state", true}, {"trade_items", true}, {"mob_inspect", true}, {"lock_state", true},
-        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}
+        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}, {"audio_diagnostics", true}, {"resource_diagnostics", true}
     };
     json mutating = {
         {"camera_set", settings.configValid && settings.allowCameraControl},
@@ -1399,6 +1399,7 @@ bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
     const std::string& targetVobId, std::uint64_t damageEventIdBefore);
 #include "Diagnostics.ipp"
 #include "VisualDiagnostics.ipp"
+#include "AudiovisualDiagnostics.ipp"
 #include "NavigationRuntime.ipp"
 void stopScriptTrace(const char* reason);
 // Menu opening is deferred until the request pump has returned.
@@ -1686,7 +1687,7 @@ void processRequest() {
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
                 "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
                 "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot",
-                "visual_diagnostics"
+                "visual_diagnostics", "audio_diagnostics", "resource_diagnostics"
             };
             if (!combatSafeCommands.contains(command))
                 fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
@@ -1831,6 +1832,11 @@ void processRequest() {
                 result = scriptTraceResponse(request);
             } else if (command == "visual_diagnostics") {
                 result = visualDiagnostics(request, world);
+            } else if (command == "audio_diagnostics") {
+                if (!world) fail("world_not_ready", "no world is currently loaded");
+                result = audioDiagnostics(request);
+            } else if (command == "resource_diagnostics") {
+                result = resourceDiagnostics(request);
             } else if (command == "mover_inspect") {
                 result = moverInspect(request, world);
                 if (result.value("ok", false)) appendRuntimeEvent("world.mover_observed", result);

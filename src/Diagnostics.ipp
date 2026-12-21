@@ -1050,6 +1050,10 @@ struct PendingScreenshot {
 PendingScreenshot pendingScreenshot;
 
 struct PendingMonitor {
+    std::string visualHandle;
+    json resourceSelectors = json::array();
+    std::uint64_t worldGeneration = 0;
+    json audiovisualPrevious = nullptr;
     json daedalusSelectors = json::array();
     json daedalusPrevious = nullptr;
     zCParser* daedalusParser = nullptr;
@@ -3249,6 +3253,9 @@ void finishMonitor(bool success, const std::string& reason = {}) {
 
 json daedalusRead(const json& request);
 json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit);
+json audioDiagnosticSnapshot(int limit);
+json visualMonitorSignature(zCVob* vob, zCWorld* world);
+json resourceDiagnostics(const json& request);
 
 json readMonitorSymbols(const json& selectors) {
     json values = json::array();
@@ -3267,13 +3274,15 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
     if (!world) fail("world_not_ready", "no world is currently loaded");
     if (pendingMonitor.active) fail("operation_busy", "a monitor request is already active");
     const std::string targetType = request.value("target_type", std::string{});
-    if (targetType != "player" && targetType != "npc" && targetType != "mover" && targetType != "daedalus")
-        fail("invalid_request", "target_type must be player, npc, mover, or daedalus");
+    if (targetType != "player" && targetType != "npc" && targetType != "mover" &&
+        targetType != "daedalus" && targetType != "visual" && targetType != "audio" && targetType != "resource")
+        fail("invalid_request", "unsupported monitor target_type");
     PendingMonitor monitor;
     monitor.active = true;
     monitor.id = id;
     monitor.targetType = targetType;
     monitor.world = world;
+    monitor.worldGeneration = vobHandleRegistry.worldGeneration;
     monitor.startMs = unixTimeMs();
     monitor.endMs = monitor.startMs + static_cast<std::uint64_t>(boundedRequestInt(request, "duration_ms", 5000, 100, 30000));
     monitor.intervalMs = boundedRequestInt(request, "interval_ms", 250, 50, 5000);
@@ -3305,6 +3314,30 @@ void beginMonitor(const json& request, const std::string& id, zCWorld* world) {
             monitor.daedalusSelectors.push_back({{"symbol", symbol}, {"index", index}});
         }
         monitor.daedalusPrevious = readMonitorSymbols(monitor.daedalusSelectors);
+    } else if (targetType == "visual" || targetType == "audio" || targetType == "resource") {
+        monitor.intervalMs = std::max(monitor.intervalMs, 200);
+        monitor.maxSamples = std::min(monitor.maxSamples, 64);
+        if (request.contains("stop_on_change") && !request["stop_on_change"].is_boolean())
+            fail("invalid_request", "stop_on_change must be a boolean");
+        monitor.stopOnChange = request.value("stop_on_change", false);
+        if (targetType == "visual") {
+            if (!request.contains("target") || !request["target"].is_string())
+                fail("invalid_request", "visual monitoring requires a target name");
+            monitor.targetName = request["target"].get<std::string>();
+            if (monitor.targetName.empty() || monitor.targetName.size() > 128)
+                fail("invalid_request", "target name must contain 1..128 characters");
+            zCVob* target = findVobByName(world, monitor.targetName);
+            if (!target) fail("target_not_found", "visual target was not found");
+            monitor.visualHandle = vobHandle(target);
+            monitor.audiovisualPrevious = visualMonitorSignature(target, world);
+        } else if (targetType == "audio") monitor.audiovisualPrevious = audioDiagnosticSnapshot(32);
+        else {
+            if (!request.contains("names")) fail("invalid_request", "resource monitoring requires names");
+            monitor.resourceSelectors = request["names"];
+            monitor.audiovisualPrevious = resourceDiagnostics({{"names", monitor.resourceSelectors}});
+            monitor.intervalMs = std::max(monitor.intervalMs, 1000);
+            monitor.maxSamples = std::min(monitor.maxSamples, 32);
+        }
     } else if (targetType == "npc" || targetType == "mover") {
         if (!request.contains("target") || !request["target"].is_string())
             fail("invalid_request", "npc and mover monitoring require target name");
@@ -3342,12 +3375,72 @@ void processPendingMonitor() {
     try {
         checkRequestControl(id, pendingMonitor.requestDeadlineMs);
         zCWorld* world = currentWorld();
-        if (!world || world != pendingMonitor.world) {
+        if (!world || world != pendingMonitor.world ||
+            pendingMonitor.worldGeneration != vobHandleRegistry.worldGeneration) {
             finishMonitor(false, "world_changed");
             return;
         }
         const std::uint64_t now = unixTimeMs();
         if (now < pendingMonitor.nextSampleMs) return;
+
+        if (pendingMonitor.targetType == "visual" || pendingMonitor.targetType == "audio" || pendingMonitor.targetType == "resource") {
+            json value;
+            if (pendingMonitor.targetType == "visual") {
+                zCVob* target = resolveTrackedVobHandle(pendingMonitor.visualHandle, world);
+                if (!target) { finishMonitor(false, "target_not_found"); return; }
+                value = visualMonitorSignature(target, world);
+            } else if (pendingMonitor.targetType == "audio") value = audioDiagnosticSnapshot(32);
+            else value = resourceDiagnostics({{"names", pendingMonitor.resourceSelectors}});
+            // Positions and volume can vary every frame; compare only lifecycle fields.
+            json signature = value;
+            if (pendingMonitor.targetType == "audio" && signature.contains("sounds"))
+                for (auto& sound : signature["sounds"]) {
+                    sound.erase("position"); sound.erase("volume_raw"); sound.erase("radius");
+                }
+            if (pendingMonitor.targetType == "audio" && pendingMonitor.audiovisualPrevious.is_object() &&
+                pendingMonitor.audiovisualPrevious.contains("sounds"))
+                for (auto& sound : pendingMonitor.audiovisualPrevious["sounds"]) {
+                    sound.erase("position"); sound.erase("volume_raw"); sound.erase("radius");
+                }
+            const bool changed = !pendingMonitor.audiovisualPrevious.is_null() &&
+                signature != pendingMonitor.audiovisualPrevious;
+            if (changed) {
+                json change = {{"before", pendingMonitor.audiovisualPrevious}, {"after", signature},
+                    {"observation_method", "bounded_sampling"}, {"target", pendingMonitor.targetName}};
+                if (pendingMonitor.targetType == "visual") {
+                    if (pendingMonitor.audiovisualPrevious["visual_name"] != signature["visual_name"])
+                        appendRuntimeEvent("visual.model_changed", change);
+                    if (pendingMonitor.audiovisualPrevious["animations"] != signature["animations"])
+                        appendRuntimeEvent("visual.animation_changed", change);
+                    if (pendingMonitor.audiovisualPrevious["effect"] != signature["effect"])
+                        appendRuntimeEvent("visual.effect_changed", change);
+                    if (pendingMonitor.audiovisualPrevious["center_in_viewport"] != signature["center_in_viewport"])
+                        appendRuntimeEvent("visual.camera_projection_changed", change);
+                } else if (pendingMonitor.targetType == "resource") {
+                    appendRuntimeEvent("resource.availability_changed", change);
+                } else {
+                    if (pendingMonitor.audiovisualPrevious["music"] != signature["music"])
+                        appendRuntimeEvent("audio.music_changed", change);
+                    std::set<int> beforeHandles, afterHandles;
+                    for (const auto& sound : pendingMonitor.audiovisualPrevious["sounds"])
+                        beforeHandles.insert(sound["handle"].get<int>());
+                    for (const auto& sound : signature["sounds"]) afterHandles.insert(sound["handle"].get<int>());
+                    for (int handle : afterHandles) if (!beforeHandles.contains(handle))
+                        appendRuntimeEvent("audio.sound_observed_started", {{"handle", handle}, {"method", "sampling"}});
+                    for (int handle : beforeHandles) if (!afterHandles.contains(handle))
+                        appendRuntimeEvent("audio.sound_observed_ended", {{"handle", handle}, {"method", "sampling"}});
+                }
+            }
+            pendingMonitor.samples.push_back({{"index", pendingMonitor.samples.size()},
+                {"elapsed_ms", now - pendingMonitor.startMs}, {"value", value}, {"changed", changed}});
+            pendingMonitor.audiovisualPrevious = std::move(signature);
+            pendingMonitor.nextSampleMs = now + static_cast<std::uint64_t>(pendingMonitor.intervalMs);
+            if ((changed && pendingMonitor.stopOnChange) || now >= pendingMonitor.endMs ||
+                pendingMonitor.samples.size() >= static_cast<std::size_t>(pendingMonitor.maxSamples))
+                finishMonitor(true, changed && pendingMonitor.stopOnChange ? "changed" :
+                    now >= pendingMonitor.endMs ? "completed" : "sample_limit");
+            return;
+        }
 
         if (pendingMonitor.targetType == "daedalus") {
             if (!parser || parser != pendingMonitor.daedalusParser || !gameMan || !gameMan->IsGameRunning()) {
@@ -3487,7 +3580,7 @@ void processPendingMonitor() {
 // The watch only reads engine state on the game thread.
 struct DiagnosticWatch {
     bool active = false;
-    std::string kind, target, reason;
+    std::string kind, target, reason, visualHandle;
     zCWorld* world = nullptr;
     zCParser* parserAtStart = nullptr;
     zCVob* npcAtStart = nullptr;
@@ -3562,6 +3655,15 @@ json journalWatchSignature() {
     return {{"topics", std::move(topics)}, {"truncated", truncated}};
 }
 
+json audioWatchSignature() {
+    json value = audioDiagnosticSnapshot(32);
+    if (value.contains("sounds"))
+        for (auto& sound : value["sounds"]) {
+            sound.erase("position"); sound.erase("volume_raw"); sound.erase("radius");
+        }
+    return value;
+}
+
 void pumpDiagnosticWatch() {
     auto& w = diagnosticWatch;
     if (!w.active) return;
@@ -3579,6 +3681,18 @@ void pumpDiagnosticWatch() {
         json value;
         if (w.kind == "daedalus") value = readMonitorSymbols(w.selectors);
         else if (w.kind == "journal") value = journalWatchSignature();
+        else if (w.kind == "audio") value = audioWatchSignature();
+        else if (w.kind == "resource") value = resourceDiagnostics({{"names", w.selectors}});
+        else if (w.kind == "visual") {
+            zCVob* target = resolveTrackedVobHandle(w.visualHandle, world);
+            if (!target) {
+                if (w.previous.is_object() && !w.previous.value("effect", json(nullptr)).is_null())
+                    appendRuntimeEvent("visual.effect_observed_ended", {{"target_vob_id", w.visualHandle},
+                        {"last_observation", w.previous["effect"]}, {"reason", "target_no_longer_observed"}});
+                stopDiagnosticWatch("target_not_found"); return;
+            }
+            value = visualMonitorSignature(target, world);
+        }
         else {
             zCVob* target = findVobByName(world, w.target);
             if (!target || target != w.npcAtStart || className(target).find("oCNpc") == std::string::npos) {
@@ -3594,8 +3708,31 @@ void pumpDiagnosticWatch() {
                 {"observation_method", "bounded_watch_sampling"}};
             if (w.changes.size() < static_cast<std::size_t>(w.limit)) w.changes.push_back(change);
             else ++w.dropped;
-            appendRuntimeEvent(w.kind == "daedalus" ? "script.variable_changed" :
-                w.kind == "journal" ? "world.journal_state_transition" : "world.npc_state_transition", change);
+            if (w.kind == "visual") {
+                if (w.previous["visual_name"] != value["visual_name"]) appendRuntimeEvent("visual.model_changed", change);
+                if (w.previous["animations"] != value["animations"]) appendRuntimeEvent("visual.animation_changed", change);
+                if (w.previous["effect"] != value["effect"]) {
+                    appendRuntimeEvent("visual.effect_changed", change);
+                    if (w.previous["effect"].is_null() && !value["effect"].is_null())
+                        appendRuntimeEvent("visual.effect_observed_started", change);
+                    if (!w.previous["effect"].is_null() && value["effect"].is_null())
+                        appendRuntimeEvent("visual.effect_observed_ended", change);
+                }
+                if (w.previous["center_in_viewport"] != value["center_in_viewport"]) appendRuntimeEvent("visual.camera_projection_changed", change);
+            } else if (w.kind == "audio") {
+                if (w.previous["music"] != value["music"]) appendRuntimeEvent("audio.music_changed", change);
+                std::set<int> beforeHandles, afterHandles;
+                for (const auto& sound : w.previous["sounds"]) beforeHandles.insert(sound["handle"].get<int>());
+                for (const auto& sound : value["sounds"]) afterHandles.insert(sound["handle"].get<int>());
+                for (int handle : afterHandles) if (!beforeHandles.contains(handle))
+                    appendRuntimeEvent("audio.sound_observed_started", {{"handle", handle}, {"method", "sampling"}});
+                for (int handle : beforeHandles) if (!afterHandles.contains(handle))
+                    appendRuntimeEvent("audio.sound_observed_ended", {{"handle", handle}, {"method", "sampling"}});
+            } else {
+                appendRuntimeEvent(w.kind == "daedalus" ? "script.variable_changed" :
+                    w.kind == "journal" ? "world.journal_state_transition" :
+                    w.kind == "resource" ? "resource.availability_changed" : "world.npc_state_transition", change);
+            }
             w.previous = std::move(value);
         }
         w.nextSample = now + static_cast<std::uint64_t>(w.intervalMs);
@@ -3645,11 +3782,37 @@ json diagnosticWatchResponse(const json& request) {
             if (!next.npcAtStart || className(next.npcAtStart).find("oCNpc") == std::string::npos)
                 fail("target_not_found", "NPC target was not found");
             next.previous = npcWatchSignature(static_cast<oCNpc*>(next.npcAtStart), world);
+        } else if (next.kind == "visual" || next.kind == "audio" || next.kind == "resource") {
+            next.intervalMs = std::max(next.intervalMs, next.kind == "resource" ? 1000 : 250);
+            if (duration > 30000) fail("invalid_request", "audiovisual watch duration must be at most 30000 ms");
+            next.limit = std::min(next.limit, 64);
+            if (next.kind == "visual") {
+                zCVob* target = nullptr;
+                if (request.contains("target_vob_id")) {
+                    if (request.contains("target") || !request["target_vob_id"].is_string())
+                        fail("invalid_request", "provide target or target_vob_id");
+                    next.visualHandle = request["target_vob_id"].get<std::string>();
+                    target = resolveVobHandleFresh(next.visualHandle, world);
+                } else {
+                    if (!request.contains("target") || !request["target"].is_string()) fail("invalid_request", "visual watch requires target");
+                    next.target = request["target"].get<std::string>();
+                    if (next.target.empty() || next.target.size() > 128) fail("invalid_request", "invalid target");
+                    target = findVobByName(world, next.target);
+                }
+                if (!target) fail("target_not_found", "visual target was not found");
+                if (next.visualHandle.empty()) next.visualHandle = vobHandle(target);
+                next.previous = visualMonitorSignature(target, world);
+            } else if (next.kind == "audio") next.previous = audioWatchSignature();
+            else {
+                if (!request.contains("names")) fail("invalid_request", "resource watch requires names");
+                next.selectors = request["names"];
+                next.previous = resourceDiagnostics({{"names", next.selectors}});
+            }
         } else if (next.kind == "journal") {
             if (next.intervalMs < 1000) next.intervalMs = 1000;
             if (next.limit > 16) next.limit = 16;
             next.previous = journalWatchSignature();
-        } else fail("invalid_request", "target_type must be daedalus, npc or journal");
+        } else fail("invalid_request", "target_type must be daedalus, npc, journal, visual, audio or resource");
         const auto now = GetTickCount64();
         next.active = true; next.deadline = now + duration; next.nextSample = now + next.intervalMs;
         w = std::move(next);

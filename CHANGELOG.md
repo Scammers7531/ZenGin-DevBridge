@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.7.0 — kandydat rozwojowy
+
+- Rozszerzono inspekcję modeli, aktywnych animacji, materiałów, efektów i projekcji względem kamery.
+- Dodano odczyt dostępności zasobów VDFS i próbek aktywnego audio oraz muzyki. Monitor obsługuje ograniczone próbkowanie obrazu i audio.
+- Zachowano protokół 1 i dotychczasowe 83 komendy. Nowe odczyty zwiększają liczbę komend do 85. [Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia obserwacji.
+
 ## v0.6.5 — wydanie stabilne
 
 - Poprawiono klasyfikację niezgodnego kodu oczekiwanego błędu i odrzucanie niepoprawnego typu tego pola.
