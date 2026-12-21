@@ -1,4 +1,8 @@
-# Development guidance
+# Instrukcje dla agentów i współtwórców / Development guidance
+
+**Punkt wejścia:** użytkownik API: [README.md](README.md), [API.md](docs/API.md), [test setup](docs/TEST-SETUP.md). Współtwórca: [CONTRIBUTING.md](CONTRIBUTING.md), odpowiedni kod i testy. Nie trzeba czytać całej historii do prostego zadania.
+
+**Entry point:** API users: [README.en.md](README.en.md), [API.en.md](docs/API.en.md), [test setup](docs/TEST-SETUP.en.md). Contributors: [CONTRIBUTING.en.md](CONTRIBUTING.en.md), relevant code and tests. No need to read the entire history for a focused task.
 
 ## Obowiązkowa polityka językowa / Mandatory language policy
 
@@ -49,14 +53,14 @@
 - Keep third-party source pinned to reviewed commits and preserve each dependency's required notices in both `THIRD_PARTY_NOTICES.md` and `THIRD_PARTY_NOTICES.en.md`, and in binary release materials.
 - Record supported game/Union versions, protocol changes, release version, and the built DLL SHA-256 in project documentation.
 - Build and test in an isolated game copy when runtime validation is needed. Do not alter original consumer or production installations while developing this canonical project.
-- Keep work local until the maintainer explicitly approves publishing. Never push this repository to GitHub without that approval.
+- Independent forks are welcome under MIT. For the canonical upstream repository, keep work on a separate local branch until the maintainer explicitly approves publishing; do not push or merge into the upstream without approval.
 
 ## Zarządzanie procesami testowymi / Test process management
 
 - Nie pozostawiaj uruchomionego Gothica ani innych zbędnych programów po zakończeniu testów.
 - Rejestruj PID i pełną ścieżkę każdego procesu uruchomionego na potrzeby testbedu.
 - Zamykaj tylko zweryfikowane procesy uruchomione przez agenta; nigdy nie kończ wszystkich procesów o danej nazwie.
-- Nie zamykaj programów użytkownika ani procesów innych instalacji Gothica. Nie ingeruj w GO3 ani GO3 DEV.
+- Nie zamykaj programów użytkownika ani procesów innych instalacji Gothica. Nie ingeruj w inne instalacje modów.
 - Preferuj prawidłowe zamknięcie. Zakończenie procesu wymuś tylko po sprawdzeniu PID i ścieżki oraz po nieskutecznej próbie normalnego zamknięcia.
 - Kontroluj procesy po każdym etapie testowym, przerwaniu i niepowodzeniu. W raporcie końcowym potwierdź, czy pozostał aktywny którykolwiek proces uruchomiony przez agenta.
 - Prowadź lokalny dziennik postępu ułatwiający wznowienie pracy; nie dodawaj do publicznego repozytorium prywatnych raportów ani danych środowiska testowego.
@@ -64,7 +68,7 @@
 - Do not leave Gothic or other unnecessary programs running after tests.
 - Record the PID and full path of every process started for the testbed.
 - Close only verified processes started by the agent; never terminate every process with a matching name.
-- Do not close the user's programs or processes from other Gothic installations. Do not interfere with GO3 or GO3 DEV.
+- Do not close the user's programs or processes from other Gothic installations. Do not interfere with separate mod installations.
 - Prefer a normal shutdown. Force-terminate only after checking the PID and path and after a normal shutdown has failed.
 - Check processes after each test stage, interruption, and failure. In the final report, confirm whether any process started by the agent remains active.
 - Keep a local progress log so work can resume; do not add private reports or testbed data to the public repository.

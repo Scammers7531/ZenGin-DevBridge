@@ -2,21 +2,19 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-## Wydanie v0.6.0
-
-ZenGin DevBridge v0.6.0 rozszerza diagnostykę Daedalusa, dialogów, NPC, dziennika i obiektów świata. `script_trace` śledzi wywołania, `visual_diagnostics` udostępnia odczyt wizualny, a `monitor` obserwuje zmienne, NPC i dziennik. API obejmuje 83 komendy i protokół 1. [Walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) opisuje dowody runtime i ograniczenia.
-
 **Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
 
 *Gothic 2 AI game control and automated mod testing.*
 
-[![Wydanie](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=wydanie)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE) ![Platforma](https://img.shields.io/badge/Windows-x86-lightgrey)
+[![Wydanie](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=wydanie)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE) ![Platforma](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 
 ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzięki któremu zewnętrzne programy mogą odczytywać dane bezpośrednio z działającej gry i wykonywać w niej określone czynności.
 
 Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
 **[Pobierz v0.6.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
+
+[Szybki start](#szybki-start) · [Integracja AI](#korzystanie-z-ai) · [API](docs/API.md) · [Współtworzenie](CONTRIBUTING.md)
 
 ## Do czego służy?
 
@@ -39,16 +37,7 @@ Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa prze
 | 🧙 Nauka i wytwarzanie | Dialogi nauczycieli, umiejętności, kowalstwo, alchemia, zamki, łuki, kusze, runy i zwoje. |
 | 🧪 Automatyzacja | Sekwencje testowe, monitoring, zdarzenia oraz test_setup z sześcioma profilami postaci. |
 
-Macierz v0.5.0 obejmuje 157 PASS, 2 PARTIAL i 0 FAIL. Dowody runtime pochodzą z B5 i ukierunkowanych prób B6. Stan BS_CASTING i pełna równoważność zachowania wszystkich komend pozostają częściowo potwierdzone. Zobacz [macierz](docs/V0.5.0-TEST-COVERAGE.md) i [walidację](docs/V0.5.0-RUNTIME-VALIDATION.md). Pełny zakres potwierdzonych scenariuszy i ograniczeń opisuje [raport testów](docs/TESTBED-STATUS.md).
-
-## Nawigacja v0.5.5
-
-Komenda `player_navigate` zapewnia sterowanie nawigacją z
-planowaniem WayNet, lokalnym omijaniem przeszkód i podążaniem za NPC.
-Zakres i ograniczenia opisuje [przewodnik nawigacji](docs/NAVIGATION.md).
-[Walidacja](docs/V0.5.5-NAVIGATION-VALIDATION.md) obejmuje 20 PASS i 1 PARTIAL.
-Podejście do przełącznika za przeszkodą miało ograniczoną powtarzalność.
-API obejmuje 81 komend i zachowuje protokół 1. Sterowanie jest domyślnie wyłączone.
+Nawigacja korzysta z planowania WayNet i lokalnego omijania przeszkód; zobacz [przewodnik](docs/NAVIGATION.md). Historyczne wyniki walidacji i zmiany wersji opisują [informacje o wydaniach](RELEASE-NOTES.md).
 
 ## Jak to działa?
 
@@ -99,8 +88,6 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 
 **v0.6.0 — aktualne wydanie stabilne:** 83 komendy API, protokół 1. Rozszerzono diagnostykę skryptów, dialogów, NPC, dziennika i świata. [Walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) rozróżnia wyniki poszczególnych DLL. Walka i nawigacja zachowują wcześniejsze funkcje; obrona pozostaje eksperymentalna.
 
-**Nowości v0.5.0:** rozszerzone sterowanie ruchem, pływanie, nurkowanie i wynurzanie, podciąganie i drabiny, łuki i kusze, runy i zwoje, nauka u nauczycieli, kowalstwo, alchemia, zamki i interakcje ze światem. Komenda test_setup udostępnia sześć profili testowych; wymaga osobnego uprawnienia. API obejmuje 80 komend i zachowuje protokół 1.
-
 DevBridge nie gwarantuje wygrania każdej walki, skutecznej obrony ani automatycznego omijania przeszkód. Pełna autonomiczna rozgrywka wymaga zewnętrznego agenta i dalszego rozwoju. Zobacz [informacje o wydaniu](RELEASE-NOTES.md) oraz [plan rozwoju](docs/ROADMAP.md).
 
 ## Najczęściej zadawane pytania (FAQ)
@@ -124,6 +111,8 @@ Nie. DevBridge jest natywną wtyczką Union dla silnika ZenGin i udostępnia dan
 ## Powiązany projekt
 
 [ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge) to osobny edytor światów Gothic II dla agentów AI, z API do edycji ZEN i podglądem w oryginalnym silniku. ZenBridge służy do tworzenia i edycji świata, a DevBridge do sterowania rozgrywką i testowania modów. Oba projekty można stosować niezależnie.
+
+CI buduje DLL x86 i wykonuje testy przenośne oraz regresyjne klienta; nie uruchamia Gothic II i nie potwierdza rozgrywki. Wyniki w grze opisuje osobno [raport walidacji](docs/V0.6.0-EXTENDED-VALIDATION.md). Zobacz [zasady współtworzenia](CONTRIBUTING.md) i [zgłaszania luk](SECURITY.md).
 
 ## Dokumentacja
 

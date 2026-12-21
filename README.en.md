@@ -2,19 +2,17 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
-## v0.6.0 release
-
-ZenGin DevBridge v0.6.0 expands Daedalus, dialogue, NPC, journal and world-object diagnostics. `script_trace` traces calls, `visual_diagnostics` provides visual inspection, and `monitor` observes variables, NPCs and the journal. The API has 83 commands and protocol 1. The [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes runtime evidence and limitations.
-
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
-[![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey)
+[![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 
 ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** that lets external programs read data directly from the running game and perform specific actions in it.
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
 **[Download v0.6.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
+
+[Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
 ## Who is it for?
 
@@ -37,17 +35,7 @@ Modders can automatically check whether an NPC reaches its destination, a switch
 | 🧙 Training and crafting | Teacher dialogue, skills, smithing, alchemy, locks, bows, crossbows, runes and scrolls. |
 | 🧪 Automation | Test sequences, monitoring, events and test_setup with six character profiles. |
 
-The v0.5.0 matrix contains 157 PASS, 2 PARTIAL and 0 FAIL. Runtime evidence includes B5 and focused B6 trials. BS_CASTING and full behavioral equivalence of all commands remain partially verified. See the [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) and [validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md). See the [test report](docs/TESTBED-STATUS.en.md) for verified scenarios and limitations.
-
-## Navigation v0.5.5
-
-The `player_navigate` command provides navigation control
-with WayNet planning, local obstacle avoidance and NPC following. See the
-[navigation guide](docs/NAVIGATION.en.md) for scope and limitations.
-The [validation report](docs/V0.5.5-NAVIGATION-VALIDATION.en.md) contains
-20 PASS and 1 PARTIAL, with limited repeatability when approaching a switch
-behind an obstacle. The API has 81 commands and retains protocol 1.
-Player control is disabled by default.
+Navigation uses WayNet planning and local obstacle avoidance; see the [navigation guide](docs/NAVIGATION.en.md). Historical validation and release changes are recorded in [release notes](RELEASE-NOTES.en.md).
 
 ## How does it work?
 
@@ -98,8 +86,6 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 **v0.6.0 — current stable release:** 83 API commands, protocol 1. Script, dialogue, NPC, journal and world diagnostics are expanded. The [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) distinguishes results by DLL. Earlier combat and navigation features remain; defense is experimental.
 
-**New in v0.5.0:** expanded movement control, swimming, diving and surfacing, ledges and ladders, bows and crossbows, runes and scrolls, teacher lessons, smithing, alchemy, locks and world interactions. The test_setup command provides six test profiles and requires separate permission. The API has 80 commands and retains protocol 1.
-
 DevBridge does not guarantee victory in every fight, effective defense or automatic obstacle avoidance. Fully autonomous gameplay requires an external agent and further development. See the [release notes](RELEASE-NOTES.en.md) and [roadmap](docs/ROADMAP.en.md).
 
 ## Frequently asked questions (FAQ)
@@ -123,6 +109,8 @@ No. DevBridge is a native Union plugin for the ZenGin engine that exposes runnin
 ## Related project
 
 [ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge) is a separate Gothic II world editor for AI agents, with a ZEN editing API and a preview in the original engine. ZenBridge is for world creation and editing; DevBridge is for gameplay control and mod testing. Both projects can be used independently.
+
+CI builds the x86 DLL and runs portable and client regression tests; it does not run Gothic II or certify gameplay. Runtime results are documented separately in the [validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md). To contribute, see [CONTRIBUTING.en.md](CONTRIBUTING.en.md); to report a vulnerability, see [SECURITY.en.md](SECURITY.en.md).
 
 ## Documentation
 
