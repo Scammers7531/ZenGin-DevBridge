@@ -167,4 +167,10 @@ Mock sprawdza routing protokołu, nie zastępuje testów w grze. Testy runtime w
 
 ## Licencja
 
-Projekt udostępniono na licencji [MIT](LICENSE). Informacje o użytych zależnościach: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Gothic II i jego zasoby nie są częścią tego projektu.
+Kod projektu jest otwartym oprogramowaniem (open source) na liberalnej licencji [MIT](LICENSE).
+
+Każdy może bezpłatnie korzystać z kodu, kopiować go, modyfikować, rozwijać, tworzyć forki, całkowicie zmieniać przeznaczenie projektu, łączyć go z innym oprogramowaniem oraz publikować, redystrybuować i sprzedawać własne wersje — także w zastosowaniach komercyjnych i zamkniętym oprogramowaniu. Nie trzeba uzyskiwać dodatkowej zgody autora ani publikować własnych zmian. Przy rozpowszechnianiu kodu lub jego istotnych fragmentów należy zachować notę o prawach autorskich i pełną treść licencji MIT.
+
+Nie musisz trzymać się pierwotnej wizji projektu. Zachęcamy do eksperymentów i wykorzystywania tej technologii do własnych celów.
+
+Licencja MIT nie obejmuje cudzych komponentów, znaków graficznych ani zasobów Gothic II; obowiązują ich własne warunki. Szczegóły: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
