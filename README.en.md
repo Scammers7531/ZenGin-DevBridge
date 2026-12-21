@@ -166,4 +166,10 @@ The mock checks protocol routing; it does not replace in-engine tests. Run runti
 
 ## License
 
-This project is released under the [MIT license](LICENSE). See [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md) for dependency information. Gothic II and its assets are not part of this project.
+The project's code is open source under the permissive [MIT license](LICENSE).
+
+Anyone may use the code free of charge, copy, modify and extend it, create forks, completely repurpose the project, combine it with other software, and publish, redistribute or sell their own versions — including for commercial and closed-source use. No additional permission from the author or publication of your own modifications is required. When distributing the code or substantial portions of it, retain the copyright notice and the full MIT license text.
+
+You are not limited to the project's original vision. We encourage experimentation and using this technology for your own purposes.
+
+The MIT license does not cover third-party components, logos or Gothic II assets; their own terms apply. See [THIRD_PARTY_NOTICES.en.md](THIRD_PARTY_NOTICES.en.md).
