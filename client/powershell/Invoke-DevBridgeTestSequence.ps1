@@ -41,6 +41,8 @@ $script:ReadOnlyCommands = @(
 $script:MutatingCommands = @($script:SupportedCommands | Where-Object { $_ -notin $script:ReadOnlyCommands })
 function Test-StepMutates($Step) {
     if ($Step.command -eq 'test_setup' -and $Step.payload -is [System.Collections.IDictionary] -and $Step.payload.action -eq 'status') { return $false }
+    if ($Step.command -eq 'monitor' -and $Step.payload -is [System.Collections.IDictionary] -and
+        $Step.payload.action -is [string] -and $Step.payload.action -cin @('read','status')) { return $false }
     return ([string]$Step.command -notin $script:ReadOnlyCommands)
 }
 $script:WaitForCommands = @(

@@ -57,6 +57,12 @@ function Run([string]$Path, [string[]]$Extra = @()) {
 }
 function Validate([string]$Path, [string[]]$Extra = @()) { return Invoke-Runner (@('-SequencePath',$Path,'-ValidateOnly') + $Extra) }
 try {
+    $readWatch = Seq 'read-watch' '{"sequence_version":2,"name":"read watch","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"read","phase":"verify","command":"monitor","timeout_seconds":5,"payload":{"action":"read"}}]}'
+    $r = Invoke-Runner @('-SequencePath',$readWatch,'-ValidateOnly')
+    Check ($r.Code -eq 0) 'monitor read is accepted in a read-only phase'
+    $startWatch = Seq 'start-watch' '{"sequence_version":2,"name":"start watch","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"start","phase":"verify","command":"monitor","timeout_seconds":5,"payload":{"action":"start","target_type":"audio"}}]}'
+    $r = Invoke-Runner @('-SequencePath',$startWatch,'-ValidateOnly')
+    Check ($r.Code -ne 0 -and $r.Err -match 'read-only') 'monitor start remains a mutation'
     Reset-Mock
     # ---- validation ----
     $v2 = Seq 'v2-valid' '{"sequence_version":2,"name":"v2","max_duration_seconds":30,"requires_mutations":false,"parameters":{"limit":5,"who":"goblin"},"repeat":{"count":3},"steps":[{"id":"p","command":"ping","timeout_seconds":5}]}'
