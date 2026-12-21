@@ -96,11 +96,17 @@ function Get-DevBridgeRunStats($Runs) {
     foreach ($run in $items) {
         $status = [string]$run.status
         $statuses[$status] = 1 + [int]$statuses[$status]
+        $hasFailureStep = $false
         foreach ($step in @($run.steps)) {
-            if ($null -eq $step -or $step.status -in @('PASS','RESUMED')) { continue }
+            if ($null -eq $step -or $step.status -in @('PASS','RESUMED','SKIPPED')) { continue }
+            $hasFailureStep = $true
             $key = [string]$step.id
             $failedSteps[$key] = 1 + [int]$failedSteps[$key]
             if ($step.reason) { $reason = [string]$step.reason; $reasons[$reason] = 1 + [int]$reasons[$reason] }
+        }
+        if (-not $hasFailureStep -and $status -ne 'PASS' -and $run.reason) {
+            $reason = [string]$run.reason
+            $reasons[$reason] = 1 + [int]$reasons[$reason]
         }
     }
     $passed = [int]$statuses['PASS']

@@ -23,6 +23,12 @@ try {
     Check ($stats.median -eq 10.5 -and $stats.p90 -eq 18 -and $stats.p95 -eq 19 -and $null -eq $stats.p99) 'percentiles and median'
     $runs=Get-DevBridgeRunStats @(@{status='PASS';duration_ms=10},@{status='FAIL';duration_ms=20;steps=@(@{id='check';status='FAIL';reason='assertion'})})
     Check ($runs.pass_rate -eq .5 -and $runs.failure_pattern -eq 'intermittent' -and $runs.failing_steps.check -eq 1) 'run aggregation preserves failures'
+    $suiteRuns=Get-DevBridgeRunStats @(
+        @{status='FAIL';steps=@(@{id='check';status='FAIL';reason='assertion'},@{id='later';status='SKIPPED'})},
+        @{status='ERROR';reason='restore failed';steps=@()}
+    )
+    Check ($suiteRuns.failure_reasons.assertion -eq 1 -and $suiteRuns.failure_reasons['restore failed'] -eq 1 -and
+        $suiteRuns.failing_steps.check -eq 1 -and -not $suiteRuns.failing_steps.Contains('later')) 'suite reasons retain failures without counting skipped steps'
     $before=Save 'before.json' @{sequence='example';status='PASS';sequence_sha256='same';parameters=@{};environment=@{version='a'};baseline=@{slot=1};steps=@(@{id='a';status='PASS';duration_ms=10;assertions=@(@{passed=$true})},@{id='removed';status='PASS'})}
     $after=Save 'after.json' @{sequence='example';status='FAIL';sequence_sha256='same';parameters=@{};environment=@{version='b'};baseline=@{slot=2};steps=@(@{id='a';status='FAIL';duration_ms=30;assertions=@(@{passed=$false})},@{id='new';status='ERROR'})}
     $out=Join-Path $root 'diff.json'

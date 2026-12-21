@@ -224,6 +224,7 @@ function Restore-Baseline([int]$Slot) {
     throw 'Baseline restore was not confirmed; stopping the suite.'
 }
 $started = [DateTime]::UtcNow
+$statisticsSteps = @{}
 try {
     $ping = Invoke-Api ping
     $dllPath = Join-Path $GameRoot 'System/Autorun/ZenGinDevBridge.dll'
@@ -274,6 +275,11 @@ try {
                     if (-not (Test-Path -LiteralPath $reportPath)) { throw ("Runner failed: " + $err.GetAwaiter().GetResult()) }
                 } finally { $process.Dispose() }
                 $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $statisticsSteps["$id/$iteration"] = @(
+                    foreach ($step in $report.steps) {
+                        @{ id=$step.id; status=$step.status; reason=$step.reason }
+                    }
+                )
                 $row.status = switch ($report.status) {
                     'PASS' { 'PASS' } 'FAIL' { 'FAIL' } 'UNAVAILABLE' { 'PARTIAL' }
                     'SKIPPED' { 'SKIPPED' } default { 'ERROR' }
@@ -307,12 +313,19 @@ $summary['report_version'] = 2
 $reportedSlotChecks = [ordered]@{}
 foreach ($key in $baselineChecksBySlot.Keys) { $reportedSlotChecks[[string]$key] = $baselineChecksBySlot[$key] }
 $summary['baseline_checks'] = @{ common=$baselineChecks; by_slot=$reportedSlotChecks }
-$summary['aggregate'] = [ordered]@{ runs=Get-DevBridgeRunStats $rows.ToArray(); per_test=@{} }
+$statisticsRows = @(
+    foreach ($row in $rows) {
+        $key = "$($row.id)/$($row.iteration)"
+        @{ status=$row.status; duration_ms=$row.duration_ms; reason=$row.reason; steps=$statisticsSteps[$key] }
+    }
+)
+$summary['aggregate'] = [ordered]@{ runs=Get-DevBridgeRunStats $statisticsRows; per_test=@{} }
 $groups = @{}
-foreach ($row in $rows) {
+for ($i=0; $i -lt $rows.Count; $i++) {
+    $row = $rows[$i]
     $key = [string]$row['id']
     if (-not $groups.ContainsKey($key)) { $groups[$key] = [Collections.Generic.List[object]]::new() }
-    $groups[$key].Add($row)
+    $groups[$key].Add($statisticsRows[$i])
 }
 foreach ($key in $groups.Keys) { $summary.aggregate.per_test[$key] = Get-DevBridgeRunStats $groups[$key].ToArray() }
 [IO.File]::WriteAllText((Join-Path $resultRoot 'suite.json'),(ConvertTo-Json $summary -Depth 20),[Text.UTF8Encoding]::new($false))
