@@ -4,7 +4,13 @@
 
 Comparisons preserve JSON types. Numbers, strings and booleans are distinct. A missing field does not satisfy `equals`, `not_equals` or `truthy`; use `exists` to check it. Numeric operators require finite numbers. Null, false, zero, empty strings and empty collections are false for `truthy`. Invalid forward references and malformed assertion definitions are rejected before execution.
 
-The suite checks the operation ID, slot and load confirmation, then compares attributes, guild and inventory with the first confirmed baseline state. Optional `-BaselineChecksJson` accepts an array of objects with `command`, `payload`, `path` and `equals` to check additional conditions such as story variables. The first read alone cannot establish the save's contents. A mismatch stops the suite. The game-local API opens the menu in the marked testbed. Restoration fails if the menu does not open.
+The suite checks the operation ID, slot, world generation change and load confirmation, then compares attributes, guild and inventory with the first confirmed state for that slot. Optional `-BaselineChecksJson` accepts a common array of objects with `command`, `payload`, `path` and `equals`. `-BaselineChecksBySlotJson` accepts an object mapping slot numbers to arrays of these checks. The fingerprint is stored only after the checks pass. The first read alone cannot establish the save's contents. A mismatch stops the suite. The game-local API opens the menu in the marked testbed. Restoration fails if the menu does not open.
+
+```powershell
+-BaselineChecksBySlotJson '{"1":[{"command":"player_state","path":"progression.attributes.strength","equals":10}],"2":[{"command":"player_state","path":"progression.attributes.strength","equals":35}]}'
+```
+
+The scenario's `initial_save_slot` must match `-BaselineSlot` when both are supplied. Without a global slot, each mutating scenario must specify its own. `-ValidateOnly` checks structure and slot conflicts without starting the game.
 
 After an error the sequence skips unsafe cleanup operations. Reversing `test_setup` after an ordinary failed assertion requires a fresh world check. Reload the baseline after an ambiguous mutation or world change. Reports do not overwrite existing files.
 

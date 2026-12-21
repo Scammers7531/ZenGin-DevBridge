@@ -146,7 +146,14 @@ try{
             if($cancelReason -eq 'external'){
                 throw "Cancelled after a cancellation marker was sent; no response arrived within 3 seconds. Check the request files in $ExchangeDirectory."
             }
-            throw "Timeout after $TimeoutSeconds seconds; cancellation was sent. Check the response and request files in $ExchangeDirectory."
+            $healthState='unavailable'
+            if($GameRoot){
+                try {
+                    $health= & (Join-Path $PSScriptRoot 'Get-DevBridgeRuntimeHealth.ps1') -GameRoot $GameRoot -ExchangeDirectory $ExchangeDirectory | ConvertFrom-Json
+                    $healthState=[string]$health.state
+                } catch {}
+            }
+            throw "Timeout after $TimeoutSeconds seconds; cancellation was sent. Runtime health: $healthState. The outcome is unconfirmed; do not retry mutations automatically. Check the response and request files in $ExchangeDirectory."
         }
         Start-Sleep -Milliseconds 100
     }

@@ -57,6 +57,14 @@ function Run([string]$Path, [string[]]$Extra = @()) {
 }
 function Validate([string]$Path, [string[]]$Extra = @()) { return Invoke-Runner (@('-SequencePath',$Path,'-ValidateOnly') + $Extra) }
 try {
+    # JSON property names must not shadow PowerShell dictionary members.
+    Reset-Mock
+    $keysPayload = Seq 'keys-payload' '{"sequence_version":2,"name":"keys payload","max_duration_seconds":30,"requires_mutations":true,"steps":[{"id":"move","phase":"action","command":"player_move","timeout_seconds":5,"payload":{"direction":"keys","keys":["GAME_ACTION","GAME_UP"],"expect_mana_decrease":true}}]}'
+    $x = Run $keysPayload @('-AllowMutations')
+    $sent = Get-Content -LiteralPath (Join-Path $root 'payload-player_move.json') -Raw | ConvertFrom-Json
+    Check ($x.Code -eq 0 -and $sent.direction -ceq 'keys' -and @($sent.keys).Count -eq 2 -and
+        $sent.keys[0] -ceq 'GAME_ACTION' -and $sent.keys[1] -ceq 'GAME_UP' -and $sent.expect_mana_decrease -eq $true) 'keys payload survives dictionary expansion'
+    Reset-Mock
     $readWatch = Seq 'read-watch' '{"sequence_version":2,"name":"read watch","max_duration_seconds":30,"requires_mutations":false,"steps":[{"id":"read","phase":"verify","command":"monitor","timeout_seconds":5,"payload":{"action":"read"}}]}'
     $r = Invoke-Runner @('-SequencePath',$readWatch,'-ValidateOnly')
     Check ($r.Code -eq 0) 'monitor read is accepted in a read-only phase'

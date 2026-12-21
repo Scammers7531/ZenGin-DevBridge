@@ -2,6 +2,8 @@
 
 # Visual, audio and resource diagnostics
 
+`music.playing` contains the raw result of `zCMusicTheme::IsActive()` for the theme returned by `GetActiveTheme()`. It can be `false` for a recognized theme and does not establish whether music is audible. `null` means no theme was available. Theme and zone changes are separate observations.
+
 The v0.7.0 extensions run on the game thread and provide read-only observations. They do not load assets for diagnostics, play sounds or change rendering. Results describe the state available at the time of the request.
 
 ## Reads

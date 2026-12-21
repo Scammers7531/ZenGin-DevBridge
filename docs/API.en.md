@@ -6,6 +6,10 @@
 
 # DevBridge file API
 
+On timeout the client reports an external observation of the process and window. Run it separately with `Get-DevBridgeRuntimeHealth.ps1 -GameRoot $gameRoot`. The script sends no input and does not change IPC files. Render hook, pump and engine busy states remain unknown without a game response. Do not automatically retry mutations with an unconfirmed outcome.
+
+If a request remains in the IPC directory, the client preserves it and blocks another submission. Wait for a response with the same ID. After the game has closed, check the game state and ensure no client is running before manually removing only the confirmed expired request and its cancellation marker. Do not retry a mutation with an unknown outcome.
+
 ## Visual and audio diagnostics v0.7.0
 
 The candidate exposes 85 commands and protocol 1. `resource_diagnostics` accepts `names` with 1–16 resource names and returns their availability in VDFS. `audio_diagnostics` accepts `limit` from 1 to 32 and optional `expected_sound`; it returns a sample of Miles sounds and music data. Observations do not establish audibility. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes the `visual_diagnostics` and `monitor` extensions, examples, limits and interpretation.

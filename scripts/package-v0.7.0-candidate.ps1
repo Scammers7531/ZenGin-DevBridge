@@ -46,7 +46,7 @@ foreach ($relative in @(
     'docs/V0.6.0-VALIDATION.md' , 'docs/V0.6.0-VALIDATION.en.md',
     'docs/V0.6.0-EXTENDED-VALIDATION.md','docs/V0.6.0-EXTENDED-VALIDATION.en.md',
     'docs/V0.6.0-DIAGNOSTICS-PLAN.md','docs/V0.6.0-DIAGNOSTICS-PLAN.en.md',
-    'client/powershell/Query-DevBridge.ps1','client/powershell/Invoke-DevBridgeStoryDiagnostics.ps1',
+    'client/powershell/Query-DevBridge.ps1','client/powershell/Get-DevBridgeRuntimeHealth.ps1','client/powershell/Invoke-DevBridgeStoryDiagnostics.ps1',
     'client/powershell/Invoke-DevBridgeTestProfile.ps1','client/powershell/Invoke-DevBridgeTestSequence.ps1',
     'client/powershell/Invoke-DevBridgeTestSuite.ps1','docs/AUTOMATED-TESTING.md','docs/AUTOMATED-TESTING.en.md',
     'tests/sequences/automated-player-setup.json','tests/sequences/automated-readonly.json','tests/sequences/automated-suite.json','tests/sequences/automated-story-observe.json',
@@ -54,6 +54,7 @@ foreach ($relative in @(
     'scripts/Assert-DevBridgeDiskSpace.ps1','tests/profiles/test-setup-profiles.json',
     'docs/VISUAL-AUDIO-DIAGNOSTICS.md','docs/VISUAL-AUDIO-DIAGNOSTICS.en.md',
     'docs/V0.7.0-VALIDATION.md','docs/V0.7.0-VALIDATION.en.md',
+    'docs/V0.7.0-EXTENDED-VALIDATION.md','docs/V0.7.0-EXTENDED-VALIDATION.en.md',
     'tests/sequences/visual-audio-readonly.json','tests/sequences/visual-audio-suite.json',
     'tests/sequences/visual-audio-observe.json','tests/sequences/visual-audio-observe-suite.json',
     'tests/sequences/visual-audio-negative.json'

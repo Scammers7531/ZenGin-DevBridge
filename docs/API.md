@@ -6,6 +6,10 @@ Wynik `save_status.last_operation` może zawierać `engine_load_returned` i `eng
 
 # Plikowe API DevBridge
 
+Po przekroczeniu limitu klient podaje stan zewnętrznej obserwacji procesu i okna. Można ją wykonać osobno przez `Get-DevBridgeRuntimeHealth.ps1 -GameRoot $gameRoot`. Skrypt nie wysyła wejścia ani nie zmienia IPC. Stan hooka renderowania, pompy i zajętości silnika pozostaje nieznany bez odpowiedzi gry. Nie ponawiaj automatycznie operacji zmieniających stan o niepotwierdzonym wyniku.
+
+Jeżeli żądanie pozostało w katalogu IPC, klient zachowuje je i blokuje kolejne wysłanie. Poczekaj na odpowiedź o tym samym identyfikatorze. Gdy gra została zamknięta, sprawdź stan gry i upewnij się, że nie działa żaden klient, zanim ręcznie usuniesz wyłącznie potwierdzone, wygasłe żądanie oraz jego znacznik anulowania. Nie ponawiaj mutacji o nieznanym wyniku.
+
 ## Diagnostyka obrazu i audio v0.7.0
 
 Kandydat udostępnia 85 komend i protokół 1. `resource_diagnostics` przyjmuje `names` z 1–16 nazwami zasobów i zwraca ich dostępność w VDFS. `audio_diagnostics` przyjmuje `limit` od 1 do 32 i opcjonalne `expected_sound`; zwraca próbkę dźwięków Miles oraz dane muzyki. Odczyty nie potwierdzają słyszalności. Rozszerzenia `visual_diagnostics` i `monitor`, przykłady, limity oraz interpretację wyników opisuje [przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md).

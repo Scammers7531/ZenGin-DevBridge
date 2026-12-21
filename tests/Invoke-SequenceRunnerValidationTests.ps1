@@ -46,7 +46,7 @@ try {
     foreach ($fixture in $fixtures) {
         $definition = Get-Content -LiteralPath $fixture.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($definition.PSObject.Properties['suite_version']) {
-            & $PowerShellPath -NoProfile -File (Join-Path $repoRoot 'client/powershell/Invoke-DevBridgeTestSuite.ps1') -SuitePath $fixture.FullName -ResultDirectory (Join-Path $tempRoot 'unused') -ValidateOnly | Out-Null
+            & $PowerShellPath -NoProfile -File (Join-Path $repoRoot 'client/powershell/Invoke-DevBridgeTestSuite.ps1') -SuitePath $fixture.FullName -ResultDirectory (Join-Path $tempRoot 'unused') -BaselineSlot 1 -ValidateOnly | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Suite fixture '$($fixture.Name)' did not validate." }
             continue
         }

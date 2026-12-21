@@ -36,6 +36,8 @@ Projekcja środka obiektu określa położenie względem obrazu kamery. Odczyt p
 
 Obserwacja dźwięku oznacza wpis na liście backendu Miles. Brak wpisu nie dowodzi braku odtwarzania. Wywołanie, aktywny stan i słyszalność są odrębnymi etapami. Próbkowanie może pominąć krótkie zdarzenia. Zdarzenia `audio.sound_observed_started` i `audio.sound_observed_ended` opisują zmiany obserwowanej listy, a nie potwierdzone wyjście audio.
 
+Pole `music.playing` zawiera surowy wynik `zCMusicTheme::IsActive()` dla motywu zwróconego przez `GetActiveTheme()`. Wynik `false` może wystąpić przy rozpoznanym motywie i nie rozstrzyga, czy muzyka jest słyszalna. `null` oznacza brak dostępnego motywu. Zmiana motywu i strefy jest osobną obserwacją.
+
 Monitor wizualny przyjmuje nazwę `target` lub bieżący `target_vob_id`. Zdarzenia `visual.effect_observed_started` i `visual.effect_observed_ended` opisują zmiany próbek. Zniknięcie uchwytu nie dowodzi przyczyny zakończenia efektu. `source_vob_id` dźwięku jest dostępny, jeśli źródło ma już zarejestrowany uchwyt.
 
 Monitor z `action:start` działa w tle maksymalnie 30 s. Obraz i audio mają odstęp co najmniej 250 ms, a zasoby co najmniej 1000 ms. Bufor zmian ma najwyżej 64 wpisy. `action:read` odczytuje zmiany, a `action:stop` zatrzymuje obserwację. `exists_virtual` i `exists_physical` opisują osobne wyniki VDFS. Brak danych o źródle konkretnego archiwum pozostaje null. Skan ma limity `max_scanned`, `limit`, `budget_ms` i `cursor`. Początkowa enumeracja VObów przez silnik jest synchroniczna i nie podlega przerwaniu przez budżet. Używaj `center` i `radius`, aby ograniczyć analizę obiektów. Kosztowną diagnostykę uruchamiaj tylko na czas potrzebnego pomiaru.
