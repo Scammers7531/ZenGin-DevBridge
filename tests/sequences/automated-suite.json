@@ -1,0 +1,9 @@
+{
+  "suite_version": 1,
+  "name": "Isolated runtime smoke suite",
+  "max_duration_seconds": 300,
+  "tests": [
+    { "id": "readiness", "sequence": "automated-readonly.json" },
+    { "id": "setup", "sequence": "automated-player-setup.json", "repeat": 2, "parameters": { "strength": 30 } }
+  ]
+}

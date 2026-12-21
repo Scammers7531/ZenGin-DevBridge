@@ -2,6 +2,10 @@
 
 # Backlog and follow-up research
 
+## Automated testing v0.6.5 — stable release
+
+The scope includes sequences, suites, assertions and safe save restoration. The [extended validation](V0.6.5-EXTENDED-VALIDATION.en.md) describes evidence, same-world reload detection and limitations. Follow-up research may cover more precise observation of short-lived events and long-term memory profiling.
+
 ## v0.6.0 diagnostics — stable release
 
 Integration covers `DoStack` tracing, variable, NPC and journal observation, dialogue metadata and visual diagnostics. See the [integration matrix](V0.6.0-DIAGNOSTICS-PLAN.en.md) and [guide](SCRIPT-DIAGNOSTICS.en.md). The [validation report](V0.6.0-VALIDATION.en.md) contains game results and measurements. CodeMaster validation confirmed a chain of two switches, a trigger list and movers. Follow-up research may cover short states between samples and deeper event chains.

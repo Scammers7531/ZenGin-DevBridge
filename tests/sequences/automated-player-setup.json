@@ -1,0 +1,16 @@
+{
+  "sequence_version": 2,
+  "name": "Reversible player setup and verification",
+  "description": "Use only in an isolated test world with an empty setup ledger. Restore the baseline save after the test.",
+  "max_duration_seconds": 90,
+  "requires_mutations": true,
+  "parameters": { "strength": 30 },
+  "steps": [
+    { "id": "ledger", "phase": "precheck", "command": "test_setup", "timeout_seconds": 8, "payload": { "action": "status" }, "assertions": [{ "path": "ledger_size", "equals": 0 }] },
+    { "id": "set_strength", "phase": "prepare", "command": "test_setup", "timeout_seconds": 8, "payload": { "action": "set_attribute", "attribute": "strength", "value": "${strength}" }, "assertions": [{ "path": "confirmed", "equals": true }] },
+    { "id": "observe", "phase": "verify", "command": "player_state", "timeout_seconds": 8, "assertions": [{ "path": "progression.attributes.strength", "equals": "${strength}" }] }
+  ],
+  "cleanup_steps": [
+    { "id": "restore", "phase": "cleanup", "command": "test_setup", "timeout_seconds": 8, "run_if": { "step": "ledger", "path": "ledger_size", "equals": 0 }, "payload": { "action": "restore" }, "assertions": [{ "path": "not_restored_setup_ids", "equals": [] }, { "path": "skipped_world_changed_setup_ids", "equals": [] }] }
+  ]
+}

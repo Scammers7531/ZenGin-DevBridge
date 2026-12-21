@@ -1,6 +1,14 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+`menu_open` with `open_main_menu:true` and `confirm_open_main_menu:true` requests the game menu when no menu is active. It requires `allow_menu_control:true` and a stable world with a living player. A `submitted` response requires a subsequent `menu_state` check. Activating a selected item still requires `confirm_item_id`.
+
+`save_status.last_operation` may contain `engine_load_returned` and `engine_load_method` when the engine load procedure has returned. This observation does not identify the save contents. Check independent state conditions as well.
+
 # DevBridge file API
+
+## v0.6.5 test_setup extensions
+
+`set_guild` requires a `guild` index from the guild table. `set_daedalus_float` and `set_daedalus_string` require `symbol`, `value` and an optional `element_index` for arrays. As with `set_daedalus_int`, writes require the local `test_setup_symbols` allowlist and a writable global symbol of the matching type. Operations are rejected during active control. `restore` reverses supported ledger entries. [Test automation](AUTOMATED-TESTING.en.md) describes client sequences and suites.
 
 ## v0.6.0 diagnostics
 

@@ -119,6 +119,10 @@ PendingTradeTransfer pendingTradeTransfer;
 std::string pendingLoadOperationId;
 zCWorld* pendingLoadStartWorld = nullptr;
 oCNpc* pendingLoadStartPlayer = nullptr;
+std::uint64_t engineLoadCompletedSerial = 0;
+std::uint64_t pendingLoadStartSerial = 0;
+unsigned int engineLoadDepth = 0;
+const char* lastEngineLoadMethod = "";
 
 bool combatActionPlayerDamagedSinceSubmission(oCNpc* playerNpc, std::uint64_t damageEventIdBefore) {
     if (!playerNpc) return false;
@@ -4682,6 +4686,20 @@ json menuSelectResponse(const json& request) {
 json menuOpenResponse(const json& request) {
     requireMenuControl();
     zCMenu* menu = activeMenu();
+    if (request.contains("open_main_menu")) {
+        if (!request["open_main_menu"].is_boolean() || !request["open_main_menu"].get<bool>() ||
+            !request.contains("confirm_open_main_menu") || !request["confirm_open_main_menu"].is_boolean() ||
+            !request["confirm_open_main_menu"].get<bool>())
+            fail("menu_action_confirmation_required", "opening the main menu requires explicit confirmation");
+        zCWorld* world = currentWorld();
+        if (menu || !gameMan || !gameMan->IsGameRunning() || !world || !ogame || ogame->inLoadSaveGame ||
+            !oCNpc::player || oCNpc::player->IsDead() || oCNpc::player->IsUnconscious())
+            fail("menu_unavailable", "main menu can only be opened in an active, stable game");
+        if (pendingMainMenuWorld) fail("operation_in_progress", "main menu opening is already pending");
+        pendingMainMenuWorld = world;
+        return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
+                {"result_requires_observation", true}};
+    }
     if (!menu) fail("menu_unavailable", "there is no active menu");
     zCMenuItem* item = menu->GetActiveItem();
     if (!item) fail("menu_item_unavailable", "active menu has no selected item");
@@ -4790,11 +4808,14 @@ void updatePendingSaveLoad(bool loading) {
         operation["status"] = "loading";
         operation["transition_observed"] = true;
     } else if (gameMan && gameMan->IsGameRunning() && currentWorld() && oCNpc::player &&
-               (currentWorld() != pendingLoadStartWorld || oCNpc::player != pendingLoadStartPlayer)) {
+               (currentWorld() != pendingLoadStartWorld || oCNpc::player != pendingLoadStartPlayer ||
+                engineLoadCompletedSerial != pendingLoadStartSerial)) {
         operation["status"] = "completed";
         operation["completed_at_unix_ms"] = unixTimeMs();
         operation["world_ready"] = currentWorld() != nullptr;
         operation["transition_observed"] = pendingLoadSawTransition;
+        operation["engine_load_returned"] = engineLoadCompletedSerial != pendingLoadStartSerial;
+        if (engineLoadCompletedSerial != pendingLoadStartSerial) operation["engine_load_method"] = lastEngineLoadMethod;
         operation["result_confirmed"] = true;
         pendingLoadOperationId.clear();
         pendingLoadStartWorld = nullptr;
@@ -4955,6 +4976,7 @@ json saveLoadResponse(const json& request) {
     pendingLoadOperationId = id;
     pendingLoadStartWorld = currentWorld();
     pendingLoadStartPlayer = oCNpc::player;
+    pendingLoadStartSerial = engineLoadCompletedSerial;
     pendingLoadSawTransition = false;
     pendingLoadStartedMs = unixTimeMs();
     json operation = {{"operation_id", id}, {"type", "save_load"}, {"status", "loading"},
@@ -6261,20 +6283,31 @@ zCPar_Symbol* testSetupItemSymbol(const std::string& instance) {
     return symbol;
 }
 
-zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name, int elementIndex = -1) {
+zCPar_Symbol* testSetupAllowedSymbol(const BridgeSettings& settings, const std::string& name, int elementIndex, int type) {
+    const auto identifierStart = [](unsigned char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+    };
+    const auto identifierPart = [&](unsigned char c) { return identifierStart(c) || (c >= '0' && c <= '9'); };
+    if (name.empty() || !identifierStart(static_cast<unsigned char>(name.front())) ||
+        !std::all_of(name.begin(), name.end(), identifierPart))
+        fail("invalid_request", "only global Daedalus identifiers can be set");
     if (std::find(settings.testSetupSymbols.begin(), settings.testSetupSymbols.end(), name) == settings.testSetupSymbols.end())
         fail("symbol_not_allowed", "symbol is not listed in test_setup_symbols in the local configuration");
     if (!parser) fail("parser_unavailable", "Daedalus parser is unavailable");
     const int index = parser->GetIndex(zSTRING(name.c_str()));
     zCPar_Symbol* symbol = index >= 0 ? parser->GetSymbol(index) : nullptr;
     if (!symbol) fail("configured_symbol_missing", "symbol was not found");
-    if (symbol->type != zPAR_TYPE_INT || (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
-        fail("invalid_request", "only non-const, non-class integer Daedalus variables can be set");
+    if (symbol->type != type || symbol->parent || (symbol->flags & (zPAR_FLAG_CONST | zPAR_FLAG_CLASSVAR)) != 0)
+        fail("invalid_request", "only matching non-const global Daedalus variables can be set");
     if (elementIndex < 0 && symbol->ele != 1)
         fail("invalid_request", "array variables require an explicit element_index");
     if (elementIndex >= 0 && (elementIndex >= symbol->ele || elementIndex >= 4096))
         fail("invalid_request", "element_index is outside the supported symbol range");
     return symbol;
+}
+
+zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const std::string& name, int elementIndex = -1) {
+    return testSetupAllowedSymbol(settings, name, elementIndex, zPAR_TYPE_INT);
 }
 
 json testSetupRestore(oCNpc* player) {
@@ -6347,6 +6380,26 @@ json testSetupRestore(oCNpc* player) {
                 ok = testSetupRemoveItems(player, instance, amount) &&
                      testSetupInvAmount(player, instance) == before - amount;
             }
+        } else if (kind == "guild") {
+            player->SetGuild(undo.at("guild").get<int>());
+            player->SetTrueGuild(undo.at("true_guild").get<int>());
+            ok = player->GetGuild() == undo.at("guild").get<int>() &&
+                 player->GetTrueGuild() == undo.at("true_guild").get<int>();
+        } else if (kind == "daedalus_float") {
+            const int index = undo.value("element_index", -1);
+            zCPar_Symbol* symbol = testSetupAllowedSymbol(bridgeSettings(), undo.at("symbol").get<std::string>(), index, zPAR_TYPE_FLOAT);
+            const float value = undo.at("value").get<float>();
+            symbol->SetValue(value, std::max(0, index));
+            float now = 0; symbol->GetValue(now, std::max(0, index));
+            ok = now == value;
+        } else if (kind == "daedalus_string") {
+            const int index = undo.value("element_index", -1);
+            zCPar_Symbol* symbol = testSetupAllowedSymbol(bridgeSettings(), undo.at("symbol").get<std::string>(), index, zPAR_TYPE_STRING);
+            const std::string encoded = transcode(undo.at("value").get<std::string>(), CP_UTF8, 1250);
+            zSTRING value(encoded.c_str());
+            symbol->SetValue(value, std::max(0, index));
+            zSTRING now; symbol->GetValue(now, std::max(0, index));
+            ok = encoded == now.ToChar();
         } else if (kind == "daedalus_int") {
             const int elementIndex = undo.value("element_index", -1);
             zCPar_Symbol* symbol = testSetupAllowedIntSymbol(bridgeSettings(), undo.value("symbol", std::string{}), elementIndex);
@@ -6376,7 +6429,7 @@ json testSetupRestore(oCNpc* player) {
 json testSetupResponse(const json& request, zCWorld* world) {
     const BridgeSettings& settings = bridgeSettings();
     if (!request.contains("action") || !request["action"].is_string())
-        fail("invalid_request", "test_setup requires action: status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+        fail("invalid_request", "test_setup requires a supported action; use status to inspect the setup ledger");
     const std::string action = request["action"].get<std::string>();
     if (action == "status") {
         return {{"ok", true}, {"test_setup_enabled", settings.configValid && settings.allowTestSetup},
@@ -6386,6 +6439,9 @@ json testSetupResponse(const json& request, zCWorld* world) {
     }
     if (!settings.configValid || !settings.allowTestSetup)
         fail("capability_disabled", "test setup is disabled in local configuration");
+    if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
+        pendingNpcInteraction.active || pendingVobInteraction.active || pendingDialogueAdvance.active)
+        fail("controller_busy", "stop active controllers before changing test setup");
     if (action != "restore" && testSetupLedger.size() >= 128)
         fail("setup_ledger_full", "restore or reload the test world before applying more changes");
     if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
@@ -6480,6 +6536,17 @@ json testSetupResponse(const json& request, zCWorld* world) {
             record["after"]["hit_chance"] = player->GetHitChance(hitChanceIndex);
             record["confirmed"] = record["confirmed"].get<bool>() && player->GetHitChance(hitChanceIndex) == hitChance;
         }
+    } else if (action == "set_guild") {
+        oCGuilds* guilds = ogame->GetGuilds();
+        if (!guilds || guilds->size <= 0 || guilds->size > 256)
+            fail("guilds_unavailable", "guild table is unavailable");
+        if (!request.contains("guild")) fail("invalid_request", "set_guild requires a guild index");
+        const int guild = boundedRequestInt(request, "guild", 0, 0, guilds->size - 1);
+        record["undo"] = {{"kind", "guild"}, {"guild", player->GetGuild()}, {"true_guild", player->GetTrueGuild()}};
+        player->SetGuild(guild);
+        player->SetTrueGuild(guild);
+        record["after"] = {{"guild", player->GetGuild()}, {"true_guild", player->GetTrueGuild()}};
+        record["confirmed"] = player->GetGuild() == guild && player->GetTrueGuild() == guild;
     } else if (action == "spawn_npc") {
         if (!request.value("confirm_spawn", false))
             fail("confirmation_required", "spawn_npc requires confirm_spawn:true; reload the test world to undo");
@@ -6547,6 +6614,37 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["target"] = "player";
         record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}, {"expected_current", after}};
         record["note"] = "restore creates a new item of the same instance, not the original object";
+    } else if (action == "set_daedalus_float" || action == "set_daedalus_string") {
+        const bool isFloat = action == "set_daedalus_float";
+        const std::string name = request.value("symbol", std::string{});
+        const int index = request.contains("element_index") ? boundedRequestInt(request, "element_index", 0, 0, 4095) : -1;
+        zCPar_Symbol* symbol = testSetupAllowedSymbol(settings, name, index, isFloat ? zPAR_TYPE_FLOAT : zPAR_TYPE_STRING);
+        if (!request.contains("value")) fail("invalid_request", "symbol write requires value");
+        if (isFloat) {
+            if (!request["value"].is_number()) fail("invalid_request", "value must be numeric");
+            const double number = request["value"].get<double>();
+            if (!std::isfinite(number) || std::abs(number) > 1000000000.0) fail("invalid_request", "float out of range");
+            float before = 0; symbol->GetValue(before, std::max(0, index));
+            const float value = static_cast<float>(number);
+            symbol->SetValue(value, std::max(0, index));
+            float after = 0; symbol->GetValue(after, std::max(0, index));
+            record["before"] = before; record["after"] = after; record["confirmed"] = after == value;
+            record["undo"] = {{"kind", "daedalus_float"}, {"symbol", name}, {"value", before}, {"element_index", index}};
+        } else {
+            if (!request["value"].is_string()) fail("invalid_request", "value must be a string");
+            const std::string value = request["value"].get<std::string>();
+            if (value.size() > 1024 || value.find('\0') != std::string::npos) fail("invalid_request", "string is too long or contains NUL");
+            const std::string encoded = transcode(value, CP_UTF8, 1250);
+            zSTRING before; symbol->GetValue(before, std::max(0, index));
+            const std::string previous = transcode(before.ToChar(), 1250, CP_UTF8);
+            zSTRING next(encoded.c_str()); symbol->SetValue(next, std::max(0, index));
+            zSTRING after; symbol->GetValue(after, std::max(0, index));
+            record["before"] = previous; record["after"] = transcode(after.ToChar(), 1250, CP_UTF8);
+            record["confirmed"] = encoded == after.ToChar();
+            record["undo"] = {{"kind", "daedalus_string"}, {"symbol", name}, {"value", previous}, {"element_index", index}};
+        }
+        record["symbol"] = name;
+        record["note"] = "direct variable write does not execute dependent scripts";
     } else if (action == "set_daedalus_int") {
         const std::string name = request.value("symbol", std::string{});
         const int elementIndex = request.contains("element_index")
@@ -6562,6 +6660,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["symbol"] = name;
         record["before"] = before;
         record["after"] = after;
+        record["confirmed"] = true;
         if (elementIndex >= 0) record["element_index"] = elementIndex;
         record["undo"] = {{"kind", "daedalus_int"}, {"symbol", name}, {"value", before}, {"element_index", elementIndex}};
         record["note"] = "script variable written directly; scripts that already read it keep their own state";
@@ -6573,7 +6672,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         appendRuntimeEvent("testsetup.restored", outcome);
         return outcome;
     } else {
-        fail("invalid_request", "test_setup action must be status, set_time, set_attribute, set_progression, set_talent, spawn_npc, give_item, remove_item, set_daedalus_int, or restore");
+        fail("invalid_request", "unsupported test_setup action");
     }
     record["world_generation"] = vobHandleRegistry.worldGeneration;
     testSetupLedger.push_back(record);

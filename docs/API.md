@@ -1,6 +1,14 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+`menu_open` z `open_main_menu:true` i `confirm_open_main_menu:true` zleca otwarcie menu gry, gdy nie ma aktywnego menu. Wymaga `allow_menu_control:true` i stabilnego świata z żywym bohaterem. Odpowiedź `submitted` wymaga sprawdzenia `menu_state`. Zwykła aktywacja wybranej pozycji nadal wymaga `confirm_item_id`.
+
+Wynik `save_status.last_operation` może zawierać `engine_load_returned` i `engine_load_method`, gdy zaobserwowano powrót z procedury ładowania silnika. Potwierdzenie procedury nie identyfikuje zawartości zapisu. Sprawdź również niezależne warunki stanu.
+
 # Plikowe API DevBridge
+
+## Rozszerzenia test_setup w v0.6.5
+
+`set_guild` wymaga indeksu `guild` z tabeli gildii. `set_daedalus_float` i `set_daedalus_string` wymagają `symbol`, `value` i opcjonalnego `element_index` dla tablic. Tak jak `set_daedalus_int`, zapis wymagają lokalnej listy `test_setup_symbols` i zapisywalnego globalnego symbolu właściwego typu. Operacje są odrzucane podczas aktywnego sterowania. `restore` cofa obsługiwane wpisy dziennika. [Automatyzacja testów](AUTOMATED-TESTING.md) opisuje sekwencje i zestawy klienta.
 
 ## Diagnostyka v0.6.0
 

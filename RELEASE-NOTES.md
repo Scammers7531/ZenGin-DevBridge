@@ -1,4 +1,19 @@
-[🇵🇱 Polski](#polski-v060) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v060)
+[🇵🇱 Polski](#polski-v065) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v065)
+
+<a id="polski-v065"></a>
+## v0.6.5 — wydanie stabilne
+
+**Windows x86 · protokół 1 · 83 komendy API**
+
+- Powtarzalne sekwencje i zestawy testów z asercjami, ograniczonym oczekiwaniem, anulowaniem i odtwarzaniem zapisu bazowego.
+- Rozszerzone przygotowanie gildii i zapisywalnych globalnych wartości Daedalusa. Operacje zmieniające stan wymagają jawnej zgody.
+- [Rozszerzona walidacja](docs/V0.6.5-EXTENDED-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/SHA256SUMS-v0.6.5.txt)
+
+SHA-256 DLL B9 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D`.
+
+---
 
 <a id="polski-v060"></a>
 ## v0.6.0 — wydanie stabilne

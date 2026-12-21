@@ -1,4 +1,19 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v060) | [🇬🇧 English](#english-v060)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v065) | [🇬🇧 English](#english-v065)
+
+<a id="english-v065"></a>
+## v0.6.5 — stable release
+
+**Windows x86 · protocol 1 · 83 API commands**
+
+- Repeatable sequences and test suites with assertions, bounded waiting, cancellation and baseline save restoration.
+- Extended guild setup and writable global Daedalus values. State-changing operations require explicit consent.
+- The [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/SHA256SUMS-v0.6.5.txt)
+
+B9 DLL SHA-256 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D`.
+
+---
 
 <a id="english-v060"></a>
 ## v0.6.0 — stable release

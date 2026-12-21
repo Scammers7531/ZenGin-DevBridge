@@ -8,4 +8,6 @@ if (!$menu -or $menu -notmatch 'upper\s*==\s*"MENUITEM_LEAVE_GAME_YES"') {
 if ($menu -notmatch 'destructive\s*&&\s*\(!request\.contains\("confirm_destructive"\)') {
     throw 'Destructive menu actions must require explicit confirmation.'
 }
+if ($menu -notmatch 'confirm_open_main_menu' -or $menu -notmatch 'requireMenuControl\(\)' -or
+    $menu -notmatch 'inLoadSaveGame') { throw 'Opening the main menu must be guarded.' }
 Write-Output 'PASS: leave-game confirmation uses the destructive-action guard (source contract).'

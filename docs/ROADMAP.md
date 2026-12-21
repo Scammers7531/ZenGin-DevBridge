@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Automatyczne testowanie v0.6.5 — wydanie stabilne
+
+Zakres obejmuje sekwencje, zestawy, asercje i bezpieczne odtwarzanie zapisu. [Rozszerzona walidacja](V0.6.5-EXTENDED-VALIDATION.md) opisuje dowody, wykrywanie wczytania tego samego świata i ograniczenia. Dalsze badania mogą objąć dokładniejsze obserwacje krótkotrwałych zdarzeń i długotrwałe profilowanie pamięci.
+
 ## Diagnostyka v0.6.0 — wydanie stabilne
 
 Integracja obejmuje śledzenie `DoStack`, obserwację zmiennych, NPC i dziennika, metadane dialogów oraz diagnostykę wizualną. [Macierz integracji](V0.6.0-DIAGNOSTICS-PLAN.md) i [przewodnik](SCRIPT-DIAGNOSTICS.md) opisują zakres. [Walidacja](V0.6.0-VALIDATION.md) zawiera wyniki z gry i pomiary. Walidacja CodeMaster potwierdziła łańcuch dwóch przełączników, listy triggerów i moverów. Dalsze badania mogą objąć krótkie stany między próbkami i głębsze łańcuchy zdarzeń.

@@ -4,6 +4,7 @@
 #include "json.hpp"
 #include <windows.h>
 #include "../third_party/gothic-api/ZenGin/Gothic_II_Addon/API/oLogManager.h"
+#include "../third_party/gothic-api/ZenGin/Gothic_II_Addon/API/oGuilds.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -1400,6 +1401,8 @@ bool combatActionPlayerDamagedByTargetSinceSubmission(oCNpc* playerNpc,
 #include "VisualDiagnostics.ipp"
 #include "NavigationRuntime.ipp"
 void stopScriptTrace(const char* reason);
+// Menu opening is deferred until the request pump has returned.
+zCWorld* pendingMainMenuWorld = nullptr;
 #include "Lifecycle.ipp"
 #include "ScriptDiagnostics.ipp"
 
@@ -2128,6 +2131,35 @@ void pumpBridgeRuntime() {
     runStage("response_processing_error", [] { processPendingBridgeResponseWrite(); });
 }
 
+// Loads can reuse world and player addresses between observed frames.
+void __fastcall BridgeLoadGame(oCGame* self, void* edx, int mode, const zSTRING& name);
+auto LoadGameHook = Union::CreateHook(
+    SIGNATURE_OF(&oCGame::LoadGame), &BridgeLoadGame, Union::HookType::Hook_Detours);
+void __fastcall BridgeLoadSavegame(oCGame* self, void* edx, int first, int second);
+auto LoadSavegameHook = Union::CreateHook(
+    SIGNATURE_OF(&oCGame::LoadSavegame), &BridgeLoadSavegame, Union::HookType::Hook_Detours);
+
+struct EngineLoadObservation {
+    const char* method;
+    explicit EngineLoadObservation(const char* name) : method(name) {
+        if (engineLoadDepth++ == 0) advanceVobHandleGeneration();
+    }
+    ~EngineLoadObservation() {
+        if (--engineLoadDepth == 0 && std::uncaught_exceptions() == 0) {
+            lastEngineLoadMethod = method;
+            ++engineLoadCompletedSerial;
+        }
+    }
+};
+void __fastcall BridgeLoadGame(oCGame* self, void* edx, int mode, const zSTRING& name) {
+    EngineLoadObservation observation("LoadGame");
+    LoadGameHook(self, edx, mode, name);
+}
+void __fastcall BridgeLoadSavegame(oCGame* self, void* edx, int first, int second) {
+    EngineLoadObservation observation("LoadSavegame");
+    LoadSavegameHook(self, edx, first, second);
+}
+
 void __fastcall BridgeRenderBlit(oCGame* self, void* vtable);
 auto RenderBlitHook = Union::CreateHook(
     SIGNATURE_OF(&oCGame::RenderBlit), &BridgeRenderBlit, Union::HookType::Hook_Detours);
@@ -2187,6 +2219,16 @@ void __fastcall BridgeRenderBlit(oCGame* self, void* vtable) {
         capturePendingScreenshot();
     } catch (...) {
         writeDiagnostic("screenshot_hook_error");
+    }
+    if (pendingMainMenuWorld) {
+        zCWorld* expectedWorld = pendingMainMenuWorld;
+        pendingMainMenuWorld = nullptr;
+        if (gameMan && gameMan->IsGameRunning() && currentWorld() == expectedWorld &&
+            oCNpc::player && !oCNpc::player->IsDead() && !oCNpc::player->IsUnconscious() &&
+            !activeMenu() && ogame && !ogame->inLoadSaveGame) {
+            int mode = 1;
+            if (gameMan->MenuEnabled(mode)) gameMan->Menu(mode);
+        }
     }
 }
 
