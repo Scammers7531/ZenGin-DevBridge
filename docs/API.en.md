@@ -736,6 +736,8 @@ On DLL F2A7CD6C, a controller with `max_duration_seconds:5` against a live sheep
 
 `inventory_equip`, `inventory_unequip`, and `item_drop` accept `instance_id` from `inventory_list` and optional `name_id` as an additional identity check. They require `allow_world_interactions:true`. `inventory_equip` and `item_drop` use the standard `oCMsgManipulate::EV_EQUIPITEM` and `oCMsgManipulate::EV_DROPVOB` messages; `inventory_unequip` calls `oCNpc::UnequipItem`. Check the change with `inventory_list`, `player_state`, or a VOb search. Equipping respects `CanUse`. Before unequipping a drawn weapon, use `weapon_sheath`; `inventory_unequip` does not remove an item from the hands.
 
+`item_drop` rejects multiple separate entries of the same instance with `ambiguous_inventory_item`. The engine can free the wrong entry during a drop. A single stack remains supported. Establish an unambiguous inventory state before retrying.
+
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}
 ```

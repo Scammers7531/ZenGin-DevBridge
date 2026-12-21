@@ -2,6 +2,9 @@
 
 ## v0.7.0 — development candidate
 
+- Protected `item_drop` against separate entries of the same instance after a confirmed engine access violation. Rejection reports `ambiguous_inventory_item`.
+- Added a local hook, pump and IPC worker activity snapshot readable by `Get-DevBridgeRuntimeHealth.ps1`.
+
 - Extended inspection of models, active animations, materials, effects and camera projection.
 - Added VDFS resource availability and active audio and music samples. The monitor supports bounded visual and audio sampling.
 - Preserved protocol 1 and the existing 83 commands. The new reads bring the command count to 85. The [guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) describes observation limits.

@@ -736,6 +736,8 @@ Pole `engine_frame_time` próbuje odczytać `ztimer->frameTimeFloatSecs` przy we
 
 `inventory_equip`, `inventory_unequip` i `item_drop` przyjmują `instance_id` z `inventory_list` oraz opcjonalny `name_id` jako dodatkowe sprawdzenie tożsamości przedmiotu. Wymagają `allow_world_interactions:true`. `inventory_equip` i `item_drop` używają standardowych komunikatów `oCMsgManipulate::EV_EQUIPITEM` i `oCMsgManipulate::EV_DROPVOB`; `inventory_unequip` wywołuje `oCNpc::UnequipItem`. Sprawdź zmianę przez `inventory_list`, `player_state` albo wyszukanie VOba. Wyposażenie respektuje `CanUse`. Przed zdjęciem dobytej broni użyj `weapon_sheath`: `inventory_unequip` nie usuwa przedmiotu z dłoni.
 
+`item_drop` odrzuca wiele osobnych wpisów tej samej instancji kodem `ambiguous_inventory_item`. Silnik może zwolnić niewłaściwy wpis podczas odkładania. Pojedynczy stos pozostaje obsługiwany. Wybierz jednoznaczny stan ekwipunku przed ponowieniem.
+
 ```json
 {"command":"inventory_equip","instance_id":1001,"name_id":"ITMW_TEST_SWORD"}
 ```

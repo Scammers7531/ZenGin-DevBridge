@@ -4,6 +4,10 @@
 
 Rozszerzenia v0.7.0 działają na wątku gry i służą do odczytu. Nie ładują zasobów na potrzeby diagnostyki, nie uruchamiają dźwięków ani nie zmieniają renderowania. Wynik opisuje stan dostępny w chwili odczytu.
 
+## Responsywność
+
+`Get-DevBridgeRuntimeHealth.ps1` odczytuje lokalny stan okna, IPC i migawkę aktywności pluginu bez wywoływania funkcji ZenGin. Migawka zawiera wiek ostatniego wejścia do hooka renderowania, obsługi menu i początku oraz końca pompy, a także aktywność pracowników plikowych. Odczyty są chwilowe i mogą się zmienić między polami. Brak migawki oznacza stan nieznany. Aktywna pompa nie dowodzi, że silnik jest zawieszony. Stan zajętości silnika pozostaje nieznany. Klient nie wysyła ponownie mutacji o nieznanym wyniku.
+
 ## Odczyty
 
 | Komenda | Zakres |

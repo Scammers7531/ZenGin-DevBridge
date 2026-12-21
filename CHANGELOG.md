@@ -2,6 +2,9 @@
 
 ## v0.7.0 — kandydat rozwojowy
 
+- Zabezpieczono `item_drop` przed osobnymi wpisami tej samej instancji po potwierdzonym błędzie dostępu silnika. Odrzucenie zgłasza `ambiguous_inventory_item`.
+- Dodano lokalną migawkę aktywności hooków, pompy i pracowników IPC do odczytu przez `Get-DevBridgeRuntimeHealth.ps1`.
+
 - Rozszerzono inspekcję modeli, aktywnych animacji, materiałów, efektów i projekcji względem kamery.
 - Dodano odczyt dostępności zasobów VDFS i próbek aktywnego audio oraz muzyki. Monitor obsługuje ograniczone próbkowanie obrazu i audio.
 - Zachowano protokół 1 i dotychczasowe 83 komendy. Nowe odczyty zwiększają liczbę komend do 85. [Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia obserwacji.

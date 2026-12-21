@@ -6,6 +6,32 @@ $exchange = Join-Path $root 'exchange'
 $script = Join-Path $PSScriptRoot '../client/powershell/Get-DevBridgeRuntimeHealth.ps1'
 [void][IO.Directory]::CreateDirectory($exchange)
 try {
+    # Exercise the same named-section layout used by the native plugin.
+    $null = & $script -GameRoot $root -ExchangeDirectory $exchange
+    $tokens = $null; $parseErrors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count) { throw 'Health script did not parse.' }
+    $definition = $ast.Find({param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Read-RuntimeHealthSnapshot'
+    }, $true)
+    if (-not $definition) { throw 'Health snapshot reader missing.' }
+    . ([scriptblock]::Create($definition.Extent.Text))
+    $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::CreateNew("Local\ZenGinDevBridgeHealth-$PID", 40)
+    try {
+        $view = $mapping.CreateViewAccessor(0, 40)
+        try {
+            $view.Write(0, [int]0x44424831); $view.Write(4, [int]$PID)
+            $tick = [BitConverter]::ToInt32([BitConverter]::GetBytes([DevBridgeWindowHealth]::GetTickCount()), 0)
+            $view.Write(8, $tick); $view.Write(32, [int]2); $view.Write(36, [int]1)
+            $snapshot = Read-RuntimeHealthSnapshot $PID
+            if ($null -eq $snapshot.render_age_ms -or $snapshot.render_age_ms -gt 5000 -or
+                $snapshot.active_workers -ne 2 -or $snapshot.active_pump -ne 1) {
+                throw 'Snapshot layout was not read correctly.'
+            }
+            $view.Write(4, [int]0)
+            if ($null -ne (Read-RuntimeHealthSnapshot $PID)) { throw 'Mismatched snapshot PID was accepted.' }
+        } finally { $view.Dispose() }
+    } finally { $mapping.Dispose() }
     $health = & $script -GameRoot $root -ExchangeDirectory $exchange | ConvertFrom-Json
     if ($health.state -ne 'process_not_found' -or $health.ipc_request_present -or
         $health.render_hook_state -ne 'unknown') { throw 'Incorrect absent-process report.' }

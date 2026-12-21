@@ -28,6 +28,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class DevBridgeWindowHealth {
+    [DllImport("kernel32.dll")] public static extern uint GetTickCount();
     public delegate bool EnumCallback(IntPtr hwnd, IntPtr data);
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int left,top,right,bottom; }
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumCallback callback, IntPtr data);
@@ -70,6 +71,39 @@ function Read-BoundedJson([string]$Path) {
         return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json)
     } catch { return $null }
 }
+function Read-RuntimeHealthSnapshot([int]$ProcessId) {
+    $mapping = $null
+    $view = $null
+    try {
+        $mapping = [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting(
+            "Local\ZenGinDevBridgeHealth-$ProcessId", [IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
+        $view = $mapping.CreateViewAccessor(0, 40, [IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+        if ($view.ReadInt32(0) -ne 0x44424831 -or $view.ReadInt32(4) -ne $ProcessId) { return $null }
+        $age = {
+            param([int]$Offset)
+            $tick = [long]$view.ReadInt32($Offset) -band 0xffffffffL
+            if ($tick -eq 0) { return $null }
+            # Read the clock after the field so a concurrent update cannot
+            # appear to be one full 32-bit clock cycle old.
+            $now = [long][DevBridgeWindowHealth]::GetTickCount()
+            return (($now - $tick + 4294967296L) % 4294967296L)
+        }
+        return @{
+            render_age_ms = & $age 8
+            menu_age_ms = & $age 12
+            pump_start_age_ms = & $age 16
+            pump_end_age_ms = & $age 20
+            worker_start_age_ms = & $age 24
+            worker_end_age_ms = & $age 28
+            active_workers = $view.ReadInt32(32)
+            active_pump = $view.ReadInt32(36)
+        }
+    } catch { return $null }
+    finally {
+        if ($view) { $view.Dispose() }
+        if ($mapping) { $mapping.Dispose() }
+    }
+}
 $processes = @(Get-Process -Name Gothic2 -ErrorAction SilentlyContinue | Where-Object {
     try { [string]::Equals($_.Path, $exe, [StringComparison]::OrdinalIgnoreCase) } catch { $false }
 })
@@ -84,6 +118,7 @@ $heartbeatAge = if ($heartbeat) {
     catch { $null }
 } else { $null }
 $window = $null
+$runtimeHealth = if ($processes.Count -eq 1) { Read-RuntimeHealthSnapshot $processes[0].Id } else { $null }
 $state = if ($processes.Count -eq 0) { 'process_not_found' }
     elseif ($processes.Count -gt 1) { 'multiple_matching_processes' }
     else {
@@ -108,8 +143,13 @@ $state = if ($processes.Count -eq 0) { 'process_not_found' }
     hook_startup_pid = $heartbeat.pid
     hook_startup_age_ms = $heartbeatAge
     hook_startup_matches_process = [bool]($heartbeat -and $processes.Count -eq 1 -and $heartbeat.pid -eq $processes[0].Id)
-    render_hook_state = 'unknown'
-    runtime_pump_state = 'unknown'
+    runtime_snapshot = $runtimeHealth
+    render_hook_state = if ($null -eq $runtimeHealth -or $null -eq $runtimeHealth.render_age_ms) { 'unknown' }
+        elseif ($runtimeHealth.render_age_ms -le 2000) { 'recently_observed' } else { 'not_recently_observed' }
+    runtime_pump_state = if ($null -eq $runtimeHealth) { 'unknown' }
+        elseif ($runtimeHealth.active_pump -gt 0) { 'in_progress' }
+        elseif ($null -eq $runtimeHealth.pump_end_age_ms) { 'unknown' }
+        elseif ($runtimeHealth.pump_end_age_ms -le 2000) { 'recently_completed' } else { 'not_recently_completed' }
     engine_busy_state = 'unknown'
     outcome = if ($pending) { 'unconfirmed_do_not_retry_mutations' } else { 'not_assessed' }
 } | ConvertTo-Json -Depth 6

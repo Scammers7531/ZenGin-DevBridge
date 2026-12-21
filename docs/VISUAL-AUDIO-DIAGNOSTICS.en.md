@@ -6,6 +6,10 @@
 
 The v0.7.0 extensions run on the game thread and provide read-only observations. They do not load assets for diagnostics, play sounds or change rendering. Results describe the state available at the time of the request.
 
+## Responsiveness
+
+`Get-DevBridgeRuntimeHealth.ps1` reads local window and IPC state and a plugin activity snapshot without calling ZenGin. The snapshot reports the age of the last render hook entry, menu handling, pump start and end, and file-worker activity. Fields are sampled independently and can change between reads. An unavailable snapshot means unknown state. An active pump does not establish an engine hang. Engine-busy state remains unknown. The client does not retry mutations with an unknown outcome.
+
 ## Reads
 
 | Command | Scope |
