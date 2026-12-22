@@ -29,6 +29,8 @@ struct NavigationState {
     zVEC3 steer = zVEC3(0, 0, 0), detour = zVEC3(0, 0, 0), localDestination = zVEC3(0, 0, 0);
     std::vector<zCWaypoint*> waypoints;
     std::unordered_map<zCWaypoint*, int> indices;
+    std::unordered_map<int, zVEC3> projectedWaypoints;
+    float playerOriginOffset = -1.0f;
     nav::Graph graph;
     nav::PlanOptions options;
     std::set<int> excludedStarts;
@@ -329,6 +331,21 @@ std::vector<int> navigationConnectors(const nav::Graph& graph, const zVEC3& p) {
     return result;
 }
 
+// WayNet positions are authored near the floor, while steering and arrival
+// checks use the NPC model origin. Project only waypoints used by this request
+// and only onto a nearby, verified floor.
+zVEC3 navigationWaypointPosition(NavigationState& n, int index) {
+    const auto cached = n.projectedWaypoints.find(index);
+    if (cached != n.projectedWaypoints.end()) return cached->second;
+    const auto& p = n.graph.positions[static_cast<std::size_t>(index)];
+    zVEC3 result(p.x, p.y, p.z);
+    float ground = 0.0f;
+    if (n.playerOriginOffset >= 0.0f && navigationGround(n.world, result, ground))
+        result.n[1] = nav::waypointOriginHeight(p.y, ground, n.playerOriginOffset, 0.0f);
+    n.projectedWaypoints.emplace(index, result);
+    return result;
+}
+
 // A virtual connector is not a real WayNet edge. Exclude the endpoint that
 // failed so the next plan cannot select the same inaccessible exit again.
 void excludeFailedNavigationLink(NavigationState& n) {
@@ -401,6 +418,12 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
     NavigationState state;
     state.active = true; state.world = world; state.net = world->wayNet;
     state.worldGeneration = vobHandleRegistry.worldGeneration;
+    const zVEC3 initialPlayerPosition = vobPosition(player);
+    float initialGround = 0.0f;
+    if (navigationGround(world, initialPlayerPosition, initialGround)) {
+        const float offset = initialPlayerPosition.n[1] - initialGround;
+        if (offset >= 0.0f && offset <= 180.0f) state.playerOriginOffset = offset;
+    }
     if (request.contains("mode") && !request["mode"].is_string())
         fail("invalid_request", "mode must be a string");
     state.mode = request.value("mode", std::string("auto"));
@@ -617,15 +640,13 @@ void processNavigationControl() {
         } else n.offRouteSince = 0;
     }
     while (n.routeIndex < n.route.size()) {
-        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex])];
-        const zVEC3 waypoint(p.x, p.y, p.z);
+        const zVEC3 waypoint = navigationWaypointPosition(n, n.route[n.routeIndex]);
         if (distanceBetween(position, waypoint) > 95.0f) break;
         ++n.routeIndex; n.detouring = n.probing = false; n.lastProgress = now; n.bestDistance = 0;
         n.local.reset(); n.localPath.clear(); n.localIndex = 0;
     }
     if (!n.probing && !n.detouring && n.routeIndex + 1 < n.route.size()) {
-        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex + 1])];
-        const zVEC3 next(p.x, p.y, p.z);
+        const zVEC3 next = navigationWaypointPosition(n, n.route[n.routeIndex + 1]);
         const float d = navigationHorizontal(position, next);
         if (d >= 20.0f && d <= 650.0f && std::abs(position.n[1] - next.n[1]) < 100.0f &&
             navigationSegment(world, position, next)) {
@@ -634,8 +655,7 @@ void processNavigationControl() {
     }
     zVEC3 destination = n.goal;
     if (n.routeIndex < n.route.size()) {
-        const auto& p = n.graph.positions[static_cast<std::size_t>(n.route[n.routeIndex])];
-        destination = zVEC3(p.x, p.y, p.z);
+        destination = navigationWaypointPosition(n, n.route[n.routeIndex]);
     }
     while (n.detouring && n.localIndex < n.localPath.size() &&
            navigationHorizontal(position, n.detour) < 25.0f &&
