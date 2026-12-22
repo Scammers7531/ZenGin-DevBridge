@@ -8,6 +8,7 @@
 #include "navigation/Follow.hpp"
 #include "navigation/LocalPlanner.hpp"
 #include "navigation/LocalAvoidance.hpp"
+#include "navigation/NavigationCoordinates.hpp"
 #include "script/ScriptTrace.hpp"
 #include "visual/VisualFindings.hpp"
 #include "visual/ResourceName.hpp"

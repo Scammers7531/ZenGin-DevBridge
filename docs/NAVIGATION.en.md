@@ -4,6 +4,10 @@
 
 ## v0.9.0 candidate
 
+Waypoint targets are compared with the player model origin using its measured
+height above the ground. Projection requires valid ground hits near the
+waypoint and the player.
+
 The hybrid design and limitations are described in the [research report](V0.9.0-NAVIGATION-RESEARCH.en.md).
 The controller predicts short movements of active NPCs. `navigation.obstacle_samples`
 and `navigation.avoidance_steps` count samples and avoidance updates.

@@ -1,4 +1,5 @@
 #include "navigation/LocalPlanner.hpp"
+#include "navigation/NavigationCoordinates.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -18,6 +19,11 @@ static bool clearSegment(const Vec3& a, const Vec3& b, Vec3& end, bool wall) {
     return true;
 }
 int main() {
+    check(std::abs(waypointOriginHeight(5955.16f, 5897.41f, 6003.29f, 5897.41f)
+        - 6003.29f) < 0.02f, "waypoint uses player origin height");
+    check(waypointOriginHeight(500, 300, 100, 0) == 500, "distant floor unchanged");
+    check(waypointOriginHeight(50, 0, 250, 0) == 50, "invalid player offset unchanged");
+    check(waypointOriginHeight(50, 0, 100, 0) == 100, "ground-relative projection");
     for (bool wall : {false, true}) {
         LocalPlanner planner({0,0,0}, {400,0,0});
         auto status = LocalPlanner::Status::Searching;

@@ -420,6 +420,16 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
         if (!wp) fail("waypoint_not_found", "waypoint was not found");
         state.explicitWaypoint = wp;
         state.goal = wp->GetPositionWorld();
+        // A waypoint is normally close to the floor while the NPC origin is
+        // above it. Compare in the same coordinate system, without projecting
+        // onto a distant floor or guessing when either ray misses.
+        const zVEC3 playerPosition = vobPosition(player);
+        float waypointGround = 0.0f, playerGround = 0.0f;
+        if (navigationGround(world, state.goal, waypointGround) &&
+            navigationGround(world, playerPosition, playerGround)) {
+            state.goal.n[1] = nav::waypointOriginHeight(state.goal.n[1], waypointGround,
+                playerPosition.n[1], playerGround);
+        }
     } else {
         if (!request["vob_id"].is_string()) fail("invalid_request", "vob_id must be a string");
         state.targetId = request["vob_id"].get<std::string>();
