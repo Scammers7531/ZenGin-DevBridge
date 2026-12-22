@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Dostęp do API v0.8.5 — wydanie stabilne
+
+Katalog, schematy, kontrolę kontraktów i diagnostykę klienta opisuje [przewodnik](API-ACCESSIBILITY.md). [Walidacja](V0.8.5-EXTENDED-VALIDATION.md) dokumentuje 118 otwartych wystąpień pól i niepotwierdzone warianty. Adapter MCP pozostaje opcjonalnym kierunkiem dla klientów bez dostępu do terminala. Dalszy zakres wersji nie został ustalony.
+
 ## Automatyzacja v0.8.0 — wydanie stabilne
 
 Porównania, agregacja, checkpointy i replay rozwijają istniejący runner. Zakres i ograniczenia opisuje [przewodnik](ADVANCED-TESTING.md). Pełniejsze odciski stanu świata i odtwarzanie niedeterministycznych zdarzeń pozostają możliwymi kierunkami badań.

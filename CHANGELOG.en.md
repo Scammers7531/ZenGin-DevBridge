@@ -1,5 +1,13 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.8.5 — stable release
+
+- Added the 85-command catalog, generated JSON schemas and CI consistency checks.
+- Added installation diagnostics, an agent guide and a Python read-only example.
+- Retained the native v0.8.0 DLL and protocol 1. An MCP adapter remains outside scope. [Guide](docs/API-ACCESSIBILITY.en.md).
+- Extended validation called 85 commands in Gothic II. 53 returned a successful response and 45 had controlled rejections, with some overlap. Effects were confirmed in selected scenarios only. The [matrix](docs/V0.8.5-API-MATRIX.en.md) and [report](docs/V0.8.5-EXTENDED-VALIDATION.en.md) describe evidence and limitations.
+- 118 response field occurrences remain without a strict type. The new-user test passed.
+
 ## v0.8.0 — stable release
 
 - Corrected suite failure detection, ambiguous mutations and interrupted IPC clients. Replay checks artifact consistency and the confirmed baseline.

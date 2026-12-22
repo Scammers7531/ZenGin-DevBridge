@@ -1,4 +1,18 @@
-[🇵🇱 Polski](#polski-v080) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v080)
+[🇵🇱 Polski](#polski-v085) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v085)
+
+<a id="polski-v085"></a>
+
+## v0.8.5 — wydanie stabilne
+
+**Windows x86 · dystrybucja 0.8.5 · natywna DLL 0.8.0 · protokół 1 · 85 komend**
+
+Katalog 85 komend, schematy JSON, kontrola kontraktów w CI i diagnostyka instalacji ułatwiają integrację. Dodano przewodnik agentów oraz przykłady Python, PowerShell i JSON. Natywna DLL jest identyczna z v0.8.0.
+
+W Gothic II wywołano 85 komend. 53 zwróciły poprawną odpowiedź, 45 miało kontrolowane odrzucenia, częściowo w tych samych komendach. Nie potwierdzono wszystkich skutków i wariantów. Test nowego użytkownika przeszedł. P2 obejmuje 118 otwartych wystąpień pól odpowiedzi i niepotwierdzone warianty. Adapter MCP pozostaje poza zakresem P3.
+
+[Raport](docs/V0.8.5-EXTENDED-VALIDATION.md) · [Macierz](docs/V0.8.5-API-MATRIX.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
+
+SHA-256 DLL `B6EAED634E0B3DF07DFB5E8752F6E9169AA7B17349DA65ACBC72051F15E2BE42` · ZIP `81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD`.
 
 <a id="polski-v080"></a>
 ## v0.8.0 — wydanie stabilne

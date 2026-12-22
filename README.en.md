@@ -2,9 +2,11 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
+**The current stable v0.8.5 release** improves client-side API access. The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) describe compatibility with the native v0.8.0 plugin.
+
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
-**The current stable v0.8.0 release** extends automated testing with report comparison, statistics, safe checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) and [extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describe requirements and limitations.
+Version v0.8.0 extended automated testing with report comparison, statistics, checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) describes requirements and limitations.
 
 [![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 
@@ -12,9 +14,13 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.8.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.0/ZenGinDevBridge-0.8.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.0/SHA256SUMS-v0.8.0.txt)
+**[Download v0.8.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
+
+## v0.8.5 — stable release
+
+The 85-command catalog, JSON schemas, CI contract checks and installation diagnostics simplify integration. An agent guide and Python, PowerShell and JSON examples are included. The native DLL remains v0.8.0, protocol 1. [Validation](docs/V0.8.5-EXTENDED-VALIDATION.en.md) distinguishes responses, rejections and confirmed effects. 118 field occurrences remain open; the MCP adapter is outside scope.
 
 ## v0.8.0 — stable release
 
@@ -65,7 +71,7 @@ DevBridge is not an AI model or a ready-made autonomous player. It provides the 
 
 **Requirements:** Windows 10 or later, Gothic II: Night of the Raven (x86), compatible Union. Verified setup: Gothic II 2.6 (fix) + Union 1.0M. The client requires PowerShell 5.1 or 7; route, sequence and monitoring helpers require PowerShell 7.
 
-1. Download and extract [v0.7.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip).
+1. Download and extract the [stable v0.8.5 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip).
 2. Close the game and back up your Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `System\Autorun\` in the Gothic installation.
 4. Start the game and load a world. The plugin will create the `ZenGinDevBridge\` exchange directory.
@@ -94,7 +100,7 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 ## Project status
 
-**v0.7.0 — current stable release:** 85 API commands, protocol 1. [Extended validation](docs/V0.7.0-EXTENDED-VALIDATION.en.md) describes game tests, frame measurements and diagnostic limits.
+**v0.8.5 — current stable release:** 85 API commands, protocol 1, native DLL v0.8.0. [Extended validation](docs/V0.8.5-EXTENDED-VALIDATION.en.md) describes results and limitations.
 
 Existing sequences and test suites automate scenarios without an active AI model. They include assertions, bounded waiting, supported state preparation and save restoration, plus JSON and Markdown reports. `test_setup` supports guilds and global int, float and string values, including array elements and Windows-1250 text. See the [automation guide](docs/AUTOMATED-TESTING.en.md). Earlier combat and navigation features remain; defense is experimental.
 
@@ -144,7 +150,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.7.0
+git checkout v0.8.5
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

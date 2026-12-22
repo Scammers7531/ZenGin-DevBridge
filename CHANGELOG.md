@@ -1,5 +1,13 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.8.5 — wydanie stabilne
+
+- Dodano katalog 85 komend, generowane schematy JSON i kontrolę spójności w CI.
+- Dodano diagnostykę instalacji, przewodnik dla agentów i przykład odczytu w Pythonie.
+- Zachowano natywną DLL v0.8.0 i protokół 1. Adapter MCP pozostaje poza zakresem. [Przewodnik](docs/API-ACCESSIBILITY.md).
+- Rozszerzona walidacja wywołała 85 komend w Gothic II. 53 zwróciły poprawną odpowiedź, a 45 miało kontrolowane odrzucenia, częściowo w tych samych komendach. Skutki potwierdzono tylko w wybranych scenariuszach. [Macierz](docs/V0.8.5-API-MATRIX.md) i [raport](docs/V0.8.5-EXTENDED-VALIDATION.md) opisują dowody i ograniczenia.
+- Pozostaje 118 wystąpień pól odpowiedzi bez ścisłego typu. Test nowego użytkownika zakończył się pomyślnie.
+
 ## v0.8.0 — wydanie stabilne
 
 - Poprawiono wykrywanie błędów zestawu, niejednoznacznych mutacji i przerwanych klientów IPC. Replay sprawdza zgodność artefaktów i potwierdzoną bazę.
