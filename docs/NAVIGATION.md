@@ -23,7 +23,7 @@ Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
 Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
 w przewidywanej trajektorii.
 
-Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
+Wyniki kandydata v0.9.0 i ograniczenia opisuje [raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
 `allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.

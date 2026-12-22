@@ -22,7 +22,7 @@ activate ladders.
 The initial-overlap escape requires actual overlap. For other obstacles each
 candidate direction must preserve clearance along the predicted trajectory.
 
-See the [navigation validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) for results and limitations.
+See the [v0.9.0 validation report](V0.9.0-NAVIGATION-VALIDATION.en.md) for results and limitations.
 
 The `player_navigate` command moves the player using ordinary input. It requires
 `allow_player_control:true` in the local configuration. The protocol remains version 1.
