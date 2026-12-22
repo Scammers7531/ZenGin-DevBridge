@@ -1,5 +1,12 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.9.0 — kandydat w przygotowaniu
+
+- Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.
+- Dodano pomiary kosztu etapów nawigacji i próbki stanów przejść. Protokół 1
+  oraz 85 komend pozostają bez zmian.
+- [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
+
 ## v0.8.5 — wydanie stabilne
 
 - Dodano katalog 85 komend, generowane schematy JSON i kontrolę spójności w CI.

@@ -35,7 +35,11 @@ const responses = {
   save_status:{last_operation:{type:['object','null']}}, events_read:{events:'array'},
   combat_status:{active:'boolean'}, player_move:{input_released:'boolean',distance_moved:'number',reason:'string'},
   player_walk_to:{input_released:'boolean',distance_moved:'number',reason:'string'},
-  player_navigate:{input_released:'boolean',distance_moved:'number',reason:'string'}
+  player_navigate:{input_released:'boolean',distance_moved:'number',reason:'string',
+    navigation:{type:'object',properties:{
+      obstacle_samples:{type:'integer',minimum:0},avoidance_steps:{type:'integer',minimum:0},
+      observed_traversal_states:{type:'array',items:{type:'string',enum:['jump','climb','swim','dive']}}
+    },additionalProperties:true}}
 };
 const field = value => typeof value === 'string' ? {type:value} : value;
 function requestSchema(c) {

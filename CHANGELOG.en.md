@@ -1,5 +1,12 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.9.0 — candidate in development
+
+- Improved local search and prediction of active NPC movement during navigation.
+- Added navigation stage timings and traversal state samples. Protocol 1 and
+  the 85 commands remain unchanged.
+- [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
+
 ## v0.8.5 — stable release
 
 - Added the 85-command catalog, generated JSON schemas and CI consistency checks.

@@ -2,6 +2,9 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
+The v0.9.0 candidate work covers [autonomous navigation research](docs/V0.9.0-NAVIGATION-RESEARCH.en.md).
+The stable release is listed below.
+
 **The current stable v0.8.5 release** improves client-side API access. The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) describe compatibility with the native v0.8.0 plugin.
 
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**

@@ -1,5 +1,12 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+The v0.9.0 candidate adds optional `navigation.obstacle_samples`,
+`navigation.avoidance_steps` and `navigation.observed_traversal_states` to
+`player_navigate`. The latter contains sampled `jump`, `climb`, `swim` and
+`dive` state names. Verify position to establish traversal. The
+`dynamic_obstacle` result indicates that the obstacle wait expired.
+See [navigation](NAVIGATION.en.md).
+
 The [API access guide](API-ACCESSIBILITY.en.md) describes the v0.8.5 machine catalog, schemas and integration examples. The native protocol and commands remain unchanged.
 
 The v0.8.0 client tools compare reports and replay scenarios through the existing API. Protocol 1 and 85 commands remain unchanged. See the [guide](ADVANCED-TESTING.en.md).

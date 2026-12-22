@@ -14,6 +14,7 @@ LocalPlanner::LocalPlanner(Vec3 start, Vec3 goal) : start_(start), goal_(goal) {
     Cell& center = cells_[radius * width + radius];
     center.position = start;
     center.open = true;
+    frontier_.push({horizontal(start, goal), 0, radius * width + radius});
 }
 
 LocalPlanner::Status LocalPlanner::step(const Probe& probe, int maxChecks) {
@@ -22,11 +23,13 @@ LocalPlanner::Status LocalPlanner::step(const Probe& probe, int maxChecks) {
     static constexpr int dz[] = {0, 1, 0, -1, 1, 1, -1, -1};
     for (int checks = 0; checks < std::max(1, maxChecks);) {
         if (current_ < 0) {
-            double best = std::numeric_limits<double>::infinity();
-            for (int i = 0; i < count; ++i) {
-                if (!cells_[i].open || cells_[i].closed) continue;
-                const double score = cells_[i].cost + horizontal(cells_[i].position, goal_);
-                if (score < best) { best = score; current_ = i; }
+            while (!frontier_.empty()) {
+                const Entry entry = frontier_.top();
+                frontier_.pop();
+                const Cell& cell = cells_[entry.index];
+                if (!cell.open || cell.closed || entry.cost != cell.cost) continue;
+                current_ = entry.index;
+                break;
             }
             if (current_ < 0 || expanded_ >= 320) return status_ = Status::Exhausted;
             Cell& cell = cells_[current_];
@@ -56,6 +59,10 @@ LocalPlanner::Status LocalPlanner::step(const Probe& probe, int maxChecks) {
         if (cells_[next].closed) continue;
         Vec3 candidate{start_.x + (nx - radius) * 90.0f, cells_[parent].position.y,
                        start_.z + (nz - radius) * 90.0f};
+        // The horizontal endpoint is fixed. Avoid expensive engine probes when
+        // even the shortest possible edge cannot improve the existing route.
+        const double lowerCost = cells_[parent].cost + horizontal(cells_[parent].position, candidate);
+        if (cells_[next].open && lowerCost >= cells_[next].cost - 0.00001) continue;
         Vec3 grounded;
         ++checks;
         if (!probe(cells_[parent].position, candidate, grounded)) continue;
@@ -63,6 +70,7 @@ LocalPlanner::Status LocalPlanner::step(const Probe& probe, int maxChecks) {
         Cell& cell = cells_[next];
         if (!cell.open || cost < cell.cost) {
             cell.position = grounded; cell.cost = cost; cell.parent = parent; cell.open = true;
+            frontier_.push({cost + horizontal(grounded, goal_), cost, next});
         }
     }
     return status_;

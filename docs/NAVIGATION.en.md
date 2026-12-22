@@ -2,6 +2,16 @@
 
 # Autonomous navigation v0.5.5
 
+## v0.9.0 candidate
+
+The hybrid design and limitations are described in the [research report](V0.9.0-NAVIGATION-RESEARCH.en.md).
+The controller predicts short movements of active NPCs. `navigation.obstacle_samples`
+and `navigation.avoidance_steps` count samples and avoidance updates.
+`navigation.observed_traversal_states` contains sampled jump, climb, swim and dive
+states. A state does not establish traversal. A persistent moving obstacle can
+produce `dynamic_obstacle`. The controller does not independently open doors or
+activate ladders.
+
 See the [navigation validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) for results and limitations.
 
 The `player_navigate` command moves the player using ordinary input. It requires

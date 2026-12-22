@@ -3,6 +3,7 @@
 #include "navigation/RoutePlanner.hpp"
 #include <array>
 #include <functional>
+#include <queue>
 
 namespace devbridge::navigation {
 
@@ -26,6 +27,14 @@ private:
         bool open = false, closed = false;
     };
     std::array<Cell, count> cells_{};
+    struct Entry {
+        double score, cost;
+        int index;
+        bool operator<(const Entry& other) const {
+            return score != other.score ? score > other.score : index > other.index;
+        }
+    };
+    std::priority_queue<Entry> frontier_;
     Vec3 start_, goal_;
     std::vector<Vec3> path_;
     int current_ = -1, direction_ = 0, expanded_ = 0;

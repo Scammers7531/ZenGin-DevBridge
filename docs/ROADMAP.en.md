@@ -1,5 +1,10 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## v0.9.0 navigation — work in progress
+
+Hybrid navigation with local NPC avoidance is in development. [Research](V0.9.0-NAVIGATION-RESEARCH.en.md)
+describes the design and limitations. Readiness depends on the runtime matrix.
+
 ## v0.8.0 automation — stable release
 
 Comparison, aggregation, checkpoints and replay extend the existing runner. The [guide](ADVANCED-TESTING.en.md) describes scope and limitations. More complete world fingerprints and replay of nondeterministic events remain possible research directions.

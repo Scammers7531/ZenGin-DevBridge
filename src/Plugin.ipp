@@ -122,6 +122,10 @@ enum class RuntimePerfMetric : std::size_t {
     ScriptTraceIndex,
     DiagnosticWatch,
     VisualDiagnostics,
+    NavigationUpdate,
+    NavigationGraph,
+    NavigationLocal,
+    NavigationObstacles,
     Count
 };
 
@@ -344,7 +348,8 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
         "npc_damage_engine_original", "parade_hook_total", "parade_engine_original",
         "navigation_tick", "navigation_geometry", "script_trace_hook", "script_trace_index",
-        "diagnostic_watch", "visual_diagnostics"};
+        "diagnostic_watch", "visual_diagnostics", "navigation_update", "navigation_graph",
+        "navigation_local", "navigation_obstacles"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
     json histogram = json::object();

@@ -1,5 +1,12 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+Kandydat v0.9.0 rozszerza odpowiedź `player_navigate` o opcjonalne pola
+`navigation.obstacle_samples`, `navigation.avoidance_steps` i
+`navigation.observed_traversal_states`. Ostatnie pole zawiera próbkowane nazwy
+stanów `jump`, `climb`, `swim` i `dive`. Przejście wymaga sprawdzenia pozycji.
+Wynik `dynamic_obstacle` oznacza przekroczony czas oczekiwania na przeszkodę.
+Szczegóły opisuje [nawigacja](NAVIGATION.md).
+
 Katalog maszynowy, schematy i przykłady integracji v0.8.5 opisuje [przewodnik dostępu do API](API-ACCESSIBILITY.md). Natywny protokół i komendy pozostają bez zmian.
 
 Narzędzia klienta v0.8.0 porównują raporty i odtwarzają scenariusze przez istniejące API. Protokół 1 i 85 komend pozostają bez zmian. Zobacz [przewodnik](ADVANCED-TESTING.md).

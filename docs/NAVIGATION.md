@@ -2,6 +2,16 @@
 
 # Nawigacja autonomiczna v0.5.5
 
+## Kandydat v0.9.0
+
+Projekt hybrydowy i ograniczenia opisuje [raport badań](V0.9.0-NAVIGATION-RESEARCH.md).
+Kontroler przewiduje krótki ruch aktywnych NPC. Pola `navigation.obstacle_samples`
+i `navigation.avoidance_steps` liczą próbki i aktualizacje obejścia.
+`navigation.observed_traversal_states` zawiera próbkowane stany skoku,
+wspinania, pływania i nurkowania. Obecność stanu nie potwierdza przejścia.
+Po zatrzymaniu z powodu ruchomej przeszkody możliwy jest wynik `dynamic_obstacle`.
+Kontroler nie otwiera samodzielnie drzwi ani nie uruchamia drabin.
+
 Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga

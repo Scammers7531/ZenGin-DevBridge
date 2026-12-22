@@ -1,5 +1,10 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## Nawigacja v0.9.0 — prace w toku
+
+Rozwijana jest nawigacja hybrydowa z lokalnym omijaniem NPC. [Badania](V0.9.0-NAVIGATION-RESEARCH.md)
+opisują wybór rozwiązania i ograniczenia. Ocena gotowości zależy od macierzy runtime.
+
 # Backlog i dalsze badania
 
 ## Dostęp do API v0.8.5 — wydanie stabilne

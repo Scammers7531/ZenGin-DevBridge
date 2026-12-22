@@ -3497,6 +3497,32 @@
         },
         "reason": {
           "type": "string"
+        },
+        "navigation": {
+          "type": "object",
+          "properties": {
+            "obstacle_samples": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "avoidance_steps": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "observed_traversal_states": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "jump",
+                  "climb",
+                  "swim",
+                  "dive"
+                ]
+              }
+            }
+          },
+          "additionalProperties": true
         }
       },
       "required": [
