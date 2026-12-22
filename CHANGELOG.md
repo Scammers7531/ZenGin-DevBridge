@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.8.0 — kandydat lokalny
+## v0.8.0 — wydanie stabilne
 
 - Poprawiono wykrywanie błędów zestawu, niejednoznacznych mutacji i przerwanych klientów IPC. Replay sprawdza zgodność artefaktów i potwierdzoną bazę.
 - [Rozszerzona walidacja](docs/V0.8.0-EXTENDED-VALIDATION.md) opisuje porównanie sesji, wyniki i ograniczenia.

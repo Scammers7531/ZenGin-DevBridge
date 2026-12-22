@@ -1,6 +1,6 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v0.8.0 automation — candidate
+## v0.8.0 automation — stable release
 
 Comparison, aggregation, checkpoints and replay extend the existing runner. The [guide](ADVANCED-TESTING.en.md) describes scope and limitations. More complete world fingerprints and replay of nondeterministic events remain possible research directions.
 

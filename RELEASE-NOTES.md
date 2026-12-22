@@ -1,8 +1,11 @@
-[🇵🇱 Polski](#polski-v070) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v070)
+[🇵🇱 Polski](#polski-v080) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v080)
 
-## v0.8.0 — kandydat lokalny
+<a id="polski-v080"></a>
+## v0.8.0 — wydanie stabilne
 
 Rozszerzono porównywanie raportów, agregację prób, checkpointy i replay z przywracaniem zapisu bazowego. Narzędzia korzystają z 85 komend API i protokołu 1. Checkpointy wznawiają wyłącznie zweryfikowane odczyty. Replay nie gwarantuje identycznego przebiegu AI ani pełnego stanu świata. [Przewodnik](docs/ADVANCED-TESTING.md) · [Walidacja](docs/V0.8.0-VALIDATION.md) · [Rozszerzona walidacja](docs/V0.8.0-EXTENDED-VALIDATION.md)
+
+Walidacja objęła dwie sesje po 31 prób, każda z 30 PASS i jednym zamierzonym FAIL. Pozostały ograniczenia P2/P3, w tym zmienność opóźnień IPC i częściowy dowód runtime dla osobnych wpisów tej samej instancji przedmiotu.
 
 <a id="polski-v070"></a>
 ## v0.7.0 — wydanie stabilne

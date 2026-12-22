@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.8.0 — local candidate
+## v0.8.0 — stable release
 
 - Corrected suite failure detection, ambiguous mutations and interrupted IPC clients. Replay checks artifact consistency and the confirmed baseline.
 - [Extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describes the session comparison, results and limitations.

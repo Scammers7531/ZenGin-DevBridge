@@ -4,7 +4,7 @@
 
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
-**The v0.8.0 candidate** extends automated testing with report comparison, statistics, safe checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) and [extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describe requirements and limitations. The release has not been published.
+**The current stable v0.8.0 release** extends automated testing with report comparison, statistics, safe checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) and [extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describe requirements and limitations.
 
 [![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 
@@ -12,9 +12,13 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.7.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
+**[Download v0.8.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.0/ZenGinDevBridge-0.8.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.0/SHA256SUMS-v0.8.0.txt)
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
+
+## v0.8.0 — stable release
+
+Report comparison and aggregation, checkpoints and replay help repeat tests. Resumption covers verified reads and replay requires a verified baseline. Identical AI behavior is not guaranteed. The release preserves 85 API commands and protocol 1. Validation recorded 30 PASS and one intentional FAIL in each of two long sessions. The report describes remaining P2/P3 limitations.
 
 ## v0.7.0 — stable release
 

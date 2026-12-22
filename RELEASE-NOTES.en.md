@@ -1,8 +1,11 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v070) | [🇬🇧 English](#english-v070)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v080) | [🇬🇧 English](#english-v080)
 
-## v0.8.0 — local candidate
+<a id="english-v080"></a>
+## v0.8.0 — stable release
 
 Report comparison, run aggregation, checkpoints and replay with baseline restoration have been extended. The tools use 85 API commands and protocol 1. Checkpoints resume verified reads only. Replay cannot guarantee identical AI behavior or full world state. [Guide](docs/ADVANCED-TESTING.en.md) · [Validation](docs/V0.8.0-VALIDATION.en.md) · [Extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md)
+
+Validation covered two sessions of 31 trials each, with 30 PASS and one intentional FAIL per session. P2/P3 limitations remain, including variable IPC latency and partial runtime evidence for separate entries of the same item instance.
 
 <a id="english-v070"></a>
 ## v0.7.0 — stable release

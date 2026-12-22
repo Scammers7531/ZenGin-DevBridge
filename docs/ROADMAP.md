@@ -2,7 +2,7 @@
 
 # Backlog i dalsze badania
 
-## Automatyzacja v0.8.0 — kandydat
+## Automatyzacja v0.8.0 — wydanie stabilne
 
 Porównania, agregacja, checkpointy i replay rozwijają istniejący runner. Zakres i ograniczenia opisuje [przewodnik](ADVANCED-TESTING.md). Pełniejsze odciski stanu świata i odtwarzanie niedeterministycznych zdarzeń pozostają możliwymi kierunkami badań.
 
