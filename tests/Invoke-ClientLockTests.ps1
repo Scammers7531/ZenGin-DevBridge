@@ -15,7 +15,7 @@ $testRoot = Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-lock-test-" +
 $exchangePath = Join-Path $testRoot 'exchange'
 [void][IO.Directory]::CreateDirectory($exchangePath)
 
-function Start-Client([string]$ExchangeDirectory, [int]$TimeoutSeconds) {
+function Start-Client([string]$ExchangeDirectory, [int]$TimeoutSeconds, [string]$CancelFile = '') {
     $start = [Diagnostics.ProcessStartInfo]::new($powerShell)
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true
@@ -23,6 +23,7 @@ function Start-Client([string]$ExchangeDirectory, [int]$TimeoutSeconds) {
     foreach ($argument in @('-NoProfile', '-File', $ClientScript, '-ExchangeDirectory', $ExchangeDirectory, '-Command', 'ping', '-TimeoutSeconds', "$TimeoutSeconds")) {
         [void]$start.ArgumentList.Add($argument)
     }
+    if ($CancelFile) { [void]$start.ArgumentList.Add('-CancelFile'); [void]$start.ArgumentList.Add($CancelFile) }
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $start
     [void]$process.Start()
@@ -145,6 +146,34 @@ try {
         ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
     if (-not $competitor.WaitForExit(10000) -or $competitor.ExitCode -ne 0) { throw 'Recovered client did not complete.' }
     'PASS: interrupted clients preserve pending requests and recover only after the outcome is recorded'
+
+    Remove-Item -LiteralPath $requestPath
+    Remove-Item -LiteralPath $responsePath
+    $cancelFile = Join-Path $testRoot 'cancel.flag'
+    $owner.Dispose()
+    $owner = Start-Client $exchangePath 15 $cancelFile
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while (!(Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $deadline) {
+        if ($owner.HasExited) { throw 'Cancellation fixture client exited early.' }
+        Start-Sleep -Milliseconds 25
+    }
+    if (!(Test-Path -LiteralPath $requestPath)) { throw 'Cancellation fixture did not publish.' }
+    $consumed = Read-TestRequest $requestPath
+    Remove-Item -LiteralPath $requestPath  # Simulate the engine consuming the request.
+    [IO.File]::WriteAllText($cancelFile, '')
+    $marker = Join-Path $exchangePath "cancel.$($consumed.id)"
+    $deadline = [DateTime]::UtcNow.AddSeconds(2)
+    while (!(Test-Path -LiteralPath $marker) -and [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 25
+    }
+    if (!(Test-Path -LiteralPath $marker)) { throw 'Cancellation was not sent after request consumption.' }
+    Remove-Item -LiteralPath $marker
+    [IO.File]::WriteAllText($responsePath, (@{id=$consumed.id;command='ping';ok=$false;error_code='cancelled';protocol_version=1} |
+        ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+    if (!$owner.WaitForExit(10000) -or $owner.ExitCode -ne 2 -or (Test-Path -LiteralPath $lockPath)) {
+        throw 'Cancelled client did not release its lock or reported success.'
+    }
+    'PASS: cancellation reaches an already consumed request and releases the client lock'
 } finally {
     foreach ($process in @($owner, $competitor)) {
         if ($null -ne $process) {

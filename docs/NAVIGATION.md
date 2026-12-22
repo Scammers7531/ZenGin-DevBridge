@@ -8,6 +8,9 @@ Cel waypoint jest porównywany z pozycją modelu postaci po uwzględnieniu
 zmierzonej wysokości jego początku nad podłożem. Projekcja wymaga poprawnych
 trafień podłoża w pobliżu waypointu i przy bohaterze.
 
+Klient wysyła żądanie anulowania także po odczytaniu pliku żądania przez
+plugin. Brak odpowiedzi pozostawia wynik niepotwierdzony.
+
 Projekt hybrydowy i ograniczenia opisuje [raport badań](V0.9.0-NAVIGATION-RESEARCH.md).
 Kontroler przewiduje krótki ruch aktywnych NPC. Pola `navigation.obstacle_samples`
 i `navigation.avoidance_steps` liczą próbki i aktualizacje obejścia.
