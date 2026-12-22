@@ -5,7 +5,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $catalog = Get-Content -LiteralPath (Join-Path $root 'docs/api-commands.json') -Raw | ConvertFrom-Json
 $requests = Get-Content -LiteralPath (Join-Path $root 'docs/schemas/request.schema.json') -Raw | ConvertFrom-Json
 $responses = Get-Content -LiteralPath (Join-Path $root 'docs/schemas/response.schema.json') -Raw | ConvertFrom-Json
-if ($catalog.commands.Count -ne 85 -or $requests.oneOf.Count -ne 85 -or $responses.oneOf.Count -ne 85) {
+if ($catalog.commands.Count -ne 85 -or $requests.oneOf.Count -ne 85 -or $responses.oneOf.Count -ne 86) {
     throw 'Catalog and schema command counts differ.'
 }
 for ($i=0; $i -lt $catalog.commands.Count; $i++) {
@@ -64,5 +64,8 @@ $pingResponse = $responses.oneOf | Where-Object { $_.properties.command.const -e
     ConvertTo-Json -Depth 40 -Compress
 if (Test-Json -Json '{"id":"x","command":"ping","protocol_version":1,"plugin_version":"0.8.0","ok":false}' -Schema $pingResponse -ErrorAction SilentlyContinue) {
     throw 'Error envelope without error details was accepted.'
+}
+if (-not (Test-Json -Json '{"id":"x","command":"unknown","protocol_version":1,"plugin_version":"0.8.0","ok":false,"error_code":"unknown_command","error":"unknown command"}' -Schema ($responses|ConvertTo-Json -Depth 100 -Compress) -ErrorAction SilentlyContinue)) {
+    throw 'Unknown-command error envelope was rejected.'
 }
 Write-Output 'PASS: 85 request and response examples and negative setup cases.'

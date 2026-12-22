@@ -3562,7 +3562,7 @@
     {
       "name": "monitor",
       "category": "diagnostics",
-      "access": "read",
+      "access": "control",
       "capability_group": "read_only",
       "description": "Monitor selected state changes.",
       "description_pl": "Monitoruj wybrane zmiany stanu.",
@@ -5886,14 +5886,16 @@
     {
       "name": "screenshot",
       "category": "diagnostics",
-      "access": "read",
+      "access": "mutation",
       "capability_group": "read_only",
       "description": "Capture a game screenshot.",
       "description_pl": "Zapisz zrzut ekranu gry.",
       "permissions": [],
       "configuration_condition": null,
       "game_state": "Diagnostic availability depends on the loaded world and engine subsystems.",
-      "side_effects": [],
+      "side_effects": [
+        "Writes an image file to the local IPC directory."
+      ],
       "experimental": false,
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {},
@@ -5932,7 +5934,7 @@
       "permissions": [
         "allow_script_tracing"
       ],
-      "configuration_condition": null,
+      "configuration_condition": "Status and read are available without tracing; starting a trace requires allow_script_tracing.",
       "game_state": "Diagnostic availability depends on the loaded world and engine subsystems.",
       "side_effects": [
         "Start and stop change tracing state."

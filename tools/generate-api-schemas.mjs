@@ -52,14 +52,19 @@ function requestSchema(c) {
   return schema;
 }
 const request = {$schema:dialect,title:'DevBridge protocol 1 requests',oneOf:catalog.commands.map(requestSchema)};
-const response = {$schema:dialect,title:'DevBridge protocol 1 responses',oneOf:catalog.commands.map(c=>{
+const response = {$schema:dialect,title:'DevBridge protocol 1 responses',oneOf:[...catalog.commands.map(c=>{
   // Observed fields are optional because engine state and action variants affect their presence.
   const observed = Object.fromEntries((c.response_fields_observed||[]).map(k=>[k,c.response_types?.[k]||commonFields[k]||{}]));
   const specific = {...observed,...Object.fromEntries(Object.entries(responses[c.name]||{}).map(([k,v])=>[k,field(v)]))};
   return {type:'object',properties:{...commonResponse,...specific,command:{const:c.name},protocol_version:{const:1}},
     required:['id','command','protocol_version','plugin_version','ok'],additionalProperties:true,
     allOf:[{if:{properties:{ok:{const:false}}},then:{required:['error_code','error']}}]};
-})};
+}),{
+  title:'Error for an unrecognized command',type:'object',
+  properties:{...commonResponse,command:{type:'string',minLength:1,maxLength:64,
+    not:{enum:catalog.commands.map(c=>c.name)}},protocol_version:{const:1},ok:{const:false}},
+  required:['id','command','protocol_version','plugin_version','ok','error_code','error'],additionalProperties:true
+}]};
 const outputs = {'docs/schemas/request.schema.json':request,'docs/schemas/response.schema.json':response};
 fs.mkdirSync('docs/schemas',{recursive:true});
 for(const [path,value] of Object.entries(outputs)) {

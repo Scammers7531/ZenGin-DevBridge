@@ -6292,6 +6292,134 @@
           }
         }
       ]
+    },
+    {
+      "title": "Error for an unrecognized command",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "not": {
+            "enum": [
+              "audio_diagnostics",
+              "camera_get",
+              "camera_restore",
+              "camera_set",
+              "combat_attack",
+              "combat_block",
+              "combat_cancel",
+              "combat_dodge",
+              "combat_engage",
+              "combat_state",
+              "combat_status",
+              "daedalus_read",
+              "daedalus_search",
+              "damage_history",
+              "dialogue_advance",
+              "dialogue_choices",
+              "dialogue_history",
+              "dialogue_select",
+              "dialogue_state",
+              "events_read",
+              "events_start",
+              "events_stop",
+              "game_state",
+              "inventory_equip",
+              "inventory_list",
+              "inventory_unequip",
+              "inventory_use",
+              "item_drop",
+              "item_pickup",
+              "journal_read",
+              "lock_state",
+              "menu_back",
+              "menu_list",
+              "menu_open",
+              "menu_select",
+              "menu_state",
+              "mob_inspect",
+              "monitor",
+              "mover_inspect",
+              "npc_inspect",
+              "npc_interact",
+              "npc_search",
+              "ping",
+              "player_collision",
+              "player_move",
+              "player_navigate",
+              "player_state",
+              "player_teleport",
+              "player_turn",
+              "player_walk_to",
+              "raycast",
+              "raycast_batch",
+              "resource_diagnostics",
+              "save_create",
+              "save_inspect",
+              "save_list",
+              "save_load",
+              "save_status",
+              "scenario_start",
+              "scenario_status",
+              "screenshot",
+              "script_trace",
+              "surface_grid",
+              "test_setup",
+              "trade_cancel",
+              "trade_commit",
+              "trade_items",
+              "trade_state",
+              "trade_transfer",
+              "trigger_inspect",
+              "trigger_search",
+              "visual_diagnostics",
+              "vob",
+              "vob_focus",
+              "vob_hierarchy",
+              "vob_interact",
+              "vob_search",
+              "waynet_check",
+              "waynet_local_graph",
+              "waynet_nearest",
+              "waynet_route",
+              "waypoint_inspect",
+              "waypoint_search",
+              "weapon_draw",
+              "weapon_sheath"
+            ]
+          }
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "const": false
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok",
+        "error_code",
+        "error"
+      ],
+      "additionalProperties": true
     }
   ]
 }
