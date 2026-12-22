@@ -32,9 +32,18 @@ AvoidanceDecision avoidMovingObstacles(Vec3 position, Vec3 destination,
             const float rz = obstacle.position.z - position.z;
             const float rvx = obstacle.velocity.x - vx, rvz = obstacle.velocity.z - vz;
             const float vv = rvx*rvx + rvz*rvz;
+            const float radius = bodyRadius + obstacle.radius;
+            const float initial = std::hypot(rx, rz) - radius;
+            // A shallow initial overlap cannot be eliminated by steering in
+            // place. Permit a direction only if separation increases from the
+            // first instant and the bodies clear the margin within the horizon.
+            if (initial < 12.0f && initial >= -50.0f && rx*rvx + rz*rvz > 0.0f) {
+                const float endMargin = std::hypot(rx + rvx*horizon, rz + rvz*horizon) - radius;
+                if (endMargin >= 12.0f) continue;
+            }
             const float t = vv > 0.01f ? std::clamp(-(rx*rvx + rz*rvz)/vv, 0.0f, horizon) : 0.0f;
             const float separation = std::hypot(rx + rvx*t, rz + rvz*t);
-            margin = std::min(margin, separation - (bodyRadius + obstacle.radius));
+            margin = std::min(margin, separation - radius);
         }
         return margin;
     };

@@ -22,6 +22,10 @@ int main() {
     check(crossing.deviating || crossing.waiting, "predict crossing");
     const auto blocked = decide({{1,{20,0,0},{},60}});
     check(blocked.waiting, "overlap waits safely");
+    const auto leaving = decide({{1,{-60,0,0},{},60}});
+    check(!leaving.waiting && !leaving.deviating, "leave shallow overlap safely");
+    const auto entering = decide({{1,{60,0,0},{},60}});
+    check(entering.waiting || entering.deviating, "do not drive into overlap");
     const auto invalid = decide({{1,{NAN,0,0},{},60}});
     check(!invalid.deviating && !invalid.waiting, "ignore invalid observations");
     std::cout << "LocalAvoidance: PASS\n";
