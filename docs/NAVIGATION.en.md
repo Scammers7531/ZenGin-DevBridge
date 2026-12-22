@@ -103,3 +103,9 @@ movement within the attempt limit. `settlement_max_horizontal_step` and
 `settlement_max_vertical_step` report the largest displacement between samples
 of the last settling phase, in world units. Engine readiness does not guarantee
 interaction success. Check the result of the separate interaction command.
+
+## Update timing
+
+`combat_status` exposes disjoint `navigation_update.histogram_us` buckets.
+Differences between counters before and after a route provide an upper bound
+for p95 update time in microseconds. The `gt_1000us` bucket does not give an exact p95.

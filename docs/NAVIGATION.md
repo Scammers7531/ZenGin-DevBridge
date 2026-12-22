@@ -102,3 +102,9 @@ i wznowić ruch w granicach limitu prób. Pola `settlement_max_horizontal_step`
 i `settlement_max_vertical_step` podają największe przesunięcia między
 próbkami ostatniej fazy zatrzymywania, w jednostkach świata. Gotowość silnika
 nie gwarantuje wykonania interakcji. Sprawdź jej wynik osobnym poleceniem.
+
+## Pomiar aktualizacji
+
+`combat_status` udostępnia rozłączne przedziały `navigation_update.histogram_us`.
+Różnice liczników przed i po trasie pozwalają wyznaczyć górne ograniczenie p95
+czasu aktualizacji w mikrosekundach. Wartość `gt_1000us` nie daje dokładnego p95.
