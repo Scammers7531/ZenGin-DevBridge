@@ -1,0 +1,9 @@
+{
+  "suite_version": 1,
+  "name": "Advanced isolated smoke suite",
+  "max_duration_seconds": 1800,
+  "tests": [
+    { "id": "observe", "sequence": "advanced-observe.json", "repeat": 5 },
+    { "id": "setup", "sequence": "automated-player-setup.json", "repeat": 5 }
+  ]
+}

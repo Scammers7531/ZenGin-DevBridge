@@ -1,5 +1,7 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+The [v0.8.0 guide](ADVANCED-TESTING.en.md) covers comparison, statistics, checkpoints and replay.
+
 ## Strict comparisons and restoration
 
 Comparisons preserve JSON types. Numbers, strings and booleans are distinct. A missing field does not satisfy `equals`, `not_equals` or `truthy`; use `exists` to check it. Numeric operators require finite numbers. Null, false, zero, empty strings and empty collections are false for `truthy`. Invalid forward references and malformed assertion definitions are rejected before execution.
@@ -55,6 +57,8 @@ Optional `required_world` checks the name returned by `game_state`. `initial_sav
 `phase` identifies `prepare`, `precheck`, `action`, `verify` or `cleanup`. `precheck` and `verify` steps must be read-only. Place cleanup in `cleanup_steps`. Command acceptance alone does not confirm an effect. Check the effect with a separate read. `test_setup` denotes artificial preparation and does not prove a natural quest progression.
 
 A value of `"${name}"` retains the parameter type. An object `{"$ref":"step.path"}` retrieves a value from a previous response. `run_if` checks an earlier response using `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, `exists` or `truthy`. Conditions can be combined with `all` and `any`.
+
+A false condition skips the step. A skipped conditional step makes the scenario `UNAVAILABLE`. The report distinguishes a false condition from missing data.
 
 Assertions support those operators plus `approximately` with `value` and a nonnegative `tolerance`, and `changed_from` with a `step.path` reference. `wait_for` contains a read-only command, `timeout_seconds`, optional `interval_ms`, `payload` and `assertions`. The sequence deadline bounds waiting. `expect_error_code` checks an expected rejection.
 

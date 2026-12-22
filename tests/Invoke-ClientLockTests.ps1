@@ -30,6 +30,14 @@ function Start-Client([string]$ExchangeDirectory, [int]$TimeoutSeconds) {
     $process | Add-Member -NotePropertyName StderrTask -NotePropertyValue $process.StandardError.ReadToEndAsync()
     return $process
 }
+function Read-TestRequest([string]$Path) {
+    $until = [DateTime]::UtcNow.AddSeconds(3)
+    do {
+        try { return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop) }
+        catch { Start-Sleep -Milliseconds 25 }
+    } while ([DateTime]::UtcNow -lt $until)
+    throw 'The test request could not be read.'
+}
 
 try {
     $lockPath = Join-Path $exchangePath 'client.lock'
@@ -62,7 +70,7 @@ try {
         Start-Sleep -Milliseconds 25
     }
     if (-not (Test-Path -LiteralPath $requestPath)) { throw 'First client did not publish request.json.' }
-    $ownerRequest = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $ownerRequest = Read-TestRequest $requestPath
     if ($ownerRequest.id -ne $ownerId) { throw 'client.lock does not identify the first client request.' }
 
     $competitor = Start-Client $exchangePath 5
@@ -81,7 +89,7 @@ try {
     if ([IO.File]::ReadAllText($lockPath, [Text.Encoding]::ASCII) -ne $ownerId) {
         throw 'Second client changed the lock owner ID.'
     }
-    $currentRequest = Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $currentRequest = Read-TestRequest $requestPath
     if ($currentRequest.id -ne $ownerId) { throw 'Second client replaced the first client request.' }
 
     $response = @{
@@ -99,6 +107,44 @@ try {
 
     'PASS: a competing client cannot remove or replace the active client lock/request'
     'PASS: the lock owner completes normally and removes its lock'
+
+    Remove-Item -LiteralPath $requestPath
+    Remove-Item -LiteralPath $responsePath
+    $owner = Start-Client $exchangePath 10
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while (-not (Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $deadline) {
+        if ($owner.HasExited) { throw 'Interrupted client exited before publishing.' }
+        Start-Sleep -Milliseconds 25
+    }
+    if (-not (Test-Path -LiteralPath $requestPath)) { throw 'Interrupted client did not publish.' }
+    $interrupted = Read-TestRequest $requestPath
+    $owner.Kill($true)
+    $owner.WaitForExit()
+    if (-not (Test-Path -LiteralPath $lockPath)) { throw 'Interrupted lock disappeared before recovery.' }
+    # An unprocessed request must remain untouched, even after its client exits.
+    $competitor = Start-Client $exchangePath 5
+    if (-not $competitor.WaitForExit(10000) -or $competitor.ExitCode -eq 0 -or
+        -not (Test-Path -LiteralPath $requestPath)) { throw 'An outstanding request was not preserved.' }
+    if (-not (Test-Path -LiteralPath $lockPath)) { throw 'Competing client removed the interrupted lock.' }
+    Remove-Item -LiteralPath $requestPath
+    [IO.File]::WriteAllText($responsePath, (@{id=$interrupted.id;command='ping';ok=$true;protocol_version=1} |
+        ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+    $competitor.Dispose()
+    $competitor = Start-Client $exchangePath 5
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while (-not (Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $deadline) {
+        if ($competitor.HasExited) { throw "Recovery failed: $($competitor.StderrTask.Result)" }
+        Start-Sleep -Milliseconds 25
+    }
+    if (-not (Test-Path -LiteralPath $requestPath)) { throw 'Recovered client did not publish.' }
+    $next = Read-TestRequest $requestPath
+    if ($next.id -eq $interrupted.id -or -not (Test-Path -LiteralPath (Join-Path $exchangePath "abandoned.$($interrupted.id).json"))) {
+        throw "Recovery did not preserve the interrupted outcome. Old=$($interrupted.id) new=$($next.id) files=$((Get-ChildItem -LiteralPath $exchangePath -Name) -join ',')"
+    }
+    [IO.File]::WriteAllText($responsePath, (@{id=$next.id;command='ping';ok=$true;protocol_version=1} |
+        ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+    if (-not $competitor.WaitForExit(10000) -or $competitor.ExitCode -ne 0) { throw 'Recovered client did not complete.' }
+    'PASS: interrupted clients preserve pending requests and recover only after the outcome is recorded'
 } finally {
     foreach ($process in @($owner, $competitor)) {
         if ($null -ne $process) {

@@ -1,0 +1,11 @@
+{
+  "sequence_version": 2,
+  "name": "Observe a controllable world",
+  "max_duration_seconds": 60,
+  "requires_mutations": false,
+  "steps": [
+    { "id": "world", "phase": "precheck", "command": "game_state", "timeout_seconds": 8, "assertions": [{ "path": "world_ready", "equals": true }] },
+    { "id": "player", "phase": "verify", "command": "player_state", "timeout_seconds": 8, "assertions": [{ "path": "progression", "exists": true }] },
+    { "id": "inventory", "phase": "verify", "command": "inventory_list", "timeout_seconds": 8, "payload": { "limit": 100 }, "assertions": [{ "path": "available", "equals": true }] }
+  ]
+}

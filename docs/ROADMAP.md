@@ -2,6 +2,10 @@
 
 # Backlog i dalsze badania
 
+## Automatyzacja v0.8.0 — kandydat
+
+Porównania, agregacja, checkpointy i replay rozwijają istniejący runner. Zakres i ograniczenia opisuje [przewodnik](ADVANCED-TESTING.md). Pełniejsze odciski stanu świata i odtwarzanie niedeterministycznych zdarzeń pozostają możliwymi kierunkami badań.
+
 ## Diagnostyka obrazu i audio v0.7.0
 
 Wydanie stabilne rozszerza inspekcję wizualną i dodaje odczyty zasobów oraz audio. [Przewodnik](VISUAL-AUDIO-DIAGNOSTICS.md) opisuje ograniczenia próbkowania, a [walidacja](V0.7.0-EXTENDED-VALIDATION.md) wyniki pomiarów i diagnostykę responsywności. Dalsze badania mogą objąć dokładniejsze rozpoznawanie krótkich zdarzeń i źródeł zasobów.

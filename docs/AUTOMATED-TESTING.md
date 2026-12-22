@@ -1,5 +1,7 @@
 [🇵🇱 Polski](AUTOMATED-TESTING.md) | [🇬🇧 English](AUTOMATED-TESTING.en.md)
 
+Porównania, statystyki, checkpointy i replay opisuje [przewodnik v0.8.0](ADVANCED-TESTING.md).
+
 ## Ścisłe porównania i przywracanie
 
 Porównania zachowują typy JSON. Liczba, tekst i wartość logiczna są odrębne. Brak pola nie spełnia `equals`, `not_equals` ani `truthy`; sprawdzaj go przez `exists`. Operatory liczbowe wymagają skończonych liczb. Wartości `null`, `false`, zero, pusty tekst i puste kolekcje mają fałszywą wartość `truthy`. Nieprawidłowe odwołania do przyszłych kroków i błędne definicje asercji są odrzucane przed wykonaniem.
@@ -55,6 +57,8 @@ Opcjonalne `required_world` sprawdza nazwę zwróconą przez `game_state`. `init
 `phase` oznacza `prepare`, `precheck`, `action`, `verify` lub `cleanup`. Kroki `precheck` i `verify` muszą być tylko do odczytu. Umieść porządkowanie w `cleanup_steps`. Samo przyjęcie komendy nie potwierdza skutku. Sprawdzaj efekt osobnym odczytem. `test_setup` oznacza sztuczne przygotowanie i nie dowodzi naturalnego przebiegu zadania.
 
 Wartość `"${name}"` zachowuje typ parametru. Obiekt `{"$ref":"step.path"}` pobiera wartość z wcześniejszej odpowiedzi. `run_if` sprawdza wcześniejszą odpowiedź przy użyciu `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, `exists` lub `truthy`. Warunki można łączyć przez `all` i `any`.
+
+Fałszywy warunek pomija krok. Pominięcie warunkowego kroku oznacza `UNAVAILABLE` dla scenariusza. Raport odróżnia niespełniony warunek od brakujących danych.
 
 Asercje obsługują powyższe operatory oraz `approximately` z obiektem `value` i nieujemnym `tolerance` oraz `changed_from` z odwołaniem `step.path`. `wait_for` zawiera komendę tylko do odczytu, `timeout_seconds`, opcjonalne `interval_ms`, `payload` i `assertions`. Oczekiwanie jest ograniczone czasem całej sekwencji. `expect_error_code` pozwala sprawdzić oczekiwane odrzucenie.
 
