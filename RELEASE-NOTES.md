@@ -1,5 +1,9 @@
 [🇵🇱 Polski](#polski-v080) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v080)
 
+## v0.8.5 — kandydat deweloperski
+
+Katalog 85 komend, schematy JSON, kontrola kontraktów w CI i diagnostyka instalacji ułatwiają integrację. Dodano przewodnik agentów i przykład Python. Natywna DLL pozostaje v0.8.0. Adapter MCP pozostaje opcjonalnym kierunkiem. [Walidacja](docs/V0.8.5-VALIDATION.md).
+
 <a id="polski-v080"></a>
 ## v0.8.0 — wydanie stabilne
 

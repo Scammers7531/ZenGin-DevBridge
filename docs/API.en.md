@@ -1,5 +1,7 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+The [API access guide](API-ACCESSIBILITY.en.md) describes the v0.8.5 machine catalog, schemas and integration examples. The native protocol and commands remain unchanged.
+
 The v0.8.0 client tools compare reports and replay scenarios through the existing API. Protocol 1 and 85 commands remain unchanged. See the [guide](ADVANCED-TESTING.en.md).
 
 `menu_open` with `open_main_menu:true` and `confirm_open_main_menu:true` requests the game menu when no menu is active. It requires `allow_menu_control:true` and a stable world with a living player. A `submitted` response requires a subsequent `menu_state` check. Activating a selected item still requires `confirm_item_id`.

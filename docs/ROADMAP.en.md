@@ -6,6 +6,10 @@ Comparison, aggregation, checkpoints and replay extend the existing runner. The 
 
 # Backlog and follow-up research
 
+## v0.8.5 API access — development
+
+The [guide](API-ACCESSIBILITY.en.md) describes the catalog, schemas, contract checks and client diagnostics. An MCP adapter remains an optional direction for clients without terminal access. No further version scope has been set.
+
 ## Visual and audio diagnostics v0.7.0
 
 The stable release extends visual inspection and adds resource and audio reads. The [guide](VISUAL-AUDIO-DIAGNOSTICS.en.md) describes sampling limits, and [validation](V0.7.0-EXTENDED-VALIDATION.en.md) records measurements and responsiveness diagnostics. Further research may cover short-lived events and resource provenance.

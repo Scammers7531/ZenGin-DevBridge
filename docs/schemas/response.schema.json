@@ -1,0 +1,5300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevBridge protocol 1 responses",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "audio_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "sound_expectation": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "camera_get"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "at": {},
+        "camera_ai_mode": {},
+        "camera_ai_present": {},
+        "camera_ai_rotate": {},
+        "camera_ai_translate": {},
+        "camera_matrix_source": {},
+        "camera_vob_class": {},
+        "camera_vob_name": {},
+        "camera_vob_world_matrix": {},
+        "override_active": {},
+        "position": {},
+        "right": {},
+        "up": {},
+        "view_matrix": {},
+        "world_matrix": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "camera_restore"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "camera_ai_restored": {
+          "type": "boolean"
+        },
+        "message": {},
+        "override_active": {
+          "type": "boolean"
+        },
+        "restored": {
+          "type": "boolean"
+        },
+        "world_matched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "camera_set"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "look_at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "override_active": {
+          "type": "boolean"
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "target_vob": {},
+        "target_vob_class": {},
+        "world_matrix": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_attack"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_id": {},
+        "animation_mode_before": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "source": {},
+        "status": {},
+        "target_mode_requested": {},
+        "weapon_mode_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_block"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_id": {},
+        "animation_mode_before": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "source": {},
+        "status": {},
+        "target_mode_requested": {},
+        "weapon_mode_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_cancel"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "cancelled": {},
+        "combat_id": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "result": {},
+        "status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_dodge"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_id": {},
+        "animation_mode_before": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "source": {},
+        "status": {},
+        "target_mode_requested": {},
+        "weapon_mode_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_engage"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "combat_id": {},
+        "control_ai_frames": {},
+        "max_attack_attempts": {},
+        "max_duration_seconds": {},
+        "opening_observation_ms": {},
+        "result_confirmed": {},
+        "status": {},
+        "stop_condition": {},
+        "tactics": {},
+        "tactics_status": {},
+        "target_name": {},
+        "target_vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active_controller": {},
+        "attack_estimate_basis": {},
+        "available": {
+          "type": "boolean"
+        },
+        "blocked": {},
+        "can_attack_estimate": {},
+        "controller": {},
+        "damage_source": {},
+        "last_action": {},
+        "player": {},
+        "player_fight_range_raw": {},
+        "reason": {
+          "type": "string"
+        },
+        "target": {},
+        "target_distance": {},
+        "target_vob_id": {},
+        "world_ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "combat_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "performance": {},
+        "status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "daedalus_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "start_index": {},
+        "string_value_truncated": {},
+        "truncated": {},
+        "value_available": {},
+        "value_reason": {},
+        "values": {},
+        "values_returned": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "daedalus_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "matches_found": {},
+        "next_index": {},
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_limit": {},
+        "scan_time_limited": {},
+        "scan_truncated": {},
+        "start_index": {},
+        "symbols_scanned": {},
+        "total_symbols": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "damage_history"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "events": {
+          "type": "array"
+        },
+        "latest_event_id": {},
+        "oldest_event_id": {},
+        "overflow": {},
+        "source": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "dialogue_advance"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "advance_route": {},
+        "control_ai_frames": {},
+        "dialogue_active_after": {},
+        "dialogue_id": {},
+        "engine_handled": {},
+        "input": {},
+        "operation_id": {},
+        "result_confirmed": {},
+        "status": {},
+        "text_after": {},
+        "text_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "dialogue_choices"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "available": {
+          "type": "boolean"
+        },
+        "choices": {
+          "type": "array"
+        },
+        "topic": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "dialogue_history"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "dialogue_select"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "choice_id": {},
+        "choice_index": {},
+        "choice_text": {},
+        "dialogue_active_after": {},
+        "engine_handled": {},
+        "result_confirmed": {},
+        "topic_after": {},
+        "topic_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "dialogue_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "available": {
+          "type": "boolean"
+        },
+        "choice_count": {},
+        "choice_view_active": {},
+        "conversation_view_text_lines": {},
+        "conversation_view_visible": {},
+        "description": {},
+        "engine_speaker": {},
+        "engine_text": {},
+        "engine_text_source": {},
+        "manager_active": {},
+        "manager_info_active": {},
+        "mode": {},
+        "npc": {},
+        "player": {},
+        "reason": {
+          "type": "string"
+        },
+        "screen_text_lines": {},
+        "speaker_available": {},
+        "status_view_active": {},
+        "status_view_is_activated": {},
+        "status_view_is_active": {},
+        "status_view_is_done": {},
+        "status_view_line_count": {},
+        "status_view_text": {},
+        "topic": {},
+        "view_choice_count": {},
+        "view_line_count": {},
+        "view_line_start": {},
+        "view_selected_index": {},
+        "waiting_for_end": {},
+        "waiting_for_script": {},
+        "waiting_for_selection": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "events_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "after_id": {},
+        "capacity": {},
+        "combat_trace_enabled": {},
+        "dropped_total": {},
+        "events": {
+          "type": "array"
+        },
+        "latest_event_id": {},
+        "oldest_event_id": {},
+        "overflow": {},
+        "recording": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "events_start"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "capacity": {},
+        "capture_modes": {},
+        "combat_trace_enabled": {},
+        "cursor": {},
+        "dropped_total": {},
+        "recording": {},
+        "supported_categories": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "events_stop"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "capacity": {},
+        "combat_trace_enabled": {},
+        "dropped_total": {},
+        "latest_event_id": {},
+        "recording": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "game_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active_menu": {},
+        "cinematic_active": {},
+        "control_blockers": {},
+        "dialogue_active": {},
+        "game_running": {},
+        "inventory_open": {},
+        "menu_id": {},
+        "menu_kind": {},
+        "normal_control_likely_available": {},
+        "normal_control_state": {},
+        "paused": {},
+        "player_dead": {},
+        "player_movement_locked": {},
+        "player_ready": {},
+        "player_unconscious": {},
+        "save_load_active": {},
+        "states": {},
+        "world_name": {},
+        "world_ready": {
+          "type": "boolean"
+        },
+        "world_transition_active": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "inventory_equip"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount_before": {},
+        "engine_accepted": {},
+        "instance": {},
+        "instance_id": {},
+        "name_id": {},
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "status": {},
+        "world_matched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "inventory_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "inventory_unequip"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount_before": {},
+        "engine_accepted": {},
+        "instance": {},
+        "instance_id": {},
+        "name_id": {},
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "status": {},
+        "world_matched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "inventory_use"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount_before": {},
+        "engine_accepted": {},
+        "instance_id": {},
+        "name_id": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "spell_id": {},
+        "status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "item_drop"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount_before": {},
+        "engine_accepted": {},
+        "instance": {},
+        "instance_id": {},
+        "name_id": {},
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "status": {},
+        "world_matched": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "item_pickup"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount_before": {},
+        "distance": {
+          "type": "number"
+        },
+        "instance": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "status": {},
+        "vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "journal_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {},
+        "topics": {},
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "lock_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available_for_player": {},
+        "can_interact_now": {},
+        "condition_function": {},
+        "configured_trigger_target": {},
+        "direction": {},
+        "in_use_by": {},
+        "interaction_history_available": {},
+        "interaction_position": {},
+        "lock": {},
+        "occupied": {},
+        "on_state_function": {},
+        "resolved_trigger_target": {},
+        "scheme": {},
+        "state": {},
+        "state_number": {},
+        "target_state": {},
+        "trigger_target_resolution": {},
+        "use_with_item": {},
+        "users": {},
+        "vob": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "menu_back"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "engine_handled": {},
+        "menu_after": {},
+        "menu_before": {},
+        "menu_changed": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "menu_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "menu_id": {},
+        "offset": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "menu_open"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_confirmed": {},
+        "engine_handled": {},
+        "item_id": {},
+        "menu_after": {},
+        "menu_before": {},
+        "menu_changed": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "menu_select"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "item_id": {},
+        "menu_id": {},
+        "selected": {},
+        "selected_index": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "menu_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "available": {
+          "type": "boolean"
+        },
+        "in_game_menu": {},
+        "item_count": {},
+        "menu_id": {},
+        "selected_index": {},
+        "selected_item_id": {},
+        "selected_text": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "mob_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available_for_player": {},
+        "can_interact_now": {},
+        "condition_function": {},
+        "configured_trigger_target": {},
+        "direction": {},
+        "in_use_by": {},
+        "interaction_history_available": {},
+        "interaction_position": {},
+        "lock": {},
+        "occupied": {},
+        "on_state_function": {},
+        "resolved_trigger_target": {},
+        "scheme": {},
+        "state": {},
+        "state_number": {},
+        "target_state": {},
+        "trigger_target_resolution": {},
+        "use_with_item": {},
+        "users": {},
+        "vob": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "monitor"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "baseline_or_latest": {},
+        "change_count": {},
+        "changes": {},
+        "dropped_changes": {},
+        "observation_method": {},
+        "reason": {
+          "type": "string"
+        },
+        "sample_count": {},
+        "target_type": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "mover_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "advance_direction": {},
+        "animation_type": {},
+        "auto_link_enabled": {},
+        "auto_rotate": {},
+        "behavior": {},
+        "current_keyframe": {},
+        "keyframe_fraction": {},
+        "keyframes": {},
+        "keyframes_total": {},
+        "keyframes_truncated": {},
+        "locked": {},
+        "move_speed": {},
+        "move_speed_unit": {},
+        "next_keyframe": {},
+        "position_lerp_type": {},
+        "related_target": {},
+        "speed_type": {},
+        "state": {},
+        "state_id": {},
+        "touch_behavior": {},
+        "trigger_invoked": {},
+        "trigger_target_name": {},
+        "vob": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "npc_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "dialogue_infos": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "npc_interact"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "dialogue_state": {},
+        "distance": {
+          "type": "number"
+        },
+        "input": {},
+        "result_confirmed": {},
+        "status": {},
+        "target_name": {},
+        "target_vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "npc_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {
+          "type": "integer"
+        },
+        "nodes_scanned": {},
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "vob_id": {
+                "type": "string"
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "health": {
+                "type": "integer"
+              },
+              "dead": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "scan_time_limited": {},
+        "scan_truncated": {},
+        "total_npcs": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "ping"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "read_only": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "mutating": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "config_valid": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": true
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "integer"
+        },
+        "world_ready": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_collision"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "movement": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_move"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "distance_moved": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_navigate"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "distance_moved": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "body_state": {},
+        "collision_support": {},
+        "ground_probe": {},
+        "ledge_probe": {},
+        "movement": {},
+        "player": {},
+        "progression": {},
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_teleport"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "actual_position": {},
+        "before": {},
+        "collision_revalidation": {},
+        "engine_result": {},
+        "movement_distance": {},
+        "requested_position": {},
+        "teleport_api": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_turn"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "heading": {},
+        "look_at": {},
+        "position": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "player_walk_to"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "distance_moved": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "raycast"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "cd_dynamic": {},
+        "cd_static": {},
+        "flags": {},
+        "geometry_type": {},
+        "height": {},
+        "hit": {
+          "type": "boolean"
+        },
+        "kind": {},
+        "material": {},
+        "normal": {},
+        "position": {},
+        "ray_vector_length": {},
+        "vob_class": {},
+        "vob_name": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "raycast_batch"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "resource_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "content_validated": {},
+        "lookup": {},
+        "reason": {
+          "type": "string"
+        },
+        "resources": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "save_create"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "save_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "slot": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "save_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "saves": {},
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "save_load"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "save_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "last_operation": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "load_menu_open": {},
+        "loading_or_saving": {},
+        "manager_available": {},
+        "manager_initialized": {},
+        "save_menu_open": {},
+        "selected_load_slot": {},
+        "selected_save_slot": {},
+        "world_transition": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "scenario_start"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "already_dispatched": {},
+        "queued_via": {},
+        "request_symbol": {},
+        "request_symbol_index": {},
+        "scenario": {},
+        "scenario_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "scenario_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "last_dispatched_scenario": {},
+        "last_dispatched_scenario_id": {},
+        "scenario_status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "screenshot"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "script_trace"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "dropped_functions": {},
+        "dropped_hits": {},
+        "enabled": {},
+        "functions_seen": {},
+        "indexed_symbols": {},
+        "max_depth": {},
+        "preparing": {},
+        "recent_calls": {},
+        "source": {},
+        "stop_reason": {},
+        "symbol_count": {},
+        "top": {},
+        "total_calls": {},
+        "tracepoint_hits": {},
+        "unbalanced_exits": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "surface_grid"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "test_setup"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "allowed_daedalus_symbols": {},
+        "ledger": {
+          "type": "array"
+        },
+        "ledger_size": {
+          "type": "integer"
+        },
+        "natural_gameplay": {},
+        "natural_gameplay_confirmed": {},
+        "test_setup": {},
+        "test_setup_enabled": {},
+        "action": {
+          "type": "string"
+        },
+        "confirmed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trade_cancel"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "engine_result": {},
+        "had_pending_transfer": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "rollback_confirmed": {},
+        "rollback_engine_result": {},
+        "status": {},
+        "trade_active_after": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trade_commit"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount": {},
+        "engine_result": {},
+        "gold_changed": {},
+        "instance_id": {},
+        "name_id": {},
+        "npc_item_count_after": {},
+        "npc_item_count_before": {},
+        "npc_trade_item_count_after": {},
+        "npc_trade_item_count_before": {},
+        "player_gold_after": {},
+        "player_gold_before": {},
+        "player_gold_delta": {},
+        "player_item_count_after": {},
+        "player_item_count_before": {},
+        "result_confirmed": {},
+        "source": {},
+        "status": {},
+        "trade_active_after": {},
+        "transaction_confirmed": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trade_items"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trade_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "active": {},
+        "available": {
+          "type": "boolean"
+        },
+        "item_rows_available": {},
+        "left_npc": {},
+        "mode": {},
+        "mode_id": {},
+        "pending_transaction": {},
+        "player_gold": {},
+        "player_is_left": {},
+        "player_is_right": {},
+        "reason": {
+          "type": "string"
+        },
+        "right_npc": {},
+        "section_id": {},
+        "trade_view_available": {},
+        "transaction_controls_available": {},
+        "transfer_count": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trade_transfer"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "amount": {},
+        "engine_accepted": {},
+        "engine_result": {},
+        "instance_id": {},
+        "name_id": {},
+        "npc_item_count_after_transfer": {},
+        "npc_item_count_before": {},
+        "npc_trade_item_count_after_transfer": {},
+        "npc_trade_item_count_before": {},
+        "pending_confirmation": {},
+        "player_gold_after_transfer": {},
+        "player_gold_before": {},
+        "player_item_count_after_transfer": {},
+        "player_item_count_before": {},
+        "result_confirmed": {},
+        "row_index": {},
+        "side": {},
+        "status": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trigger_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "trigger_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {},
+        "nodes_scanned": {},
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_time_limited": {},
+        "scan_truncated": {},
+        "total_triggers": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "visual_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "animation_lookup": {},
+        "bounds": {},
+        "budget_exhausted": {},
+        "camera_distance": {},
+        "camera_observation": {},
+        "effect": {},
+        "elapsed_ms": {},
+        "expectations": {},
+        "finding_counts": {},
+        "findings": {},
+        "materials": {},
+        "mode": {},
+        "model": {},
+        "next_cursor": {},
+        "partial": {},
+        "returned": {},
+        "scanned": {},
+        "verified_in_game": {},
+        "visual": {},
+        "vob": {},
+        "vobs": {},
+        "vobs_total": {},
+        "world_matrix": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "vob"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "bbox3d_max": {},
+        "bbox3d_min": {},
+        "cd_dynamic": {},
+        "cd_static": {},
+        "class": {},
+        "collision_object_present": {},
+        "found": {
+          "type": "boolean"
+        },
+        "matrix": {},
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "vob_focus"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "focused": {},
+        "name": {
+          "type": "string"
+        },
+        "result_confirmed": {},
+        "vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "vob_hierarchy"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "ancestors": {},
+        "children": {},
+        "children_depth": {},
+        "children_nodes_scanned": {},
+        "children_truncated": {},
+        "target": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "vob_interact"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "input": {},
+        "name": {
+          "type": "string"
+        },
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "state_before": {},
+        "state_target": {},
+        "status": {},
+        "vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "vob_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "candidate_total": {},
+        "count": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {},
+        "nodes_scanned": {},
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_limit": {},
+        "scan_scope": {},
+        "scan_time_limited": {},
+        "scan_truncated": {},
+        "sort_by": {},
+        "total_vobs": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waynet_check"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "component_scan_limit": {},
+        "components_truncated": {},
+        "dangling_edge_count": {},
+        "dangling_from": {},
+        "dangling_list_truncated": {},
+        "directed_edge_count": {},
+        "isolated_count": {},
+        "isolated_list_truncated": {},
+        "isolated_waypoints": {},
+        "non_isolated_component_count": {},
+        "waypoint_count": {},
+        "weak_component_count": {},
+        "weak_components": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waynet_local_graph"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "center": {},
+        "depth": {},
+        "graph_direction": {},
+        "node_count": {},
+        "nodes": {},
+        "physical_walkability_verified": {},
+        "truncated": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waynet_nearest"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "query_position": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waynet_route"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "algorithm": {},
+        "cost": {},
+        "expanded": {},
+        "found": {
+          "type": "boolean"
+        },
+        "physical_walkability_verified": {},
+        "steps": {},
+        "truncated": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waypoint_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "waypoint_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "total_matches": {},
+        "waypoint_count": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "weapon_draw"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_id": {},
+        "animation_mode_before": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "source": {},
+        "status": {},
+        "target_mode_requested": {},
+        "weapon_mode_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "weapon_sheath"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "action_id": {},
+        "animation_mode_before": {},
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {},
+        "result_confirmed": {},
+        "result_requires_observation": {},
+        "source": {},
+        "status": {},
+        "target_mode_requested": {},
+        "weapon_mode_before": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

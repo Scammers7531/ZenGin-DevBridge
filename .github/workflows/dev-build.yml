@@ -16,6 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: API catalog and generated schemas
+        run: |
+          node tools/check-api-contract.mjs --self-test
+          node tools/generate-api-schemas.mjs --check
+          python3 -m py_compile client/examples/devbridge_read.py
+          python3 client/examples/devbridge_read.py --help
       - name: Portable combat core unit tests (no Gothic, no Union API)
         run: bash tests/cloud/Invoke-CombatCoreTests.sh
       - name: Portable navigation tests
@@ -59,6 +68,8 @@ jobs:
             './tests/Invoke-VisualAudioExampleTests.ps1',
             './tests/Invoke-AdvancedAutomationTests.ps1',
             './tests/Invoke-MenuSafetyContractTests.ps1'
+            './tests/Invoke-ApiAccessibilityTests.ps1',
+            './tests/Invoke-InstallationDiagnosticsTests.ps1'
           )
           foreach ($test in $tests) {
             & pwsh -NoProfile -File $test

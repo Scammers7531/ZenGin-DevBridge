@@ -1,0 +1,4513 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevBridge protocol 1 requests",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "audio_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_sound": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "default": 16,
+          "minimum": 1,
+          "maximum": 32,
+          "description": "Maximum number of returned rows."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "camera_get"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "camera_restore"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "camera_set"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "look_at": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "World coordinates [x,y,z]."
+        },
+        "target_vob": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "position"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "look_at"
+          ]
+        },
+        {
+          "required": [
+            "target_vob"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_attack"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_block"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        },
+        "wait_for_attack": {
+          "type": "boolean"
+        },
+        "wait_for_attack_timeout_ms": {
+          "type": "integer",
+          "default": 5000,
+          "minimum": 100,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_cancel"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "combat_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_dodge"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "backward",
+            "strafe_left",
+            "strafe_right"
+          ]
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        },
+        "wait_for_attack": {
+          "type": "boolean"
+        },
+        "wait_for_attack_timeout_ms": {
+          "type": "integer",
+          "default": 5000,
+          "minimum": 100,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_engage"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attack_style": {
+          "type": "string",
+          "default": "forward"
+        },
+        "combo_max_steps": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 4
+        },
+        "max_attack_attempts": {
+          "type": "integer",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 100
+        },
+        "max_duration_seconds": {
+          "type": "integer",
+          "default": 45,
+          "minimum": 5,
+          "maximum": 120
+        },
+        "minimum_player_health": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "no_progress_seconds": {
+          "type": "integer",
+          "default": 12,
+          "minimum": 3,
+          "maximum": 30
+        },
+        "required_hits": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "stop_condition": {
+          "type": "string",
+          "enum": [
+            "first_hit",
+            "hit_count",
+            "target_neutralized",
+            "target_defeated"
+          ],
+          "default": "target_neutralized"
+        },
+        "tactics": {
+          "type": "string",
+          "enum": [
+            "legacy",
+            "adaptive"
+          ],
+          "default": "legacy"
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        },
+        "target_vob_ids": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "combat_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "combat_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "daedalus_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "count": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 256
+        },
+        "start_index": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 4095
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Daedalus symbol name."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "symbol"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "daedalus_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 256,
+          "description": "Maximum number of returned rows."
+        },
+        "name_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        },
+        "scan_limit": {
+          "type": "integer",
+          "default": 20000,
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "Maximum number of objects to examine."
+        },
+        "start_index": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "damage_history"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 128,
+          "description": "Maximum number of returned rows."
+        },
+        "after_event_id": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "dialogue_advance"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "dialogue_choices"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "dialogue_history"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "after_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 128,
+          "description": "Maximum number of returned rows."
+        },
+        "type": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "dialogue_select"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "choice_id": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "choice_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "dialogue_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "events_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "after_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 128,
+          "description": "Maximum number of returned rows."
+        },
+        "type": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "events_start"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 2048
+        },
+        "combat_trace": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "events_stop"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "game_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "inventory_equip"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "inventory_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "inventory_unequip"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "inventory_use"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        },
+        "ready_spell": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "item_drop"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "item_pickup"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "journal_read"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Maximum number of returned rows."
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        },
+        "section": {
+          "type": "string",
+          "default": "all"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "lock_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "include_interaction_position": {
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "vob_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "menu_back"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "menu_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 150
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "menu_open"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirm_destructive": {
+          "type": "boolean"
+        },
+        "confirm_item_id": {
+          "type": "string"
+        },
+        "confirm_open_main_menu": {
+          "type": "boolean"
+        },
+        "open_main_menu": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "menu_select"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "menu_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "item_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "menu_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "mob_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "include_interaction_position": {
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "vob_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "monitor"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "stop",
+            "status",
+            "read"
+          ],
+          "default": "status",
+          "description": "Selects the operation within this command."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "default": 30000,
+          "minimum": 1000,
+          "maximum": 300000,
+          "description": "Maximum operation duration in milliseconds."
+        },
+        "include_ai_changes": {
+          "type": "boolean",
+          "default": false
+        },
+        "interval_ms": {
+          "type": "integer",
+          "default": 500,
+          "minimum": 250,
+          "maximum": 5000
+        },
+        "max_changes": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 128
+        },
+        "max_samples": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 256
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference_vob": {
+          "type": "string"
+        },
+        "stagnation_ms": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "stop_on_change": {
+          "type": "boolean",
+          "default": false
+        },
+        "symbols": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4095
+                  }
+                },
+                "required": [
+                  "symbol"
+                ],
+                "additionalProperties": true
+              }
+            ]
+          }
+        },
+        "target": {
+          "type": "string",
+          "description": "Command-dependent target."
+        },
+        "target_type": {
+          "type": "string",
+          "default": ""
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "mover_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "npc_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dialogue_info_limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 256
+        },
+        "include_dialogue_infos": {
+          "type": "boolean",
+          "default": false
+        },
+        "inventory_limit": {
+          "type": "integer",
+          "default": 8,
+          "minimum": 0,
+          "maximum": 16
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "vob_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "npc_interact"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "npc_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "center_vob": {
+          "type": "string"
+        },
+        "guild_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "instance_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "limit": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "name_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        },
+        "radius": {
+          "type": "number",
+          "description": "Search radius in engine units."
+        },
+        "scan_limit": {
+          "type": "integer",
+          "default": 20000,
+          "minimum": 1,
+          "maximum": 200000,
+          "description": "Maximum number of objects to examine."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "ping"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_collision"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_move"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "backward",
+            "strafe_left",
+            "strafe_right",
+            "jump_forward",
+            "sneak_forward",
+            "keys"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000,
+          "description": "Maximum operation duration in milliseconds."
+        },
+        "expect_body_state": {
+          "type": "string",
+          "default": ""
+        },
+        "expect_mana_decrease": {
+          "type": "boolean",
+          "default": false
+        },
+        "include_ledge_animation": {
+          "type": "boolean"
+        },
+        "keys": {
+          "type": "array"
+        },
+        "ladder_pause_after_ms": {
+          "type": "integer"
+        },
+        "ladder_pause_ms": {
+          "type": "integer"
+        },
+        "ladder_reverse_after_ms": {
+          "type": "integer"
+        },
+        "ladder_vob_id": {
+          "type": "string"
+        },
+        "native_jump": {
+          "type": "string"
+        },
+        "stagnation_ms": {
+          "type": "integer",
+          "default": 2500,
+          "minimum": 500,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "direction"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_navigate"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 175000,
+          "description": "Maximum operation duration in milliseconds."
+        },
+        "follow": {
+          "type": "boolean",
+          "default": false
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "direct",
+            "waynet"
+          ],
+          "default": "auto"
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Command-dependent target."
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        },
+        "waypoint": {
+          "type": "string"
+        },
+        "tolerance": {
+          "type": "number",
+          "minimum": 30,
+          "maximum": 600
+        },
+        "follow_start_distance": {
+          "type": "number",
+          "default": 450,
+          "maximum": 1200,
+          "description": "When following, must exceed tolerance by at least 20."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "oneOf": [
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "waypoint"
+          ]
+        },
+        {
+          "required": [
+            "vob_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "include_ledge_probe": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_teleport"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "look_at": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "World coordinates [x,y,z]."
+        },
+        "waypoint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "oneOf": [
+        {
+          "required": [
+            "position"
+          ]
+        },
+        {
+          "required": [
+            "waypoint"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_turn"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "look_at": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "look_at"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_walk_to"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000,
+          "description": "Maximum operation duration in milliseconds."
+        },
+        "include_ledge_animation": {
+          "type": "boolean"
+        },
+        "stagnation_ms": {
+          "type": "integer",
+          "default": 2500,
+          "minimum": 500,
+          "maximum": 10000
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Command-dependent target."
+        },
+        "waypoint": {
+          "type": "string"
+        },
+        "tolerance": {
+          "type": "number",
+          "default": 100,
+          "minimum": 20,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "oneOf": [
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "waypoint"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "raycast"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "direction": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "flags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32767,
+          "description": "Engine ray-trace flags."
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "start",
+        "direction",
+        "flags"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "raycast_batch"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "default_flags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32767,
+          "default": 1058
+        },
+        "probes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "direction": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -10000000,
+                  "maximum": 10000000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "flags": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              }
+            },
+            "required": [
+              "start",
+              "direction"
+            ],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "probes"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "resource_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "names"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "save_create"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirm_overwrite_slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "operation_id": {
+          "type": "string",
+          "description": "Identifier used to recognize repeated save operations."
+        },
+        "overwrite": {
+          "type": "boolean",
+          "default": false
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "slot"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "save_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "slot"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "save_list"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "limit": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "save_load"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirm_load_slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "operation_id": {
+          "type": "string",
+          "description": "Identifier used to recognize repeated save operations."
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "slot",
+        "confirm_load_slot"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "save_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "scenario_start"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scenario": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "scenario"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "scenario_status"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "screenshot"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "script_trace"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "stop",
+            "status",
+            "read"
+          ],
+          "default": "status",
+          "description": "Selects the operation within this command."
+        },
+        "limit": {
+          "type": "integer",
+          "default": 32,
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Maximum number of returned rows."
+        },
+        "max_calls": {
+          "type": "integer",
+          "default": 10000,
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "max_duration_ms": {
+          "type": "integer",
+          "default": 60000,
+          "minimum": 1000,
+          "maximum": 600000
+        },
+        "record_recent": {
+          "type": "boolean",
+          "default": false
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8
+        },
+        "prefixes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8
+        },
+        "tracepoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "surface_grid"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "radius_x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "radius_z": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 5000
+        },
+        "down_range": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 100000
+        },
+        "include_bbox": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "center",
+        "radius_x",
+        "radius_z",
+        "spacing",
+        "down_range"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "test_setup"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "status",
+            "set_time",
+            "set_attribute",
+            "set_progression",
+            "set_talent",
+            "set_guild",
+            "spawn_npc",
+            "give_item",
+            "remove_item",
+            "set_daedalus_int",
+            "set_daedalus_float",
+            "set_daedalus_string",
+            "restore"
+          ],
+          "description": "Selects the operation within this command."
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "attribute": {
+          "type": "string",
+          "enum": [
+            "hitpoints",
+            "hitpoints_max",
+            "mana",
+            "mana_max",
+            "strength",
+            "dexterity"
+          ],
+          "default": ""
+        },
+        "confirm_spawn": {
+          "type": "boolean",
+          "default": false
+        },
+        "day": {
+          "type": "integer",
+          "default": -1,
+          "minimum": -1,
+          "maximum": 100000
+        },
+        "element_index": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Zero-based array index; omit for a scalar."
+        },
+        "experience_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "experience_points_next_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "guild": {
+          "type": "integer"
+        },
+        "hit_chance": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100
+        },
+        "hour": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 23
+        },
+        "instance": {
+          "type": "string",
+          "default": ""
+        },
+        "learn_points": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "minute": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 59
+        },
+        "skill": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 6
+        },
+        "symbol": {
+          "type": "string",
+          "default": "",
+          "description": "Daedalus symbol name."
+        },
+        "talent": {
+          "type": "string",
+          "enum": [
+            "one_handed",
+            "two_handed",
+            "bow",
+            "crossbow",
+            "sneak",
+            "picklock",
+            "smith",
+            "alchemy",
+            "mage",
+            "pickpocket",
+            "runes",
+            "acrobat",
+            "firemaster",
+            "regenerate",
+            "take_animal_trophy"
+          ],
+          "default": ""
+        },
+        "value": {
+          "type": [
+            "integer",
+            "number",
+            "string"
+          ],
+          "description": "Type depends on action."
+        },
+        "waypoint": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "action"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_time"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "hour",
+              "minute"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_attribute"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "attribute",
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_talent"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "talent",
+              "skill",
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_guild"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "guild"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "spawn_npc"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "confirm_spawn",
+              "instance",
+              "waypoint"
+            ],
+            "properties": {
+              "confirm_spawn": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "give_item"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "instance"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove_item"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "instance"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_daedalus_int"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "symbol",
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_daedalus_float"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "symbol",
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_daedalus_string"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "symbol",
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "string",
+                "maxLength": 1024
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trade_cancel"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trade_commit"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trade_items"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 4095,
+          "description": "Number of matching rows to skip."
+        },
+        "side": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trade_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trade_transfer"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 32767
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        },
+        "row_index": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 4095
+        },
+        "side": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trigger_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "name"
+          ]
+        },
+        {
+          "required": [
+            "vob_id"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "trigger_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "class_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "limit": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "name_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        },
+        "scan_limit": {
+          "type": "integer",
+          "default": 20000,
+          "minimum": 1,
+          "maximum": 200000,
+          "description": "Maximum number of objects to examine."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "visual_diagnostics"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "animation_name": {
+          "type": "string"
+        },
+        "budget_ms": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "class_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "cursor": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "expected_center_in_viewport": {
+          "type": "boolean"
+        },
+        "finding_code": {
+          "type": "string",
+          "default": ""
+        },
+        "limit": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Maximum number of returned rows."
+        },
+        "max_scanned": {
+          "type": "integer",
+          "default": 5000,
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "inspect",
+            "scan"
+          ],
+          "default": "inspect"
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        },
+        "only_warnings": {
+          "type": "boolean",
+          "default": true
+        },
+        "radius": {
+          "type": "number",
+          "default": 2000,
+          "description": "Search radius in engine units."
+        },
+        "trace_occlusion": {
+          "type": "boolean",
+          "default": false
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "vob"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "vob_focus"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "vob_hierarchy"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "children_depth": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 8
+        },
+        "max_nodes": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 256
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "vob_interact"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "vob_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "center_vob": {
+          "type": "string"
+        },
+        "class_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "limit": {
+          "type": "integer",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of returned rows."
+        },
+        "name_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "name_exact": {
+          "type": "string",
+          "default": ""
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        },
+        "radius": {
+          "type": "number",
+          "description": "Search radius in engine units."
+        },
+        "scan_limit": {
+          "type": "integer",
+          "default": 20000,
+          "minimum": 1,
+          "maximum": 200000,
+          "description": "Maximum number of objects to examine."
+        },
+        "sort_by": {
+          "type": "string",
+          "default": ""
+        },
+        "visual_contains": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waynet_check"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "component_scan_limit": {
+          "type": "integer",
+          "default": 100000,
+          "minimum": 1,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waynet_local_graph"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "center": {
+          "type": "string"
+        },
+        "depth": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 8
+        },
+        "max_nodes": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waynet_nearest"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000000,
+            "maximum": 10000000
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "World coordinates [x,y,z]."
+        },
+        "vob": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "position"
+          ]
+        },
+        {
+          "required": [
+            "vob"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waynet_route"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "description": "Command-dependent target."
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "start",
+        "target"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waypoint_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Engine object name."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "waypoint_search"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 256,
+          "description": "Maximum number of returned rows."
+        },
+        "name": {
+          "type": "string",
+          "default": "",
+          "description": "Engine object name."
+        },
+        "name_contains": {
+          "type": "string",
+          "default": ""
+        },
+        "offset": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Number of matching rows to skip."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "weapon_draw"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_vob_id": {
+          "type": "string",
+          "description": "World-scoped NPC or object handle."
+        },
+        "weapon_type": {
+          "type": "string",
+          "enum": [
+            "bow",
+            "crossbow"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "weapon_sheath"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    }
+  ]
+}

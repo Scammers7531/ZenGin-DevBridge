@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.8.5 — wersja deweloperska
+
+- Dodano katalog 85 komend, generowane schematy JSON i kontrolę spójności w CI.
+- Dodano diagnostykę instalacji, przewodnik dla agentów i przykład odczytu w Pythonie.
+- Zachowano natywną DLL v0.8.0 i protokół 1. Adapter MCP pozostaje poza zakresem. [Przewodnik](docs/API-ACCESSIBILITY.md).
+
 ## v0.8.0 — wydanie stabilne
 
 - Poprawiono wykrywanie błędów zestawu, niejednoznacznych mutacji i przerwanych klientów IPC. Replay sprawdza zgodność artefaktów i potwierdzoną bazę.

@@ -1,5 +1,11 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.8.5 — development
+
+- Added the 85-command catalog, generated JSON schemas and CI consistency checks.
+- Added installation diagnostics, an agent guide and a Python read-only example.
+- Retained the native v0.8.0 DLL and protocol 1. An MCP adapter remains outside scope. [Guide](docs/API-ACCESSIBILITY.en.md).
+
 ## v0.8.0 — stable release
 
 - Corrected suite failure detection, ambiguous mutations and interrupted IPC clients. Replay checks artifact consistency and the confirmed baseline.

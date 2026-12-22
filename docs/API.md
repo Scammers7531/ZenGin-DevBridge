@@ -1,5 +1,7 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+Katalog maszynowy, schematy i przykłady integracji v0.8.5 opisuje [przewodnik dostępu do API](API-ACCESSIBILITY.md). Natywny protokół i komendy pozostają bez zmian.
+
 Narzędzia klienta v0.8.0 porównują raporty i odtwarzają scenariusze przez istniejące API. Protokół 1 i 85 komend pozostają bez zmian. Zobacz [przewodnik](ADVANCED-TESTING.md).
 
 `menu_open` z `open_main_menu:true` i `confirm_open_main_menu:true` zleca otwarcie menu gry, gdy nie ma aktywnego menu. Wymaga `allow_menu_control:true` i stabilnego świata z żywym bohaterem. Odpowiedź `submitted` wymaga sprawdzenia `menu_state`. Zwykła aktywacja wybranej pozycji nadal wymaga `confirm_item_id`.
