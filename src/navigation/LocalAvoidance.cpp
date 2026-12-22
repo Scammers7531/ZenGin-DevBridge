@@ -37,7 +37,7 @@ AvoidanceDecision avoidMovingObstacles(Vec3 position, Vec3 destination,
             // A shallow initial overlap cannot be eliminated by steering in
             // place. Permit a direction only if separation increases from the
             // first instant and the bodies clear the margin within the horizon.
-            if (initial < 12.0f && initial >= -50.0f && rx*rvx + rz*rvz > 0.0f) {
+            if (initial < 0.0f && initial >= -50.0f && rx*rvx + rz*rvz > 0.0f) {
                 const float endMargin = std::hypot(rx + rvx*horizon, rz + rvz*horizon) - radius;
                 if (endMargin >= 12.0f) continue;
             }
@@ -57,9 +57,10 @@ AvoidanceDecision avoidMovingObstacles(Vec3 position, Vec3 destination,
         const float c = std::cos(radians), s = std::sin(radians);
         const float vx = ux*c - uz*s, vz = ux*s + uz*c;
         const float margin = clearance(vx*speed, vz*speed);
-        // When already overlapping, allow an escape that increases separation.
-        const float escape = clearance(vx*speed*0.25f, vz*speed*0.25f);
-        if (margin < 12.0f && !(margin >= -50.0f && escape > margin + 2.0f)) continue;
+        // The per-obstacle check above already permits a verified escape
+        // from an actual shallow overlap. Never waive another obstacle's
+        // clearance just because a slower trajectory improves its margin.
+        if (margin < 12.0f) continue;
         const int side = angle > 0 ? 1 : -1;
         const float score = c*100.0f + std::min(margin, 80.0f)*0.35f +
             (side == previousSide ? 12.0f : 0.0f);

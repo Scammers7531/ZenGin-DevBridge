@@ -19,6 +19,9 @@ states. A state does not establish traversal. A persistent moving obstacle can
 produce `dynamic_obstacle`. The controller does not independently open doors or
 activate ladders.
 
+The initial-overlap escape requires actual overlap. For other obstacles each
+candidate direction must preserve clearance along the predicted trajectory.
+
 See the [navigation validation report](V0.5.5-NAVIGATION-VALIDATION.en.md) for results and limitations.
 
 The `player_navigate` command moves the player using ordinary input. It requires

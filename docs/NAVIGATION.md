@@ -19,6 +19,10 @@ wspinania, pływania i nurkowania. Obecność stanu nie potwierdza przejścia.
 Po zatrzymaniu z powodu ruchomej przeszkody możliwy jest wynik `dynamic_obstacle`.
 Kontroler nie otwiera samodzielnie drzwi ani nie uruchamia drabin.
 
+Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
+Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
+w przewidywanej trajektorii.
+
 Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
