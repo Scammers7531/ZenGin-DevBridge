@@ -13,7 +13,9 @@ class LocalPlanner {
 public:
     using Probe = std::function<bool(const Vec3&, const Vec3&, Vec3&)>;
     enum class Status { Searching, Found, Exhausted };
-    LocalPlanner(Vec3 start, Vec3 goal);
+    // A positive arrival distance accepts any verified cell that close to the
+    // goal, for goals which are themselves occupied by an object.
+    LocalPlanner(Vec3 start, Vec3 goal, double arrival = 0.0);
     Status step(const Probe& probe, int maxChecks = 2);
     const std::vector<Vec3>& path() const { return path_; }
     int expanded() const { return expanded_; }
@@ -36,6 +38,7 @@ private:
     };
     std::priority_queue<Entry> frontier_;
     Vec3 start_, goal_;
+    double arrival_ = 0.0;
     std::vector<Vec3> path_;
     int current_ = -1, direction_ = 0, expanded_ = 0;
     Status status_ = Status::Searching;

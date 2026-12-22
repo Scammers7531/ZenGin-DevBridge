@@ -6209,6 +6209,7 @@
             "set_talent",
             "set_guild",
             "spawn_npc",
+            "move_npc",
             "give_item",
             "remove_item",
             "set_daedalus_int",
@@ -6236,9 +6237,17 @@
           ],
           "default": ""
         },
+        "confirm_move": {
+          "type": "boolean",
+          "default": false
+        },
         "confirm_spawn": {
           "type": "boolean",
           "default": false
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped handle of the NPC to move."
         },
         "day": {
           "type": "integer",
@@ -6363,6 +6372,7 @@
         "guilds_unavailable",
         "insufficient_items",
         "invalid_request",
+        "invalid_target",
         "item_removal_unconfirmed",
         "player_unavailable",
         "protocol_version_unsupported",
@@ -6486,6 +6496,18 @@
             }
           }
         },
+        "move_npc": {
+          "required": [
+            "confirm_move",
+            "vob_id",
+            "waypoint"
+          ],
+          "properties": {
+            "confirm_move": {
+              "const": true
+            }
+          }
+        },
         "give_item": {
           "required": [
             "instance"
@@ -6566,6 +6588,7 @@
         "guilds_unavailable",
         "insufficient_items",
         "invalid_request",
+        "invalid_target",
         "item_removal_unconfirmed",
         "player_unavailable",
         "setup_ledger_full",

@@ -18,6 +18,7 @@ Requests retain protocol 1. Examples
 {"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10}
 {"command":"test_setup","action":"remove_item","instance":"ITMI_GOLD","amount":10}
 {"command":"test_setup","action":"spawn_npc","instance":"<NPC_INSTANCE>","waypoint":"<WAYPOINT>","confirm_spawn":true}
+{"command":"test_setup","action":"move_npc","vob_id":"<NPC_VOB_ID>","waypoint":"<WAYPOINT>","confirm_move":true}
 {"command":"test_setup","action":"restore"}
 ```
 
@@ -28,6 +29,8 @@ For one_handed, two_handed, bow and crossbow, optional `hit_chance` (0–100) se
 Item restoration checks the current quantity and the operation result. If the quantity changed since the entry was recorded, the operation is skipped and reported as not restored. Restoration creates a new item of the same kind.
 
 `set_time` accepts hour, minute and optionally day. `set_daedalus_int` accepts symbol and value. The symbol must be in the local `test_setup_symbols` list and be an integer variable without const or classvar flags. Array elements require an explicit element_index (0–4095, within the symbol bounds). Restore returns the same element to its previous value. `spawn_npc` requires a C_NPC instance, an existing WayNet waypoint and explicit confirmation. The engine may queue the spawn.
+
+`move_npc` clears the message queue of the given NPC and sends it to a waypoint with ordinary engine movement. It supports follow and avoidance tests. The response confirms only that the order was submitted, so read the distance covered through `npc_search`. The NPC routine can interrupt the walk. Undoing it requires loading a save.
 
 The smithing talent and unlocking a particular recipe are separate states. In an isolated anvil test, after setting the talent, read `PLAYER_TALENT_SMITH` and set the appropriate index if the symbol is explicitly allowed in the local configuration. This example uses index 0 from ordinary sword validation
 

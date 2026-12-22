@@ -5,6 +5,12 @@
 - Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.
 - Dodano pomiary kosztu etapów nawigacji i próbki stanów przejść. Protokół 1
   oraz 85 komend pozostają bez zmian.
+- Sonda przeszkód mierzy ciało postaci od stóp, a krawędzie WayNetu nie są
+  odrzucane przez przybliżone promienie.
+- Nawigacja rozpoznaje drzwi, zgłasza `door_locked`, obchodzi stojących NPC
+  i zatrzymuje się obok celu zajętego przez obiekt.
+- `test_setup` otrzymał akcję `move_npc` do testów z ruchem NPC.
+- [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 
 ## v0.8.5 — wydanie stabilne

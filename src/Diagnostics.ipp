@@ -582,7 +582,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    // Navigation submits a door interaction while it owns the player. Withhold
+    // movement for those frames so the engine receives only the action key.
     bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
+        !pendingVobInteraction.active &&
         !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
@@ -2612,6 +2615,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "world_changed" ? "loaded world changed during player control" :
             finalReason == "player_unavailable" ? "player became unavailable or dead" :
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
+            finalReason == "door_locked" ? "a locked door blocks the route and the player has no matching key" :
             finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);

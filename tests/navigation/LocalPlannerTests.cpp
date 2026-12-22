@@ -24,6 +24,34 @@ int main() {
     check(waypointOriginHeight(500, 300, 100, 0) == 500, "distant floor unchanged");
     check(waypointOriginHeight(50, 0, 250, 0) == 50, "invalid player offset unchanged");
     check(waypointOriginHeight(50, 0, 100, 0) == 100, "ground-relative projection");
+    // Measured in game: origin 5090.94, feet 4993.26, head 5157.23, step 60, slope 50 degrees.
+    const BodyProfile body = bodyProfile(5090.94f, 4993.26f, 5157.23f, 60.0f, 0.8727f);
+    check(std::abs(body.feet - 97.68f) < 0.1f && std::abs(body.head - 66.29f) < 0.1f, "measured body");
+    for (const float ray : {body.low(), body.middle(), body.high()})
+        check(ray > -body.feet + body.step && ray < body.head, "every ray meets the body above step height");
+    check(body.low() < body.middle() && body.middle() < body.high(), "ray order");
+    check(std::abs(body.minGroundNormalY - 0.6428f) < 0.001f, "walkable slope");
+    const BodyProfile fallback = bodyProfile(100, NAN, 5000, -1, 9);
+    check(fallback.feet == 98.0f && fallback.head == 66.0f && fallback.step == 60.0f, "implausible readings ignored");
+    check(onAuthoredEdge({50,90,60}, {0,100,0}, {400,100,0}), "on edge");
+    check(!onAuthoredEdge({50,90,160}, {0,100,0}, {400,100,0}), "left the edge");
+    check(!onAuthoredEdge({50,500,0}, {0,100,0}, {400,100,0}), "other floor");
+    check(!clearsObstacle({0,0,0}, {90,0,0}, {90,0,20}, 90), "step into obstacle");
+    check(clearsObstacle({0,0,0}, {90,0,0}, {90,400,20}, 90), "obstacle on another floor");
+    check(clearsObstacle({0,0,0}, {-90,0,0}, {50,0,0}, 90), "leave overlap");
+    check(!clearsObstacle({0,0,0}, {90,0,0}, {50,0,0}, 90), "do not cross while overlapping");
+    // A stump of radius 60 occupies the goal: only a cell beside it is reachable.
+    const auto stump = [](const Vec3& a, const Vec3& b, Vec3& end) {
+        end = b;
+        return distanceToSegment({500, 0, 0}, a, b) > 60.0;
+    };
+    for (const double arrival : {0.0, 86.0}) {
+        LocalPlanner search({0,0,0}, {500,0,0}, arrival);
+        auto state = search.step(stump, 4);
+        for (int i = 0; i < 5000 && state == LocalPlanner::Status::Searching; ++i) state = search.step(stump, 4);
+        check((state == LocalPlanner::Status::Found) == (arrival > 0.0), "occupied goal");
+        if (arrival > 0.0) check(distance(search.path().back(), {500,0,0}) <= arrival, "arrives within tolerance");
+    }
     for (bool wall : {false, true}) {
         LocalPlanner planner({0,0,0}, {400,0,0});
         auto status = LocalPlanner::Status::Searching;

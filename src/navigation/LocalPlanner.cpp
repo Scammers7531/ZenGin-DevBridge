@@ -10,7 +10,7 @@ double horizontal(const Vec3& a, const Vec3& b) {
 }
 }
 
-LocalPlanner::LocalPlanner(Vec3 start, Vec3 goal) : start_(start), goal_(goal) {
+LocalPlanner::LocalPlanner(Vec3 start, Vec3 goal, double arrival) : start_(start), goal_(goal), arrival_(arrival) {
     Cell& center = cells_[radius * width + radius];
     center.position = start;
     center.open = true;
@@ -36,9 +36,18 @@ LocalPlanner::Status LocalPlanner::step(const Probe& probe, int maxChecks) {
             cell.closed = true; cell.open = false;
             ++expanded_; direction_ = 0;
             if (current_ != radius * width + radius && horizontal(cell.position, goal_) <= 135.0) {
-                Vec3 end;
+                Vec3 end, target = goal_;
+                if (arrival_ > 0.0) {
+                    // Stop beside an occupied goal, on the side of this cell.
+                    // The grid alone need not contain a point that close.
+                    const double away = horizontal(cell.position, goal_);
+                    const double part = away > 1.0 ? std::max(0.0, arrival_ - 6.0) / away : 1.0;
+                    target.x += static_cast<float>((cell.position.x - goal_.x) * part);
+                    target.z += static_cast<float>((cell.position.z - goal_.z) * part);
+                }
                 ++checks;
-                if (probe(cell.position, goal_, end) && std::abs(end.y - goal_.y) <= 90.0f) {
+                if (probe(cell.position, target, end) &&
+                    (arrival_ > 0.0 ? distance(end, goal_) <= arrival_ : std::abs(end.y - goal_.y) <= 90.0f)) {
                     for (int i = current_; i >= 0; i = cells_[i].parent)
                         path_.push_back(cells_[i].position);
                     std::reverse(path_.begin(), path_.end());

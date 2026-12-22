@@ -62,6 +62,17 @@ struct NavigationState {
     std::uint64_t nextSample = 0;
     float bestDistance = 0;
     int replans = 0, detours = 0, probes = 0, localExpanded = 0;
+    nav::BodyProfile body;
+    // A door is a passage. Its handle is re-resolved before every use; failed
+    // doors are kept as identities and never dereferenced.
+    std::string doorId;
+    json passage;
+    std::uint64_t doorSince = 0, doorSubmitted = 0;
+    int doorAttempts = 0, doorsOpened = 0, obstacleDetours = 0;
+    std::set<const void*> failedDoors;
+    bool lockedDoorMet = false, detourAvoidsObstacles = false;
+    // The goal point lies inside an object, for example a tree stump.
+    bool goalOccupied = false;
 };
 NavigationState navigation;
 
@@ -70,9 +81,9 @@ float navigationHorizontal(const zVEC3& a, const zVEC3& b) {
     const float x = a.n[0] - b.n[0], z = a.n[2] - b.n[2];
     return std::sqrt(x*x + z*z);
 }
-bool navigationGround(zCWorld* world, const zVEC3& at, float& height) {
-    const zVEC3 start(at.n[0], at.n[1] + 110.0f, at.n[2]);
-    const zVEC3 ray(0, -350.0f, 0);
+bool navigationGround(zCWorld* world, const zVEC3& at, float& height, float above = 110.0f) {
+    const zVEC3 start(at.n[0], at.n[1] + above, at.n[2]);
+    const zVEC3 ray(0, -240.0f - above, 0);
     ++navigation.probes;
     const int hit = world->TraceRayNearestHit(start, ray, static_cast<zCVob*>(nullptr),
         zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED | zTRACERAY_VOB_IGNORE);
@@ -81,10 +92,31 @@ bool navigationGround(zCWorld* world, const zVEC3& at, float& height) {
     return std::isfinite(height);
 }
 
-// Conservative short segment test. It samples a corridor, not the full ZenGin
-// character collision shape; actual movement remains subject to engine physics.
+// Doors need an interaction, not a detour. A locked door is passable only with
+// its key: navigation never picks locks and never bypasses a story lock.
+bool navigationDoorUsable(oCMobDoor* door, oCNpc* player) {
+    if (!door || !player || navigation.failedDoors.count(door)) return false;
+    const auto& settings = bridgeSettings();
+    if (!settings.configValid || !settings.allowWorldInteractions) return false;
+    if (!door->locked) return true;
+    const zSTRING key = door->keyInstance;
+    return key.ToChar() && key.ToChar()[0] && player->IsInInv(key, 1) != nullptr;
+}
+
+oCMobDoor* navigationClosedDoor(zCVob* vob) {
+    if (!vob || !classIsOrDerives(vob, oCMobDoor::classDef)) return nullptr;
+    auto* door = static_cast<oCMobDoor*>(vob);
+    // Some worlds place beds as oCMobDoor. Only a door scheme is a passage.
+    const zSTRING scheme = door->GetScemeName();
+    if (!scheme.ToChar() || _strnicmp(scheme.ToChar(), "DOOR", 4) != 0) return nullptr;
+    return door->GetState() == 0 ? door : nullptr;
+}
+
+// Approximate short segment test. Rays are placed on the body, measured from
+// the feet, with the engine's own step height and walkable slope. It is used
+// for terrain outside authored WayNet edges; engine physics remains decisive.
 bool navigationSegment(zCWorld* world, const zVEC3& from, const zVEC3& to,
-                       zVEC3* grounded = nullptr, const char** failure = nullptr) {
+                       zVEC3* grounded = nullptr, const char** failure = nullptr, bool centreOnly = false) {
     RuntimePerfScope timing(RuntimePerfMetric::NavigationGeometry);
     const auto reject = [failure](const char* reason) {
         if (failure) *failure = reason;
@@ -96,22 +128,32 @@ bool navigationSegment(zCWorld* world, const zVEC3& from, const zVEC3& to,
     // Test the visual collision geometry. A tree's bounding box includes its
     // canopy and can cover hundreds of units of otherwise walkable ground.
     const int flags = zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY |
-        zTRACERAY_POLY_2SIDED | zTRACERAY_VOB_IGNORE_CHARACTER;
-    zCVob* ignored = ogame ? static_cast<zCVob*>(ogame->GetSelfPlayerVob()) : nullptr;
-    for (const float side : {-55.0f, 0.0f, 55.0f}) {
-        const zVEC3 start(from.n[0] - dz*side, from.n[1] + 70.0f, from.n[2] + dx*side);
+        zTRACERAY_POLY_2SIDED | zTRACERAY_VOB_IGNORE_CHARACTER | zTRACERAY_POLY_NORMAL;
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    const auto& body = navigation.body;
+    struct BodyRay { float side, height; const char* failure; };
+    const BodyRay rays[] = {{0.0f, body.middle(), "corridor_hit"}, {0.0f, body.low(), "low_obstacle"},
+        {0.0f, body.high(), "upper_corridor_hit"}, {-35.0f, body.middle(), "corridor_hit"},
+        {35.0f, body.middle(), "corridor_hit"}};
+    for (const BodyRay& probe : rays) {
+        if (centreOnly && &probe != &rays[0]) break;
+        // Look over the object that occupies the goal, but not through a wall.
+        const float rayHeight = centreOnly && navigation.goalOccupied ? body.high() : probe.height;
+        const zVEC3 start(from.n[0] - dz*probe.side, from.n[1] + rayHeight, from.n[2] + dx*probe.side);
         const zVEC3 ray(dx*length, to.n[1] - from.n[1], dz*length);
         ++navigation.probes;
-        if (world->TraceRayNearestHit(start, ray, ignored, flags) &&
-            world->traceRayReport.foundHit) return reject("corridor_hit");
+        if (!world->TraceRayNearestHit(start, ray, static_cast<zCVob*>(player), flags) ||
+            !world->traceRayReport.foundHit) continue;
+        const auto& hit = world->traceRayReport;
+        // A usable closed door is handled on arrival. Walkable ground rising
+        // into a ray is evaluated by the floor samples below.
+        if (navigationDoorUsable(navigationClosedDoor(hit.foundVob), player)) continue;
+        if (!hit.foundVob && std::abs(hit.foundPolyNormal.n[1]) >= body.minGroundNormalY) continue;
+        return reject(probe.failure);
     }
-    ++navigation.probes;
-    if (world->TraceRayNearestHit(zVEC3(from.n[0], from.n[1] + 145.0f, from.n[2]),
-        zVEC3(dx*length, to.n[1]-from.n[1], dz*length), ignored, flags) &&
-        world->traceRayReport.foundHit) return reject("upper_corridor_hit");
     const int samples = std::max(1, static_cast<int>(std::ceil(length / 95.0f)));
     float lastHeight = 0.0f;
-    if (!navigationGround(world, from, lastHeight)) return reject("start_ground_missing");
+    if (!navigationGround(world, from, lastHeight, 30.0f)) return reject("start_ground_missing");
     const float originOffset = from.n[1] - lastHeight;
     if (originOffset < -35.0f || originOffset > 180.0f) return reject("origin_offset");
     for (int i = 1; i <= samples; ++i) {
@@ -119,7 +161,7 @@ bool navigationSegment(zCWorld* world, const zVEC3& from, const zVEC3& to,
         const zVEC3 sample(from.n[0] + (to.n[0]-from.n[0])*t,
             from.n[1] + (to.n[1]-from.n[1])*t, from.n[2] + (to.n[2]-from.n[2])*t);
         float height = 0;
-        if (!navigationGround(world, sample, height)) return reject("ground_missing");
+        if (!navigationGround(world, sample, height, 30.0f)) return reject("ground_missing");
         const float delta = height - lastHeight;
         if (delta < -75.0f || delta > 65.0f ||
             std::abs(delta) > std::max(45.0f, length / samples * 1.15f)) return reject("ground_step");
@@ -127,6 +169,18 @@ bool navigationSegment(zCWorld* world, const zVEC3& from, const zVEC3& to,
     }
     if (grounded) *grounded = zVEC3(to.n[0], lastHeight + originOffset, to.n[2]);
     return true;
+}
+
+// A point can have valid ground and still be inside an object standing on it.
+bool navigationPointOccupied(zCWorld* world, const zVEC3& point, const nav::BodyProfile& body) {
+    float ground = 0.0f;
+    if (!navigationGround(world, point, ground, 30.0f)) return false;
+    ++navigation.probes;
+    const zVEC3 start(point.n[0], point.n[1] + body.head, point.n[2]);
+    if (!world->TraceRayNearestHit(start, zVEC3(0, ground - start.n[1] - 10.0f, 0), static_cast<zCVob*>(nullptr),
+            zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED |
+            zTRACERAY_VOB_IGNORE_CHARACTER) || !world->traceRayReport.foundHit) return false;
+    return world->traceRayReport.foundVob && world->traceRayReport.foundIntersection.n[1] > ground + body.step;
 }
 
 zVEC3 navigationToward(const zVEC3& from, const zVEC3& to, float distance) {
@@ -137,7 +191,13 @@ zVEC3 navigationToward(const zVEC3& from, const zVEC3& to, float distance) {
         from.n[1] + (to.n[1]-from.n[1])*t, from.n[2] + (to.n[2]-from.n[2])*t);
 }
 
-void clearNavigationState() { navigation = NavigationState{}; }
+void clearNavigationState() {
+    // Cancelling while a door is being opened must not leave its input behind.
+    if (!navigation.doorId.empty() && pendingVobInteraction.active &&
+        pendingVobInteraction.targetVobId == navigation.doorId)
+        pendingVobInteraction = PendingVobInteraction{};
+    navigation = NavigationState{};
+}
 
 // Read live objects only on the game thread. Stored identities are used solely
 // to match observations, never to dereference a pointer on a later frame.
@@ -158,7 +218,12 @@ void sampleNavigationObstacles(zCWorld* world, oCNpc* player, const zVEC3& posit
         const zVEC3 p = vobPosition(vob);
         const float distance = navigationHorizontal(position, p);
         if (!std::isfinite(distance) || distance > 500.0f || std::abs(p.n[1] - position.n[1]) > 160.0f) continue;
-        nav::MovingObstacle obstacle{reinterpret_cast<std::uintptr_t>(vob), navigationVec(p), {}, 60.0f};
+        // Mean horizontal half extent. The axis-aligned box of an elongated
+        // animal otherwise blocks passages that remain wide enough.
+        const float extent = 0.25f * ((vob->bbox3D.maxs.n[0] - vob->bbox3D.mins.n[0]) +
+            (vob->bbox3D.maxs.n[2] - vob->bbox3D.mins.n[2]));
+        const float radius = std::isfinite(extent) && extent > 0.0f ? std::clamp(extent, 30.0f, 60.0f) : 60.0f;
+        nav::MovingObstacle obstacle{reinterpret_cast<std::uintptr_t>(vob), navigationVec(p), {}, radius};
         if (elapsed >= 100 && elapsed <= 900) {
             for (const auto& old : previous) {
                 if (old.identity != obstacle.identity) continue;
@@ -278,7 +343,9 @@ void appendNavigationResult(json& result) {
         {"obstacle_samples", navigation.obstacleSamples}, {"avoidance_steps", navigation.avoidanceSteps},
         {"detour_loop_detected", navigation.detourLoopDetected},
         {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
-            json(navigation.interactionReady) : json(nullptr)}};
+            json(navigation.interactionReady) : json(nullptr)},
+        {"doors_opened", navigation.doorsOpened}, {"obstacle_detours", navigation.obstacleDetours},
+        {"goal_occupied", navigation.goalOccupied}, {"passage", navigation.passage}};
     auto& samples = result["navigation"]["position_samples"] = json::array();
     if (!navigation.lastGeometryFailure.empty())
         result["navigation"]["last_geometry_failure"] = {{"reason", navigation.lastGeometryFailure},
@@ -510,6 +577,92 @@ bool planNavigation(const zVEC3& position) {
     return true;
 }
 
+// A locked door explains a failed route better than a generic block.
+const char* navigationBlockedReason(const NavigationState& n) {
+    return n.lockedDoorMet ? "door_locked" : "navigation_blocked";
+}
+
+enum class DoorStep { None, Busy, Blocked };
+
+// Opens an ordinary door with the same native interaction as vob_interact.
+// Movement input is withheld by the player AI hook while it is pending.
+DoorStep stepNavigationDoor(zCWorld* world, oCNpc* player, const zVEC3& position,
+                            const zVEC3& steering, std::uint64_t now) {
+    auto& n = navigation;
+    auto& control = pendingPlayerControl;
+    const auto settle = [&] { n.motion.reset(); n.lastProgress = now; n.bestDistance = 0; };
+    const auto submit = [&](oCMobDoor* door) {
+        PendingVobInteraction interaction;
+        interaction.active = true;
+        interaction.interactionId = control.id;
+        interaction.targetVobId = n.doorId;
+        interaction.targetName = vobNameUtf8(door);
+        interaction.world = world; interaction.player = player; interaction.target = door;
+        interaction.startedMs = now; interaction.resultDeadlineMs = now + 3000;
+        interaction.initialMobState = door->GetState();
+        interaction.initialMobStateTarget = door->state_target;
+        interaction.initialPlayerBodyState = player->GetBodyState();
+        interaction.initialNpcCount = door->npcsCurrent;
+        interaction.initialInteractMob = player->GetInteractMob();
+        interaction.initialInUseVob = door->inUseVob;
+        player->SetFocusVob(door);
+        pendingVobInteraction = interaction;
+        n.doorSubmitted = now; ++n.doorAttempts;
+    };
+    const auto fail = [&](oCMobDoor* door, const char* state) {
+        if (door) n.failedDoors.insert(door);
+        n.passage["state"] = state;
+        n.doorId.clear(); settle();
+        return DoorStep::Blocked;
+    };
+    if (!n.doorId.empty()) {
+        control.inputKey = control.secondaryInputKey = 0;
+        zCVob* vob = resolveTrackedVobHandle(n.doorId, world);
+        if (!vob || !classIsOrDerives(vob, oCMobDoor::classDef)) return fail(nullptr, "door_lost");
+        auto* door = static_cast<oCMobDoor*>(vob);
+        const bool busy = pendingVobInteraction.active || player->GetInteractMob() != nullptr;
+        if (door->GetState() != 0 && !busy) {
+            ++n.doorsOpened; n.passage["state"] = "opened";
+            n.doorId.clear(); settle();
+            return DoorStep::None;
+        }
+        if (now - n.doorSince >= 8000) return fail(door, "door_not_opened");
+        if (!busy && now - n.doorSubmitted >= 2500) {
+            if (n.doorAttempts >= 2) return fail(door, "door_not_opened");
+            submit(door);
+        }
+        n.phase = "opening_door"; settle();
+        return DoorStep::Busy;
+    }
+    const float length = std::min(navigationHorizontal(position, steering), 170.0f);
+    if (length < 5.0f) return DoorStep::None;
+    zVEC3 direction;
+    if (!unitHorizontalDirection(subVec(steering, position), direction)) return DoorStep::None;
+    ++n.probes;
+    if (!world->TraceRayNearestHit(zVEC3(position.n[0], position.n[1] + n.body.middle(), position.n[2]),
+            zVEC3(direction.n[0]*length, 0, direction.n[2]*length), static_cast<zCVob*>(player),
+            zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED |
+            zTRACERAY_VOB_IGNORE_CHARACTER) || !world->traceRayReport.foundHit) return DoorStep::None;
+    oCMobDoor* door = navigationClosedDoor(world->traceRayReport.foundVob);
+    if (!door || n.failedDoors.count(door)) return DoorStep::None;
+    const zSTRING key = door->keyInstance;
+    n.passage = {{"type", "door"}, {"vob_id", vobHandle(door)}, {"position", vec(vobPosition(door))},
+        {"locked", door->locked != 0}, {"state", "closed"},
+        {"required_key_instance", key.ToChar() && key.ToChar()[0] ?
+            json(transcode(key.ToChar(), 1250, CP_UTF8)) : json(nullptr)}};
+    if (!navigationDoorUsable(door, player)) {
+        const bool permitted = bridgeSettings().configValid && bridgeSettings().allowWorldInteractions;
+        n.lockedDoorMet = door->locked != 0;
+        return fail(door, door->locked ? "door_locked" : permitted ? "door_not_usable" : "world_interactions_disabled");
+    }
+    if (!door->CanInteractWith(player)) return DoorStep::None;
+    n.doorId = vobHandle(door); n.doorSince = now; n.doorAttempts = 0;
+    control.inputKey = control.secondaryInputKey = 0;
+    submit(door);
+    n.phase = "opening_door"; settle();
+    return DoorStep::Busy;
+}
+
 void beginNavigationControl(const json& request, const std::string& id, zCWorld* world) {
     const auto& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowPlayerControl)
@@ -528,6 +681,17 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
     state.active = true; state.world = world; state.net = world->wayNet;
     state.worldGeneration = vobHandleRegistry.worldGeneration;
     const zVEC3 initialPlayerPosition = vobPosition(player);
+    if (player->human_ai) {
+        float angle = player->human_ai->config.zMV_MAX_GROUND_ANGLE_WALK;
+        float step = player->human_ai->config.zMV_STEP_HEIGHT;
+        zCCollisionObject* collision = player->GetCollisionObject();
+        if (collision && collision->GetCollObjClass() == zCCollObjectCharacter::S_GetCollObjClass()) {
+            const auto& config = static_cast<zCCollObjectCharacter*>(collision)->m_oConfig;
+            angle = config.m_fMaxGroundAngleWalk; step = config.m_fStepHeight;
+        }
+        state.body = nav::bodyProfile(initialPlayerPosition.n[1], player->human_ai->feetY,
+            player->human_ai->headY, step, angle);
+    }
     float initialGround = 0.0f;
     if (navigationGround(world, initialPlayerPosition, initialGround)) {
         const float offset = initialPlayerPosition.n[1] - initialGround;
@@ -574,6 +738,7 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
         state.goal = vobPosition(vob);
     }
     if (state.follow && state.targetId.empty()) fail("invalid_request", "follow requires vob_id");
+    if (state.targetId.empty()) state.goalOccupied = navigationPointOccupied(world, state.goal, state.body);
     const int duration = boundedRequestInt(request, "duration_ms", state.follow ? 30000 : 120000, 1000, 175000);
     const float tolerance = boundedRequestFloat(request, "tolerance", state.follow ? 250.0f : 90.0f, 30.0f, 600.0f);
     if (state.follow) {
@@ -698,7 +863,7 @@ void processNavigationControl() {
             return;
         }
     } else if ((!n.interactionTarget || n.interactionGoalSet) && goalDistance <= control.tolerance &&
-               (goalDistance < 20.0f || navigationSegment(world, position, n.goal))) {
+               (goalDistance < 20.0f || navigationSegment(world, position, n.goal, nullptr, nullptr, true))) {
         if (!n.targetId.empty()) {
             zCVob* vob = resolveTrackedVobHandle(n.targetId, world);
             zVEC3 direction;
@@ -788,22 +953,52 @@ void processNavigationControl() {
         }
     }
     zVEC3 steering = n.detouring ? n.detour : destination;
-    nav::AvoidanceDecision avoidance;
-    {
+    if (!n.detouring) n.detourAvoidsObstacles = false;
+    if (!n.probing) {
+        const DoorStep door = stepNavigationDoor(world, player, position, steering, now);
+        if (door == DoorStep::Busy) return;
+        if (door == DoorStep::Blocked) {
+            control.inputKey = control.secondaryInputKey = 0;
+            n.detouring = false; n.localPath.clear(); n.localIndex = 0;
+            excludeFailedNavigationLink(n);
+            if (n.mode != "direct" && !n.graphFallback && !n.waypoints.empty() && n.replans < 3) {
+                ++n.replans; scheduleNavigationReplan(n, navigationBlockedReason(n)); return;
+            }
+            if (n.lockedDoorMet) {
+                n.phase = "blocked"; control.targetPosition = n.goal;
+                finishPlayerControl(false, "door_locked"); return;
+            }
+        }
+    }
+    const auto standing = [](const nav::MovingObstacle& o) { return std::hypot(o.velocity.x, o.velocity.z) < 40.0f; };
+    nav::AvoidanceDecision avoidance{navigationVec(steering)};
+    bool obstacleDetour = false;
+    if (!n.probing) {
         RuntimePerfScope timing(RuntimePerfMetric::NavigationObstacles);
         sampleNavigationObstacles(world, player, position, now);
+        // A detour planned around standing characters already keeps clear of
+        // them. Reacting to the same characters again would undo it.
+        std::vector<nav::MovingObstacle> moving;
+        if (n.detourAvoidsObstacles)
+            std::remove_copy_if(n.obstacles.begin(), n.obstacles.end(), std::back_inserter(moving), standing);
         avoidance = nav::avoidMovingObstacles(navigationVec(position), navigationVec(steering),
-            n.obstacles, n.avoidanceSide);
+            n.detourAvoidsObstacles ? moving : n.obstacles, n.avoidanceSide);
     }
     if (avoidance.waiting) {
+        // Give a passing character time to leave, then plan around a standing one.
         if (!n.obstacleWaitSince) n.obstacleWaitSince = now;
         control.inputKey = control.secondaryInputKey = 0;
-        n.phase = "waiting_for_obstacle";
-        if (now - n.obstacleWaitSince >= 2500) {
-            control.targetPosition = n.goal;
-            finishPlayerControl(false, "dynamic_obstacle");
+        n.phase = "waiting_for_obstacle"; n.motion.reset();
+        if (now - n.obstacleWaitSince < 1500) return;
+        if (n.obstacleDetours < 3) {
+            ++n.obstacleDetours; obstacleDetour = true;
+        } else {
+            if (now - n.obstacleWaitSince >= 2500) {
+                control.targetPosition = n.goal;
+                finishPlayerControl(false, "dynamic_obstacle");
+            }
+            return;
         }
-        return;
     }
     n.obstacleWaitSince = 0;
     if (avoidance.deviating) {
@@ -821,8 +1016,12 @@ void processNavigationControl() {
     // can discard it before the engine advances even one frame. Commit to
     // that edge until reached or physical progress stops.
     const char* segmentFailure = nullptr;
-    const bool clear = n.probing || n.detouring || distance < 1.0f ||
-        navigationSegment(world, position, shortGoal, nullptr, &segmentFailure);
+    // On an authored WayNet edge only missing physical progress is a block.
+    const bool authored = !n.detouring && !avoidance.deviating && n.routeIndex > 0 && n.routeIndex < n.route.size() &&
+        nav::onAuthoredEdge(navigationVec(position),
+            navigationVec(navigationWaypointPosition(n, n.route[n.routeIndex - 1])), navigationVec(destination));
+    const bool clear = !obstacleDetour && (n.probing || n.detouring || authored || distance < 1.0f ||
+        navigationSegment(world, position, shortGoal, nullptr, &segmentFailure));
     if (!clear && segmentFailure) {
         n.lastGeometryFailure = segmentFailure; n.blockedFrom = position; n.blockedTo = shortGoal;
     }
@@ -834,15 +1033,20 @@ void processNavigationControl() {
         float ground = 0, originGround = 0;
         if (navigationGround(world, localGoal, ground) && navigationGround(world, position, originGround))
             localGoal.n[1] = ground + position.n[1] - originGround;
-        n.local = std::make_unique<nav::LocalPlanner>(navigationVec(position), navigationVec(localGoal));
+        // An occupied goal is reached from beside it, still within the tolerance.
+        const bool besideGoal = n.goalOccupied && navigationHorizontal(localGoal, n.goal) < 1.0f;
+        n.local = std::make_unique<nav::LocalPlanner>(navigationVec(position),
+            navigationVec(besideGoal ? n.goal : localGoal), besideGoal ? control.tolerance - 4.0 : 0.0);
         n.nextUpdate = now + 16;
         n.phase = "evaluating_detour";
     }
     if (n.probing) {
         control.inputKey = control.secondaryInputKey = 0;
         RuntimePerfScope timing(RuntimePerfMetric::NavigationLocal);
-        const auto status = n.local->step([world](const nav::Vec3& a, const nav::Vec3& b, nav::Vec3& end) {
+        const auto status = n.local->step([world, &n, &standing](const nav::Vec3& a, const nav::Vec3& b, nav::Vec3& end) {
             zVEC3 grounded;
+            for (const auto& obstacle : n.obstacles)
+                if (standing(obstacle) && !nav::clearsObstacle(a, b, obstacle.position, obstacle.radius + 40.0)) return false;
             if (!navigationSegment(world, zVEC3(a.x, a.y, a.z), zVEC3(b.x, b.y, b.z), &grounded)) return false;
             end = navigationVec(grounded); return true;
         }, 4);
@@ -858,6 +1062,7 @@ void processNavigationControl() {
             n.localPath = n.local->path(); n.localIndex = 0;
             const auto& p = n.localPath.front(); n.detour = zVEC3(p.x, p.y, p.z);
             n.local.reset(); n.detouring = true; ++n.detours;
+            n.detourAvoidsObstacles = true;
             n.phase = "detour"; n.lastProgress = now; n.bestDistance = 0;
             return;
         }
@@ -865,7 +1070,7 @@ void processNavigationControl() {
         excludeFailedNavigationLink(n);
         if (n.mode != "direct" && !n.graphFallback && n.net && n.replans < 3) {
             ++n.replans;
-            scheduleNavigationReplan(n, "navigation_blocked");
+            scheduleNavigationReplan(n, navigationBlockedReason(n));
             if (n.waypoints.empty()) { prepareNavigationGraph(n.net); n.graphReady = false; }
             if (!n.waypoints.empty()) {
                 control.inputKey = control.secondaryInputKey = 0;
@@ -874,7 +1079,7 @@ void processNavigationControl() {
         }
         if (retryInteractionApproach(now)) return;
         n.phase = "blocked"; control.targetPosition = n.goal;
-        finishPlayerControl(false, "navigation_blocked"); return;
+        finishPlayerControl(false, navigationBlockedReason(n)); return;
     }
     // Steering targets and replans can change while the player remains fixed.
     // Do not let those changes reset the physical movement deadline.
@@ -897,14 +1102,14 @@ void processNavigationControl() {
             !n.route.empty() && n.replans < 3) {
             excludeFailedNavigationLink(n);
             ++n.replans;
-            scheduleNavigationReplan(n, "navigation_blocked");
+            scheduleNavigationReplan(n, navigationBlockedReason(n));
             control.inputKey = control.secondaryInputKey = 0;
             n.lastProgress = now; n.bestDistance = 0; return;
         }
         if (retryInteractionApproach(now)) return;
         n.phase = "blocked";
         control.targetPosition = n.goal;
-        finishPlayerControl(false, "navigation_blocked"); return;
+        finishPlayerControl(false, navigationBlockedReason(n)); return;
     }
     n.phase = avoidance.deviating ? "avoiding_obstacle" :
         (n.detouring ? "detour" : (n.routeIndex < n.route.size() ? "waynet" : "direct"));

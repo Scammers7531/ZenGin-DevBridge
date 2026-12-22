@@ -5,6 +5,12 @@
 - Improved local search and prediction of active NPC movement during navigation.
 - Added navigation stage timings and traversal state samples. Protocol 1 and
   the 85 commands remain unchanged.
+- The obstacle probe measures the character body from the feet, and approximate
+  rays no longer reject WayNet edges.
+- Navigation recognises doors, reports `door_locked`, goes around standing NPCs
+  and stops beside a goal occupied by an object.
+- `test_setup` gained the `move_npc` action for tests that need NPC movement.
+- The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
 - [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
 
 ## v0.8.5 — stable release

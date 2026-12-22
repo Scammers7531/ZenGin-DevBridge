@@ -17,7 +17,22 @@ i `navigation.avoidance_steps` liczą próbki i aktualizacje obejścia.
 `navigation.observed_traversal_states` zawiera próbkowane stany skoku,
 wspinania, pływania i nurkowania. Obecność stanu nie potwierdza przejścia.
 Po zatrzymaniu z powodu ruchomej przeszkody możliwy jest wynik `dynamic_obstacle`.
-Kontroler nie otwiera samodzielnie drzwi ani nie uruchamia drabin.
+Kontroler nie uruchamia drabin.
+
+Zamknięte drzwi na trasie są przejściem, a nie ścianą. Gdy
+`allow_world_interactions` jest włączone, kontroler otwiera je tą samą natywną
+interakcją co `vob_interact`. Faza ma wtedy nazwę `opening_door`. Drzwi zamknięte na klucz wymagają
+posiadania klucza. Bez niego kontroler szuka innej drogi, a gdy jej nie ma,
+kończy z wynikiem `door_locked`. Nie używa wytrychów i nie omija blokad
+fabularnych. Pole `navigation.passage` opisuje ostatnie drzwi, w tym
+`required_key_instance`, a `navigation.doors_opened` podaje liczbę otwartych.
+Przejście przez drzwi otwierane kluczem nie ma jeszcze potwierdzenia w grze.
+
+Jeżeli stojący NPC blokuje drogę dłużej niż 1,5 sekundy, lokalny planer wyznacza
+obejście. `navigation.obstacle_detours` liczy takie próby, najwyżej trzy.
+`navigation.goal_occupied` oznacza, że punkt celu leży wewnątrz obiektu, na
+przykład pnia. Kontroler staje wtedy obok niego w granicach `tolerance`. Zbyt
+mała tolerancja kończy się wynikiem `navigation_blocked`.
 
 Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
 Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
@@ -65,15 +80,16 @@ objazdów i pomiarów geometrii.
 ## Algorytm i ograniczenia
 
 Graf WayNet jest budowany porcjami w kolejnych aktualizacjach. Planer Dijkstry rozważa kilka możliwych
-wejść i wyjść z grafu. Krótkie odcinki sprawdzają promienie w korytarzu
-postaci i próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
+wejść i wyjść z grafu. Krawędzie WayNetu wyznaczył autor świata, dlatego blokadę
+stwierdza na nich dopiero brak ruchu. Poza grafem kontroler sprawdza promienie na
+wysokości ciała, liczone od stóp z natywną wysokością kroku, oraz próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
 wyszukiwanie A* na ograniczonej siatce. Sprawdza przejścia promieniami
 w kolejnych aktualizacjach. Monitor postępu wykrywa utrzymujące się zejście
 z trasy. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
 trasę. Nie ma globalnej siatki przechodniości. Promienie nie symulują pełnej
 kolizji postaci ani animacji. Wąskie przejścia, ruchome przeszkody, drzwi,
 drabiny, strome zbocza i różne piętra mogą wymagać osobnej interakcji lub
-zakończyć się bez znalezienia drogi. Kontroler nie otwiera obiektów samodzielnie.
+zakończyć się bez znalezienia drogi. Poza drzwiami kontroler nie uruchamia obiektów.
 
 Walka, obrażenia, dialog, utrata celu i zmiana świata przerywają ruch.
 Po przerwaniu klient może wysłać nowe żądanie. Nie ma automatycznego

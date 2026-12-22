@@ -16,8 +16,22 @@ The controller predicts short movements of active NPCs. `navigation.obstacle_sam
 and `navigation.avoidance_steps` count samples and avoidance updates.
 `navigation.observed_traversal_states` contains sampled jump, climb, swim and dive
 states. A state does not establish traversal. A persistent moving obstacle can
-produce `dynamic_obstacle`. The controller does not independently open doors or
-activate ladders.
+produce `dynamic_obstacle`. The controller does not activate ladders.
+
+A closed door on the route is a passage, not a wall. With
+`allow_world_interactions` enabled, the controller opens it through the same
+native interaction as `vob_interact`. The phase is then `opening_door`. A locked door requires its key.
+Without it the controller looks for another way and, if none exists, ends with
+`door_locked`. It does not pick locks or bypass story locks. The
+`navigation.passage` field describes the last door, including
+`required_key_instance`, and `navigation.doors_opened` counts opened doors.
+Passing a door opened with a key has not yet been confirmed in the game.
+
+If a standing NPC blocks the way for more than 1.5 seconds, the local planner
+finds a way around it. `navigation.obstacle_detours` counts these attempts, up to
+three. `navigation.goal_occupied` means that the goal point lies inside an object
+such as a tree stump. The controller then stops beside it within `tolerance`. A
+tolerance that is too small ends with `navigation_blocked`.
 
 The initial-overlap escape requires actual overlap. For other obstacles each
 candidate direction must preserve clearance along the predicted trajectory.
@@ -64,16 +78,18 @@ the phase, replan and detour counts, and geometry probe count.
 ## Algorithm and limitations
 
 The WayNet graph is built in batches across successive updates. The Dijkstra planner considers several
-possible graph entry and exit points. Short segments use rays across the
-character corridor and ground samples. On detecting an obstacle, the controller
+possible graph entry and exit points. WayNet edges were laid
+out by the world author, so only a lack of movement establishes a block on them.
+Outside the graph the controller uses rays at body height, measured from the feet
+with the native step height, and ground samples. On detecting an obstacle, the controller
 uses local A* search on a bounded grid. It checks transitions with rays across
 successive updates. A progress monitor detects sustained route deviation.
 On failure it can
 exclude an edge and replan. There is no global walkability mesh. Rays do not
 simulate the full character collision shape or animations. Narrow passages,
 moving obstacles, doors, ladders, steep slopes and multiple floors can require
-separate interaction or end without a route. The controller does not activate
-objects itself.
+separate interaction or end without a route. Apart from doors, the controller
+does not activate objects.
 
 Combat, damage, dialogue, target loss and world changes interrupt movement.
 After interruption the client can send a new request. Automatic resumption
