@@ -48,6 +48,8 @@ The Python example uses the existing PowerShell 7 client and exposes reads only.
 
 ## Maintaining contracts
 
+The following commands require the source repository. Source analysis tools and contract tests are outside the installation package.
+
 Update the catalog, PL/EN API documentation and client lists when the contract changes. Generate schemas and run the checks from the repository root.
 
 ~~~text

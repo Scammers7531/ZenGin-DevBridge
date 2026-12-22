@@ -48,6 +48,8 @@ Przykład Python korzysta z istniejącego klienta PowerShell 7 i udostępnia wy�
 
 ## Utrzymanie kontraktów
 
+Poniższe polecenia wymagają repozytorium źródłowego. Narzędzia analizy kodu i testy kontraktów nie są częścią paczki instalacyjnej.
+
 Zaktualizuj katalog, dokumentację API PL/EN i listy klientów po zmianie kontraktu. Wygeneruj schematy i uruchom kontrolę z katalogu głównego.
 
 ~~~text

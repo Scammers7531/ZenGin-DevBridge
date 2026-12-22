@@ -42,9 +42,7 @@ $extra = @(
     'docs/schemas/request.schema.json','docs/schemas/response.schema.json',
     'docs/V0.8.5-VALIDATION.md','docs/V0.8.5-VALIDATION.en.md',
     'docs/V0.8.5-EXTENDED-VALIDATION.md','docs/V0.8.5-EXTENDED-VALIDATION.en.md',
-    'docs/V0.8.5-API-MATRIX.md','docs/V0.8.5-API-MATRIX.en.md',
-    'tools/native-contract.mjs','tools/check-api-contract.mjs','tools/generate-api-schemas.mjs',
-    'tests/Invoke-ApiAccessibilityTests.ps1','tests/Invoke-InstallationDiagnosticsTests.ps1'
+    'docs/V0.8.5-API-MATRIX.md','docs/V0.8.5-API-MATRIX.en.md'
 )
 $base = [IO.Compression.ZipFile]::OpenRead([IO.Path]::GetFullPath($BaseZip))
 $archive = $null
