@@ -14,6 +14,8 @@ Przykład `config/ZenGinDevBridge.config.example.json` zawiera wyłączone upraw
 
 Wejściem jest raport sekwencji lub zestawu. W zestawie porównywane są identyfikatory testów i numery prób, a następnie kroki. Raport rozdziela regresje funkcjonalne, błędy infrastruktury, naprawy, zmiany asercji, czasu i struktury. Zmiany parametrów, odcisków bazowych i środowiska powodują ostrzeżenia. Różne wersje DLL są oczekiwane przy porównaniu wydań, lecz wymagają oceny porównywalności. Starsze raporty mogą nie zawierać dowodów stanu bazowego. Kod zakończenia 1 oznacza wykrytą regresję, 2 niepełne porównanie, a 0 brak wykrytej regresji przy dostępnych zgodnych danych. Nowe testy i kroki są wymieniane osobno.
 
+Porównanie uwzględnia kolejność kroków, osobne powtórzenia i porządkowanie. Błąd przywrócenia zapisu ma pierwszeństwo przed wynikiem podraportu. Sama zmiana identyfikatora wersji lub DLL jest informacyjna, jeśli pozostały kontekst jest zgodny. Niekompletne i niejednoznaczne wyniki nie potwierdzają braku regresji. Pliki z powtórzonymi nazwami pól są odrzucane.
+
 Powtórzenia zachowują indywidualne odpowiedzi. Agregacja podaje statusy, udział PASS, powody błędów, kroki, medianę i percentyle metodą najbliższej rangi. P90 wymaga 10 próbek, P95 20, P99 100. Zmienność wyników nie dowodzi przyczyny. Nieudane próby pozostają w raporcie.
 
 ## Checkpoint
@@ -33,3 +35,7 @@ Kontrolowane zatrzymanie zwraca CANCELLED. Checkpoint v2 zapisuje parametry, skr
 ```
 
 Eksport wymaga zgodnego źródła i potwierdzonego slotu. Replay wczytuje slot przez zestaw, sprawdza odcisk świata, progresji i ekwipunku, a następnie wykonuje scenariusz i porównuje raporty. Odcisk nie obejmuje wszystkich zmiennych fabularnych ani całego świata. Dla istotnych warunków dodaj kontrole bazowe w oryginalnym zestawie i zweryfikuj zapis przed replay. Raport można analizować bez gry przez porównywarkę. Replay nie odtwarza każdej klatki ani decyzji AI. Nie ponawia niejednoznacznych mutacji. Wymaga uprawnień klienta i pluginu oraz osobnego zapisu testowego.
+
+Eksport wymaga zgodnych odcisków, slotu i świata przed próbą i po niej. Utrata odpowiedzi lub niepotwierdzony skutek przyjętej mutacji zatrzymuje dalsze działania. Przed kolejną próbą przywróć i sprawdź zapis. Pola koperty protokołu, w tym identyfikator i termin żądania, są zarządzane przez klienta i nie mogą być nadpisywane przez payload.
+
+Po awarii klienta nowy klient może odzyskać rozpoznaną blokadę zakończonego procesu. Oczekujące żądanie pozostaje nienaruszone. Gdy odpowiedzi brak, odzyskanie następuje dopiero po terminie żądania i dodatkowym czasie ochronnym. Wynik jest zapisywany jako niepotwierdzony w lokalnym pliku `abandoned.<id>.json`. Sprawdź stan gry przed kolejną mutacją. Starsze blokady bez informacji o właścicielu wymagają ręcznej kontroli.

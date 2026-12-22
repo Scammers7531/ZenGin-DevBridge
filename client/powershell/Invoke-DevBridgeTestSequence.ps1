@@ -218,11 +218,21 @@ function Test-PayloadReferences($Value, $PriorIds, [string]$StepId, [int]$Depth 
     }
 }
 
+function Test-PayloadEnvelope($Payload, [string]$StepId) {
+    if ($Payload -isnot [System.Collections.IDictionary]) { return }
+    if ($Payload.Contains('$ref')) { throw "Payload in '$StepId' must have explicit fields." }
+    foreach ($key in $Payload.psbase.Keys) {
+        if ($key -in @('id','command','protocol_version','expires_at_unix_ms')) {
+            throw "Payload in '$StepId' cannot replace the request envelope."
+        }
+    }
+}
+
 function Read-Sequence([string]$Path, $Overrides) {
     $resolved = [IO.Path]::GetFullPath($Path)
     if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) { throw "Sequence file not found: $resolved" }
     if ((Get-Item -LiteralPath $resolved).Length -gt 131072) { throw 'Sequence exceeds 128 KiB.' }
-    try { $sequence = Get-Content -LiteralPath $resolved -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -Depth 32 }
+    try { $sequence = Read-DevBridgeArtifact $resolved }
     catch { throw "Sequence is not valid JSON: $($_.Exception.Message)" }
     if ($sequence -isnot [System.Collections.IDictionary]) { throw 'Sequence root must be a JSON object.' }
     $rootKeys = @('sequence_version','name','description','max_duration_seconds','requires_mutations','steps','parameters','repeat','cleanup_steps','required_world','initial_save_slot')
@@ -289,7 +299,10 @@ function Read-Sequence([string]$Path, $Overrides) {
         if ($retries -lt 0 -or $retries -gt 2) { throw "retry_on_transport_error for '$($step.id)' must be between 0 and 2." }
         if ($retries -gt 0 -and (Test-StepMutates $step)) { throw "Mutating step '$($step.id)' cannot be retried automatically." }
         if ($step.Contains('payload') -and $step.payload -isnot [System.Collections.IDictionary]) { throw "payload for '$($step.id)' must be a JSON object." }
-        if ($step.Contains('payload')) { Test-PayloadReferences $step.payload $priorIds ([string]$step.id) }
+        if ($step.Contains('payload')) {
+            Test-PayloadEnvelope $step.payload ([string]$step.id)
+            Test-PayloadReferences $step.payload $priorIds ([string]$step.id)
+        }
         if ($isV2 -and $step.command -eq 'test_setup' -and $step.payload.action -eq 'remove_item' -and $step.payload.confirm_remove -ne $true) {
             throw "Removing items in '$($step.id)' requires confirm_remove:true."
         }
@@ -330,7 +343,10 @@ function Read-Sequence([string]$Path, $Overrides) {
             }
             $waitIds = @($priorIds) + @([string]$step.id)
             foreach ($assertion in $wait.assertions) { Test-AssertionDefinition $assertion $waitIds ([string]$step.id) }
-            if ($wait.Contains('payload')) { Test-PayloadReferences $wait.payload $waitIds ([string]$step.id) }
+            if ($wait.Contains('payload')) {
+                Test-PayloadEnvelope $wait.payload ([string]$step.id)
+                Test-PayloadReferences $wait.payload $waitIds ([string]$step.id)
+            }
         }
         if ($step.Contains('run_if')) { Test-RunIfDefinition $step.run_if $priorIds ([string]$step.id) 0 }
         if ($step.Contains('expect_error_code') -and ($step.expect_error_code -isnot [string] -or [string]::IsNullOrWhiteSpace($step.expect_error_code))) { throw "expect_error_code for '$($step.id)' must be a non-empty string." }
@@ -694,7 +710,7 @@ function Invoke-WaitForCondition($Wait, [hashtable]$Previous, [string]$StepId, [
     }
 }
 
-$script:StatusRank = @{ PASS=0; UNAVAILABLE=1; SKIPPED=1; RESUMED=0; AMBIGUOUS=2; FAIL=3; ERROR=3; TIMEOUT=4; CANCELLED=5 }
+$script:StatusRank = @{ PASS=0; UNAVAILABLE=1; SKIPPED=1; RESUMED=0; AMBIGUOUS=6; FAIL=3; ERROR=3; TIMEOUT=4; CANCELLED=5 }
 
 function Get-FailureKind([string]$Status, [string]$Reason, $Invoked, $WaitReport) {
     if ($Status -in @('PASS','SKIPPED','RESUMED')) { return 'none' }
@@ -865,6 +881,12 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
                 }
             }
         }
+        # An accepted mutation with an unmet effect check has an uncertain outcome.
+        # Never continue or retry it, even when continue_on_failure is set.
+        if ($mutating -and $invoked.status -eq 'RESPONSE' -and $response.ok -eq $true -and $status -ne 'PASS') {
+            $reason = "Outcome of accepted mutating command '$($step.command)' needs verification: $reason"
+            $status = 'AMBIGUOUS'
+        }
         $kind = Get-FailureKind $status ([string]$reason) $invoked $waitReport
         $Results.Add([pscustomobject]@{ id=$step.id; command=$step.command; phase=$step.phase; artificial_setup=([string]$step.command -eq 'test_setup'); status=$status; failure_kind=$kind; reason=$reason; attempt=$invoked.attempt; duration_ms=[int]([DateTime]::UtcNow-$stepStarted).TotalMilliseconds; response=$response; assertions=$assertionResults.ToArray(); wait_for=$waitReport })
         if ($AfterStep) { & $AfterStep $step $status $response }
@@ -873,14 +895,14 @@ function Invoke-StepList($Steps, [hashtable]$Previous, $Results, [hashtable]$Sta
         }
         if ($status -eq 'CANCELLED') { $State.overall='CANCELLED'; $State.skip=$true; continue }
         if ($status -eq 'AMBIGUOUS') {
-            if ($State.overall -in @('PASS','UNAVAILABLE')) { $State.overall='AMBIGUOUS' }
+            $State.overall='AMBIGUOUS'
             $State.skip=$true; continue
         }
         if ($status -notin @('PASS') ) {
             $State.overall = if ($status -eq 'TIMEOUT') { 'TIMEOUT' } elseif ($status -eq 'ERROR') { 'ERROR' } elseif ($status -eq 'UNAVAILABLE' -and $State.overall -eq 'PASS') { 'UNAVAILABLE' } elseif ($status -eq 'UNAVAILABLE') { $State.overall } else { 'FAIL' }
             $continueOnFailure = $false
             if ($step.Contains('continue_on_failure')) { $continueOnFailure = [bool]$step['continue_on_failure'] }
-            if (-not $continueOnFailure) { $State.skip=$true }
+            if (-not $continueOnFailure -or $status -in @('ERROR','TIMEOUT')) { $State.skip=$true }
         }
     }
 }

@@ -46,6 +46,7 @@ if ($Command -eq 'player_state') {
 if ($Command -eq 'inventory_list') { $response.available=$true; $response.total=0; $response.items=@() }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-second-ping.flag')) -and $count -eq 2) { $response.ok=$false; $response.error_code='boom' }
 if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'fail-all-pings.flag'))) { $response.ok=$false; $response.error_code='boom' }
+if ($Command -eq 'ping' -and (Test-Path -LiteralPath (Join-Path $dir 'lose-ping.flag'))) { [Console]::Error.WriteLine('lost read response'); exit 7 }
 if ($Command -eq 'test_setup' -and (Test-Path -LiteralPath (Join-Path $dir 'hang-test-setup.flag'))) { [Console]::Error.WriteLine('simulated lost response'); exit 7 }
 if ($Command -eq 'player_move' -and (Test-Path -LiteralPath (Join-Path $dir 'wait-cancel.flag'))) {
     $until=[DateTime]::UtcNow.AddSeconds(12)
@@ -148,6 +149,23 @@ try {
     $x = Run $amb @('-AllowMutations')
     Check ($x.Code -ne 0 -and $x.Report.status -eq 'AMBIGUOUS' -and $x.Report.steps[0].status -eq 'AMBIGUOUS' -and $x.Report.steps[1].status -eq 'SKIPPED' -and $x.Report.cleanup[0].status -eq 'PASS') 'a mutating step without a response is AMBIGUOUS, stops the sequence, and still runs cleanup'
     Check ($x.Report.steps[0].failure_kind -eq 'transport') 'ambiguous steps are classified as transport'
+
+    Reset-Mock; Write-Text (Join-Path $root 'lose-ping.flag') '1'
+    $unsafeContinue=Seq 'unsafe-continue' '{"sequence_version":2,"name":"stop on transport loss","max_duration_seconds":30,"requires_mutations":true,"steps":[{"id":"read","command":"ping","timeout_seconds":5,"continue_on_failure":true},{"id":"mutate","command":"test_setup","timeout_seconds":5,"payload":{"action":"set_time","hour":8,"minute":0}}]}'
+    $x=Run $unsafeContinue @('-AllowMutations')
+    Check ($x.Report.status -eq 'ERROR' -and $x.Report.steps[1].status -eq 'SKIPPED' -and
+        -not (Test-Path (Join-Path $root 'calls-test_setup.txt'))) 'transport loss stops later mutations even with continue_on_failure'
+
+    Reset-Mock
+    $uncertainWait = Seq 'uncertain-wait' '{"sequence_version":2,"name":"uncertain effect","max_duration_seconds":30,"requires_mutations":true,"steps":[{"id":"mutate","command":"test_setup","timeout_seconds":5,"payload":{"action":"set_time","hour":8,"minute":0},"continue_on_failure":true,"wait_for":{"command":"ping","timeout_seconds":1,"interval_ms":100,"assertions":[{"path":"value","equals":999}]}},{"id":"later","command":"test_setup","timeout_seconds":5,"payload":{"action":"set_time","hour":9,"minute":0}}]}'
+    $x=Run $uncertainWait @('-AllowMutations')
+    Check ($x.Report.status -eq 'AMBIGUOUS' -and $x.Report.steps[0].status -eq 'AMBIGUOUS' -and
+        $x.Report.steps[1].status -eq 'SKIPPED' -and (Get-Content (Join-Path $root 'calls-test_setup.txt') -Raw).Trim() -eq '1') 'unconfirmed mutation effect prevents further mutations'
+
+    $envelope = Seq 'envelope' '{"sequence_version":2,"name":"invalid envelope","max_duration_seconds":30,"requires_mutations":true,"steps":[{"id":"first","command":"test_setup","timeout_seconds":5,"payload":{"action":"set_time","hour":8,"minute":0}},{"id":"bad","command":"ping","timeout_seconds":5,"payload":{"expires_at_unix_ms":9999999999999}}]}'
+    Reset-Mock
+    $r=Invoke-Runner @('-SequencePath',$envelope,'-ClientScript',$mock,'-AllowMutations','-ValidateOnly')
+    Check ($r.Code -ne 0 -and $r.Err -match 'request envelope' -and -not (Test-Path (Join-Path $root 'calls-test_setup.txt'))) 'reserved request fields are rejected before mutations'
 
     # ---- checkpoint and resume ----
     Reset-Mock; Write-Text (Join-Path $root 'fail-second-ping.flag') '1'

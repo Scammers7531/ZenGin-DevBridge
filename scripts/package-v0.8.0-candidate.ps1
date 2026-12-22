@@ -36,6 +36,7 @@ foreach ($relative in @(
     'client/powershell/DevBridge.TestArtifacts.psm1','client/powershell/Compare-DevBridgeSequenceResults.ps1',
     'client/powershell/Export-DevBridgeReplay.ps1','client/powershell/Invoke-DevBridgeReplay.ps1',
     'docs/ADVANCED-TESTING.md','docs/ADVANCED-TESTING.en.md','docs/V0.8.0-VALIDATION.md','docs/V0.8.0-VALIDATION.en.md',
+    'docs/V0.8.0-EXTENDED-VALIDATION.md','docs/V0.8.0-EXTENDED-VALIDATION.en.md',
     'tests/sequences/advanced-observe.json','tests/sequences/advanced-suite.json','tests/sequences/advanced-prepare-objects.json',
     'README.md','README.en.md','CHANGELOG.md','CHANGELOG.en.md','RELEASE-NOTES.md','RELEASE-NOTES.en.md','LICENSE',
     'THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.en.md','docs/V0.6.5-VALIDATION.md','docs/V0.6.5-VALIDATION.en.md',

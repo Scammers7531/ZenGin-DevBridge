@@ -4,7 +4,7 @@
 
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
-**The v0.8.0 candidate** extends automated testing with report comparison, statistics, safe checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) describes requirements and limitations. The release has not been published.
+**The v0.8.0 candidate** extends automated testing with report comparison, statistics, safe checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) and [extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describe requirements and limitations. The release has not been published.
 
 [![Release](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=release)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Platform](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 

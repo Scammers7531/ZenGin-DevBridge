@@ -14,6 +14,8 @@ The `config/ZenGinDevBridge.config.example.json` example disables mutation permi
 
 Inputs are sequence or suite reports. Suite comparison matches test IDs and iteration numbers, then steps. The report separates functional regressions, infrastructure issues, fixes, and changes to assertions, timing and structure. Changes in parameters, baseline fingerprints and environment produce warnings. Different DLL versions are expected when comparing releases and require a comparability review. Older reports may lack baseline evidence. Exit code 1 means a regression was found, 2 means the comparison is incomplete, and 0 means no regression was found with available matching context. New tests and steps are listed separately.
 
+Comparison includes step order, individual repetitions and cleanup. A restore failure takes precedence over the child report. A changed version or DLL identity is informational when the remaining context matches. Incomplete and ambiguous results cannot establish the absence of regressions. Files with duplicate property names are rejected.
+
 Repeated runs retain individual responses. Aggregation reports statuses, PASS rate, failure reasons, failing steps, median and nearest-rank percentiles. P90 requires 10 samples, P95 20 and P99 100. Variation does not establish a cause. Failed attempts remain in the report.
 
 ## Checkpoint
@@ -33,3 +35,7 @@ Controlled stopping returns CANCELLED. A v2 checkpoint records parameters, scena
 ```
 
 Export requires matching source and a confirmed slot. Replay loads the slot through the suite, checks the world, progression and inventory fingerprint, then executes the scenario and compares reports. The fingerprint does not cover every story variable or the entire world. Add baseline checks to the original suite and verify the save before replay for important conditions. Reports can be examined offline with the comparator. Replay cannot reproduce every frame or AI decision. It does not retry ambiguous mutations. Client and plugin permissions and a separate test save are required.
+
+Export requires matching fingerprints, slot and world before and after the run. A lost response or unconfirmed effect of an accepted mutation stops further actions. Restore and verify the save before another attempt. The client manages protocol envelope fields, including the request ID and deadline, which payloads cannot override.
+
+After a client crash, a new client can recover a recognized lock belonging to an exited process. A pending request is preserved. When the response is missing, recovery waits until the request deadline and an additional safety interval have passed. The outcome is recorded as unconfirmed in a local `abandoned.<id>.json` file. Verify game state before another mutation. Legacy locks without owner information require manual inspection.

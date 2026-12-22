@@ -10,13 +10,22 @@ $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
 $suite=Read-DevBridgeArtifact $SuiteReportPath
 $rows=@($suite.results | Where-Object { $_.id -ceq $TestId -and $_.iteration -eq $Iteration })
-if ($rows.Count -ne 1 -or -not $rows[0].report -or -not $rows[0].baseline_before.fingerprint_sha256) {
-    throw 'One result with a confirmed baseline is required.'
+if ($rows.Count -ne 1 -or $rows[0].status -ne 'PASS' -or -not $rows[0].report -or
+    $rows[0].baseline_before.status -ne 'confirmed' -or -not $rows[0].baseline_before.fingerprint_sha256 -or
+    $rows[0].baseline_after.status -ne 'confirmed' -or
+    $rows[0].baseline_after.slot -ne $rows[0].baseline_before.slot -or
+    $rows[0].baseline_after.world_name -cne $rows[0].baseline_before.world_name -or
+    $rows[0].baseline_after.fingerprint_sha256 -cne $rows[0].baseline_before.fingerprint_sha256) {
+    throw 'One successful result with confirmed baseline restoration is required.'
 }
 $row=$rows[0]
 if ($row.report -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\.json$') { throw 'Unsafe report reference.' }
 $resultPath=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($SuiteReportPath))) $row.report
 $result=Read-DevBridgeArtifact $resultPath
+if ($result.status -ne 'PASS' -or
+    @($result.steps | Where-Object { $_.status -in @('AMBIGUOUS','TIMEOUT','ERROR','CANCELLED') }).Count) {
+    throw 'An incomplete or ambiguous result cannot be exported for replay.'
+}
 $sequenceHash=(Get-FileHash -LiteralPath $SequencePath -Algorithm SHA256).Hash
 if ($sequenceHash -cne $result.sequence_sha256 -or $sequenceHash -cne $row.sequence_sha256) {
     throw 'Sequence does not match the recorded run.'

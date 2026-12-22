@@ -38,6 +38,15 @@ if($Command -eq 'raycast' -and ($Start.Count -ne 3 -or $Direction.Count -ne 3)){
 if($CancelFile){$CancelFile=[IO.Path]::GetFullPath($CancelFile)}
 if($CancelFile -and (Test-Path -LiteralPath $CancelFile -PathType Leaf)){throw 'Cancelled before sending the request.'}
 
+$payload = $null
+if($PayloadJson){
+    $payload=ConvertFrom-Json -InputObject $PayloadJson
+    if($null -eq $payload -or $payload -isnot [System.Management.Automation.PSCustomObject]){throw '-PayloadJson must be a JSON object'}
+    foreach($property in $payload.PSObject.Properties){
+        if($property.Name -in @('id','command','protocol_version','expires_at_unix_ms')){throw 'Payload cannot replace the request envelope'}
+    }
+}
+
 $id=[Guid]::NewGuid().ToString('N')
 $lockPath=Join-Path $ExchangeDirectory 'client.lock'
 $requestPath=Join-Path $ExchangeDirectory 'request.json'
@@ -45,6 +54,54 @@ $tempPath=Join-Path $ExchangeDirectory "request.$id.tmp"
 $responsePath=Join-Path $ExchangeDirectory 'response.json'
 $lockStream=$null
 $lockAcquired=$false
+$ownerPath=Join-Path $ExchangeDirectory "client-owner.$id.json"
+$ownerCreated=$false
+function Repair-AbandonedClientLock {
+    # Legacy locks have no owner record and must never be reclaimed automatically.
+    $stream=$null
+    try {
+        $stream=[IO.File]::Open($lockPath,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::Delete)
+        $reader=[IO.StreamReader]::new($stream,[Text.Encoding]::ASCII,$false,1024,$true)
+        try {$previous=$reader.ReadToEnd()} finally {$reader.Dispose()}
+        if ($previous -notmatch '^[a-f0-9]{32}$') { return $false }
+        $recordPath=Join-Path $ExchangeDirectory "client-owner.$previous.json"
+        if (-not (Test-Path -LiteralPath $recordPath -PathType Leaf)) { return $false }
+        $owner=Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($owner.id -cne $previous -or $owner.pid -le 0 -or -not $owner.started_ticks) { return $false }
+        $process=$null
+        try {
+            $process=[Diagnostics.Process]::GetProcessById([int]$owner.pid)
+            if ($process.StartTime.ToUniversalTime().Ticks.ToString() -ceq [string]$owner.started_ticks) { return $false }
+        } catch [ArgumentException] {
+            # The recorded process no longer exists.
+        } finally { if ($process) { $process.Dispose() } }
+        if (Test-Path -LiteralPath $requestPath) { return $false }
+        $response=$null
+        if (Test-Path -LiteralPath $responsePath) {
+            try { $response=Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $false }
+            if ($response.id -cne $previous) { return $false }
+        }
+        # A missing response is uncertain. Wait past the original deadline and
+        # preserve the uncertainty before allowing a different request.
+        if (-not $response -and [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -le [long]$owner.deadline_ms + 3000) { return $false }
+        $archive=Join-Path $ExchangeDirectory "abandoned.$previous.json"
+        $record=@{owner=$owner;outcome=if ($response) {'response_received'} else {'unconfirmed'};response=$response}
+        $bytes=[Text.UTF8Encoding]::new($false).GetBytes((ConvertTo-Json -InputObject $record -Compress -Depth 20))
+        if (Test-Path -LiteralPath $archive) {
+            $existing=Get-Content -LiteralPath $archive -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($existing.owner.id -cne $previous) { return $false }
+        } else {
+            $saved=[IO.File]::Open($archive,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+            try {$saved.Write($bytes,0,$bytes.Length)} finally {$saved.Dispose()}
+        }
+        [IO.File]::Delete($lockPath)
+        $stream.Dispose();$stream=$null
+        [IO.File]::Delete($recordPath)
+        return $true
+    } catch [IO.IOException] {
+        return $false
+    } finally { if ($stream) { $stream.Dispose() } }
+}
 function Add-HitColumns([System.Collections.IDictionary]$Row,[string]$Prefix,$Hit){
     $Row[$Prefix+'_hit']=[bool]$Hit.hit
     $Row[$Prefix+'_kind']=$Hit.kind
@@ -56,17 +113,25 @@ function Add-HitColumns([System.Collections.IDictionary]$Row,[string]$Prefix,$Hi
     if($Hit.material){$Row[$Prefix+'_material']=$Hit.material.name;$Row[$Prefix+'_no_coll_det']=$Hit.material.no_coll_det}
 }
 try{
+    if (Test-Path -LiteralPath $lockPath) { [void](Repair-AbandonedClientLock) }
     $lockStream=[IO.File]::Open($lockPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     $lockAcquired=$true
     $lockBytes=[Text.Encoding]::ASCII.GetBytes($id)
     $lockStream.Write($lockBytes,0,$lockBytes.Length)
-    $lockStream.Dispose();$lockStream=$null
+    $lockStream.Dispose()
+    # Hold a read lease for the lifetime of the client. Existing clients can
+    # still inspect the request ID, while another writer cannot reclaim it.
+    $lockStream=[IO.File]::Open($lockPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $owner=@{id=$id;pid=$PID;started_ticks=(Get-Process -Id $PID).StartTime.ToUniversalTime().Ticks.ToString()
+        deadline_ms=([DateTimeOffset]$deadline).ToUnixTimeMilliseconds()}
+    [IO.File]::WriteAllText($ownerPath,(ConvertTo-Json -InputObject $owner -Compress),[Text.UTF8Encoding]::new($false))
+    $ownerCreated=$true
     if(Test-Path -LiteralPath $requestPath){throw 'Unprocessed request exists and was preserved'}
     # A previous response is no longer needed once its client released the lock. Remove it
     # before posting the next request so the game can publish response.json without replacing
     # a file that this client's polling loop repeatedly opens.
     if(Test-Path -LiteralPath $responsePath){Remove-Item -LiteralPath $responsePath -Force -ErrorAction Stop}
-    $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $request=[ordered]@{
         command=$Command
         id=$id
@@ -76,11 +141,8 @@ try{
     if($Command -in @('vob','npc_inspect','mover_inspect','lock_state') -and -not [string]::IsNullOrWhiteSpace($Name)){$request.name=$Name}
     if($Command -in @('mob_inspect','trigger_inspect') -and -not [string]::IsNullOrWhiteSpace($Name)){$request.name=$Name}
     if($Command -eq 'raycast'){$request.start=@($Start);$request.direction=@($Direction);$request.flags=$Flags}
-    if($PayloadJson){
-        $payload=ConvertFrom-Json -InputObject $PayloadJson
-        if($null -eq $payload -or $payload -is [string] -or $payload -is [array]){throw '-PayloadJson must be a JSON object'}
+    if($null -ne $payload){
         foreach($property in $payload.PSObject.Properties){
-            if($property.Name -in @('id','command')){throw 'Payload cannot replace command or id'}
             $request[$property.Name]=$property.Value
         }
     }
@@ -167,5 +229,8 @@ finally{
                 Remove-Item -LiteralPath $lockPath -Force -ErrorAction Stop
             }
         }catch{}
+    }
+    if($ownerCreated -and (Test-Path -LiteralPath $ownerPath)) {
+        Remove-Item -LiteralPath $ownerPath -Force -ErrorAction SilentlyContinue
     }
 }

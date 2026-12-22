@@ -19,7 +19,8 @@ $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
 $suiteFile = [IO.Path]::GetFullPath($SuitePath)
 $suiteRoot = Split-Path -Parent $suiteFile
 if ((Get-Item -LiteralPath $suiteFile).Length -gt 65536) { throw 'Suite exceeds 64 KiB.' }
-$suite = Get-Content -LiteralPath $suiteFile -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+$suite = Read-DevBridgeArtifact $suiteFile
+if ($suite -isnot [System.Collections.IDictionary]) { throw 'Suite must be a JSON object.' }
 foreach ($key in $suite.Keys) {
     if ($key -notin @('suite_version','name','max_duration_seconds','tests')) { throw "Unknown suite property $key." }
 }
@@ -71,13 +72,13 @@ $baselineChecks = @()
 $baselineChecksBySlot = @{}
 if ($BaselineChecksJson) {
     if ($BaselineChecksJson.Length -gt 8192) { throw 'Baseline checks exceed 8 KiB.' }
-    $baselineChecks = ConvertFrom-Json -InputObject $BaselineChecksJson -AsHashtable -NoEnumerate
+    $baselineChecks = ConvertFrom-DevBridgeArtifactJson $BaselineChecksJson
     if ($baselineChecks -is [System.Collections.IDictionary]) { $baselineChecks = @($baselineChecks) }
     Test-BaselineChecks $baselineChecks
 }
 if ($BaselineChecksBySlotJson) {
     if ($BaselineChecksBySlotJson.Length -gt 32768) { throw 'Slot baseline checks exceed 32 KiB.' }
-    $bySlot = ConvertFrom-Json -InputObject $BaselineChecksBySlotJson -AsHashtable -NoEnumerate
+    $bySlot = ConvertFrom-DevBridgeArtifactJson $BaselineChecksBySlotJson
     if ($bySlot -isnot [System.Collections.IDictionary] -or $bySlot.psbase.Count -gt 64) { throw 'Invalid slot baseline checks.' }
     foreach ($slotKey in $bySlot.psbase.Keys) {
         if ([string]$slotKey -notmatch '^(0|[1-9][0-9]{0,2})$') { throw 'Invalid baseline check slot.' }
@@ -117,11 +118,16 @@ function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
     return $answer
 }
 $script:baselineFingerprints = @{}
+$script:baselineWorlds = @{}
 function Get-WorldGeneration($State) {
     if ([string]$State.vob_id -notmatch '^w([0-9]+)-v[0-9]+$') { throw 'World generation is unavailable.' }
     return $Matches[1]
 }
-function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration) {
+function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration, [string]$WorldName) {
+    if ([string]::IsNullOrWhiteSpace($WorldName)) { throw 'Baseline world identity is unavailable.' }
+    if ($script:baselineWorlds.ContainsKey($Slot) -and $script:baselineWorlds[$Slot] -cne $WorldName) {
+        throw "Restored world differs from the confirmed world for slot $Slot."
+    }
     $state = Invoke-Api player_state
     if ((Get-WorldGeneration $state) -eq $PreviousGeneration) { throw 'World generation did not change after loading.' }
     if (-not $state.progression -or -not $state.progression.guild) { throw 'Baseline player state is unavailable.' }
@@ -157,6 +163,7 @@ function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration) {
     }
     # A failed check must never establish a trusted fingerprint.
     $script:baselineFingerprints[$Slot] = $fingerprint
+    $script:baselineWorlds[$Slot] = $WorldName
     return (Get-DevBridgeObjectHash $fingerprint)
 }
 function Restore-Baseline([int]$Slot) {
@@ -213,7 +220,7 @@ function Restore-Baseline([int]$Slot) {
         }
         if ($loaded) {
             if ([string]::IsNullOrWhiteSpace([string]$state.world_name)) { throw 'Loaded world identity is unavailable.' }
-            $fingerprintHash = Confirm-BaselineState $Slot $previousGeneration
+            $fingerprintHash = Confirm-BaselineState $Slot $previousGeneration ([string]$state.world_name)
             return @{ operation_id=$id; slot=$Slot; status='confirmed';
                 fingerprint_sha256=$fingerprintHash;
                 world_name=[string]$state.world_name;
@@ -274,7 +281,7 @@ try {
                     }
                     if (-not (Test-Path -LiteralPath $reportPath)) { throw ("Runner failed: " + $err.GetAwaiter().GetResult()) }
                 } finally { $process.Dispose() }
-                $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $report = Read-DevBridgeArtifact $reportPath
                 $statisticsSteps["$id/$iteration"] = @(
                     foreach ($step in $report.steps) {
                         @{ id=$step.id; status=$step.status; reason=$step.reason }

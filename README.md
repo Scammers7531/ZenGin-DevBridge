@@ -6,7 +6,7 @@
 
 *Gothic 2 AI game control and automated mod testing.*
 
-**Kandydat v0.8.0** rozwija automatyczne testowanie o porównywanie raportów, statystyki, bezpieczne checkpointy i replay. [Przewodnik](docs/ADVANCED-TESTING.md) opisuje wymagania i ograniczenia. Wydanie nie zostało opublikowane.
+**Kandydat v0.8.0** rozwija automatyczne testowanie o porównywanie raportów, statystyki, bezpieczne checkpointy i replay. [Przewodnik](docs/ADVANCED-TESTING.md) i [rozszerzona walidacja](docs/V0.8.0-EXTENDED-VALIDATION.md) opisują wymagania i ograniczenia. Wydanie nie zostało opublikowane.
 
 [![Wydanie](https://img.shields.io/github/v/release/Scammers7531/ZenGin-DevBridge?label=wydanie)](https://github.com/Scammers7531/ZenGin-DevBridge/releases/latest) [![Licencja MIT](https://img.shields.io/badge/licencja-MIT-blue)](LICENSE) ![Platforma](https://img.shields.io/badge/Windows-x86-lightgrey) [![CI](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml/badge.svg?branch=main)](https://github.com/Scammers7531/ZenGin-DevBridge/actions/workflows/dev-build.yml)
 

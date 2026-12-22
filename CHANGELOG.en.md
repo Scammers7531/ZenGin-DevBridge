@@ -2,6 +2,9 @@
 
 ## v0.8.0 — local candidate
 
+- Corrected suite failure detection, ambiguous mutations and interrupted IPC clients. Replay checks artifact consistency and the confirmed baseline.
+- [Extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describes the session comparison, results and limitations.
+
 - Added sequence and suite report comparison, separation of regressions and infrastructure issues, and aggregation with median and percentiles.
 - Extended checkpoints with state and in-flight operation checks. Replay restores a verified baseline before executing the scenario.
 - Preserved 85 API commands, protocol 1 and sequence formats v1/v2. The [guide](docs/ADVANCED-TESTING.en.md) describes limitations.

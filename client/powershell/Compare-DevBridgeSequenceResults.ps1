@@ -18,17 +18,40 @@ function Read-ComparisonInput([string]$Path) {
         if ([string]::IsNullOrWhiteSpace($Id) -or $cases.Contains($Id)) { throw "Missing or duplicate test identifier '$Id'." }
         if ([string]$Result.status -notin $valid) { throw "Invalid status for '$Id'." }
         $steps = [ordered]@{}
-        foreach ($step in @($Result.steps)) {
-            if ($null -eq $step) { continue }
-            $sid = [string]$step.id
-            if (-not $sid -or $steps.Contains($sid) -or [string]$step.status -notin $valid) { throw "Invalid or duplicate step in '$Id'." }
-            $steps[$sid] = $step
+        $runs = if ($Result.Contains('iterations')) { @($Result.iterations) } else { @(@{ iteration=1; steps=$Result.steps; cleanup=$Result.cleanup }) }
+        if (-not $runs.Count -or $runs.Count -gt 20) { throw "Invalid iteration count in '$Id'." }
+        $iteration = 0
+        foreach ($run in $runs) {
+            $iteration++
+            if ($null -eq $run -or ($run.Contains('iteration') -and [int]$run.iteration -ne $iteration)) {
+                throw "Invalid iteration order in '$Id'."
+            }
+            $localIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            if (-not $run.Contains('steps') -or $null -eq $run.steps -or @($run.steps).Count -eq 0) {
+                if ($Result.status -in @('PASS','RESUMED','FAIL')) { throw "Result '$Id' has no step evidence." }
+            }
+            $groups = @(@{prefix='';items=@($run.steps)},@{prefix='cleanup/';items=@($run.cleanup)})
+            foreach ($group in $groups) { foreach ($step in $group.items) {
+                if ($null -eq $step) { continue }
+                $sid = [string]$group.prefix + [string]$step.id
+                if (-not [string]$step.id -or -not $localIds.Add($sid) -or [string]$step.status -notin $valid) { throw "Invalid or duplicate step in '$Id'." }
+                if ($Result.status -in @('PASS','RESUMED') -and $step.status -notin @('PASS','RESUMED')) {
+                    throw "Passing result '$Id' contains an unsuccessful step."
+                }
+                $key = if ($iteration -eq 1) { $sid } else { "$sid@$iteration" }
+                if ($steps.Contains($key)) { throw "Duplicate step identity in '$Id'." }
+                $steps[$key] = $step
+            } }
         }
-        $cases[$Id] = @{ result=$Result; steps=$steps }
+        $cases[$Id] = @{ result=$Result; steps=$steps; iterations=$iteration }
     }
     if ($document.Contains('results') -and $document.Contains('suite')) {
         foreach ($row in $document.results) {
             $id = [string]$row.id
+            if ($id -eq 'infrastructure' -and $row.iteration -eq 0 -and $row.status -eq 'ERROR') {
+                Add-Case 'infrastructure/0' @{status='ERROR';steps=@();reason=$row.reason}
+                continue
+            }
             if (-not $id -or $row.iteration -lt 1) { throw 'Invalid suite result identity.' }
             $key = "$id/$($row.iteration)"
             $result = @{ status=$row.status; steps=@(); duration_ms=$null; baseline=$row.baseline_before; reason=$row.reason }
@@ -36,8 +59,21 @@ function Read-ComparisonInput([string]$Path) {
                 if ([string]$row.report -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\.json$') { throw 'Unsafe suite report reference.' }
                 $child = Read-DevBridgeArtifact (Join-Path (Split-Path -Parent $full) $row.report)
                 if (-not $child.Contains('steps') -or -not $child.Contains('status')) { throw 'Invalid referenced sequence report.' }
+                $expected = switch ([string]$child.status) {
+                    'PASS' { 'PASS' } 'FAIL' { 'FAIL' } 'UNAVAILABLE' { 'PARTIAL' }
+                    'SKIPPED' { 'SKIPPED' } default { 'ERROR' }
+                }
+                if ($row.status -ne $expected -and $row.status -ne 'ERROR') {
+                    throw "Suite and sequence statuses disagree for '$key'."
+                }
                 $result = $child
+                if ($row.status -eq 'ERROR') {
+                    $result['status'] = 'ERROR'
+                    $result['reason'] = $row.reason
+                }
                 $result['baseline'] = if ($row.baseline_before) { @{ slot=$row.baseline_before.slot; fingerprint_sha256=$row.baseline_before.fingerprint_sha256 } } else { $null }
+            } elseif ($row.status -in @('PASS','FAIL','PARTIAL')) {
+                throw "Missing sequence report for '$key'."
             }
             Add-Case $key $result
         }
@@ -57,6 +93,9 @@ $changes = [Collections.Generic.List[object]]::new()
 $assertions = [Collections.Generic.List[object]]::new()
 $addedSteps = [Collections.Generic.List[object]]::new()
 $removedSteps = [Collections.Generic.List[object]]::new()
+$reorderedSteps = [Collections.Generic.List[object]]::new()
+$repeatChanges = [Collections.Generic.List[object]]::new()
+$environmentChanges = [Collections.Generic.List[object]]::new()
 $timings = [Collections.Generic.List[object]]::new()
 $warnings = [Collections.Generic.List[object]]::new()
 $added = @($after.cases.Keys | Where-Object { -not $before.cases.Contains($_) })
@@ -66,11 +105,31 @@ $infraKinds = @('transport','client','precondition','timeout','cancelled')
 foreach ($id in $before.cases.Keys) {
     if (-not $after.cases.Contains($id)) { continue }
     $a = $before.cases[$id]; $b = $after.cases[$id]
+    if ($a.iterations -ne $b.iterations) {
+        $repeatChanges.Add(@{ test=$id; before=$a.iterations; after=$b.iterations })
+    }
+    $oldOrder = @($a.steps.Keys | Where-Object { $b.steps.Contains($_) })
+    $newOrder = @($b.steps.Keys | Where-Object { $a.steps.Contains($_) })
+    if (($oldOrder -join '|') -cne ($newOrder -join '|')) {
+        $reorderedSteps.Add(@{ test=$id; before=$oldOrder; after=$newOrder })
+    }
+    if ($a.result.status -in $infra -or $b.result.status -in $infra) {
+        $warnings.Add(@{ test=$id; field='status'; reason='one or both results lack complete evidence' })
+    }
     foreach ($field in @('parameters','sequence_sha256','baseline','environment')) {
         $av = $a.result[$field]; $bv = $b.result[$field]
         if ($null -eq $av -or $null -eq $bv) {
-            if ($field -in @('baseline','environment')) { $warnings.Add(@{ test=$id; field=$field; reason='comparison evidence unavailable' }) }
+            if ($null -ne $av -or $null -ne $bv -or $field -in @('sequence_sha256','baseline','environment')) {
+                $warnings.Add(@{ test=$id; field=$field; reason='comparison evidence unavailable' })
+            }
         } elseif ((Get-DevBridgeObjectHash $av) -cne (Get-DevBridgeObjectHash $bv)) {
+            if ($field -eq 'environment' -and $av -is [System.Collections.IDictionary] -and $bv -is [System.Collections.IDictionary]) {
+                $left = @{}; $right = @{}
+                foreach ($k in $av.Keys) { if ($k -notin @('plugin_version','dll_sha256')) { $left[$k]=$av[$k] } }
+                foreach ($k in $bv.Keys) { if ($k -notin @('plugin_version','dll_sha256')) { $right[$k]=$bv[$k] } }
+                $environmentChanges.Add(@{ test=$id; before=$av; after=$bv })
+                if ((Get-DevBridgeObjectHash $left) -ceq (Get-DevBridgeObjectHash $right)) { continue }
+            }
             $warnings.Add(@{ test=$id; field=$field; reason='values differ; comparison may be invalid' })
         }
     }
@@ -121,8 +180,9 @@ $report = [ordered]@{
     comparison_version=1; regressions=$regressions.ToArray(); fixes=$fixes.ToArray()
     infrastructure_changes=$infrastructure.ToArray(); other_status_changes=$changes.ToArray()
     added_tests=$added; removed_tests=$removed; added_steps=$addedSteps.ToArray(); removed_steps=$removedSteps.ToArray()
+    reordered_steps=$reorderedSteps.ToArray(); repeat_changes=$repeatChanges.ToArray(); environment_changes=$environmentChanges.ToArray()
     assertion_changes=$assertions.ToArray(); timing_changes=$timings.ToArray(); comparability_warnings=$warnings.ToArray()
-    regression_count=$regressions.Count; comparable=($warnings.Count -eq 0 -and $removed.Count -eq 0 -and $removedSteps.Count -eq 0 -and $infrastructure.Count -eq 0)
+    regression_count=$regressions.Count; comparable=($warnings.Count -eq 0 -and $removed.Count -eq 0 -and $removedSteps.Count -eq 0 -and $infrastructure.Count -eq 0 -and $reorderedSteps.Count -eq 0 -and $repeatChanges.Count -eq 0)
 }
 $json = ConvertTo-Json -InputObject $report -Depth 40
 if ($ReportPath) { Write-DevBridgeArtifact $ReportPath $json }
@@ -134,5 +194,5 @@ if ($SummaryPath) {
 }
 $json
 if ($regressions.Count) { exit 1 }
-if ($infrastructure.Count -or $warnings.Count -or $removed.Count -or $removedSteps.Count) { exit 2 }
+if ($infrastructure.Count -or $warnings.Count -or $removed.Count -or $removedSteps.Count -or $reorderedSteps.Count -or $repeatChanges.Count) { exit 2 }
 exit 0

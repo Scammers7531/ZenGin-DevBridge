@@ -33,6 +33,27 @@ function Read-DevBridgeArtifact([string]$Path) {
     $file = Get-Item -LiteralPath $Path -ErrorAction Stop
     if ($file.PSIsContainer -or $file.Length -gt 33554432) { throw 'Report must be a file no larger than 32 MiB.' }
     $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
+    return ,(ConvertFrom-DevBridgeArtifactJson $text)
+}
+
+function ConvertFrom-DevBridgeArtifactJson([string]$text) {
+    if ([Text.Encoding]::UTF8.GetByteCount($text) -gt 33554432) { throw 'Artifact exceeds 32 MiB.' }
+    function Assert-UniqueArtifactProperties([System.Text.Json.JsonElement]$Element) {
+        if ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
+            # PowerShell property lookup is case-insensitive in several client paths.
+            $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            foreach ($property in $Element.EnumerateObject()) {
+                if (-not $names.Add($property.Name)) { throw 'Duplicate artifact property.' }
+                Assert-UniqueArtifactProperties $property.Value
+            }
+        } elseif ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
+            foreach ($item in $Element.EnumerateArray()) { Assert-UniqueArtifactProperties $item }
+        }
+    }
+    $options = [System.Text.Json.JsonDocumentOptions]::new()
+    $options.MaxDepth = 50
+    $document = [System.Text.Json.JsonDocument]::Parse($text, $options)
+    try { Assert-UniqueArtifactProperties $document.RootElement } finally { $document.Dispose() }
     # ISO timestamps are data. Date conversion changes their spelling and breaks checkpoint hashes.
     if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) {
         return ConvertFrom-Json -InputObject $text -AsHashtable -Depth 50 -DateKind String -NoEnumerate
@@ -60,8 +81,6 @@ function Read-DevBridgeArtifact([string]$Path) {
             default { throw 'Invalid artifact value.' }
         }
     }
-    $options = [System.Text.Json.JsonDocumentOptions]::new()
-    $options.MaxDepth = 50
     $document = [System.Text.Json.JsonDocument]::Parse($text, $options)
     try { return ,(Convert-ArtifactElement $document.RootElement) } finally { $document.Dispose() }
 }
@@ -120,4 +139,4 @@ function Get-DevBridgeRunStats($Runs) {
     }
 }
 
-Export-ModuleMember -Function Get-DevBridgeObjectHash,Read-DevBridgeArtifact,Write-DevBridgeArtifact,Get-DevBridgeDurationStats,Get-DevBridgeRunStats
+Export-ModuleMember -Function Get-DevBridgeObjectHash,Read-DevBridgeArtifact,ConvertFrom-DevBridgeArtifactJson,Write-DevBridgeArtifact,Get-DevBridgeDurationStats,Get-DevBridgeRunStats

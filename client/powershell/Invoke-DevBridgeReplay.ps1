@@ -10,12 +10,24 @@ Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
 $root=[IO.Path]::GetFullPath($ReplayDirectory)
 $manifest=Read-DevBridgeArtifact (Join-Path $root 'replay.json')
 if ($manifest.replay_version -ne 1 -or $manifest.test_id -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$' -or
-    $manifest.slot -lt 0 -or $manifest.slot -gt 99 -or $manifest.baseline_sha256 -notmatch '^[A-F0-9]{64}$' -or
+    ($manifest.slot -isnot [int] -and $manifest.slot -isnot [long]) -or $manifest.slot -lt 0 -or $manifest.slot -gt 999 -or $manifest.baseline_sha256 -notmatch '^[A-F0-9]{64}$' -or
     [string]::IsNullOrWhiteSpace([string]$manifest.world_name) -or $manifest.world_name.Length -gt 128) {
     throw 'Invalid replay manifest.'
 }
 foreach ($pair in @(@('sequence.json',$manifest.sequence_sha256),@('original-result.json',$manifest.original_result_sha256))) {
     if ((Get-FileHash -LiteralPath (Join-Path $root $pair[0]) -Algorithm SHA256).Hash -cne $pair[1]) { throw 'Replay artifact hash mismatch.' }
+}
+$original=Read-DevBridgeArtifact (Join-Path $root 'original-suite.json')
+$result=Read-DevBridgeArtifact (Join-Path $root 'original-result.json')
+if (@($original.results).Count -ne 1 -or $original.results[0].id -cne $manifest.test_id -or
+    $original.results[0].status -ne 'PASS' -or $original.results[0].report -cne 'original-result.json' -or
+    $original.results[0].baseline_before.slot -ne $manifest.slot -or
+    $original.results[0].baseline_before.world_name -cne $manifest.world_name -or
+    $original.results[0].baseline_before.fingerprint_sha256 -cne $manifest.baseline_sha256 -or
+    $result.status -ne 'PASS' -or $result.sequence_sha256 -cne $manifest.sequence_sha256 -or
+    (Get-DevBridgeObjectHash $result.parameters) -cne (Get-DevBridgeObjectHash $manifest.parameters) -or
+    @($result.steps | Where-Object { $_.status -notin @('PASS','RESUMED') }).Count) {
+    throw 'Replay baseline evidence is inconsistent.'
 }
 if (-not $AllowMutations -or -not $ConfirmBaselineRestore) {
     throw 'Replay requires explicit mutation and baseline restoration approval.'
