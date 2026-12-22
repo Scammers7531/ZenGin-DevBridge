@@ -59,6 +59,14 @@ try {
             $source = Join-Path $root $name
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing source file $name" }
             $bytes = [IO.File]::ReadAllBytes($source)
+            if ($name -in @('README.md','README.en.md')) {
+                # Contributor and security guidance lives in the source repository, outside the installer.
+                $readme = [Text.Encoding]::UTF8.GetString($bytes)
+                foreach ($document in @('CONTRIBUTING.md','CONTRIBUTING.en.md','SECURITY.md','SECURITY.en.md')) {
+                    $readme = $readme.Replace("($document)","(https://github.com/Scammers7531/ZenGin-DevBridge/blob/$revision/$document)")
+                }
+                $bytes = [Text.UTF8Encoding]::new($false).GetBytes($readme)
+            }
         }
         Write-Entry $archive $name $bytes
         $hashes[$name] = Hash-Bytes $bytes
