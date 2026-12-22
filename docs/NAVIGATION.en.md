@@ -25,13 +25,22 @@ Without it the controller looks for another way and, if none exists, ends with
 `door_locked`. It does not pick locks or bypass story locks. The
 `navigation.passage` field describes the last door, including
 `required_key_instance`, and `navigation.doors_opened` counts opened doors.
-Passing a door opened with a key has not yet been confirmed in the game.
+Opening and passing two doors with a key was confirmed in the game, as was the
+`door_locked` result without the key. The `passage.locked` field reports the
+state at the moment the door was detected.
 
 If a standing NPC blocks the way for more than 1.5 seconds, the local planner
 finds a way around it. `navigation.obstacle_detours` counts these attempts, up to
 three. `navigation.goal_occupied` means that the goal point lies inside an object
 such as a tree stump. The controller then stops beside it within `tolerance`. A
-tolerance that is too small ends with `navigation_blocked`.
+tolerance that is too small ends with `navigation_blocked`. Bodies lying on the
+ground are not obstacles.
+
+After the input is released the character can still move and leave `tolerance`.
+The controller then returns to the goal, at most twice, as counted by
+`navigation.arrival_corrections`. It judges the final position with the same
+tolerance. If the attempts are not enough, the result is `target_overshot`. The
+correction does not apply to following or interactive targets.
 
 The initial-overlap escape requires actual overlap. For other obstacles each
 candidate direction must preserve clearance along the predicted trajectory.

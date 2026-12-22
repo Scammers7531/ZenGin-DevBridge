@@ -8,7 +8,8 @@
 - The obstacle probe measures the character body from the feet, and approximate
   rays no longer reject WayNet edges.
 - Navigation recognises doors, reports `door_locked`, goes around standing NPCs
-  and stops beside a goal occupied by an object.
+  and stops beside a goal occupied by an object. After sliding out of tolerance
+  it returns to the goal (`arrival_corrections`), and it ignores bodies on the ground.
 - `test_setup` gained the `move_npc` action for tests that need NPC movement.
 - The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
 - [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.

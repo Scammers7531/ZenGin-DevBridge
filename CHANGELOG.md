@@ -8,7 +8,8 @@
 - Sonda przeszkód mierzy ciało postaci od stóp, a krawędzie WayNetu nie są
   odrzucane przez przybliżone promienie.
 - Nawigacja rozpoznaje drzwi, zgłasza `door_locked`, obchodzi stojących NPC
-  i zatrzymuje się obok celu zajętego przez obiekt.
+  i zatrzymuje się obok celu zajętego przez obiekt. Po zsunięciu się poza
+  tolerancję wraca do celu (`arrival_corrections`), a leżące ciała pomija.
 - `test_setup` otrzymał akcję `move_npc` do testów z ruchem NPC.
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.

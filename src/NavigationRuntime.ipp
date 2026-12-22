@@ -73,6 +73,7 @@ struct NavigationState {
     bool lockedDoorMet = false, detourAvoidsObstacles = false;
     // The goal point lies inside an object, for example a tree stump.
     bool goalOccupied = false;
+    int arrivalCorrections = 0;
 };
 NavigationState navigation;
 
@@ -215,6 +216,8 @@ void sampleNavigationObstacles(zCWorld* world, oCNpc* player, const zVEC3& posit
     for (int i = 0; i < count; ++i) {
         zCVob* vob = active[i];
         if (!vob || vob == player || vob == target || !classIsOrDerives(vob, oCNpc::classDef)) continue;
+        // The engine lets characters walk through bodies on the ground.
+        if (!vob->collDetectionDynamic || static_cast<oCNpc*>(vob)->IsDead()) continue;
         const zVEC3 p = vobPosition(vob);
         const float distance = navigationHorizontal(position, p);
         if (!std::isfinite(distance) || distance > 500.0f || std::abs(p.n[1] - position.n[1]) > 160.0f) continue;
@@ -318,6 +321,27 @@ bool retryInteractionApproach(std::uint64_t now) {
     return true;
 }
 
+// While moving, the control target is the current steering point. The result
+// must describe the requested goal, whatever ended the movement.
+void reportNavigationGoal() {
+    if (navigation.active) pendingPlayerControl.targetPosition = navigation.goal;
+}
+
+// After its input is released the character can still slide or finish a step
+// and leave the target tolerance. Walk back a bounded number of times; the
+// final position is judged with the unchanged tolerance.
+bool retryNavigationArrival(std::uint64_t now) {
+    auto& n = navigation;
+    if (!n.active || n.follow || n.interactionTarget || n.arrivalCorrections >= 2) return false;
+    ++n.arrivalCorrections;
+    n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    n.motion.reset(); n.lastProgress = now; n.bestDistance = 0; n.nextUpdate = 0;
+    n.readinessKnown = n.interactionReady = false;
+    n.phase = "correcting_arrival";
+    pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
+    return true;
+}
+
 bool confirmNavigationInteraction(zCWorld* world, oCNpc* player) {
     auto& n = navigation;
     if (!world || !player || !n.interactionTarget || n.targetId.empty()) return false;
@@ -345,7 +369,8 @@ void appendNavigationResult(json& result) {
         {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
             json(navigation.interactionReady) : json(nullptr)},
         {"doors_opened", navigation.doorsOpened}, {"obstacle_detours", navigation.obstacleDetours},
-        {"goal_occupied", navigation.goalOccupied}, {"passage", navigation.passage}};
+        {"goal_occupied", navigation.goalOccupied},
+        {"arrival_corrections", navigation.arrivalCorrections}, {"passage", navigation.passage}};
     auto& samples = result["navigation"]["position_samples"] = json::array();
     if (!navigation.lastGeometryFailure.empty())
         result["navigation"]["last_geometry_failure"] = {{"reason", navigation.lastGeometryFailure},

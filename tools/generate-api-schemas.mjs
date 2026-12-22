@@ -40,7 +40,7 @@ const responses = {
       obstacle_samples:{type:'integer',minimum:0},avoidance_steps:{type:'integer',minimum:0},
       observed_traversal_states:{type:'array',items:{type:'string',enum:['jump','climb','swim','dive']}},
       doors_opened:{type:'integer',minimum:0},obstacle_detours:{type:'integer',minimum:0},
-      goal_occupied:{type:'boolean'},passage:{type:['object','null']}
+      goal_occupied:{type:'boolean'},arrival_corrections:{type:'integer',minimum:0},passage:{type:['object','null']}
     },additionalProperties:true}}
 };
 const field = value => typeof value === 'string' ? {type:value} : value;

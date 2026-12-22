@@ -573,6 +573,8 @@ void finishPlayerControl(bool success, const std::string& reason);
 void processNavigationControl();
 bool confirmNavigationInteraction(zCWorld* world, oCNpc* player);
 bool retryInteractionApproach(std::uint64_t now);
+bool retryNavigationArrival(std::uint64_t now);
+void reportNavigationGoal();
 void appendNavigationResult(json& result);
 void clearNavigationState();
 
@@ -2636,6 +2638,7 @@ void finishPlayerControl(bool success, const std::string& reason) {
         return;
     }
 
+    if (pendingPlayerControl.command == "player_navigate") reportNavigationGoal();
     restorePlayerInput();
     const std::uint64_t now = unixTimeMs();
     pendingPlayerControl.settling = true;
@@ -2728,6 +2731,11 @@ void processPlayerControlSettlement() {
             success = false;
             finalReason = "movement_unsettled";
         } else if (targetDistance > pendingPlayerControl.tolerance) {
+            if (pendingPlayerControl.command == "player_navigate" && retryNavigationArrival(now)) {
+                pendingPlayerControl.settling = false;
+                pendingPlayerControl.settlementReason.clear();
+                return;
+            }
             success = false;
             finalReason = "target_overshot";
         }

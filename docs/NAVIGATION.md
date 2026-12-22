@@ -26,13 +26,22 @@ posiadania klucza. Bez niego kontroler szuka innej drogi, a gdy jej nie ma,
 kończy z wynikiem `door_locked`. Nie używa wytrychów i nie omija blokad
 fabularnych. Pole `navigation.passage` opisuje ostatnie drzwi, w tym
 `required_key_instance`, a `navigation.doors_opened` podaje liczbę otwartych.
-Przejście przez drzwi otwierane kluczem nie ma jeszcze potwierdzenia w grze.
+W grze potwierdzono otwarcie i przejście dwojga drzwi otwieranych kluczem oraz
+wynik `door_locked` bez klucza. Pole `passage.locked` podaje stan z chwili
+wykrycia drzwi.
 
 Jeżeli stojący NPC blokuje drogę dłużej niż 1,5 sekundy, lokalny planer wyznacza
 obejście. `navigation.obstacle_detours` liczy takie próby, najwyżej trzy.
 `navigation.goal_occupied` oznacza, że punkt celu leży wewnątrz obiektu, na
 przykład pnia. Kontroler staje wtedy obok niego w granicach `tolerance`. Zbyt
-mała tolerancja kończy się wynikiem `navigation_blocked`.
+mała tolerancja kończy się wynikiem `navigation_blocked`. Leżące ciała nie są
+przeszkodami.
+
+Po zwolnieniu wejścia postać może się jeszcze przesunąć i opuścić granice
+`tolerance`. Kontroler wraca wtedy do celu, najwyżej dwa razy, co liczy pole
+`navigation.arrival_corrections`. Końcową pozycję ocenia z tą samą tolerancją.
+Jeżeli próby nie wystarczą, wynikiem jest `target_overshot`. Korekta nie dotyczy
+podążania ani celów interaktywnych.
 
 Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
 Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp

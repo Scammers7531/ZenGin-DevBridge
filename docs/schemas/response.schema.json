@@ -3532,6 +3532,10 @@
             "goal_occupied": {
               "type": "boolean"
             },
+            "arrival_corrections": {
+              "type": "integer",
+              "minimum": 0
+            },
             "passage": {
               "type": [
                 "object",
