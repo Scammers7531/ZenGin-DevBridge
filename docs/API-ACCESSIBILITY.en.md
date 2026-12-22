@@ -20,7 +20,7 @@ In ping, check protocol_version, plugin_version, world_ready, and capabilities.r
 
 ## Discovery and requests
 
-The [JSON catalog](api-commands.json) contains names, categories, parameters, permissions, examples and limitations. The [request schema](schemas/request.schema.json) and [response schema](schemas/response.schema.json) use JSON Schema 2020-12. Conditional parameters depend on the action; unknown fields remain allowed. The response schema includes statically observed fields and types confirmed for selected commands. Complex responses remain open. The catalog and schemas assist integration; the plugin performs final validation. Catalog response examples show envelope excerpts.
+The [JSON catalog](api-commands.json) contains names, categories, parameters, permissions, examples and limitations. The [request schema](schemas/request.schema.json) and [response schema](schemas/response.schema.json) use JSON Schema 2020-12. Conditional parameters depend on the action; unknown fields remain allowed. The response schema includes fields and types inferred statically. Complex responses remain open. The catalog and schemas assist integration; the plugin performs final validation. Catalog response examples show envelope excerpts.
 
 ~~~json
 {"id":"agent-0001","command":"ping","protocol_version":1}

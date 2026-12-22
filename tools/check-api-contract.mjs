@@ -63,6 +63,9 @@ function validate(entries) {
       errors.push(c.name+': observed response fields differ from native scan');
     if(!same(new Set(c.observed_error_codes||[]),new Set(native.errorCodes(c.name))))
       errors.push(c.name+': observed error codes differ from native scan');
+    const inferred=Object.fromEntries(Object.entries(native.responseTypes(c.name)).filter(([k])=>c.response_fields_observed?.includes(k)));
+    if(JSON.stringify(c.response_types||{})!==JSON.stringify(inferred))
+      errors.push(c.name+': inferred response types differ from native scan');
     for(const [i,doc] of docs.entries())
       if(!new RegExp('\\b'+c.name+'\\b').test(doc)) errors.push(c.name+': missing in API '+(i?'EN':'PL'));
   }

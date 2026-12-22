@@ -20,7 +20,7 @@ W ping sprawdź protocol_version, plugin_version, world_ready oraz capabilities.
 
 ## Odkrywanie i żądania
 
-[Katalog JSON](api-commands.json) zawiera nazwy, kategorie, parametry, uprawnienia, przykłady i ograniczenia. [Schemat żądań](schemas/request.schema.json) i [schemat odpowiedzi](schemas/response.schema.json) używają JSON Schema 2020-12. Parametry warunkowe zależą od akcji; nieznane pola pozostają dozwolone. Schemat odpowiedzi zawiera pola zaobserwowane statycznie oraz typy potwierdzone dla wybranych komend. Złożone odpowiedzi pozostają otwarte. Katalog i schematy pomagają przy integracji, a ostateczna walidacja odbywa się w pluginie. Przykłady odpowiedzi w katalogu pokazują fragment koperty.
+[Katalog JSON](api-commands.json) zawiera nazwy, kategorie, parametry, uprawnienia, przykłady i ograniczenia. [Schemat żądań](schemas/request.schema.json) i [schemat odpowiedzi](schemas/response.schema.json) używają JSON Schema 2020-12. Parametry warunkowe zależą od akcji; nieznane pola pozostają dozwolone. Schemat odpowiedzi zawiera pola i typy wywnioskowane statycznie. Złożone odpowiedzi pozostają otwarte. Katalog i schematy pomagają przy integracji, a ostateczna walidacja odbywa się w pluginie. Przykłady odpowiedzi w katalogu pokazują fragment koperty.
 
 ~~~json
 {"id":"agent-0001","command":"ping","protocol_version":1}

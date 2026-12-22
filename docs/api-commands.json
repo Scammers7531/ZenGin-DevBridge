@@ -57,7 +57,12 @@
       "observed_error_codes": [
         "invalid_request",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "sound_expectation": {
+          "type": "object"
+        }
+      }
     },
     {
       "name": "camera_get",
@@ -116,7 +121,42 @@
       "observed_error_codes": [
         "camera_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "at": {
+          "type": "array"
+        },
+        "camera_ai_mode": {
+          "type": "string"
+        },
+        "camera_ai_present": {
+          "type": "boolean"
+        },
+        "camera_ai_rotate": {
+          "type": "boolean"
+        },
+        "camera_ai_translate": {
+          "type": "boolean"
+        },
+        "camera_matrix_source": {
+          "type": "string"
+        },
+        "camera_vob_class": {
+          "type": "string"
+        },
+        "camera_vob_name": {
+          "type": "string"
+        },
+        "position": {
+          "type": "array"
+        },
+        "right": {
+          "type": "array"
+        },
+        "up": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "camera_restore",
@@ -162,7 +202,15 @@
         "restored",
         "world_matched"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "message": {
+          "type": "string"
+        },
+        "override_active": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "camera_set",
@@ -258,7 +306,24 @@
         "invalid_request",
         "target_vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "look_at": {
+          "type": "array"
+        },
+        "override_active": {
+          "type": "boolean"
+        },
+        "position": {
+          "type": "array"
+        },
+        "target_vob": {
+          "type": "string"
+        },
+        "target_vob_class": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "combat_attack",
@@ -337,7 +402,33 @@
         "unknown_command",
         "weapon_action_unavailable",
         "weapon_unavailable"
-      ]
+      ],
+      "response_types": {
+        "animation_mode_before": {
+          "type": "integer"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_mode_requested": {
+          "type": "integer"
+        },
+        "weapon_mode_before": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "combat_block",
@@ -426,7 +517,33 @@
         "unknown_command",
         "weapon_action_unavailable",
         "weapon_unavailable"
-      ]
+      ],
+      "response_types": {
+        "animation_mode_before": {
+          "type": "integer"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_mode_requested": {
+          "type": "integer"
+        },
+        "weapon_mode_before": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "combat_cancel",
@@ -479,7 +596,21 @@
       ],
       "observed_error_codes": [
         "combat_not_found"
-      ]
+      ],
+      "response_types": {
+        "cancelled": {
+          "type": "boolean"
+        },
+        "combat_id": {
+          "type": "string"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "combat_dodge",
@@ -576,7 +707,33 @@
         "unknown_command",
         "weapon_action_unavailable",
         "weapon_unavailable"
-      ]
+      ],
+      "response_types": {
+        "animation_mode_before": {
+          "type": "integer"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_mode_requested": {
+          "type": "integer"
+        },
+        "weapon_mode_before": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "combat_engage",
@@ -708,7 +865,39 @@
         "game_state_blocked",
         "invalid_request",
         "operation_busy"
-      ]
+      ],
+      "response_types": {
+        "control_ai_frames": {
+          "type": "integer"
+        },
+        "max_attack_attempts": {
+          "type": "integer"
+        },
+        "max_duration_seconds": {
+          "type": "integer"
+        },
+        "opening_observation_ms": {
+          "type": "integer"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "stop_condition": {
+          "type": "string"
+        },
+        "tactics": {
+          "type": "string"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "target_vob_id": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "combat_state",
@@ -771,7 +960,33 @@
       "observed_error_codes": [
         "combat_target_unavailable",
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "attack_estimate_basis": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "blocked": {
+          "type": "boolean"
+        },
+        "can_attack_estimate": {
+          "type": "boolean"
+        },
+        "damage_source": {
+          "type": "string"
+        },
+        "player_fight_range_raw": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "world_ready": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "combat_status",
@@ -821,7 +1036,15 @@
       "observed_error_codes": [
         "combat_not_found",
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "daedalus_read",
@@ -895,7 +1118,24 @@
         "configured_symbol_unavailable",
         "invalid_request",
         "parser_unavailable"
-      ]
+      ],
+      "response_types": {
+        "start_index": {
+          "type": "integer"
+        },
+        "string_value_truncated": {
+          "type": "boolean"
+        },
+        "value_available": {
+          "type": "boolean"
+        },
+        "values": {
+          "type": "array"
+        },
+        "values_returned": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "daedalus_search",
@@ -981,7 +1221,33 @@
       "observed_error_codes": [
         "invalid_request",
         "parser_unavailable"
-      ]
+      ],
+      "response_types": {
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_limit": {
+          "type": "integer"
+        },
+        "scan_time_limited": {
+          "type": "boolean"
+        },
+        "start_index": {
+          "type": "integer"
+        },
+        "symbols_scanned": {
+          "type": "integer"
+        },
+        "total_symbols": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "damage_history",
@@ -1040,7 +1306,18 @@
         "overflow",
         "source"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "events": {
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "dialogue_advance",
@@ -1108,7 +1385,30 @@
         "game_state_blocked",
         "input_unavailable",
         "operation_busy"
-      ]
+      ],
+      "response_types": {
+        "advance_route": {
+          "type": "string"
+        },
+        "control_ai_frames": {
+          "type": "integer"
+        },
+        "dialogue_active_after": {
+          "type": "boolean"
+        },
+        "engine_handled": {
+          "type": "boolean"
+        },
+        "input": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "dialogue_choices",
@@ -1151,7 +1451,15 @@
         "choices",
         "topic"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "dialogue_history",
@@ -1205,7 +1513,8 @@
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {}
     },
     {
       "name": "dialogue_select",
@@ -1279,7 +1588,24 @@
         "invalid_request",
         "operation_busy",
         "stale_dialogue_choice"
-      ]
+      ],
+      "response_types": {
+        "choice_index": {
+          "type": "integer"
+        },
+        "dialogue_active_after": {
+          "type": "boolean"
+        },
+        "engine_handled": {
+          "type": "boolean"
+        },
+        "topic_after": {
+          "type": "string"
+        },
+        "topic_before": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "dialogue_state",
@@ -1350,7 +1676,63 @@
         "waiting_for_script",
         "waiting_for_selection"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "choice_count": {
+          "type": "integer"
+        },
+        "choice_view_active": {
+          "type": "boolean"
+        },
+        "conversation_view_visible": {
+          "type": "boolean"
+        },
+        "manager_active": {
+          "type": "boolean"
+        },
+        "manager_info_active": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "npc": {
+          "type": "string"
+        },
+        "player": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status_view_active": {
+          "type": "boolean"
+        },
+        "status_view_is_activated": {
+          "type": "boolean"
+        },
+        "status_view_is_active": {
+          "type": "boolean"
+        },
+        "status_view_is_done": {
+          "type": "boolean"
+        },
+        "waiting_for_end": {
+          "type": "boolean"
+        },
+        "waiting_for_script": {
+          "type": "boolean"
+        },
+        "waiting_for_selection": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "events_read",
@@ -1416,7 +1798,12 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "events": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "events_start",
@@ -1476,7 +1863,18 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "capture_modes": {
+          "type": "array"
+        },
+        "recording": {
+          "type": "boolean"
+        },
+        "supported_categories": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "events_stop",
@@ -1522,7 +1920,15 @@
         "latest_event_id",
         "recording"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "combat_trace_enabled": {
+          "type": "boolean"
+        },
+        "recording": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "game_state",
@@ -1581,7 +1987,57 @@
         "world_ready",
         "world_transition_active"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "cinematic_active": {
+          "type": "boolean"
+        },
+        "control_blockers": {
+          "type": "array"
+        },
+        "dialogue_active": {
+          "type": "boolean"
+        },
+        "game_running": {
+          "type": "boolean"
+        },
+        "inventory_open": {
+          "type": "boolean"
+        },
+        "menu_id": {
+          "type": "string"
+        },
+        "menu_kind": {
+          "type": "string"
+        },
+        "normal_control_likely_available": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "player_dead": {
+          "type": "boolean"
+        },
+        "player_movement_locked": {
+          "type": "boolean"
+        },
+        "player_ready": {
+          "type": "boolean"
+        },
+        "player_unconscious": {
+          "type": "boolean"
+        },
+        "save_load_active": {
+          "type": "boolean"
+        },
+        "world_ready": {
+          "type": "boolean"
+        },
+        "world_transition_active": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "inventory_equip",
@@ -1658,7 +2114,30 @@
         "inventory_item_not_found",
         "inventory_scan_limit",
         "unknown_command"
-      ]
+      ],
+      "response_types": {
+        "amount_before": {
+          "type": "integer"
+        },
+        "engine_accepted": {
+          "type": "boolean"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "inventory_list",
@@ -1720,7 +2199,27 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "inventory_unequip",
@@ -1797,7 +2296,30 @@
         "inventory_item_not_found",
         "inventory_scan_limit",
         "unknown_command"
-      ]
+      ],
+      "response_types": {
+        "amount_before": {
+          "type": "integer"
+        },
+        "engine_accepted": {
+          "type": "boolean"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "inventory_use",
@@ -1871,7 +2393,30 @@
         "inventory_item_not_found",
         "inventory_limit_exceeded",
         "spell_not_registered"
-      ]
+      ],
+      "response_types": {
+        "amount_before": {
+          "type": "integer"
+        },
+        "engine_accepted": {
+          "type": "boolean"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "spell_id": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "item_drop",
@@ -1948,7 +2493,30 @@
         "inventory_item_not_found",
         "inventory_scan_limit",
         "unknown_command"
-      ]
+      ],
+      "response_types": {
+        "amount_before": {
+          "type": "integer"
+        },
+        "engine_accepted": {
+          "type": "boolean"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "item_pickup",
@@ -2018,7 +2586,27 @@
         "invalid_target",
         "target_too_far",
         "world_changed"
-      ]
+      ],
+      "response_types": {
+        "amount_before": {
+          "type": "integer"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "journal_read",
@@ -2085,7 +2673,30 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "topics": {
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "lock_state",
@@ -2182,7 +2793,36 @@
         "object_not_mob",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "can_interact_now": {
+          "type": "boolean"
+        },
+        "condition_function": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "integer"
+        },
+        "interaction_history_available": {
+          "type": "boolean"
+        },
+        "occupied": {
+          "type": "boolean"
+        },
+        "on_state_function": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "use_with_item": {
+          "type": "string"
+        },
+        "users": {
+          "type": "object"
+        }
+      }
     },
     {
       "name": "menu_back",
@@ -2233,7 +2873,18 @@
       ],
       "observed_error_codes": [
         "menu_unavailable"
-      ]
+      ],
+      "response_types": {
+        "engine_handled": {
+          "type": "boolean"
+        },
+        "menu_after": {
+          "type": "string"
+        },
+        "menu_before": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "menu_list",
@@ -2294,7 +2945,27 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "menu_id": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "menu_open",
@@ -2373,7 +3044,33 @@
         "menu_unavailable",
         "operation_in_progress",
         "stale_menu"
-      ]
+      ],
+      "response_types": {
+        "action_confirmed": {
+          "type": "boolean"
+        },
+        "engine_handled": {
+          "type": "boolean"
+        },
+        "item_id": {
+          "type": "string"
+        },
+        "menu_after": {
+          "type": "string"
+        },
+        "menu_before": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "menu_select",
@@ -2443,7 +3140,15 @@
         "menu_selection_failed",
         "menu_unavailable",
         "stale_menu"
-      ]
+      ],
+      "response_types": {
+        "selected": {
+          "type": "boolean"
+        },
+        "selected_index": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "menu_state",
@@ -2490,7 +3195,24 @@
         "selected_item_id",
         "selected_text"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "in_game_menu": {
+          "type": "boolean"
+        },
+        "menu_id": {
+          "type": "string"
+        },
+        "selected_index": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "mob_inspect",
@@ -2587,7 +3309,36 @@
         "object_not_mob",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "can_interact_now": {
+          "type": "boolean"
+        },
+        "condition_function": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "integer"
+        },
+        "interaction_history_available": {
+          "type": "boolean"
+        },
+        "occupied": {
+          "type": "boolean"
+        },
+        "on_state_function": {
+          "type": "string"
+        },
+        "scheme": {
+          "type": "string"
+        },
+        "use_with_item": {
+          "type": "string"
+        },
+        "users": {
+          "type": "object"
+        }
+      }
     },
     {
       "name": "monitor",
@@ -2756,7 +3507,15 @@
         "target_not_found",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "change_count": {
+          "type": "integer"
+        },
+        "observation_method": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "mover_inspect",
@@ -2831,7 +3590,45 @@
         "object_not_mover",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "animation_type": {
+          "type": "integer"
+        },
+        "auto_link_enabled": {
+          "type": "boolean"
+        },
+        "auto_rotate": {
+          "type": "boolean"
+        },
+        "behavior": {
+          "type": "integer"
+        },
+        "keyframes": {
+          "type": "array"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "position_lerp_type": {
+          "type": "integer"
+        },
+        "speed_type": {
+          "type": "integer"
+        },
+        "state_id": {
+          "type": "integer"
+        },
+        "touch_behavior": {
+          "type": "integer"
+        },
+        "trigger_invoked": {
+          "type": "boolean"
+        },
+        "trigger_target_name": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "npc_inspect",
@@ -2919,7 +3716,8 @@
         "object_not_npc",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "npc_interact",
@@ -2992,7 +3790,21 @@
         "operation_busy",
         "target_too_far",
         "world_changed"
-      ]
+      ],
+      "response_types": {
+        "distance": {
+          "type": "number"
+        },
+        "input": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "npc_search",
@@ -3100,7 +3912,30 @@
         "npc_search_unavailable",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {
+          "type": "integer"
+        },
+        "nodes_scanned": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_time_limited": {
+          "type": "boolean"
+        },
+        "total_npcs": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "ping",
@@ -3146,7 +3981,18 @@
         "stage",
         "world_ready"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "plugin": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "integer"
+        },
+        "world_ready": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "player_collision",
@@ -3191,7 +4037,8 @@
       "observed_error_codes": [
         "player_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "player_move",
@@ -3315,7 +4162,8 @@
         "stale_vob",
         "waypoint_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "player_navigate",
@@ -3444,7 +4292,8 @@
         "waynet_unavailable",
         "waypoint_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "player_state",
@@ -3498,7 +4347,15 @@
       "observed_error_codes": [
         "invalid_request",
         "player_unavailable"
-      ]
+      ],
+      "response_types": {
+        "ledge_probe": {
+          "type": "object"
+        },
+        "player": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "player_teleport",
@@ -3598,7 +4455,27 @@
         "player_unavailable",
         "waypoint_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "actual_position": {
+          "type": "array"
+        },
+        "before": {
+          "type": "array"
+        },
+        "collision_revalidation": {
+          "type": "string"
+        },
+        "engine_result": {
+          "type": "integer"
+        },
+        "requested_position": {
+          "type": "array"
+        },
+        "teleport_api": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "player_turn",
@@ -3670,7 +4547,18 @@
         "invalid_request",
         "player_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "heading": {
+          "type": "array"
+        },
+        "look_at": {
+          "type": "array"
+        },
+        "position": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "player_walk_to",
@@ -3787,7 +4675,8 @@
         "stale_vob",
         "waypoint_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "raycast",
@@ -3885,7 +4774,33 @@
       "observed_error_codes": [
         "invalid_request",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "cd_dynamic": {
+          "type": "boolean"
+        },
+        "cd_static": {
+          "type": "boolean"
+        },
+        "hit": {
+          "type": "boolean"
+        },
+        "normal": {
+          "type": "array"
+        },
+        "position": {
+          "type": "array"
+        },
+        "ray_vector_length": {
+          "type": "number"
+        },
+        "vob_class": {
+          "type": "string"
+        },
+        "vob_name": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "raycast_batch",
@@ -3989,7 +4904,8 @@
       "response_fields_observed": [],
       "observed_error_codes": [
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "resource_diagnostics",
@@ -4051,7 +4967,24 @@
       "observed_error_codes": [
         "invalid_request",
         "invalid_resource_name"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "content_validated": {
+          "type": "boolean"
+        },
+        "lookup": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "resources": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "save_create",
@@ -4130,7 +5063,8 @@
         "overwrite_confirmation_required",
         "save_manager_unavailable",
         "save_slot_unavailable"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "save_inspect",
@@ -4184,7 +5118,21 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "save_list",
@@ -4244,7 +5192,27 @@
       ],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "saves": {
+          "type": "array"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "save_load",
@@ -4327,7 +5295,8 @@
         "save_not_found",
         "save_selection_failed",
         "save_slot_unavailable"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "save_status",
@@ -4375,7 +5344,24 @@
         "selected_save_slot",
         "world_transition"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "load_menu_open": {
+          "type": "boolean"
+        },
+        "loading_or_saving": {
+          "type": "boolean"
+        },
+        "manager_available": {
+          "type": "boolean"
+        },
+        "save_menu_open": {
+          "type": "boolean"
+        },
+        "world_transition": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "scenario_start",
@@ -4451,7 +5437,24 @@
         "scenario_queue_busy",
         "unsupported_scenario",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "already_dispatched": {
+          "type": "boolean"
+        },
+        "queued_via": {
+          "type": "string"
+        },
+        "request_symbol_index": {
+          "type": "integer"
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "scenario_id": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "scenario_status",
@@ -4504,7 +5507,12 @@
         "configured_symbol_type_mismatch",
         "configured_symbol_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "scenario_status": {
+          "type": "object"
+        }
+      }
     },
     {
       "name": "screenshot",
@@ -4542,7 +5550,8 @@
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {}
     },
     {
       "name": "script_trace",
@@ -4669,7 +5678,18 @@
         "operation_busy",
         "parser_unavailable",
         "symbol_table_limit"
-      ]
+      ],
+      "response_types": {
+        "functions_seen": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "top": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "surface_grid",
@@ -4760,7 +5780,8 @@
       "response_fields_observed": [],
       "observed_error_codes": [
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "test_setup",
@@ -5087,7 +6108,21 @@
         "timer_unavailable",
         "waypoint_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "ledger_size": {
+          "type": "integer"
+        },
+        "natural_gameplay": {
+          "type": "boolean"
+        },
+        "natural_gameplay_confirmed": {
+          "type": "boolean"
+        },
+        "test_setup": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "trade_cancel",
@@ -5152,7 +6187,27 @@
         "trade_rollback_item_unavailable",
         "trade_rollback_rejected",
         "trade_rollback_selection_failed"
-      ]
+      ],
+      "response_types": {
+        "engine_result": {
+          "type": "integer"
+        },
+        "had_pending_transfer": {
+          "type": "boolean"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "rollback_confirmed": {
+          "type": "boolean"
+        },
+        "rollback_engine_result": {
+          "type": "integer"
+        },
+        "trade_active_after": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "trade_commit",
@@ -5221,7 +6276,57 @@
       "observed_error_codes": [
         "trade_participants_changed",
         "trade_pending_transfer_required"
-      ]
+      ],
+      "response_types": {
+        "amount": {
+          "type": "integer"
+        },
+        "engine_result": {
+          "type": "integer"
+        },
+        "gold_changed": {
+          "type": "boolean"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "npc_item_count_after": {
+          "type": "integer"
+        },
+        "npc_item_count_before": {
+          "type": "integer"
+        },
+        "npc_trade_item_count_after": {
+          "type": "integer"
+        },
+        "npc_trade_item_count_before": {
+          "type": "integer"
+        },
+        "player_gold_after": {
+          "type": "integer"
+        },
+        "player_gold_before": {
+          "type": "integer"
+        },
+        "player_item_count_after": {
+          "type": "integer"
+        },
+        "player_item_count_before": {
+          "type": "integer"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "trade_active_after": {
+          "type": "boolean"
+        },
+        "transaction_confirmed": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "trade_items",
@@ -5280,7 +6385,8 @@
       "response_fields_observed": [],
       "observed_error_codes": [
         "invalid_request"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "trade_state",
@@ -5335,7 +6441,27 @@
         "transaction_controls_available",
         "transfer_count"
       ],
-      "observed_error_codes": []
+      "observed_error_codes": [],
+      "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "mode_id": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "trade_view_available": {
+          "type": "boolean"
+        },
+        "transaction_controls_available": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "trade_transfer",
@@ -5437,7 +6563,63 @@
         "trade_selection_failed",
         "trade_side_unavailable",
         "trade_transfer_rejected"
-      ]
+      ],
+      "response_types": {
+        "amount": {
+          "type": "integer"
+        },
+        "engine_accepted": {
+          "type": "boolean"
+        },
+        "engine_result": {
+          "type": "integer"
+        },
+        "instance_id": {
+          "type": "integer"
+        },
+        "name_id": {
+          "type": "string"
+        },
+        "npc_item_count_after_transfer": {
+          "type": "integer"
+        },
+        "npc_item_count_before": {
+          "type": "integer"
+        },
+        "npc_trade_item_count_after_transfer": {
+          "type": "integer"
+        },
+        "npc_trade_item_count_before": {
+          "type": "integer"
+        },
+        "pending_confirmation": {
+          "type": "boolean"
+        },
+        "player_gold_after_transfer": {
+          "type": "integer"
+        },
+        "player_gold_before": {
+          "type": "integer"
+        },
+        "player_item_count_after_transfer": {
+          "type": "integer"
+        },
+        "player_item_count_before": {
+          "type": "integer"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "row_index": {
+          "type": "integer"
+        },
+        "side": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "trigger_inspect",
@@ -5505,7 +6687,8 @@
         "invalid_request",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "trigger_search",
@@ -5588,7 +6771,30 @@
         "invalid_request",
         "trigger_search_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {
+          "type": "integer"
+        },
+        "nodes_scanned": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_time_limited": {
+          "type": "boolean"
+        },
+        "total_triggers": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "visual_diagnostics",
@@ -5735,7 +6941,39 @@
         "invalid_request",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "bounds": {
+          "type": "object"
+        },
+        "budget_exhausted": {
+          "type": "boolean"
+        },
+        "finding_counts": {
+          "type": "object"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "returned": {
+          "type": "integer"
+        },
+        "scanned": {
+          "type": "integer"
+        },
+        "verified_in_game": {
+          "type": "boolean"
+        },
+        "vobs": {
+          "type": "array"
+        },
+        "vobs_total": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "vob",
@@ -5795,7 +7033,33 @@
       "observed_error_codes": [
         "invalid_request",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "bbox3d_max": {
+          "type": "array"
+        },
+        "bbox3d_min": {
+          "type": "array"
+        },
+        "cd_dynamic": {
+          "type": "boolean"
+        },
+        "cd_static": {
+          "type": "boolean"
+        },
+        "class": {
+          "type": "string"
+        },
+        "collision_object_present": {
+          "type": "boolean"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "vob_focus",
@@ -5859,7 +7123,21 @@
         "interaction_unavailable",
         "target_too_far",
         "world_changed"
-      ]
+      ],
+      "response_types": {
+        "distance": {
+          "type": "number"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "vob_hierarchy",
@@ -5929,7 +7207,21 @@
         "vob_hierarchy_unavailable",
         "vob_not_found",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "ancestors": {
+          "type": "array"
+        },
+        "children": {
+          "type": "array"
+        },
+        "children_depth": {
+          "type": "integer"
+        },
+        "children_nodes_scanned": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "vob_interact",
@@ -6003,7 +7295,24 @@
         "operation_busy",
         "target_too_far",
         "world_changed"
-      ]
+      ],
+      "response_types": {
+        "distance": {
+          "type": "number"
+        },
+        "input": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "vob_search",
@@ -6122,7 +7431,36 @@
         "vob_not_found",
         "vob_search_unavailable",
         "world_not_ready"
-      ]
+      ],
+      "response_types": {
+        "candidate_total": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "matches_scanned": {
+          "type": "integer"
+        },
+        "nodes_scanned": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "scan_limit": {
+          "type": "integer"
+        },
+        "scan_time_limited": {
+          "type": "boolean"
+        },
+        "total_vobs": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "waynet_check",
@@ -6184,7 +7522,27 @@
       ],
       "observed_error_codes": [
         "waynet_unavailable"
-      ]
+      ],
+      "response_types": {
+        "component_scan_limit": {
+          "type": "integer"
+        },
+        "directed_edge_count": {
+          "type": "integer"
+        },
+        "isolated_waypoints": {
+          "type": "array"
+        },
+        "waypoint_count": {
+          "type": "integer"
+        },
+        "weak_component_count": {
+          "type": "integer"
+        },
+        "weak_components": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "waynet_local_graph",
@@ -6252,7 +7610,21 @@
         "invalid_request",
         "waynet_unavailable",
         "waypoint_not_found"
-      ]
+      ],
+      "response_types": {
+        "depth": {
+          "type": "integer"
+        },
+        "graph_direction": {
+          "type": "string"
+        },
+        "physical_walkability_verified": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
     },
     {
       "name": "waynet_nearest",
@@ -6335,7 +7707,12 @@
         "vob_not_found",
         "waynet_unavailable",
         "waypoint_not_found"
-      ]
+      ],
+      "response_types": {
+        "query_position": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "waynet_route",
@@ -6405,7 +7782,24 @@
         "invalid_request",
         "waynet_unavailable",
         "waypoint_not_found"
-      ]
+      ],
+      "response_types": {
+        "algorithm": {
+          "type": "string"
+        },
+        "expanded": {
+          "type": "integer"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "physical_walkability_verified": {
+          "type": "boolean"
+        },
+        "steps": {
+          "type": "array"
+        }
+      }
     },
     {
       "name": "waypoint_inspect",
@@ -6457,7 +7851,8 @@
         "invalid_request",
         "waynet_unavailable",
         "waypoint_not_found"
-      ]
+      ],
+      "response_types": {}
     },
     {
       "name": "waypoint_search",
@@ -6529,7 +7924,24 @@
       "observed_error_codes": [
         "invalid_request",
         "waynet_unavailable"
-      ]
+      ],
+      "response_types": {
+        "limit": {
+          "type": "integer"
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "results": {
+          "type": "array"
+        },
+        "total_matches": {
+          "type": "integer"
+        },
+        "waypoint_count": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "weapon_draw",
@@ -6615,7 +8027,33 @@
         "unknown_command",
         "weapon_action_unavailable",
         "weapon_unavailable"
-      ]
+      ],
+      "response_types": {
+        "animation_mode_before": {
+          "type": "integer"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_mode_requested": {
+          "type": "integer"
+        },
+        "weapon_mode_before": {
+          "type": "integer"
+        }
+      }
     },
     {
       "name": "weapon_sheath",
@@ -6689,7 +8127,33 @@
         "unknown_command",
         "weapon_action_unavailable",
         "weapon_unavailable"
-      ]
+      ],
+      "response_types": {
+        "animation_mode_before": {
+          "type": "integer"
+        },
+        "input_released": {
+          "type": "boolean"
+        },
+        "message_submitted": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "result_requires_observation": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_mode_requested": {
+          "type": "integer"
+        },
+        "weapon_mode_before": {
+          "type": "integer"
+        }
+      }
     }
   ]
 }

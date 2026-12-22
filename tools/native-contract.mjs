@@ -110,5 +110,47 @@ export function inspectNative(root = '.') {
     return [...new Set(handlerParts(name).flatMap(part =>
       [...part.matchAll(/\bfail\("([a-z_]+)"/g)].map(m=>m[1])))].sort();
   }
-  return {capabilities,dispatch,responseFields,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
+  function responseTypes(name) {
+    const observed = new Map();
+    for (const part of handlerParts(name)) {
+      const variables = new Map();
+      const infer = raw => {
+        const x=raw.trim();
+        if (/^(true|false)$/.test(x) || /^static_cast<bool>/.test(x) || /(?:!=|==)\s*(?:nullptr|0)$/.test(x)) return 'boolean';
+        if (/^"/.test(x) || /^(?:std::string|transcode|vobNameUtf8|className|std::to_string)\s*[(\{]/.test(x)) return 'string';
+        if (/^-?\d+$/.test(x) || /\.size\(\)$/.test(x) || /^static_cast<(?:int|unsigned|std::uint\w+)>/.test(x)) return 'integer';
+        if (/^-?\d+\.\d+f?$/.test(x) || /^static_cast<(?:float|double)>/.test(x)) return 'number';
+        if (/^json::array\(/.test(x) || /^vec\(/.test(x)) return 'array';
+        if (/^json::object\(/.test(x) || /^\{\{/.test(x)) return 'object';
+        const moved=x.match(/^std::move\((\w+)\)$/); if(moved) return variables.get(moved[1]);
+        return variables.get(x);
+      };
+      for (const m of part.matchAll(/\b(bool|int|float|double|std::string|json)\s+(\w+)\s*=\s*([^;\n]+)/g)) {
+        const type=({bool:'boolean',int:'integer',float:'number',double:'number','std::string':'string'})[m[1]]||infer(m[3]);
+        if(type) variables.set(m[2],type);
+      }
+      const add=(key,type)=>{if(!observed.has(key)) observed.set(key,new Set());observed.get(key).add(type||'?');};
+      for(const m of part.matchAll(/\bresult\["(\w+)"\]\s*=\s*([^;\n]+)/g)) add(m[1],infer(m[2]));
+      // Parse top-level pairs of returned JSON initializers, respecting nested expressions.
+      for(const m of part.matchAll(/(?:\breturn\s+|\bresult\s*=\s*)(?:json)?\{\{/g)) {
+        let depth=1, start=-1, quoted=false, escaped=false;
+        for(let i=m.index+m[0].length-1;i<part.length && depth;i++) {
+          const ch=part[i];
+          if(quoted) {if(escaped) escaped=false; else if(ch==='\\') escaped=true; else if(ch==='"') quoted=false; continue;}
+          if(ch==='"') {quoted=true;continue;}
+          if(ch==='{') {depth++;if(depth===2) start=i+1;}
+          else if(ch==='}') {
+            if(depth===2 && start>=0) {
+              const pair=part.slice(start,i).match(/^\s*"(\w+)"\s*,\s*([\s\S]*)$/);
+              if(pair) add(pair[1],infer(pair[2])); start=-1;
+            }
+            depth--;
+          }
+        }
+      }
+    }
+    return Object.fromEntries([...observed].filter(([k,v])=>v.size===1&&!v.has('?')&&!['ok','id','command','protocol_version','plugin_version','error','error_code'].includes(k))
+      .sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,{type:[...v][0]}]));
+  }
+  return {capabilities,dispatch,responseFields,responseTypes,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
 }

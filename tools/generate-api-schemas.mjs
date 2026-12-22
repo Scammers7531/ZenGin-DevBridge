@@ -54,7 +54,7 @@ function requestSchema(c) {
 const request = {$schema:dialect,title:'DevBridge protocol 1 requests',oneOf:catalog.commands.map(requestSchema)};
 const response = {$schema:dialect,title:'DevBridge protocol 1 responses',oneOf:catalog.commands.map(c=>{
   // Observed fields are optional because engine state and action variants affect their presence.
-  const observed = Object.fromEntries((c.response_fields_observed||[]).map(k=>[k,commonFields[k]||{}]));
+  const observed = Object.fromEntries((c.response_fields_observed||[]).map(k=>[k,c.response_types?.[k]||commonFields[k]||{}]));
   const specific = {...observed,...Object.fromEntries(Object.entries(responses[c.name]||{}).map(([k,v])=>[k,field(v)]))};
   return {type:'object',properties:{...commonResponse,...specific,command:{const:c.name},protocol_version:{const:1}},
     required:['id','command','protocol_version','plugin_version','ok'],additionalProperties:true,
