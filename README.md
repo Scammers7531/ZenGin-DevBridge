@@ -69,7 +69,7 @@ DevBridge sam nie jest modelem AI ani gotowym autonomicznym graczem. Dostarcza w
 
 **Wymagania:** Windows 10 lub nowszy, Gothic II: Noc Kruka (x86), kompatybilny Union. Zweryfikowana konfiguracja: Gothic II 2.6 (fix) + Union 1.0M. Klient wymaga PowerShell 5.1 lub 7; dodatkowe narzędzia tras, sekwencji i monitoringu wymagają PowerShell 7.
 
-1. Pobierz i rozpakuj [paczkę v0.7.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip).
+1. Pobierz i rozpakuj [stabilną paczkę v0.8.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.0/ZenGinDevBridge-0.8.0-win32.zip).
 2. Zamknij grę, zachowaj kopię konfiguracji Union i ewentualnej poprzedniej DLL.
 3. Skopiuj `ZenGinDevBridge.dll` do folderu `System\Autorun\` w katalogu Gothica.
 4. Uruchom grę i wczytaj świat. Plugin utworzy katalog wymiany `ZenGinDevBridge\`.
@@ -98,7 +98,7 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 
 ## Stan projektu
 
-**v0.7.0 — aktualne wydanie stabilne:** 85 komend API, protokół 1. [Rozszerzona walidacja](docs/V0.7.0-EXTENDED-VALIDATION.md) opisuje testy w grze, pomiary płynności i ograniczenia diagnostyki.
+**v0.8.0 — aktualne wydanie stabilne:** 85 komend API, protokół 1. [Rozszerzona walidacja](docs/V0.8.0-EXTENDED-VALIDATION.md) opisuje testy w grze, pomiary płynności i ograniczenia diagnostyki.
 
 Wcześniejsze sekwencje i zestawy testów pozwalają automatyzować scenariusze bez aktywnego modelu AI. Obejmują asercje, ograniczone oczekiwanie, przygotowanie obsługiwanych stanów i przywracanie zapisów oraz raporty JSON i Markdown. `test_setup` obsługuje m.in. gildię oraz globalne wartości int, float i string, w tym elementy tablic i tekst Windows-1250. Zobacz [przewodnik automatyzacji](docs/AUTOMATED-TESTING.md). Walka i nawigacja zachowują wcześniejsze funkcje; obrona pozostaje eksperymentalna.
 
@@ -148,7 +148,7 @@ Wymagane: Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, N
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.7.0
+git checkout v0.8.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `
