@@ -25,3 +25,5 @@ plugin-heartbeat.tmp
 diagnostics.jsonl
 client.lock
 cancel.*
+__pycache__/
+*.py[cod]

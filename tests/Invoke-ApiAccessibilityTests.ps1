@@ -29,6 +29,27 @@ foreach ($bad in @(
 )) {
     if (Test-Json -Json $bad -Schema $setupSchema -ErrorAction SilentlyContinue) { throw "Accepted invalid request: $bad" }
 }
+foreach ($good in @(
+    '{"id":"x","command":"test_setup","action":"set_progression","level":1}',
+    '{"id":"x","command":"test_setup","action":"set_attribute","attribute":"strength","value":0}'
+)) {
+    if (-not (Test-Json -Json $good -Schema $setupSchema -ErrorAction SilentlyContinue)) { throw "Rejected valid request: $good" }
+}
+foreach ($bad in @(
+    '{"id":"x","command":"test_setup","action":"set_attribute","attribute":"hitpoints","value":0}',
+    '{"id":"x","command":"test_setup","action":"set_talent","talent":"smith","skill":1,"value":10,"hit_chance":20}'
+)) {
+    if (Test-Json -Json $bad -Schema $setupSchema -ErrorAction SilentlyContinue) { throw "Accepted invalid request: $bad" }
+}
+foreach ($case in @(
+    @{name='resource_diagnostics';good='{"id":"x","command":"resource_diagnostics","names":["SWORD.3DS"]}';bad='{"id":"x","command":"resource_diagnostics","names":["../SWORD.3DS"]}'},
+    @{name='visual_diagnostics';good='{"id":"x","command":"visual_diagnostics","mode":"scan"}';bad='{"id":"x","command":"visual_diagnostics"}'},
+    @{name='monitor';good='{"id":"x","command":"monitor","action":"status"}';bad='{"id":"x","command":"monitor"}'}
+)) {
+    $schema = $requests.oneOf | Where-Object { $_.properties.command.const -eq $case.name } | ConvertTo-Json -Depth 40 -Compress
+    if (-not (Test-Json -Json $case.good -Schema $schema -ErrorAction SilentlyContinue) -or
+        (Test-Json -Json $case.bad -Schema $schema -ErrorAction SilentlyContinue)) { throw "Invalid conditional schema: $($case.name)" }
+}
 $navigateSchema = $requests.oneOf | Where-Object { $_.properties.command.const -eq 'player_navigate' } |
     ConvertTo-Json -Depth 40 -Compress
 foreach ($bad in @(

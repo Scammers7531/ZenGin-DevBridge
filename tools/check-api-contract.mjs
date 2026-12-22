@@ -53,12 +53,22 @@ function validate(entries) {
       const p=c.parameters?.[key];
       if(!p) { errors.push(c.name+': missing parameter '+key); continue; }
       if(c.name==='test_setup' && key==='value') continue; // action-specific types and bounds
+      // monitor has two native forms with different duration bounds and defaults.
       for(const bound of ['minimum','maximum','default'])
-        if(v[bound]!==undefined && p[bound]!==v[bound]) errors.push(c.name+'.'+key+': '+bound+' differs from native');
+        if(!(c.name==='monitor' && (key==='duration_ms' || (key==='target_type' && bound==='default'))) &&
+           v[bound]!==undefined && p[bound]!==v[bound]) errors.push(c.name+'.'+key+': '+bound+' differs from native');
       if(v.type && p.type && typeof p.type==='string' && v.type!==p.type &&
          !(v.type==='integer' && p.type==='number')) errors.push(c.name+'.'+key+': type differs from native');
     }
     if(!c.description||!c.description_pl||!Array.isArray(c.required)) errors.push(c.name+': incomplete metadata');
+    if(c.name==='monitor' && (!plugin.includes('if (request.contains("action"))') ||
+      c.parameters.duration_ms.minimum!==100 || c.parameters.duration_ms.maximum!==300000))
+      errors.push('monitor: conditional duration contract differs');
+    if(c.name==='test_setup') {
+      const actions=[...native.handlerParts(c.name).join('\n').matchAll(/action\s*==\s*"([a-z_]+)"/g)].map(m=>m[1]);
+      if(!same(new Set(actions),new Set(c.parameters.action.enum))) errors.push('test_setup: action list differs');
+      if(actions.some(a=>!['status','restore'].includes(a) && !c.variants[a])) errors.push('test_setup: missing action variant');
+    }
     if(!same(new Set(c.response_fields_observed||[]),new Set(native.responseFields(c.name))))
       errors.push(c.name+': observed response fields differ from native scan');
     if(!same(new Set(c.observed_error_codes||[]),new Set(native.errorCodes(c.name))))

@@ -23,9 +23,13 @@ def main():
             ["pwsh", "-NoProfile", "-File", str(client), "-GameRoot",
              str(args.game_root.resolve()), "-Command", args.command,
              "-PayloadJson", json.dumps(payload)],
-            capture_output=True, text=True, encoding="utf-8", timeout=140, check=True,
+            capture_output=True, text=True, encoding="utf-8", timeout=140, check=False,
         )
         response = json.loads(result.stdout)
+        if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
+            raise ValueError("Client returned an incomplete response envelope")
+        if result.returncode and response["ok"]:
+            raise ValueError("Client exit code conflicts with the response")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"Client failure: {error}", file=sys.stderr)
         return 2

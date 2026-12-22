@@ -60,7 +60,7 @@
       ],
       "response_types": {
         "sound_expectation": {
-          "type": "object"
+          "type": "string"
         }
       }
     },
@@ -147,6 +147,12 @@
         "camera_vob_name": {
           "type": "string"
         },
+        "camera_vob_world_matrix": {
+          "type": "array"
+        },
+        "override_active": {
+          "type": "boolean"
+        },
         "position": {
           "type": "array"
         },
@@ -154,6 +160,12 @@
           "type": "array"
         },
         "up": {
+          "type": "array"
+        },
+        "view_matrix": {
+          "type": "array"
+        },
+        "world_matrix": {
           "type": "array"
         }
       }
@@ -322,6 +334,9 @@
         },
         "target_vob_class": {
           "type": "string"
+        },
+        "world_matrix": {
+          "type": "array"
         }
       }
     },
@@ -891,6 +906,9 @@
         "tactics": {
           "type": "string"
         },
+        "tactics_status": {
+          "type": "string"
+        },
         "target_name": {
           "type": "string"
         },
@@ -977,11 +995,29 @@
         "damage_source": {
           "type": "string"
         },
+        "player": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "player_fight_range_raw": {
           "type": "integer"
         },
         "reason": {
           "type": "string"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "target_distance": {
+          "type": [
+            "null",
+            "number"
+          ]
         },
         "world_ready": {
           "type": "boolean"
@@ -1040,6 +1076,9 @@
       "response_types": {
         "active": {
           "type": "boolean"
+        },
+        "performance": {
+          "type": "object"
         },
         "status": {
           "type": "string"
@@ -1128,6 +1167,9 @@
         },
         "value_available": {
           "type": "boolean"
+        },
+        "value_reason": {
+          "type": "string"
         },
         "values": {
           "type": "array"
@@ -1314,6 +1356,9 @@
         "events": {
           "type": "array"
         },
+        "latest_event_id": {
+          "type": "integer"
+        },
         "source": {
           "type": "string"
         }
@@ -1458,6 +1503,9 @@
         },
         "available": {
           "type": "boolean"
+        },
+        "topic": {
+          "type": "string"
         }
       }
     },
@@ -1690,8 +1738,23 @@
         "choice_view_active": {
           "type": "boolean"
         },
+        "conversation_view_text_lines": {
+          "type": "array"
+        },
         "conversation_view_visible": {
           "type": "boolean"
+        },
+        "engine_speaker": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "engine_text": {
+          "type": "string"
+        },
+        "engine_text_source": {
+          "type": "string"
         },
         "manager_active": {
           "type": "boolean"
@@ -1711,6 +1774,9 @@
         "reason": {
           "type": "string"
         },
+        "screen_text_lines": {
+          "type": "array"
+        },
         "status_view_active": {
           "type": "boolean"
         },
@@ -1722,6 +1788,12 @@
         },
         "status_view_is_done": {
           "type": "boolean"
+        },
+        "status_view_text": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
         },
         "waiting_for_end": {
           "type": "boolean"
@@ -1800,8 +1872,20 @@
         "invalid_request"
       ],
       "response_types": {
+        "capacity": {
+          "type": "integer"
+        },
+        "combat_trace_enabled": {
+          "type": "boolean"
+        },
+        "dropped_total": {
+          "type": "integer"
+        },
         "events": {
           "type": "array"
+        },
+        "recording": {
+          "type": "boolean"
         }
       }
     },
@@ -1865,8 +1949,20 @@
         "invalid_request"
       ],
       "response_types": {
+        "capacity": {
+          "type": "integer"
+        },
         "capture_modes": {
           "type": "array"
+        },
+        "combat_trace_enabled": {
+          "type": "boolean"
+        },
+        "cursor": {
+          "type": "integer"
+        },
+        "dropped_total": {
+          "type": "integer"
         },
         "recording": {
           "type": "boolean"
@@ -1922,8 +2018,17 @@
       ],
       "observed_error_codes": [],
       "response_types": {
+        "capacity": {
+          "type": "integer"
+        },
         "combat_trace_enabled": {
           "type": "boolean"
+        },
+        "dropped_total": {
+          "type": "integer"
+        },
+        "latest_event_id": {
+          "type": "integer"
         },
         "recording": {
           "type": "boolean"
@@ -2013,6 +2118,9 @@
         "normal_control_likely_available": {
           "type": "boolean"
         },
+        "normal_control_state": {
+          "type": "string"
+        },
         "paused": {
           "type": "boolean"
         },
@@ -2030,6 +2138,12 @@
         },
         "save_load_active": {
           "type": "boolean"
+        },
+        "world_name": {
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "world_ready": {
           "type": "boolean"
@@ -2136,6 +2250,9 @@
         },
         "result_confirmed": {
           "type": "boolean"
+        },
+        "status": {
+          "type": "string"
         }
       }
     },
@@ -2318,6 +2435,9 @@
         },
         "result_confirmed": {
           "type": "boolean"
+        },
+        "status": {
+          "type": "string"
         }
       }
     },
@@ -2415,6 +2535,9 @@
         },
         "spell_id": {
           "type": "integer"
+        },
+        "status": {
+          "type": "string"
         }
       }
     },
@@ -2515,6 +2638,9 @@
         },
         "result_confirmed": {
           "type": "boolean"
+        },
+        "status": {
+          "type": "string"
         }
       }
     },
@@ -2795,17 +2921,47 @@
         "world_not_ready"
       ],
       "response_types": {
+        "available_for_player": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "can_interact_now": {
           "type": "boolean"
         },
         "condition_function": {
           "type": "string"
         },
+        "configured_trigger_target": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "direction": {
           "type": "integer"
         },
+        "in_use_by": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "interaction_history_available": {
           "type": "boolean"
+        },
+        "interaction_position": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lock": {
+          "type": [
+            "null",
+            "object"
+          ]
         },
         "occupied": {
           "type": "boolean"
@@ -2813,7 +2969,16 @@
         "on_state_function": {
           "type": "string"
         },
+        "resolved_trigger_target": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "scheme": {
+          "type": "string"
+        },
+        "trigger_target_resolution": {
           "type": "string"
         },
         "use_with_item": {
@@ -2821,6 +2986,12 @@
         },
         "users": {
           "type": "object"
+        },
+        "vob": {
+          "type": [
+            "null",
+            "object"
+          ]
         }
       }
     },
@@ -3142,6 +3313,9 @@
         "stale_menu"
       ],
       "response_types": {
+        "menu_id": {
+          "type": "string"
+        },
         "selected": {
           "type": "boolean"
         },
@@ -3311,17 +3485,47 @@
         "world_not_ready"
       ],
       "response_types": {
+        "available_for_player": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "can_interact_now": {
           "type": "boolean"
         },
         "condition_function": {
           "type": "string"
         },
+        "configured_trigger_target": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "direction": {
           "type": "integer"
         },
+        "in_use_by": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "interaction_history_available": {
           "type": "boolean"
+        },
+        "interaction_position": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lock": {
+          "type": [
+            "null",
+            "object"
+          ]
         },
         "occupied": {
           "type": "boolean"
@@ -3329,7 +3533,16 @@
         "on_state_function": {
           "type": "string"
         },
+        "resolved_trigger_target": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "scheme": {
+          "type": "string"
+        },
+        "trigger_target_resolution": {
           "type": "string"
         },
         "use_with_item": {
@@ -3337,6 +3550,12 @@
         },
         "users": {
           "type": "object"
+        },
+        "vob": {
+          "type": [
+            "null",
+            "object"
+          ]
         }
       }
     },
@@ -3369,10 +3588,9 @@
         },
         "duration_ms": {
           "type": "integer",
-          "default": 30000,
-          "minimum": 1000,
+          "minimum": 100,
           "maximum": 300000,
-          "description": "Maximum operation duration in milliseconds."
+          "description": "Default 5000 for a blocking sample, 30000 for a watch; bounds depend on the form."
         },
         "include_ai_changes": {
           "type": "boolean",
@@ -3418,7 +3636,7 @@
         "symbols": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 16,
+          "maxItems": 32,
           "items": {
             "oneOf": [
               {
@@ -3450,7 +3668,16 @@
         },
         "target_type": {
           "type": "string",
-          "default": ""
+          "enum": [
+            "player",
+            "npc",
+            "mover",
+            "daedalus",
+            "visual",
+            "audio",
+            "resource",
+            "journal"
+          ]
         },
         "target_vob_id": {
           "type": "string",
@@ -3460,7 +3687,8 @@
       "example_request": {
         "id": "example-1",
         "command": "monitor",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "action": "status"
       },
       "example_response": {
         "id": "example-1",
@@ -3509,12 +3737,96 @@
         "world_not_ready"
       ],
       "response_types": {
+        "active": {
+          "type": "boolean"
+        },
         "change_count": {
+          "type": "integer"
+        },
+        "dropped_changes": {
           "type": "integer"
         },
         "observation_method": {
           "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "sample_count": {
+          "type": "integer"
+        },
+        "target_type": {
+          "type": "string"
         }
+      },
+      "constraints": {
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "const": "start"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "target_type"
+              ],
+              "properties": {
+                "target_type": {
+                  "enum": [
+                    "daedalus",
+                    "npc",
+                    "journal",
+                    "visual",
+                    "audio",
+                    "resource"
+                  ]
+                },
+                "duration_ms": {
+                  "minimum": 1000
+                },
+                "symbols": {
+                  "maxItems": 16
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "not": {
+                "required": [
+                  "action"
+                ]
+              }
+            },
+            "then": {
+              "required": [
+                "target_type"
+              ],
+              "properties": {
+                "target_type": {
+                  "enum": [
+                    "player",
+                    "npc",
+                    "mover",
+                    "daedalus",
+                    "visual",
+                    "audio",
+                    "resource"
+                  ]
+                },
+                "duration_ms": {
+                  "maximum": 30000
+                }
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -3539,7 +3851,8 @@
       "example_request": {
         "id": "example-1",
         "command": "mover_inspect",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "name": "EXISTING_MOVER"
       },
       "example_response": {
         "id": "example-1",
@@ -3557,7 +3870,9 @@
         "vob_not_found",
         "world_not_ready"
       ],
-      "required": [],
+      "required": [
+        "name"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -3613,6 +3928,12 @@
         "position_lerp_type": {
           "type": "integer"
         },
+        "related_target": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "speed_type": {
           "type": "integer"
         },
@@ -3627,6 +3948,12 @@
         },
         "trigger_target_name": {
           "type": "string"
+        },
+        "vob": {
+          "type": [
+            "null",
+            "object"
+          ]
         }
       }
     },
@@ -3792,6 +4119,9 @@
         "world_changed"
       ],
       "response_types": {
+        "dialogue_state": {
+          "type": "object"
+        },
         "distance": {
           "type": "number"
         },
@@ -4349,11 +4679,26 @@
         "player_unavailable"
       ],
       "response_types": {
+        "body_state": {
+          "type": "object"
+        },
+        "collision_support": {
+          "type": "object"
+        },
+        "ground_probe": {
+          "type": "object"
+        },
         "ledge_probe": {
           "type": "object"
         },
         "player": {
           "type": "boolean"
+        },
+        "progression": {
+          "type": [
+            "null",
+            "object"
+          ]
         }
       }
     },
@@ -4468,6 +4813,9 @@
         },
         "engine_result": {
           "type": "integer"
+        },
+        "movement_distance": {
+          "type": "number"
         },
         "requested_position": {
           "type": "array"
@@ -4782,8 +5130,14 @@
         "cd_static": {
           "type": "boolean"
         },
+        "geometry_type": {
+          "type": "string"
+        },
         "hit": {
           "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
         },
         "normal": {
           "type": "array"
@@ -4924,7 +5278,13 @@
         "names": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 96,
+            "pattern": "^[A-Za-z0-9_-]+\\.(?:[Mm][Dd][LlHhSs]|[Mm][Dd][Mm]|[Mm][Mm][Bb]|[Mm][Aa][Nn]|[Mm][Ss][BbHh]|3[Dd][Ss]|[Mm][Rr][Mm]|[Tt][Gg][Aa]|[Tt][Ee][Xx]|[Ww][Aa][Vv]|[Mm][Pp]3|[Dd][Ll][Ss]|[Ss][Gg][Tt]|[Pp](?:[Ff][Xx]|[Pp][Ss])|[Aa][Ss][Cc])$",
+            "not": {
+              "pattern": "^(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])\\."
+            }
           },
           "minItems": 1,
           "maxItems": 16
@@ -4935,7 +5295,7 @@
         "command": "resource_diagnostics",
         "protocol_version": 1,
         "names": [
-          "ITMW_1H_SWORD_01"
+          "ITMW_1H_SWORD_01.3DS"
         ]
       },
       "example_response": {
@@ -5445,6 +5805,9 @@
         "queued_via": {
           "type": "string"
         },
+        "request_symbol": {
+          "type": "string"
+        },
         "request_symbol_index": {
           "type": "integer"
         },
@@ -5509,6 +5872,12 @@
         "world_not_ready"
       ],
       "response_types": {
+        "last_dispatched_scenario": {
+          "type": "string"
+        },
+        "last_dispatched_scenario_id": {
+          "type": "integer"
+        },
         "scenario_status": {
           "type": "object"
         }
@@ -5680,14 +6049,41 @@
         "symbol_table_limit"
       ],
       "response_types": {
+        "active": {
+          "type": "boolean"
+        },
+        "dropped_functions": {
+          "type": "integer"
+        },
+        "dropped_hits": {
+          "type": "integer"
+        },
         "functions_seen": {
           "type": "integer"
+        },
+        "max_depth": {
+          "type": "integer"
+        },
+        "preparing": {
+          "type": "boolean"
         },
         "source": {
           "type": "string"
         },
+        "stop_reason": {
+          "type": "string"
+        },
+        "symbol_count": {
+          "type": "integer"
+        },
         "top": {
           "type": "array"
+        },
+        "total_calls": {
+          "type": "integer"
+        },
+        "unbalanced_exits": {
+          "type": "integer"
         }
       }
     },
@@ -6010,7 +6406,31 @@
               "minimum": 0,
               "maximum": 100000
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "attribute": {
+                    "enum": [
+                      "hitpoints",
+                      "hitpoints_max"
+                    ]
+                  }
+                },
+                "required": [
+                  "attribute"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "value": {
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          ]
         },
         "set_talent": {
           "required": [
@@ -6024,7 +6444,28 @@
               "minimum": 0,
               "maximum": 100
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "hit_chance"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "talent": {
+                    "enum": [
+                      "one_handed",
+                      "two_handed",
+                      "bow",
+                      "crossbow"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
         },
         "set_guild": {
           "required": [
@@ -6088,6 +6529,30 @@
             "value": {
               "type": "string",
               "maxLength": 1024
+            }
+          }
+        },
+        "set_progression": {
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "experience_points": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "experience_points_next_level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            },
+            "learn_points": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
             }
           }
         }
@@ -6204,6 +6669,9 @@
         "rollback_engine_result": {
           "type": "integer"
         },
+        "status": {
+          "type": "string"
+        },
         "trade_active_after": {
           "type": "boolean"
         }
@@ -6319,6 +6787,12 @@
         },
         "result_confirmed": {
           "type": "boolean"
+        },
+        "source": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
         },
         "trade_active_after": {
           "type": "boolean"
@@ -6449,17 +6923,50 @@
         "available": {
           "type": "boolean"
         },
+        "left_npc": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "mode": {
+          "type": "string"
+        },
         "mode_id": {
           "type": "integer"
         },
+        "pending_transaction": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "reason": {
           "type": "string"
+        },
+        "right_npc": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "section_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "trade_view_available": {
           "type": "boolean"
         },
         "transaction_controls_available": {
           "type": "boolean"
+        },
+        "transfer_count": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       }
     },
@@ -6892,7 +7399,11 @@
       "example_request": {
         "id": "example-1",
         "command": "visual_diagnostics",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "mode": "scan",
+        "limit": 1,
+        "max_scanned": 100,
+        "budget_ms": 10
       },
       "example_response": {
         "id": "example-1",
@@ -6949,11 +7460,23 @@
         "budget_exhausted": {
           "type": "boolean"
         },
+        "elapsed_ms": {
+          "type": "number"
+        },
         "finding_counts": {
           "type": "object"
         },
+        "findings": {
+          "type": "array"
+        },
         "mode": {
           "type": "string"
+        },
+        "next_cursor": {
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "partial": {
           "type": "boolean"
@@ -6967,12 +7490,53 @@
         "verified_in_game": {
           "type": "boolean"
         },
+        "vob": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "vobs": {
           "type": "array"
         },
         "vobs_total": {
           "type": "integer"
+        },
+        "world_matrix": {
+          "type": "array"
         }
+      },
+      "constraints": {
+        "allOf": [
+          {
+            "if": {
+              "not": {
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "scan"
+                  }
+                }
+              }
+            },
+            "then": {
+              "anyOf": [
+                {
+                  "required": [
+                    "name"
+                  ]
+                },
+                {
+                  "required": [
+                    "vob_id"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
       }
     },
     {
@@ -7055,6 +7619,9 @@
         },
         "found": {
           "type": "boolean"
+        },
+        "matrix": {
+          "type": "array"
         },
         "name": {
           "type": "string"
@@ -7173,7 +7740,8 @@
       "example_request": {
         "id": "example-1",
         "command": "vob_hierarchy",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "name": "PC_HERO"
       },
       "example_response": {
         "id": "example-1",
@@ -7191,7 +7759,9 @@
         "vob_not_found",
         "world_not_ready"
       ],
-      "required": [],
+      "required": [
+        "name"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -7220,6 +7790,12 @@
         },
         "children_nodes_scanned": {
           "type": "integer"
+        },
+        "target": {
+          "type": [
+            "null",
+            "object"
+          ]
         }
       }
     },
@@ -7454,8 +8030,14 @@
         "scan_limit": {
           "type": "integer"
         },
+        "scan_scope": {
+          "type": "string"
+        },
         "scan_time_limited": {
           "type": "boolean"
+        },
+        "sort_by": {
+          "type": "string"
         },
         "total_vobs": {
           "type": "integer"
@@ -7559,7 +8141,10 @@
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {
         "center": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Center waypoint name."
         },
         "depth": {
           "type": "integer",
@@ -7577,7 +8162,8 @@
       "example_request": {
         "id": "example-1",
         "command": "waynet_local_graph",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "center": "ALTAR"
       },
       "example_response": {
         "id": "example-1",
@@ -7594,7 +8180,9 @@
         "waynet_unavailable",
         "waypoint_not_found"
       ],
-      "required": [],
+      "required": [
+        "center"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -7612,6 +8200,12 @@
         "waypoint_not_found"
       ],
       "response_types": {
+        "center": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "depth": {
           "type": "integer"
         },
@@ -7709,6 +8303,9 @@
         "waypoint_not_found"
       ],
       "response_types": {
+        "distance": {
+          "type": "number"
+        },
         "query_position": {
           "type": "array"
         }
@@ -7745,8 +8342,8 @@
         "id": "example-1",
         "command": "waynet_route",
         "protocol_version": 1,
-        "start": "WP_START",
-        "target": "WP_TARGET"
+        "start": "ALTAR",
+        "target": "AMBOSS"
       },
       "example_response": {
         "id": "example-1",
@@ -7824,7 +8421,7 @@
         "id": "example-1",
         "command": "waypoint_inspect",
         "protocol_version": 1,
-        "name": "PC_HERO"
+        "name": "ALTAR"
       },
       "example_response": {
         "id": "example-1",

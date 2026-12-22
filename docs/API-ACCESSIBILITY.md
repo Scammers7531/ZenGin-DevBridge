@@ -8,6 +8,8 @@ Dystrybucja deweloperska v0.8.5 zachowuje natywny plugin v0.8.0, protokół 1 i 
 
 Uruchom Gothic II: Noc Kruka z pluginem w System/Autorun. W PowerShell 7 podaj katalog właściwej instalacji. Diagnostyka domyślnie odczytuje pliki i procesy. -Probe wysyła dodatkowo ping, jeżeli nie ma konfliktu IPC.
 
+Dystrybucja 0.8.5 zawiera niezmienioną DLL 0.8.0. Diagnostyka domyślnie oczekuje wersji pluginu 0.8.0. Parametr -ExpectedDllSha256 pozwala sprawdzić tożsamość pliku, a -RequiredPermission wskazuje uprawnienia potrzebne do planowanej operacji. Ostrzeżenie o blokadzie może wskazywać aktywnego lub nieczynnego właściciela. Narzędzie niczego nie usuwa.
+
 ~~~powershell
 $game = 'D:\GothicII'
 & .\client\powershell\Test-DevBridgeInstallation.ps1 -GameRoot $game -Probe
@@ -25,6 +27,8 @@ W ping sprawdź protocol_version, plugin_version, world_ready oraz capabilities.
 ~~~json
 {"id":"agent-0001","command":"ping","protocol_version":1}
 ~~~
+
+Przykład [ping-request.json](../client/examples/ping-request.json) pokazuje kopertę. Przy bezpośrednim IPC zastąp id unikalnym identyfikatorem i przestrzegaj zasad blokady opisanych w [API](API.md). Do zwykłej integracji użyj klienta PowerShell, który obsługuje blokadę i limit czasu.
 
 Wysyłaj jedno żądanie naraz. Preferuj Query-DevBridge.ps1, który obsługuje blokadę, identyfikatory, limit czasu i anulowanie. Po odpowiedzi sprawdź ok, a przy błędzie error_code i error. Przy operacji asynchronicznej sprawdź stan kontrolera lub niezależny skutek. Po utracie odpowiedzi mutacji nie ponawiaj automatycznie. Sprawdź stan gry i zaległe żądanie. Po zmianie świata odrzuć stare uchwyty i wyszukaj obiekty ponownie.
 

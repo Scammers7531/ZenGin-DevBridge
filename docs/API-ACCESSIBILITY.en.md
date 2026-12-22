@@ -8,6 +8,8 @@ The v0.8.5 development distribution retains the native v0.8.0 plugin, protocol 1
 
 Start Gothic II: Night of the Raven with the plugin in System/Autorun. In PowerShell 7, specify the correct installation root. Diagnostics read files and processes by default. -Probe also sends ping when there is no IPC conflict.
 
+Distribution 0.8.5 contains the unchanged 0.8.0 DLL. Diagnostics expect plugin version 0.8.0 by default. -ExpectedDllSha256 checks file identity, and -RequiredPermission identifies permissions needed for a planned operation. A lock warning may identify a running or stale owner. The tool removes nothing.
+
 ~~~powershell
 $game = 'D:\GothicII'
 & .\client\powershell\Test-DevBridgeInstallation.ps1 -GameRoot $game -Probe
@@ -25,6 +27,8 @@ The [JSON catalog](api-commands.json) contains names, categories, parameters, pe
 ~~~json
 {"id":"agent-0001","command":"ping","protocol_version":1}
 ~~~
+
+[ping-request.json](../client/examples/ping-request.json) shows the envelope. For direct IPC, replace id with a unique identifier and follow the locking rules in the [API](API.en.md). For ordinary integration, use the PowerShell client for locking and timeouts.
 
 Send one request at a time. Prefer Query-DevBridge.ps1, which handles locks, IDs, timeouts and cancellation. Check ok in the response and error_code and error on failure. For asynchronous operations, check controller status or an independent effect. After losing a mutation response, do not automatically retry. Inspect the game state and pending request. After a world change, discard old handles and search for objects again.
 

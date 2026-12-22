@@ -1640,10 +1640,9 @@
         },
         "duration_ms": {
           "type": "integer",
-          "default": 30000,
-          "minimum": 1000,
+          "minimum": 100,
           "maximum": 300000,
-          "description": "Maximum operation duration in milliseconds."
+          "description": "Default 5000 for a blocking sample, 30000 for a watch; bounds depend on the form."
         },
         "include_ai_changes": {
           "type": "boolean",
@@ -1689,7 +1688,7 @@
         "symbols": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 16,
+          "maxItems": 32,
           "items": {
             "oneOf": [
               {
@@ -1721,7 +1720,16 @@
         },
         "target_type": {
           "type": "string",
-          "default": ""
+          "enum": [
+            "player",
+            "npc",
+            "mover",
+            "daedalus",
+            "visual",
+            "audio",
+            "resource",
+            "journal"
+          ]
         },
         "target_vob_id": {
           "type": "string",
@@ -1732,7 +1740,74 @@
         "id",
         "command"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "const": "start"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target_type"
+            ],
+            "properties": {
+              "target_type": {
+                "enum": [
+                  "daedalus",
+                  "npc",
+                  "journal",
+                  "visual",
+                  "audio",
+                  "resource"
+                ]
+              },
+              "duration_ms": {
+                "minimum": 1000
+              },
+              "symbols": {
+                "maxItems": 16
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "required": [
+                "action"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "target_type"
+            ],
+            "properties": {
+              "target_type": {
+                "enum": [
+                  "player",
+                  "npc",
+                  "mover",
+                  "daedalus",
+                  "visual",
+                  "audio",
+                  "resource"
+                ]
+              },
+              "duration_ms": {
+                "maximum": 30000
+              }
+            }
+          }
+        }
+      ]
     },
     {
       "type": "object",
@@ -1766,7 +1841,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "name"
       ],
       "additionalProperties": true
     },
@@ -2597,7 +2673,13 @@
         "names": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 96,
+            "pattern": "^[A-Za-z0-9_-]+\\.(?:[Mm][Dd][LlHhSs]|[Mm][Dd][Mm]|[Mm][Mm][Bb]|[Mm][Aa][Nn]|[Mm][Ss][BbHh]|3[Dd][Ss]|[Mm][Rr][Mm]|[Tt][Gg][Aa]|[Tt][Ee][Xx]|[Ww][Aa][Vv]|[Mm][Pp]3|[Dd][Ll][Ss]|[Ss][Gg][Tt]|[Pp](?:[Ff][Xx]|[Pp][Ss])|[Aa][Ss][Cc])$",
+            "not": {
+              "pattern": "^(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])\\."
+            }
           },
           "minItems": 1,
           "maxItems": 16
@@ -3301,7 +3383,31 @@
                 "minimum": 0,
                 "maximum": 100000
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "attribute": {
+                      "enum": [
+                        "hitpoints",
+                        "hitpoints_max"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "attribute"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "value": {
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         {
@@ -3327,7 +3433,28 @@
                 "minimum": 0,
                 "maximum": 100
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "hit_chance"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "talent": {
+                      "enum": [
+                        "one_handed",
+                        "two_handed",
+                        "bow",
+                        "crossbow"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         {
@@ -3475,6 +3602,42 @@
               "value": {
                 "type": "string",
                 "maxLength": 1024
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_progression"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "experience_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "experience_points_next_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "learn_points": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
               }
             }
           }
@@ -3902,7 +4065,37 @@
         "id",
         "command"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "mode"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "scan"
+                }
+              }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "name"
+                ]
+              },
+              {
+                "required": [
+                  "vob_id"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "type": "object",
@@ -4022,7 +4215,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "name"
       ],
       "additionalProperties": true
     },
@@ -4217,7 +4411,10 @@
           "minimum": 1
         },
         "center": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Center waypoint name."
         },
         "depth": {
           "type": "integer",
@@ -4234,7 +4431,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "center"
       ],
       "additionalProperties": true
     },

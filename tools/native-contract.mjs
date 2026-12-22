@@ -116,6 +116,26 @@ export function inspectNative(root = '.') {
       const variables = new Map();
       const infer = raw => {
         const x=raw.trim();
+        if (x==='nullptr' || x==='json(nullptr)') return 'null';
+        const conditional=x.match(/^.+?\s\?\s(.+?)\s:\s(.+)$/);
+        if (conditional) {
+          const a=infer(conditional[1]), b=infer(conditional[2]);
+          if (a && b) return [...new Set([...a.split('|'),...b.split('|')])].sort().join('|');
+        }
+        const wrapped=x.match(/^json\((.*)\)$/);
+        if (wrapped) return infer(wrapped[1]);
+        // These helpers have stable JSON container shapes in the native source.
+        if (/^(?:vec|matrixJson|dialogueScreenTextLines|dialogueGameConversationTextLines|visualFindingsJson)\(/.test(x)) return 'array';
+        if (/^(?:vobReference|vobSummary|waypointSummary|combatNpcSummary|playerProgressionJson)\(/.test(x)) return 'null|object';
+        if (/^(?:runtimePerformanceSnapshot|bodyStateJson|characterSupport|rayResult|dialogueStateResponse)\(/.test(x)) return 'object';
+        if (/^(?:dialogueTopicName|dialogueViewText|dialogueViewTextSource|dialogueViewLines|activeMenuName)\(/.test(x)) return 'string';
+        if (/^(?:distanceBetween|std::chrono::duration<double, std::milli>\(.*\)\.count)\(/.test(x)) return 'number';
+        if (/^(?:cameraControl\.(?:overrideActive)|w\.active|scriptTraceActive|scriptTracePreparing|runtimeEventRecording|runtimeHumanCombatTraceEnabled)$/.test(x)) return 'boolean';
+        if (/^(?:w\.(?:kind|reason)|cameraControl\.lastScenarioName|scriptTraceStopReason|settings\.scenarioRequestSymbol)$/.test(x)) return 'string';
+        if (/^(?:w\.(?:samples|dropped)|w\.changes\.size\(\)|runtimeEventCapacity|runtimeEventsDropped|nextRuntimeEventId - 1|nextCombatDamageEventId - 1|scriptTraceData\.(?:totalCalls|maxDepth|droppedFunctions|droppedHits|unbalancedExits)\(\)|scriptTraceSymbolCount|cameraControl\.lastScenarioDispatched)$/.test(x)) return 'integer';
+        if (/^std::move\((\w+)\)$/.test(x)) {
+          const moved=x.match(/^std::move\((\w+)\)$/); return variables.get(moved[1]);
+        }
         if (/^(true|false)$/.test(x) || /^static_cast<bool>/.test(x) || /(?:!=|==)\s*(?:nullptr|0)$/.test(x)) return 'boolean';
         if (/^"/.test(x) || /^(?:std::string|transcode|vobNameUtf8|className|std::to_string)\s*[(\{]/.test(x)) return 'string';
         if (/^-?\d+$/.test(x) || /\.size\(\)$/.test(x) || /^static_cast<(?:int|unsigned|std::uint\w+)>/.test(x)) return 'integer';
@@ -125,7 +145,7 @@ export function inspectNative(root = '.') {
         const moved=x.match(/^std::move\((\w+)\)$/); if(moved) return variables.get(moved[1]);
         return variables.get(x);
       };
-      for (const m of part.matchAll(/\b(bool|int|float|double|std::string|json)\s+(\w+)\s*=\s*([^;\n]+)/g)) {
+      for (const m of part.matchAll(/\b(bool|int|float|double|std::string|json|auto)\s+(\w+)\s*=\s*([^;\n]+)/g)) {
         const type=({bool:'boolean',int:'integer',float:'number',double:'number','std::string':'string'})[m[1]]||infer(m[3]);
         if(type) variables.set(m[2],type);
       }
@@ -149,8 +169,11 @@ export function inspectNative(root = '.') {
         }
       }
     }
-    return Object.fromEntries([...observed].filter(([k,v])=>v.size===1&&!v.has('?')&&!['ok','id','command','protocol_version','plugin_version','error','error_code'].includes(k))
-      .sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,{type:[...v][0]}]));
+    return Object.fromEntries([...observed].filter(([k,v])=>!v.has('?')&&!['ok','id','command','protocol_version','plugin_version','error','error_code'].includes(k))
+      .sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>{
+        const types=[...new Set([...v].flatMap(t=>t.split('|')))].sort();
+        return [k,{type:types.length===1?types[0]:types}];
+      }));
   }
-  return {capabilities,dispatch,responseFields,responseTypes,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
+  return {capabilities,dispatch,handlerParts,responseFields,responseTypes,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
 }
