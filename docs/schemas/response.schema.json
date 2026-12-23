@@ -1721,6 +1721,7 @@
           "type": "boolean"
         },
         "states": {},
+        "window_active": {},
         "world_name": {
           "type": [
             "null",
