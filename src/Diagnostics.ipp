@@ -92,6 +92,7 @@ struct PendingPlayerControl {
     std::uint64_t inputStateFrames = 0;
     std::uint64_t inputRejectedSinceMs = 0;
     unsigned inputRejectedFrames = 0;
+    bool keyboardFocusRestored = false;
     std::uint64_t startMs = 0;
     std::uint64_t endMs = 0;
     std::uint64_t lastProgressMs = 0;
@@ -2520,8 +2521,10 @@ void restorePlayerInput() {
 }
 
 bool gameWindowActive();
+bool gameHasKeyboardFocus();
+bool restoreKeyboardFocus();
 
-// Tells an inactive window apart from an input device that the engine itself switched off.
+// The engine drops simulated input while its window lacks the keyboard focus.
 json inputDiagnostics(unsigned short key) {
     int boundControls = 0;
     int pressedControls = 0;
@@ -2533,10 +2536,7 @@ json inputDiagnostics(unsigned short key) {
             if (zinput->KeyPressed(controls[i])) ++pressedControls;
     }
     return {{"window_active", gameWindowActive()},
-            {"keyboard_enabled", zinput && zinput->GetDeviceEnabled(zINPUT_KEYBOARD) != 0},
-            {"keyboard_connected", zinput && zinput->GetDeviceConnected(zINPUT_KEYBOARD) != 0},
-            {"mouse_enabled", zinput && zinput->GetDeviceEnabled(zINPUT_MOUSE) != 0},
-            {"joystick_enabled", zinput && zinput->GetDeviceEnabled(zINPUT_JOYSTICK1) != 0},
+            {"keyboard_focus", gameHasKeyboardFocus()},
             {"bound_controls", boundControls}, {"pressed_controls", pressedControls}};
 }
 
@@ -2636,6 +2636,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
     }
+    if (finished.keyboardFocusRestored) response["keyboard_focus_restored"] = true;
     if (finalReason == "input_unavailable") response["input_diagnostics"] = inputDiagnostics(finished.inputKey);
     if (finished.command == "player_navigate") {
         response["settlement_max_horizontal_step"] = finished.settleMaxHorizontalStep;
@@ -3065,6 +3066,10 @@ void processPendingPlayerControl() {
                 finishPlayerControl(false, "combat_started");
                 return;
             }
+        }
+        if (pendingPlayerControl.inputRejectedFrames && restoreKeyboardFocus()) {
+            pendingPlayerControl.keyboardFocusRestored = true;
+            pendingPlayerControl.inputRejectedFrames = 0;
         }
         if (pendingPlayerControl.inputRejectedFrames >= kInputRejectedMinFrames &&
             unixTimeMs() - pendingPlayerControl.inputRejectedSinceMs >= kInputRejectedLimitMs) {

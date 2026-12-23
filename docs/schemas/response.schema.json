@@ -1690,9 +1690,7 @@
         "inventory_open": {
           "type": "boolean"
         },
-        "keyboard_enabled": {
-          "type": "boolean"
-        },
+        "keyboard_focus": {},
         "menu_id": {
           "type": "string"
         },
