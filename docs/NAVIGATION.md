@@ -30,6 +30,17 @@ W grze potwierdzono otwarcie i przejście dwojga drzwi otwieranych kluczem oraz
 wynik `door_locked` bez klucza. Pole `passage.locked` podaje stan z chwili
 wykrycia drzwi.
 
+Gdy zwykła droga zawiedzie, a cel leży wyżej, kontroler szuka krawędzi podłogi
+celu. Obsługuje różnicę poziomów od 50 do 320 jednostek i odległość celu do 700.
+Podchodzi do stopy ściany i wspina się tylko wtedy, gdy silnik potwierdzi, że
+krawędź jest osiągalna. Używa tego samego skoku co `player_move` z
+`native_jump:"standing"`. Fazy to `finding_ledge`, `approaching_ledge`
+i `climbing_ledge`. `navigation.ledges_climbed` liczy pokonane krawędzie, a
+`navigation.rejected_ledges` podaje odrzucone miejsca z polem `state`:
+`not_reached`, `not_offered` albo `not_climbed`. Kontroler nie zeskakuje z
+krawędzi i nie przeskakuje przepaści. Wspinanie nie dotyczy podążania ani celów
+podanych przez `vob_id`.
+
 Jeżeli stojący NPC blokuje drogę dłużej niż 1,5 sekundy, lokalny planer wyznacza
 obejście. `navigation.obstacle_detours` liczy takie próby, najwyżej trzy.
 `navigation.goal_occupied` oznacza, że punkt celu leży wewnątrz obiektu, na

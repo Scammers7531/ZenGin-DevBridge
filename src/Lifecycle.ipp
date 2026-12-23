@@ -4523,6 +4523,8 @@ json gameStateResponse(zCWorld* world) {
     const bool dead = playerNpc && playerNpc->IsDead();
     const bool unconscious = playerNpc && playerNpc->IsUnconscious();
     const bool movementLocked = playerNpc && playerNpc->IsMovLock();
+    // The engine can leave its keyboard device switched off after a scene or a load.
+    const bool keyboardEnabled = zinput && zinput->GetDeviceEnabled(zINPUT_KEYBOARD) != 0;
     const std::string menuId = activeMenuName();
     std::string menuKind = "unknown";
     if (!menuId.empty()) {
@@ -4549,6 +4551,7 @@ json gameStateResponse(zCWorld* world) {
     if (unconscious) blocked.push_back("player_unconscious");
     if (movementLocked) blocked.push_back("player_movement_locked");
     if (!menuId.empty()) blocked.push_back("menu_active");
+    if (!keyboardEnabled) blocked.push_back("keyboard_disabled");
     const bool likelyControl = blocked.empty();
     json states = {
         {"main_menu", {{"value", menuKind == "unknown" ? json(nullptr) : json(menuKind == "main")},
@@ -4577,7 +4580,7 @@ json gameStateResponse(zCWorld* world) {
     return {{"ok", true}, {"game_running", running}, {"world_ready", world != nullptr},
             {"world_name", worldName},
             {"player_ready", playerReady}, {"paused", paused}, {"window_active", gameWindowActive()},
-            {"dialogue_active", dialogue},
+            {"keyboard_enabled", keyboardEnabled}, {"dialogue_active", dialogue},
             {"cinematic_active", cinematic}, {"save_load_active", loading},
             {"world_transition_active", transitioning}, {"inventory_open", inventoryOpen},
             {"player_dead", dead}, {"player_unconscious", unconscious},

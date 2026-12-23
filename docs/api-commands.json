@@ -2077,6 +2077,7 @@
         "dialogue_active",
         "game_running",
         "inventory_open",
+        "keyboard_enabled",
         "menu_id",
         "menu_kind",
         "normal_control_likely_available",
@@ -2108,6 +2109,9 @@
           "type": "boolean"
         },
         "inventory_open": {
+          "type": "boolean"
+        },
+        "keyboard_enabled": {
           "type": "boolean"
         },
         "menu_id": {

@@ -12,7 +12,10 @@
   tolerancję wraca do celu (`arrival_corrections`), a leżące ciała pomija.
 - `test_setup` otrzymał akcję `move_npc` do testów z ruchem NPC.
 - Ruch odrzucany przez silnik, na przykład przy nieaktywnym oknie gry, kończy się
-  jawnym `input_unavailable` zamiast `movement_stalled`. `game_state` podaje `window_active`.
+  jawnym `input_unavailable` zamiast `movement_stalled`. `game_state` podaje `window_active`
+  i `keyboard_enabled`.
+- Nawigacja wspina się na krawędź prowadzącą do wyżej położonego celu, gdy zwykła
+  droga zawiedzie, a silnik potwierdzi osiągalność (`ledges_climbed`).
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 

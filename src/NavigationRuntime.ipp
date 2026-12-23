@@ -74,9 +74,21 @@ struct NavigationState {
     // The goal point lies inside an object, for example a tree stump.
     bool goalOccupied = false;
     int arrivalCorrections = 0;
+    // A ledge is climbed with the engine's own jump, only upwards to the goal's
+    // floor and only after the engine confirms that it can be reached.
+    enum class LedgePhase { None, Searching, Approach, Reach, Ready, Jump };
+    LedgePhase ledgePhase = LedgePhase::None;
+    std::unique_ptr<nav::LedgeScan> ledgeScan;
+    std::vector<nav::Ledge> ledges;
+    zVEC3 ledgeFoot = zVEC3(0, 0, 0), ledgeInward = zVEC3(0, 0, 0), ledgeStart = zVEC3(0, 0, 0);
+    zVEC3 ledgeScanInward = zVEC3(0, 0, 0);
+    json ledgeLog = json::array();
+    std::uint64_t ledgeSince = 0;
+    float ledgeLastHeight = 0;
+    int ledgeAttempts = 0, ledgesClimbed = 0;
+    bool ledgeSearched = false;
 };
 NavigationState navigation;
-
 nav::Vec3 navigationVec(const zVEC3& p) { return {p.n[0], p.n[1], p.n[2]}; }
 float navigationHorizontal(const zVEC3& a, const zVEC3& b) {
     const float x = a.n[0] - b.n[0], z = a.n[2] - b.n[2];
@@ -369,9 +381,10 @@ void appendNavigationResult(json& result) {
         {"follow", navigation.follow}, {"interaction_ready", navigation.readinessKnown ?
             json(navigation.interactionReady) : json(nullptr)},
         {"doors_opened", navigation.doorsOpened}, {"obstacle_detours", navigation.obstacleDetours},
-        {"goal_occupied", navigation.goalOccupied},
+        {"goal_occupied", navigation.goalOccupied}, {"ledges_climbed", navigation.ledgesClimbed},
         {"arrival_corrections", navigation.arrivalCorrections}, {"passage", navigation.passage}};
     auto& samples = result["navigation"]["position_samples"] = json::array();
+    if (!navigation.ledgeLog.empty()) result["navigation"]["rejected_ledges"] = navigation.ledgeLog;
     if (!navigation.lastGeometryFailure.empty())
         result["navigation"]["last_geometry_failure"] = {{"reason", navigation.lastGeometryFailure},
             {"from", vec(navigation.blockedFrom)}, {"to", vec(navigation.blockedTo)}};
@@ -688,6 +701,203 @@ DoorStep stepNavigationDoor(zCWorld* world, oCNpc* player, const zVEC3& position
     return DoorStep::Busy;
 }
 
+// The current path is not walkable. Try another graph route within the budget,
+// otherwise report the block.
+void abandonNavigationPath(std::uint64_t now) {
+    auto& n = navigation;
+    auto& control = pendingPlayerControl;
+    excludeFailedNavigationLink(n);
+    if (n.mode != "direct" && !n.graphFallback && n.net && n.replans < 3) {
+        ++n.replans;
+        scheduleNavigationReplan(n, navigationBlockedReason(n));
+        if (n.waypoints.empty()) { prepareNavigationGraph(n.net); n.graphReady = false; }
+        if (!n.waypoints.empty()) {
+            control.inputKey = control.secondaryInputKey = 0;
+            n.lastProgress = now; n.bestDistance = 0; return;
+        }
+    }
+    if (retryInteractionApproach(now)) return;
+    n.phase = "blocked"; control.targetPosition = n.goal;
+    finishPlayerControl(false, navigationBlockedReason(n));
+}
+
+// Floor below a point given at floor level, including solid objects.
+bool navigationFloorBelow(zCWorld* world, const nav::Vec3& at, float& height) {
+    constexpr float above = 60.0f;
+    ++navigation.probes;
+    if (!world->TraceRayNearestHit(zVEC3(at.x, at.y + above, at.z),
+            zVEC3(0, -above - nav::LedgeScan::maxRise - 20.0f, 0), static_cast<zCVob*>(nullptr),
+            zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED |
+            zTRACERAY_VOB_IGNORE_CHARACTER) || !world->traceRayReport.foundHit) return false;
+    height = world->traceRayReport.foundIntersection.n[1];
+    return std::isfinite(height);
+}
+
+bool nextNavigationLedge(std::uint64_t now) {
+    auto& n = navigation;
+    if (n.ledgePhase != NavigationState::LedgePhase::Searching && n.passage.is_object()) n.ledgeLog.push_back(n.passage);
+    n.ledgePhase = NavigationState::LedgePhase::None;
+    if (n.ledges.empty() || n.ledgeAttempts >= 4) return false;
+    const nav::Ledge ledge = n.ledges.front();
+    n.ledges.erase(n.ledges.begin());
+    n.ledgeFoot = zVEC3(ledge.foot.x, ledge.foot.y + n.playerOriginOffset, ledge.foot.z);
+    n.ledgeInward = n.ledgeScanInward = zVEC3(ledge.inward.x, 0, ledge.inward.z);
+    n.ledgePhase = NavigationState::LedgePhase::Approach; n.ledgeSince = now;
+    n.passage = {{"type", "ledge"}, {"position", vec(n.ledgeFoot)}, {"rise", ledge.rise}, {"state", "approaching"}};
+    n.route.clear(); n.routeIndex = 0; n.tracker.reset(); n.offRouteSince = 0;
+    n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    n.motion.reset(); n.lastProgress = now; n.bestDistance = 0;
+    return true;
+}
+
+// Walking to the foot ended early. Close to the edge the engine may still
+// offer the climb; otherwise the next proposed edge is used.
+bool continueNavigationLedge(const zVEC3& position, std::uint64_t now) {
+    auto& n = navigation;
+    if (navigationHorizontal(position, n.ledgeFoot) <= 130.0f && std::abs(position.n[1] - n.ledgeFoot.n[1]) <= 90.0f) {
+        n.ledgePhase = NavigationState::LedgePhase::Reach; n.ledgeSince = now;
+        n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+        n.motion.reset(); n.nextUpdate = now + 16;
+        pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
+        return true;
+    }
+    n.passage["state"] = "not_reached";
+    return nextNavigationLedge(now);
+}
+
+// The scan knows the edge only roughly. Face the wall itself.
+void faceNavigationLedge(zCWorld* world, oCNpc* player, const zVEC3& position) {
+    auto& n = navigation;
+    ++n.probes;
+    if (!world->TraceRayNearestHit(zVEC3(position.n[0], position.n[1] + n.body.low(), position.n[2]),
+            zVEC3(n.ledgeInward.n[0]*180.0f, 0, n.ledgeInward.n[2]*180.0f), static_cast<zCVob*>(player),
+            zTRACERAY_VOB_IGNORE_NO_CD_DYN | zTRACERAY_STAT_POLY | zTRACERAY_POLY_2SIDED |
+            zTRACERAY_VOB_IGNORE_CHARACTER | zTRACERAY_POLY_NORMAL) || !world->traceRayReport.foundHit) return;
+    const zVEC3 normal = world->traceRayReport.foundPolyNormal;
+    zVEC3 flat;
+    if (std::abs(normal.n[1]) > 0.7f || !unitHorizontalDirection(normal, flat)) return;
+    const float along = flat.n[0]*n.ledgeInward.n[0] + flat.n[2]*n.ledgeInward.n[2];
+    if (std::abs(along) < 0.6f) return;
+    const float sign = along > 0.0f ? 1.0f : -1.0f;
+    n.ledgeInward = zVEC3(flat.n[0]*sign, 0, flat.n[2]*sign);
+}
+
+// Look for a climbable edge only when walking failed and the goal is higher.
+bool beginNavigationLedge(zCWorld* world, const zVEC3& position, std::uint64_t now) {
+    auto& n = navigation;
+    if (n.follow || !n.targetId.empty() || n.ledgeSearched || n.playerOriginOffset < 0.0f ||
+        n.ledgePhase != NavigationState::LedgePhase::None) return false;
+    const float rise = n.goal.n[1] - position.n[1];
+    if (rise < 45.0f || rise > nav::LedgeScan::maxRise + 45.0f ||
+        navigationHorizontal(position, n.goal) > 700.0f) return false;
+    const auto feet = [&n](const zVEC3& p) { return nav::Vec3{p.n[0], p.n[1] - n.playerOriginOffset, p.n[2]}; };
+    nav::Vec3 top = feet(n.goal), bottom = feet(position);
+    float topHeight = 0, bottomHeight = 0;
+    // A goal in the air or inside a wall has no floor to climb to.
+    if (!navigationFloorBelow(world, top, topHeight) || std::abs(topHeight - top.y) > 60.0f ||
+        !navigationFloorBelow(world, bottom, bottomHeight)) return false;
+    top.y = topHeight; bottom.y = bottomHeight;
+    n.ledgeSearched = true;
+    n.ledgeScan = std::make_unique<nav::LedgeScan>(top, bottom);
+    n.ledgePhase = NavigationState::LedgePhase::Searching;
+    n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    n.motion.reset(); n.lastProgress = now; n.bestDistance = 0; n.nextUpdate = now + 16;
+    pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
+    return true;
+}
+
+// Returns true while the ledge procedure owns the character.
+bool stepNavigationLedge(zCWorld* world, oCNpc* player, const zVEC3& position, std::uint64_t now) {
+    using Phase = NavigationState::LedgePhase;
+    auto& n = navigation;
+    auto& control = pendingPlayerControl;
+    if (n.ledgePhase == Phase::None) return false;
+    if (n.ledgePhase == Phase::Approach) {
+        if (now - n.ledgeSince > 15000) {
+            if (!continueNavigationLedge(position, now)) abandonNavigationPath(now);
+            return true;
+        }
+        if (navigationHorizontal(position, n.ledgeFoot) > 30.0f) return false;
+        n.ledgePhase = Phase::Reach; n.ledgeSince = now;
+        n.probing = n.detouring = false; n.local.reset(); n.localPath.clear(); n.localIndex = 0;
+    }
+    control.inputKey = control.secondaryInputKey = 0;
+    n.motion.reset(); n.lastProgress = now; n.bestDistance = 0; n.nextUpdate = now + 40;
+    const auto next = [&] {
+        control.nativeJump = control.nativeJumpSubmitted = false;
+        if (!nextNavigationLedge(now)) abandonNavigationPath(now);
+        return true;
+    };
+    oCAniCtrl_Human* controller = player->GetAnictrl();
+    if (!controller) return next();
+    switch (n.ledgePhase) {
+    case Phase::Searching:
+        n.phase = "finding_ledge"; n.nextUpdate = now + 16;
+        if (!n.ledgeScan->step([world](const nav::Vec3& at, float& height) {
+                return navigationFloorBelow(world, at, height); }, 8)) return true;
+        n.ledges = n.ledgeScan->best(); n.ledgeScan.reset();
+        if (n.ledges.empty()) n.passage = {{"type", "ledge"}, {"state", "not_found"}};
+        return next();
+    case Phase::Reach: {
+        n.phase = "approaching_ledge";
+        // Uneven rock can give a misleading normal; fall back to the scan.
+        n.ledgeInward = n.ledgeScanInward;
+        if (now - n.ledgeSince < 1300) faceNavigationLedge(world, player, position);
+        zVEC3 facing;
+        const bool aligned = unitHorizontalDirection(player->GetAtVectorWorld(), facing) &&
+            facing.n[0]*n.ledgeInward.n[0] + facing.n[2]*n.ledgeInward.n[2] > 0.97f;
+        if (aligned && controller->CanJumpLedge() > 0) {
+            n.ledgePhase = Phase::Ready; n.ledgeSince = now; return true;
+        }
+        if (now - n.ledgeSince > 2500 || navigationHorizontal(position, n.ledgeFoot) > 170.0f) {
+            n.passage["state"] = "not_offered"; return next();
+        }
+        n.steer = zVEC3(position.n[0] + n.ledgeInward.n[0]*300.0f, position.n[1],
+            position.n[2] + n.ledgeInward.n[2]*300.0f);
+        control.targetPosition = n.steer;
+        control.inputKey = GAME_UP; control.secondaryInputKey = GAME_SLOW;
+        return true;
+    }
+    case Phase::Ready: {
+        // The engine climbs only from a standing position.
+        n.phase = "approaching_ledge";
+        if (now - n.ledgeSince < 350) return true;
+        const int kind = controller->CanJumpLedge();
+        if (kind <= 0) { n.passage["state"] = "not_offered"; return next(); }
+        control.nativeJump = true; control.nativeJumpSubmitted = false;
+        control.targetPosition = position;
+        ++n.ledgeAttempts;
+        n.ledgeStart = position; n.ledgeLastHeight = position.n[1];
+        n.ledgePhase = Phase::Jump; n.ledgeSince = now;
+        n.passage["position"] = vec(position); n.passage["ledge_kind"] = kind; n.passage["state"] = "climbing";
+        return true;
+    }
+    case Phase::Jump: {
+        n.phase = "climbing_ledge";
+        const int state = player->GetBodyState() & devbridge::gameplay::kBsOnlyState;
+        const bool airborne = state == devbridge::gameplay::kBsJump || state == devbridge::gameplay::kBsClimb ||
+            state == devbridge::gameplay::kBsFall;
+        const float gained = position.n[1] - n.ledgeStart.n[1];
+        const bool still = std::abs(position.n[1] - n.ledgeLastHeight) < 2.0f;
+        n.ledgeLastHeight = position.n[1];
+        const auto elapsed = now - n.ledgeSince;
+        if (control.nativeJumpSubmitted && elapsed >= 600 && !airborne && still) {
+            if (gained >= 35.0f) {
+                control.nativeJump = control.nativeJumpSubmitted = false;
+                ++n.ledgesClimbed; n.ledgePhase = Phase::None; n.ledges.clear();
+                n.ledgeSearched = n.ledgesClimbed >= 3;
+                n.passage["state"] = "climbed"; n.passage["height_gained"] = gained;
+                return true;
+            }
+            if (elapsed >= 1500) { n.passage["state"] = "not_climbed"; return next(); }
+        }
+        if (elapsed >= 5000) { n.passage["state"] = "not_climbed"; return next(); }
+        return true;
+    }
+    default: return next();
+    }
+}
+
 void beginNavigationControl(const json& request, const std::string& id, zCWorld* world) {
     const auto& settings = bridgeSettings();
     if (!settings.configValid || !settings.allowPlayerControl)
@@ -873,9 +1083,12 @@ void processNavigationControl() {
         n.lastProgress = now; n.bestDistance = 0;
         return;
     }
+    if (stepNavigationLedge(world, player, position, now)) return;
+    const bool approachingLedge = n.ledgePhase == NavigationState::LedgePhase::Approach;
     const float goalDistance = distanceBetween(position, n.goal);
-    if (!n.follow && navigationHorizontal(position, n.goal) < 20.0f &&
+    if (!n.follow && !approachingLedge && navigationHorizontal(position, n.goal) < 20.0f &&
         std::abs(position.n[1] - n.goal.n[1]) > std::max(180.0f, control.tolerance)) {
+        if (beginNavigationLedge(world, position, now)) return;
         finishPlayerControl(false, "vertical_target_unreachable"); return;
     }
     if (n.follow && n.follower) {
@@ -962,7 +1175,7 @@ void processNavigationControl() {
             ++n.routeIndex; n.lastProgress = now; n.bestDistance = 0;
         }
     }
-    zVEC3 destination = n.goal;
+    zVEC3 destination = approachingLedge ? n.ledgeFoot : n.goal;
     if (n.routeIndex < n.route.size()) {
         destination = navigationWaypointPosition(n, n.route[n.routeIndex]);
     }
@@ -1092,24 +1305,14 @@ void processNavigationControl() {
             return;
         }
         n.local.reset();
-        excludeFailedNavigationLink(n);
-        if (n.mode != "direct" && !n.graphFallback && n.net && n.replans < 3) {
-            ++n.replans;
-            scheduleNavigationReplan(n, navigationBlockedReason(n));
-            if (n.waypoints.empty()) { prepareNavigationGraph(n.net); n.graphReady = false; }
-            if (!n.waypoints.empty()) {
-                control.inputKey = control.secondaryInputKey = 0;
-                n.lastProgress = now; n.bestDistance = 0; return;
-            }
-        }
-        if (retryInteractionApproach(now)) return;
-        n.phase = "blocked"; control.targetPosition = n.goal;
-        finishPlayerControl(false, navigationBlockedReason(n)); return;
+        if (approachingLedge ? continueNavigationLedge(position, now) : beginNavigationLedge(world, position, now)) return;
+        abandonNavigationPath(now); return;
     }
     // Steering targets and replans can change while the player remains fixed.
     // Do not let those changes reset the physical movement deadline.
     if (n.motion.stalled(now, navigationVec(position))) {
         n.stallDetected = true;
+        if (approachingLedge ? continueNavigationLedge(position, now) : beginNavigationLedge(world, position, now)) return;
         // Short automatic routes start without a graph. If their local path
         // proves unwalkable, build WayNet before deciding there is no route.
         if (n.mode == "auto" && n.net && n.waypoints.empty() && n.replans < 3) {

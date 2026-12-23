@@ -29,6 +29,17 @@ Opening and passing two doors with a key was confirmed in the game, as was the
 `door_locked` result without the key. The `passage.locked` field reports the
 state at the moment the door was detected.
 
+When the ordinary way fails and the goal is higher, the controller looks for the
+edge of the goal's floor. It handles height differences from 50 to 320 units and
+goals up to 700 away. It walks to the foot of the wall and climbs only after the
+engine confirms that the edge can be reached. It uses the same jump as
+`player_move` with `native_jump:"standing"`. The phases are `finding_ledge`,
+`approaching_ledge` and `climbing_ledge`. `navigation.ledges_climbed` counts
+climbed edges, and `navigation.rejected_ledges` lists rejected places with a
+`state` field: `not_reached`, `not_offered` or `not_climbed`. The controller does
+not jump down from edges or across gaps. Climbing does not apply to following or
+to targets given by `vob_id`.
+
 If a standing NPC blocks the way for more than 1.5 seconds, the local planner
 finds a way around it. `navigation.obstacle_detours` counts these attempts, up to
 three. `navigation.goal_occupied` means that the goal point lies inside an object

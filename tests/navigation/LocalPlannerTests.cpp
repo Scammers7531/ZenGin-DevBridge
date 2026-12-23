@@ -1,4 +1,5 @@
 #include "navigation/LocalPlanner.hpp"
+#include "navigation/Ledge.hpp"
 #include "navigation/NavigationCoordinates.hpp"
 #include <cmath>
 #include <iostream>
@@ -74,6 +75,26 @@ int main() {
             }
             check(std::abs(previous.x-400) < 1, "goal reached");
         }
+    }
+    // A platform 180 above the ground: the scan proposes its edges, facing inwards.
+    const auto platform = [](const Vec3& at, float& height) {
+        height = std::abs(at.x) <= 130.0f && std::abs(at.z) <= 130.0f ? 180.0f : 0.0f;
+        return height <= at.y + 60.0f;
+    };
+    LedgeScan scan({0, 180, 0}, {-400, 0, 0});
+    int ledgeSteps = 0;
+    while (!scan.step(platform, 6) && ++ledgeSteps < 100) {}
+    const auto ledges = scan.best();
+    check(!ledges.empty() && ledges.size() <= 4 && ledgeSteps < 100, "ledge found in bounded steps");
+    check(ledges.front().foot.x < -130 && std::abs(ledges.front().foot.y) < 1, "nearest side first, at the lower floor");
+    check(ledges.front().inward.x > 0.9f && std::abs(ledges.front().rise - 180) < 1, "faces the platform");
+    for (const float drop : {30.0f, 500.0f}) {
+        LedgeScan none({0, drop, 0}, {-400, 0, 0});
+        const auto edge = [drop](const Vec3& at, float& height) {
+            height = std::abs(at.x) <= 130.0f && std::abs(at.z) <= 130.0f ? drop : 0.0f; return true;
+        };
+        while (!none.step(edge, 6)) {}
+        check(none.best().empty(), "a step or a cliff is not a ledge");
     }
     std::cout << "LocalPlanner: PASS\n";
 }

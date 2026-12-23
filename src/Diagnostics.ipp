@@ -2606,7 +2606,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["body_states_observed"] = observedStates;
     }
     if (finished.includeLedgeAnimation) response["ledge_animations_observed"] = finished.ledgeAnimationsObserved;
-    if (finished.nativeJump) {
+    if (finished.nativeJump && finished.command != "player_navigate") {
         response["native_jump_submitted"] = finished.nativeJumpSubmitted;
         response["native_jump_ledge_kind"] = finished.nativeJumpLedgeKind;
     }
