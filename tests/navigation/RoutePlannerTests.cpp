@@ -107,6 +107,22 @@ void testTracker() {
     u = stuck.observe(4000, {33, 0, 0});
     check(u.status == ProgressStatus::Stuck && u.segmentFrom == 0 && u.segmentTo == 1, "stuck after limit with segment");
 
+    // A shortcut taken by steering must not look like a deviation from the skipped corner.
+    const std::vector<Vec3> corner = {{0, 0, 0}, {500, 0, 0}, {500, 0, 500}, {500, 0, 900}};
+    RouteTracker lagging(corner, 20.0, 60.0, 3000, 10.0);
+    lagging.observe(0, {0, 0, 0});
+    check(lagging.observe(100, {350, 0, 200}).status == ProgressStatus::OffRoute, "unreported shortcut leaves the corridor");
+    RouteTracker shortcut(corner, 20.0, 60.0, 3000, 10.0);
+    shortcut.observe(0, {0, 0, 0});
+    shortcut.advanceTo(2, {200, 0, 0});
+    u = shortcut.observe(100, {350, 0, 250});
+    check(u.status == ProgressStatus::Advancing && u.nextIndex == 2, "reported shortcut stays on the route");
+    check(shortcut.observe(200, {200, 0, 400}).status == ProgressStatus::OffRoute, "real deviation after a shortcut is detected");
+    shortcut.advanceTo(1, {0, 0, 0});
+    check(shortcut.nextIndex() == 2, "shortcut never moves backwards");
+    shortcut.advanceTo(9, {0, 0, 0});
+    check(shortcut.nextIndex() == 2, "shortcut past the end is ignored");
+
     RouteTracker skip(pts, 20.0, 60.0, 3000, 10.0);
     skip.observe(0, {0, 0, 0});
     u = skip.observe(100, {198, 0, 0});

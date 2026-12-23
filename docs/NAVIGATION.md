@@ -39,7 +39,8 @@ i `climbing_ledge`. `navigation.ledges_climbed` liczy pokonane krawędzie, a
 `navigation.rejected_ledges` podaje odrzucone miejsca z polem `state`:
 `not_reached`, `not_offered` albo `not_climbed`. Kontroler nie zeskakuje z
 krawędzi i nie przeskakuje przepaści. Wspinanie nie dotyczy podążania ani celów
-podanych przez `vob_id`.
+podanych przez `vob_id`. Jest funkcją eksperymentalną: w części miejsc kończy się
+wynikiem `navigation_blocked`.
 
 Jeżeli stojący NPC blokuje drogę dłużej niż 1,5 sekundy, lokalny planer wyznacza
 obejście. `navigation.obstacle_detours` liczy takie próby, najwyżej trzy.
@@ -105,7 +106,8 @@ stwierdza na nich dopiero brak ruchu. Poza grafem kontroler sprawdza promienie n
 wysokości ciała, liczone od stóp z natywną wysokością kroku, oraz próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
 wyszukiwanie A* na ograniczonej siatce. Sprawdza przejścia promieniami
 w kolejnych aktualizacjach. Monitor postępu wykrywa utrzymujące się zejście
-z trasy. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
+z trasy. Uwzględnia skróty, w których kontroler pomija punkt pośredni, bo następny
+jest już bezpośrednio dostępny. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
 trasę. Nie ma globalnej siatki przechodniości. Promienie nie symulują pełnej
 kolizji postaci ani animacji. Wąskie przejścia, ruchome przeszkody, drzwi,
 drabiny, strome zbocza i różne piętra mogą wymagać osobnej interakcji lub

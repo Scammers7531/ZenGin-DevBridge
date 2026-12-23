@@ -38,7 +38,8 @@ engine confirms that the edge can be reached. It uses the same jump as
 climbed edges, and `navigation.rejected_ledges` lists rejected places with a
 `state` field: `not_reached`, `not_offered` or `not_climbed`. The controller does
 not jump down from edges or across gaps. Climbing does not apply to following or
-to targets given by `vob_id`.
+to targets given by `vob_id`. It is experimental: in some places it ends with
+`navigation_blocked`.
 
 If a standing NPC blocks the way for more than 1.5 seconds, the local planner
 finds a way around it. `navigation.obstacle_detours` counts these attempts, up to
@@ -104,6 +105,8 @@ Outside the graph the controller uses rays at body height, measured from the fee
 with the native step height, and ground samples. On detecting an obstacle, the controller
 uses local A* search on a bounded grid. It checks transitions with rays across
 successive updates. A progress monitor detects sustained route deviation.
+It follows shortcuts in which the controller skips an intermediate point because
+the next one is already directly reachable.
 On failure it can
 exclude an edge and replan. There is no global walkability mesh. Rays do not
 simulate the full character collision shape or animations. Narrow passages,

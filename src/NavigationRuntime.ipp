@@ -1148,6 +1148,9 @@ void processNavigationControl() {
         control.inputKey = control.secondaryInputKey = 0; return;
     }
     if (n.tracker && !n.probing && !n.detouring) {
+        // Steering may skip a corner once the next point is directly walkable. The tracker follows
+        // the same shortcut, otherwise a correct walk is later reported as a route deviation.
+        n.tracker->advanceTo(static_cast<int>(n.routeIndex) + 1, navigationVec(position));
         const auto progress = n.tracker->observe(now, navigationVec(position));
         if (progress.status == nav::ProgressStatus::OffRoute) {
             if (!n.offRouteSince) n.offRouteSince = now;
