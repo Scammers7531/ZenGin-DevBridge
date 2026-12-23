@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — kandydat w przygotowaniu
+## v0.9.0 — kandydat do oceny właściciela
 
 - Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.
 - Dodano pomiary kosztu etapów nawigacji i próbki stanów przejść. Protokół 1
@@ -18,6 +18,10 @@
   pozostawiony ekran startowy Union. Wcześniej silnik po cichu odrzucał całe sterowanie.
 - Nawigacja wspina się na krawędź prowadzącą do wyżej położonego celu, gdy zwykła
   droga zawiedzie, a silnik potwierdzi osiągalność (`ledges_climbed`).
+- Śledzenie trasy uwzględnia skróty sterowania. Poprawny marsz po krętych schodach
+  nie kończy się już wynikiem `route_deviation`.
+- [Walidacja](docs/V0.9.0-NAVIGATION-VALIDATION.md): kandydat spełnił wszystkie progi
+  zamrożonej macierzy 187 przypadków i zaliczył 178, a v0.8.5 138.
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 

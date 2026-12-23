@@ -1,6 +1,6 @@
 [🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
 
-# Nawigacja autonomiczna v0.5.5
+# Nawigacja autonomiczna
 
 ## Kandydat v0.9.0
 
@@ -158,9 +158,9 @@ nie gwarantuje wykonania interakcji. Sprawdź jej wynik osobnym poleceniem.
 Różnice liczników przed i po trasie pozwalają wyznaczyć górne ograniczenie p95
 czasu aktualizacji w mikrosekundach. Wartość `gt_1000us` nie daje dokładnego p95.
 
-## Sprawdzanie połączeń w kandydacie C11
+## Sprawdzanie połączeń z WayNetem
 
-Eksperymentalna wersja rzutuje punkty pośrednie WayNet na wysokość początku
+Kontroler rzutuje punkty pośrednie WayNet na wysokość początku
 modelu bohatera. Sprawdzanie połączeń z grafem odbywa się w ograniczonych
 porcjach na wątku gry. Gdy najbliższe punkty nie mają bezpośredniego
 połączenia, kontroler sprawdza szerszy, nadal ograniczony zbiór kandydatów.
@@ -168,5 +168,5 @@ Raycasty są przybliżeniem korytarza i nie dowodzą przechodniości całej tras
 
 W wyniku nawigacji opcjonalne `last_geometry_failure` zawiera `reason`,
 `from` i `to` ostatniego zapisanego odrzuconego odcinka. Brak pola oznacza
-brak zapisanego odrzucenia. Wyniki C11 i ograniczenia są w
-[macierzy](V0.9.0-C11-RESULTS.md) i [przekazaniu](V0.9.0-HANDOFF.md).
+brak zapisanego odrzucenia. Wyniki i ograniczenia podaje
+[raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).

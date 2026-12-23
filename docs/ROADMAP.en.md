@@ -1,9 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v0.9.0 navigation — work in progress
+## v0.9.0 navigation — candidate for review
 
 Hybrid navigation with local NPC avoidance is in development. [Research](V0.9.0-NAVIGATION-RESEARCH.en.md)
-describes the design and limitations. Readiness depends on the runtime matrix.
+describes the design and limitations. [Validation](V0.9.0-NAVIGATION-VALIDATION.en.md)
+gives the results and remaining limitations. Possible next directions are faster
+detour selection at a cramped start, more reliable climbing, ladders and a NavMesh.
 
 ## v0.8.0 automation — stable release
 

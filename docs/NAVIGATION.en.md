@@ -1,6 +1,6 @@
 [🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
 
-# Autonomous navigation v0.5.5
+# Autonomous navigation
 
 ## v0.9.0 candidate
 
@@ -159,9 +159,9 @@ interaction success. Check the result of the separate interaction command.
 Differences between counters before and after a route provide an upper bound
 for p95 update time in microseconds. The `gt_1000us` bucket does not give an exact p95.
 
-## Connection checks in candidate C11
+## Connection checks with the WayNet
 
-The experimental version projects intermediate WayNet points to the hero model
+The controller projects intermediate WayNet points to the hero model
 origin height. Graph connection checks are spread across bounded portions on
 the game thread. When the nearest points lack a direct connection, the
 controller checks a wider, still bounded candidate set. Raycasts approximate
@@ -169,5 +169,5 @@ the corridor and do not prove traversability of the entire route.
 
 The optional `last_geometry_failure` navigation result contains `reason`,
 `from` and `to` for the last recorded rejected segment. An absent field means
-no rejection was recorded. See the [matrix](V0.9.0-C11-RESULTS.en.md) and
-[handoff](V0.9.0-HANDOFF.en.md) for C11 results and limitations.
+no rejection was recorded. Results and limitations are in the
+[validation report](V0.9.0-NAVIGATION-VALIDATION.en.md).

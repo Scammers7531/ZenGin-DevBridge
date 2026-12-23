@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — candidate in development
+## v0.9.0 — candidate for owner review
 
 - Improved local search and prediction of active NPC movement during navigation.
 - Added navigation stage timings and traversal state samples. Protocol 1 and
@@ -18,6 +18,10 @@
   Union splash screen covers it. The engine used to reject all control silently.
 - Navigation climbs an edge that leads to a higher goal when the ordinary way fails
   and the engine confirms that the edge can be reached (`ledges_climbed`).
+- Route tracking follows the shortcuts taken by steering. A correct walk on winding
+  stairs no longer ends with `route_deviation`.
+- [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the candidate met every threshold
+  of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
 - The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
 - [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
 

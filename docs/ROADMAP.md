@@ -1,9 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## Nawigacja v0.9.0 — prace w toku
+## Nawigacja v0.9.0 — kandydat do oceny
 
 Rozwijana jest nawigacja hybrydowa z lokalnym omijaniem NPC. [Badania](V0.9.0-NAVIGATION-RESEARCH.md)
-opisują wybór rozwiązania i ograniczenia. Ocena gotowości zależy od macierzy runtime.
+opisują wybór rozwiązania i ograniczenia. [Walidacja](V0.9.0-NAVIGATION-VALIDATION.md)
+podaje wyniki i pozostałe ograniczenia. Możliwe dalsze kierunki to szybszy wybór
+objazdu przy ciasnym starcie, pewniejsze wspinanie, drabiny i NavMesh.
 
 # Backlog i dalsze badania
 

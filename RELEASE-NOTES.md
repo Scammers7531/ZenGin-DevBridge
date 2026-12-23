@@ -1,4 +1,16 @@
-[🇵🇱 Polski](#polski-v085) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v085)
+[🇵🇱 Polski](#polski-v090) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v090)
+
+<a id="polski-v090"></a>
+
+## v0.9.0 — kandydat, niewydany
+
+**Windows x86 · natywna DLL 0.9.0 · protokół 1 · 85 komend**
+
+Nawigacja autonomiczna łączy WayNet z lokalnym wyszukiwaniem. Omija ruchome postacie, otwiera drzwi, do których bohater ma klucz, i bezpiecznie odrzuca cele nieosiągalne. Wymaga `allow_player_control:true`, a otwieranie drzwi także `allow_world_interactions`. Wspinanie na krawędzie jest eksperymentalne.
+
+Kandydat zaliczył 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszedł 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
+
+SHA-256 DLL `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. O wydaniu decyduje właściciel projektu.
 
 <a id="polski-v085"></a>
 

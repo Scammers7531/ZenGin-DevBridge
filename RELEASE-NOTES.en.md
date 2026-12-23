@@ -1,4 +1,16 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v085) | [🇬🇧 English](#english-v085)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v090) | [🇬🇧 English](#english-v090)
+
+<a id="english-v090"></a>
+
+## v0.9.0 — candidate, not released
+
+**Windows x86 · native DLL 0.9.0 · protocol 1 · 85 commands**
+
+Autonomous navigation combines the WayNet with local search. It goes around moving characters, opens doors for which the hero has a key, and safely refuses unreachable goals. It requires `allow_player_control:true`, and opening doors also requires `allow_world_interactions`. Ledge climbing is experimental.
+
+The candidate passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. It completed a 66-minute stability session. Ladders, jumps across gaps and moving platforms remain out of scope. [Validation and limitations](docs/V0.9.0-NAVIGATION-VALIDATION.en.md) · [Guide](docs/NAVIGATION.en.md)
+
+DLL SHA-256 `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. The project owner decides on the release.
 
 <a id="english-v085"></a>
 

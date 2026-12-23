@@ -27,31 +27,42 @@ if($LASTEXITCODE -ne 0){throw 'Native revision is not an ancestor'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Get-BytesHash([byte[]]$Bytes){[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))}
 function Read-ZipEntry($Entry){$stream=$Entry.Open();$memory=[IO.MemoryStream]::new();try{$stream.CopyTo($memory);return ,$memory.ToArray()}finally{$memory.Dispose();$stream.Dispose()}}
+# Links to repository files that are not packaged become absolute; a link to nowhere stops the packaging.
+function Resolve-PackageLinks([string]$Name,[string]$Text,[string[]]$Packaged,[string]$Revision){
+    $folder=Split-Path -Parent $Name
+    [regex]::Replace($Text,'\]\(([^)#\s]+)(#[^)\s]*)?\)',{
+        param($match)
+        $target=$match.Groups[1].Value
+        if($target -match '^[a-z]+:'){return $match.Value}
+        $full=[IO.Path]::GetFullPath((Join-Path (Join-Path $root $folder) $target))
+        $relative=[IO.Path]::GetRelativePath($root,$full).Replace('\','/')
+        if($relative -in $Packaged){return $match.Value}
+        if($relative.StartsWith('..') -or !(Test-Path -LiteralPath $full)){throw "Broken link in ${Name}: $target"}
+        "](https://github.com/Scammers7531/ZenGin-DevBridge/blob/$Revision/$relative$($match.Groups[2].Value))"
+    })
+}
 function Write-ZipEntry($Archive,[string]$Name,[byte[]]$Bytes){
     $entry=$Archive.CreateEntry($Name,[IO.Compression.CompressionLevel]::Optimal)
     $entry.LastWriteTime=[DateTimeOffset]::new(2026,1,1,0,0,0,[TimeSpan]::Zero)
     $stream=$entry.Open();try{$stream.Write($Bytes,0,$Bytes.Length)}finally{$stream.Dispose()}
 }
-$extra=@('docs/V0.9.0-NAVIGATION-RESEARCH.md','docs/V0.9.0-NAVIGATION-RESEARCH.en.md',
-    'docs/V0.9.0-NAVIGATION-VALIDATION.md','docs/V0.9.0-NAVIGATION-VALIDATION.en.md')
+$extra=@(foreach($doc in 'NAVIGATION-RESEARCH','NAVIGATION-VALIDATION','AUDIT','C5-RESULTS','C11-RESULTS'){"docs/V0.9.0-$doc.md";"docs/V0.9.0-$doc.en.md"})
 $base=[IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BaseZip).Path)
 $archive=$null;$hashes=[ordered]@{}
 try{
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $output))
     $archive=[IO.Compression.ZipFile]::Open($output,[IO.Compression.ZipArchiveMode]::Create)
-    foreach($name in @($base.Entries|ForEach-Object FullName|Where-Object {$_ -ne 'manifest.json'})+$extra){
+    $packaged=@($base.Entries|ForEach-Object FullName|Where-Object {$_ -ne 'manifest.json'})+$extra
+    foreach($name in $packaged){
         if($name -match '(^/|\\|(^|/)\.\.(/|$)|:)' -or $hashes.Contains($name)){throw "Invalid or duplicate entry $name"}
         if($name -eq 'ZenGinDevBridge.dll'){$bytes=$binary}
         else{
             $source=Join-Path $root $name
             if(!(Test-Path -LiteralPath $source -PathType Leaf)){throw "Missing source $name"}
             $bytes=[IO.File]::ReadAllBytes($source)
-            if($name -in @('README.md','README.en.md')){
-                $readme=[Text.Encoding]::UTF8.GetString($bytes)
-                foreach($doc in @('CONTRIBUTING.md','CONTRIBUTING.en.md','SECURITY.md','SECURITY.en.md')){
-                    $readme=$readme.Replace("($doc)","(https://github.com/Scammers7531/ZenGin-DevBridge/blob/$revision/$doc)")
-                }
-                $bytes=[Text.UTF8Encoding]::new($false).GetBytes($readme)
+            if($name -like '*.md'){
+                $text=Resolve-PackageLinks $name ([Text.Encoding]::UTF8.GetString($bytes)) $packaged $revision
+                $bytes=[Text.UTF8Encoding]::new($false).GetBytes($text)
             }
         }
         Write-ZipEntry $archive $name $bytes;$hashes[$name]=Get-BytesHash $bytes
