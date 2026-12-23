@@ -488,7 +488,7 @@ target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOb
 | waypoint_not_found | Nie znaleziono waypointa. |
 | object_not_mover | Wskazany VOb nie jest zCMover. |
 | event_manager_unavailable | Silnik nie udostępnia kolejki zdarzeń wymaganej przez interakcję. |
-| input_unavailable | System wejścia gry nie jest dostępny dla sterowania bohaterem. |
+| input_unavailable | System wejścia gry nie jest dostępny dla sterowania bohaterem albo silnik nie przyjmuje wysyłanego ruchu. Najczęstsza przyczyna: okno gry nie jest na pierwszym planie. |
 | operation_busy | Inna operacja monitorowania lub sterowania jest aktywna. |
 | target_not_found | Zniknął monitorowany cel. |
 | reference_not_found | Zniknął obiekt odniesienia monitora. |
@@ -509,7 +509,7 @@ Ta sekcja opisuje 26 komend dodanych w publicznym wydaniu [v0.3.0 (Pre-release)]
 
 ### Stan gry i menu
 
-`game_state` działa bez aktywnego świata, jeśli hook menu lub renderera jest dostępny. Zwraca `world_ready`, `world_name`, stany gry, menu, dialogu, sceny, ekwipunku, zapisu/odczytu, zmiany świata, śmierci i blokady wejścia. Każdy stan ma oznaczenie `confirmed`, `likely`, `unknown` lub `unavailable`; pola `control_blockers` wyjaśniają, dlaczego zwykłe sterowanie może być niedostępne. Brak aktywnego dialogu sam w sobie nie potwierdza dostępności sterowania.
+`game_state` działa bez aktywnego świata, jeśli hook menu lub renderera jest dostępny. Zwraca `world_ready`, `world_name`, stany gry, menu, dialogu, sceny, ekwipunku, zapisu/odczytu, zmiany świata, śmierci i blokady wejścia. Każdy stan ma oznaczenie `confirmed`, `likely`, `unknown` lub `unavailable`; pola `control_blockers` wyjaśniają, dlaczego zwykłe sterowanie może być niedostępne. Brak aktywnego dialogu sam w sobie nie potwierdza dostępności sterowania. Pole `window_active` informuje, czy okno gry jest na pierwszym planie. Silnik przyjmuje ruch tylko z aktywnego okna, dlatego `player_move`, `player_walk_to` i `player_navigate` kończą się po około sekundzie wynikiem `input_unavailable`, gdy okno jest nieaktywne. Odczyty działają bez zmian.
 
 `menu_state` opisuje aktywne menu i zaznaczoną pozycję. `menu_list` zwraca stronę pozycji z wewnętrznymi identyfikatorami, widocznym tekstem, typem i akcją, dostępnością, widocznością i stanem zaznaczenia. `offset` ma zakres 0–150, a `limit` 1–100. Identyfikatory silnika nie zależą od języka interfejsu; tekst wyświetlany może być niemiecki lub polski.
 

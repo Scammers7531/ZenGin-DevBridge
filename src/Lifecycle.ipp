@@ -4502,6 +4502,14 @@ void processPendingVobInteraction() {
     }
 }
 
+// The engine accepts keyboard state only while one of its windows is in the foreground.
+bool gameWindowActive() {
+    DWORD owner = 0;
+    const HWND foreground = GetForegroundWindow();
+    if (foreground) GetWindowThreadProcessId(foreground, &owner);
+    return owner == GetCurrentProcessId();
+}
+
 json gameStateResponse(zCWorld* world) {
     const bool running = gameMan && gameMan->IsGameRunning() != 0;
     oCNpc* playerNpc = oCNpc::player;
@@ -4568,7 +4576,8 @@ json gameStateResponse(zCWorld* world) {
     const json worldName = world ? json(transcode(world->m_strlevelName.ToChar(), 1250, CP_UTF8)) : json(nullptr);
     return {{"ok", true}, {"game_running", running}, {"world_ready", world != nullptr},
             {"world_name", worldName},
-            {"player_ready", playerReady}, {"paused", paused}, {"dialogue_active", dialogue},
+            {"player_ready", playerReady}, {"paused", paused}, {"window_active", gameWindowActive()},
+            {"dialogue_active", dialogue},
             {"cinematic_active", cinematic}, {"save_load_active", loading},
             {"world_transition_active", transitioning}, {"inventory_open", inventoryOpen},
             {"player_dead", dead}, {"player_unconscious", unconscious},

@@ -11,6 +11,8 @@
   i zatrzymuje się obok celu zajętego przez obiekt. Po zsunięciu się poza
   tolerancję wraca do celu (`arrival_corrections`), a leżące ciała pomija.
 - `test_setup` otrzymał akcję `move_npc` do testów z ruchem NPC.
+- Ruch odrzucany przez silnik, na przykład przy nieaktywnym oknie gry, kończy się
+  jawnym `input_unavailable` zamiast `movement_stalled`. `game_state` podaje `window_active`.
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 

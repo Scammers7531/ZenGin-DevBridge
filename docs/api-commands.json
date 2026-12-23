@@ -2088,6 +2088,7 @@
         "player_unconscious",
         "save_load_active",
         "states",
+        "window_active",
         "world_name",
         "world_ready",
         "world_transition_active"
