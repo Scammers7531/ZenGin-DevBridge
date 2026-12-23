@@ -4516,9 +4516,12 @@ bool gameHasKeyboardFocus() {
     return hWndApp && GetFocus() == hWndApp;
 }
 
-// Only inside the game's own window, and only when that window is already in front.
+// Union leaves its splash window open, and that window can take the foreground from
+// the game. Move the foreground and focus only between windows of this process, so
+// another program is never covered. A disabled game window has a dialog in front of it.
 bool restoreKeyboardFocus() {
-    if (!hWndApp || GetForegroundWindow() != hWndApp || gameHasKeyboardFocus()) return false;
+    if (!hWndApp || gameHasKeyboardFocus() || !gameWindowActive() || !IsWindowEnabled(hWndApp)) return false;
+    if (GetForegroundWindow() != hWndApp && !SetForegroundWindow(hWndApp)) return false;
     SetFocus(hWndApp);
     return gameHasKeyboardFocus();
 }

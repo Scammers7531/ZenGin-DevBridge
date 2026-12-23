@@ -14,8 +14,8 @@
 - Movement rejected by the engine, for example while the game window is inactive, ends
   with an explicit `input_unavailable` instead of `movement_stalled`. `game_state` reports `window_active`
   and `keyboard_focus`.
-- Movement also works when the game window is in the foreground without the keyboard
-  focus. The engine used to reject all control silently in that state.
+- Movement also works when the game window lacks the keyboard focus or the leftover
+  Union splash screen covers it. The engine used to reject all control silently.
 - Navigation climbs an edge that leads to a higher goal when the ordinary way fails
   and the engine confirms that the edge can be reached (`ledges_climbed`).
 - The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
