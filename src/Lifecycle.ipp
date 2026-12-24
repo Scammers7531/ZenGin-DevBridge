@@ -1731,9 +1731,11 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         readFlag("allow_strafe", tacticalOptions.allowStrafe);
         readFlag("allow_combo", tacticalOptions.allowCombo);
         readFlag("allow_counterattack", tacticalOptions.allowCounterattack);
-        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", autonomousTactics ? 4 : 2, 1, 4);
+        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", 2, 1, 4);
         tacticalOptions.comboMaxSteps = comboMaxSteps;
-        attackStyle = request.value("attack_style", std::string(autonomousTactics ? "alternate" : "forward"));
+        attackStyle = request.value("attack_style", std::string("forward"));
+        if (autonomousTactics && !request.contains("combo_max_steps")) comboMaxSteps = 4;
+        if (autonomousTactics && !request.contains("attack_style")) attackStyle = "alternate";
         if (attackStyle != "forward" && attackStyle != "left" && attackStyle != "right" && attackStyle != "alternate")
             fail("invalid_request", "attack_style must be forward, left, right, or alternate");
         if (request.contains("target_vob_ids")) {
@@ -6496,6 +6498,11 @@ json testSetupResponse(const json& request, zCWorld* world) {
     if (pendingCombatController.active || pendingCombatAction.active || pendingPlayerControl.active ||
         pendingNpcInteraction.active || pendingVobInteraction.active || pendingDialogueAdvance.active)
         fail("controller_busy", "stop active controllers before changing test setup");
+    // Changes made in a world that has been reloaded since are gone and need no undo.
+    if (testSetupLedger.size() >= 128)
+        testSetupLedger.erase(std::remove_if(testSetupLedger.begin(), testSetupLedger.end(), [](const json& row) {
+            return row.value("world_generation", std::uint64_t{0}) != vobHandleRegistry.worldGeneration;
+        }), testSetupLedger.end());
     if (action != "restore" && testSetupLedger.size() >= 128)
         fail("setup_ledger_full", "restore or reload the test world before applying more changes");
     if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");

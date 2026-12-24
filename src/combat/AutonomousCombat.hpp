@@ -40,6 +40,7 @@ struct Foe {
     float bearing = 0.0f;       // degrees from the hero's heading, signed, right is positive
     bool heroReaches = false;   // the engine's own range test for the hero's weapon
     bool heroFaces = false;     // the engine's own focus test
+    float heroRange = std::numeric_limits<float>::infinity(); // surface distance at which the hero's blow connects
     float foeRange = 0.0f;      // surface distance at which the foe's blow connects
     bool swinging = false;      // a blow is under way and has not been resolved
     float impactMs = std::numeric_limits<float>::infinity(); // time until the engine resolves that blow
@@ -82,7 +83,9 @@ struct Tuning {
     float minimumLead = 40.0f;     // below this a new animation cannot start in time
     float tradeMargin = 90.0f;     // own blow must resolve this much earlier than the foe's
     float lungeMargin = 90.0f;     // a foe moves forward while it swings
-    float approachSlack = 5.0f;
+    float commitMargin = 30.0f;    // a blow from the very edge misses a foe that shifts its weight back
+    float fistJumpLead = 230.0f;   // bare hands cannot parry a beast; the jump must win distance in time
+    float freeingLead = 130.0f;    // time to leave the own animation before a jump back
     std::uint64_t pressTimeoutMs = 260;     // no engine reaction to a press: the press is lost
     std::uint64_t switchCooldownMs = 700;
     std::uint64_t repositionCooldownMs = 1800;
@@ -106,8 +109,9 @@ public:
     Command step(const View& view);
 
     // Reports from the engine hooks.
-    void onOwnHit(std::uint64_t nowMs) { lastOwnHitAtMs_ = nowMs; }
     void onOwnImpact(std::uint64_t nowMs);
+    // The engine resolved the hero's own blow and it was not parried.
+    void onOwnBlow(bool hit);
     void onDefended(std::uint64_t nowMs) { counterUntilMs_ = nowMs + 900; }
 
     int focusId() const { return focusId_; }
@@ -116,7 +120,7 @@ public:
     int lostPresses() const { return lostPresses_; }
     int focusChanges() const { return focusChanges_; }
     int counters() const { return counters_; }
-    // Set while the hero stands between two foes and has no safe exchange.
+    // The hero presses a way without moving: step aside for a moment.
     void nudge(std::uint64_t nowMs) { strafeUntilMs_ = nowMs + tuning_.strafeMs; strafeSide_ = -strafeSide_; }
 
 private:
@@ -128,7 +132,7 @@ private:
     Command melee(const View& view, int foe);
     Command ranged(const View& view, int foe);
     Command magic(const View& view, int foe);
-    Style nextStyle() const;
+    Style nextStyle(const View& view, const Foe& foe) const;
 
     Options options_;
     Tuning tuning_;
@@ -138,9 +142,10 @@ private:
     Maneuver pressed_ = Maneuver::Wait;
     Style style_ = Style::Left;
     std::uint64_t strikeAtMs_ = 0;
-    int chainedStep_ = -1;
+    int sideMisses_ = 0, forwardMisses_ = 0;
+    int chain_ = 0;                       // blows pressed in the current chain after the first
+    bool windowUsed_ = false;             // a direction was pressed in this combo window
     std::uint64_t counterUntilMs_ = 0;
-    std::uint64_t lastOwnHitAtMs_ = 0;
     std::uint64_t lastRepositionAtMs_ = 0;
     std::uint64_t strafeUntilMs_ = 0;
     std::uint64_t aimStartedAtMs_ = 0;

@@ -80,7 +80,8 @@ int Brain::mostUrgentThreat(const View& view) const {
 bool Brain::canDefend(const View& view, const Foe& foe) const {
     // The engine accepts a parade only from an attacker in the front half.
     const bool parade = options_.allowBlock && view.melee && foe.parryable && std::abs(foe.bearing) <= 85.0f;
-    const bool jump = options_.allowDodge && !view.backBlocked && std::abs(foe.bearing) <= 85.0f;
+    const bool jump = options_.allowDodge && !view.backBlocked && std::abs(foe.bearing) <= 85.0f &&
+        (view.melee || foe.impactMs >= tuning_.fistJumpLead);
     return parade || jump;
 }
 
@@ -88,9 +89,17 @@ Command Brain::defend(const View& view, int index) {
     const Foe& foe = view.foes[static_cast<std::size_t>(index)];
     Command command;
     command.foe = index;
+    const bool parade = options_.allowBlock && view.melee && foe.parryable;
+    if (!parade && view.phase != HeroPhase::Free) {
+        // During the own blow the engine turns BACK into an ordinary parade, which does not stop a beast.
+        pressedAtMs_ = 0;
+        command.maneuver = Maneuver::Release;
+        command.reason = "freeing_for_the_jump";
+        return command;
+    }
     command.started = true;
     pressedAtMs_ = view.nowMs;
-    if (options_.allowBlock && view.melee && foe.parryable) {
+    if (parade) {
         command.maneuver = Maneuver::Parade;
         command.keys = KeyAction | KeyBack;
         command.reason = "blow_from_armed_foe";
@@ -110,27 +119,40 @@ void Brain::onOwnImpact(std::uint64_t nowMs) {
     strikeAtMs_ = 0;
 }
 
-Style Brain::nextStyle() const {
+void Brain::onOwnBlow(bool hit) {
+    int& misses = style_ == Style::Forward ? forwardMisses_ : sideMisses_;
+    misses = hit ? 0 : misses + 1;
+    if (style_ == Style::Forward && forwardMisses_ >= 2) sideMisses_ = forwardMisses_ = 0;
+}
+
+Style Brain::nextStyle(const View& view, const Foe& foe) const {
+    if (!view.melee) return Style::Forward;     // the engine has no side blows for bare hands
     switch (options_.style) {
         case 0: return Style::Forward;
         case 1: return Style::Left;
         case 2: return Style::Right;
-        default: return style_ == Style::Left ? Style::Right : Style::Left;
+        default: break;
     }
+    // A side blow is quick but is struck on the spot. A foe that keeps stepping out of it is followed with
+    // a forward blow. Its long recovery is too dangerous beside a foe that stands close or attacks.
+    if (sideMisses_ >= 2 && !foe.swinging && view.nowMs >= counterUntilMs_ && foe.gap > foe.heroRange * 0.4f)
+        return Style::Forward;
+    return style_ == Style::Left ? Style::Right : Style::Left;
 }
 
 Command Brain::strike(const View& view, int foe, std::string_view reason) {
     Command command;
     command.foe = foe;
     command.maneuver = Maneuver::Strike;
-    command.style = style_ = nextStyle();
+    command.style = style_ = nextStyle(view, view.foes[static_cast<std::size_t>(foe)]);
     command.keys = KeyAction | (style_ == Style::Forward ? KeyForward : style_ == Style::Left ? KeyLeft : KeyRight);
     command.reason = reason;
     command.started = true;
     pressed_ = Maneuver::Strike;
     pressedAtMs_ = view.nowMs;
     strikeAtMs_ = view.nowMs;
-    chainedStep_ = -1;
+    chain_ = 0;
+    windowUsed_ = false;
     if (options_.allowCounterattack && view.nowMs < counterUntilMs_) {
         ++counters_;
         counterUntilMs_ = 0;
@@ -145,7 +167,8 @@ Command Brain::melee(const View& view, int focus) {
     const Foe& foe = view.foes[static_cast<std::size_t>(focus)];
     const int threatIndex = mostUrgentThreat(view);
     const Foe* threat = threatIndex >= 0 ? &view.foes[static_cast<std::size_t>(threatIndex)] : nullptr;
-    const bool threatNow = threat && threat->impactMs <= tuning_.reactLead &&
+    const float lead = tuning_.reactLead + (view.phase == HeroPhase::Free ? 0.0f : tuning_.freeingLead);
+    const bool threatNow = threat && threat->impactMs <= lead &&
         threat->impactMs >= tuning_.minimumLead && canDefend(view, *threat);
 
     switch (view.phase) {
@@ -159,6 +182,7 @@ Command Brain::melee(const View& view, int focus) {
         case HeroPhase::PreHit:
             // The engine resolves a side blow only while ACTION stays held.
             pressedAtMs_ = 0;
+            windowUsed_ = false;
             command.maneuver = Maneuver::Sustain;
             command.style = style_;
             command.keys = style_ == Style::Forward ? KeyNone : KeyAction;
@@ -167,17 +191,20 @@ Command Brain::melee(const View& view, int focus) {
         case HeroPhase::ComboWindow: {
             pressedAtMs_ = 0;
             if (threatNow) return defend(view, threatIndex);
-            const bool allowed = options_.allowCombo && view.comboStep + 1 < std::min(view.comboMax, options_.comboMaxSteps);
+            // The number of forward blows depends on the hero's skill. Side blows follow one another freely.
+            const bool allowed = options_.allowCombo && chain_ + 1 < options_.comboMaxSteps &&
+                (style_ != Style::Forward || view.comboStep + 1 < view.comboMax);
             const bool safe = !threat || threat->impactMs > ownImpactMs(Style::Forward) + tuning_.tradeMargin;
             if (allowed && foe.heroReaches && foe.heroFaces && !foe.parading && safe) {
-                if (chainedStep_ == view.comboStep) {   // one press per window
+                if (windowUsed_) {
                     command.maneuver = Maneuver::Sustain;
                     command.style = style_;
                     command.keys = style_ == Style::Forward ? KeyNone : KeyAction;
                     command.reason = "chain_pressed";
                     return command;
                 }
-                chainedStep_ = view.comboStep;
+                windowUsed_ = true;
+                ++chain_;
                 command.maneuver = Maneuver::Chain;
                 command.started = true;
                 // Side blows continue with the opposite side, forward blows with the engine chain.
@@ -216,7 +243,7 @@ Command Brain::melee(const View& view, int focus) {
     if (threat) {
         // An earlier blow of the hero interrupts most foes, so it is a defence too.
         const bool firstStrike = threatIndex == focus && foe.heroReaches && foe.heroFaces &&
-            ownImpactMs(nextStyle()) + tuning_.tradeMargin < threat->impactMs;
+            ownImpactMs(nextStyle(view, foe)) + tuning_.tradeMargin < threat->impactMs;
         if (firstStrike) return strike(view, focus, "faster_than_the_incoming_blow");
         if (threatNow) return defend(view, threatIndex);
         if (threat->impactMs > tuning_.reactLead && canDefend(view, *threat)) {
@@ -267,6 +294,12 @@ Command Brain::melee(const View& view, int focus) {
     }
     if (!foe.heroFaces) {
         command.reason = "turning";
+        return command;
+    }
+    if (!foe.swinging && foe.gap > foe.heroRange - tuning_.commitMargin) {
+        command.maneuver = Maneuver::Approach;
+        command.keys = KeyForward;
+        command.reason = "closing_in";
         return command;
     }
     return strike(view, focus, "in_reach");

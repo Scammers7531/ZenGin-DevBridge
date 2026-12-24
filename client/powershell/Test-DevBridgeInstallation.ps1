@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$GameRoot,
     [switch]$Probe,
-    [string]$ExpectedPluginVersion = '0.9.0',
+    [string]$ExpectedPluginVersion = '0.9.5',
     [ValidateSet('allow_camera_control','allow_scenario_start','allow_player_control','allow_menu_control',
         'allow_save_operations','allow_dialogue_control','allow_world_interactions','allow_combat_control',
         'allow_test_setup','allow_script_tracing')][string[]]$RequiredPermission = @(),
@@ -125,5 +125,5 @@ if ($validConfig) {
         } catch { Add-Check 'ping' 'FAIL' $_.Exception.Message 'Check the plugin, game state and IPC files; do not retry an uncertain mutation.' }
     } elseif ($Probe) { Add-Check 'ping' 'SKIPPED' 'Probe prerequisites were not met.' 'Resolve the process, configuration or IPC checks first.' }
 }
-@{distribution_version='0.9.0';expected_plugin_version=$ExpectedPluginVersion;protocol_version=1;game_root=$root;checks=@($checks);ok=(@($checks | Where-Object status -eq 'FAIL').Count -eq 0)} |
+@{distribution_version='0.9.5';expected_plugin_version=$ExpectedPluginVersion;protocol_version=1;game_root=$root;checks=@($checks);ok=(@($checks | Where-Object status -eq 'FAIL').Count -eq 0)} |
     ConvertTo-Json -Depth 15

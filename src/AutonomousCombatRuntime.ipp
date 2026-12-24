@@ -217,6 +217,11 @@ void trackFoeBlow(AutonomousFoe& foe, oCNpc* npc, oCNpc* player, std::uint64_t n
 }
 
 void trackOwnBlow(oCNpc* player, const AutonomousSwing& swing, std::uint64_t now) {
+    const auto focusGap = [player] {
+        float gap = 0.0f;
+        zCVob* focus = player->GetFocusVob();
+        return focus && (player->IsInFightRange(focus, gap), std::isfinite(gap)) ? gap : 0.0f;
+    };
     AutonomousRuntime& run = autonomousRuntime;
     AutonomousBlow& blow = run.ownBlow;
     const bool sameBlow = blow.active && swing.active && swing.animation == blow.animation &&
@@ -225,6 +230,7 @@ void trackOwnBlow(oCNpc* player, const AutonomousSwing& swing, std::uint64_t now
         if (blow.damage || blow.parry || (sameBlow && (swing.frame >= swing.hitFrame || !swing.canHit))) {
             blow.impactAtMs = now;
             blow.impactFrame = swing.frame;
+            blow.gapAtImpact = focusGap();
             blow.heroManeuver = run.command.maneuver;
             if (blow.combo == 0) run.brain.onOwnImpact(now);
         }
@@ -236,9 +242,11 @@ void trackOwnBlow(oCNpc* player, const AutonomousSwing& swing, std::uint64_t now
         else ++run.metrics.blowsMissed;
         appendRuntimeEvent("combat.blow_resolved", {{"combat_id", pendingCombatController.combatId},
             {"attacker", "player"}, {"outcome", outcome}, {"hp_loss", blow.loss}, {"combo", blow.combo},
-            {"windup_ms", blow.windupMs}, {"hit_frame", blow.hitFrame}, {"impact_frame", blow.impactFrame},
+            {"windup_ms", blow.windupMs}, {"gap_at_start", blow.gapAtStart},
+            {"gap_at_impact", blow.gapAtImpact}, {"hit_frame", blow.hitFrame}, {"impact_frame", blow.impactFrame},
             {"combo_window", {blow.comboStart, blow.comboEnd}}, {"player_maneuver", std::string(toString(blow.heroManeuver))},
             {"style", std::string(toString(run.command.style))}});
+        if (blow.impactAtMs && !blow.parry) run.brain.onOwnBlow(blow.damage);
         const AutonomousBlow previous = blow;
         blow = AutonomousBlow{};
         blow.animation = previous.animation; blow.combo = previous.combo; blow.lastFrame = swing.frame;
@@ -252,6 +260,7 @@ void trackOwnBlow(oCNpc* player, const AutonomousSwing& swing, std::uint64_t now
         blow.combo = swing.combo;
         blow.startedAtMs = now;
         blow.windupMs = swing.impactMs();
+        blow.gapAtStart = focusGap();
         blow.hitFrame = swing.hitFrame;
         blow.comboStart = swing.comboStart;
         blow.comboEnd = swing.comboEnd;
@@ -285,7 +294,6 @@ void autonomousOnDamage(oCNpc* victim, oCNpc* attacker, int loss) {
             ++pendingCombatController.targetHits;
             pendingCombatController.lastProgressAtMs = now;
         }
-        run.brain.onOwnHit(now);
         if (foe->defendedAtMs != 0 && now - foe->defendedAtMs <= 1500) {
             ++run.metrics.counterHits;
             foe->defendedAtMs = 0;
@@ -402,21 +410,23 @@ zVEC3 autonomousApproachPoint(oCNpc* player, oCNpc* foe, float gap, zCWorld* wor
     return run.routeIndex < run.route.size() ? run.route[run.routeIndex] : goal;
 }
 
-// Turns with a limited speed. The hero never snaps to a new direction.
-void turnAutonomousHero(oCNpc* player, const zVEC3& point) {
+// Turns with a limited speed. The hero never snaps to a new direction. Returns the angle to the point
+// in degrees before this step.
+float turnAutonomousHero(oCNpc* player, const zVEC3& point) {
     const zVEC3 position = vobPosition(player);
     zVEC3 wanted, ahead;
     if (!unitHorizontalDirection(zVEC3(point.n[0] - position.n[0], 0.0f, point.n[2] - position.n[2]), wanted) ||
-        !unitHorizontalDirection(player->GetAtVectorWorld(), ahead)) return;
+        !unitHorizontalDirection(player->GetAtVectorWorld(), ahead)) return 0.0f;
     const float cross = ahead.n[2] * wanted.n[0] - ahead.n[0] * wanted.n[2];
     const float dot = ahead.n[0] * wanted.n[0] + ahead.n[2] * wanted.n[2];
     const float angle = std::atan2(cross, dot);
     const float elapsed = ztimer ? std::clamp(ztimer->frameTimeFloat, 1.0f, 60.0f) : 16.0f;
     const float limit = 0.0063f * elapsed;          // about 360 degrees per second
     const float turn = std::clamp(angle, -limit, limit);
-    if (std::abs(turn) < 0.002f) return;
+    if (std::abs(turn) < 0.002f) return 0.0f;
     const float c = std::cos(turn), s = std::sin(turn);
     player->SetHeadingAtWorld(zVEC3(ahead.n[0] * c + ahead.n[2] * s, 0.0f, ahead.n[2] * c - ahead.n[0] * s));
+    return std::abs(angle) * 57.29578f;
 }
 
 float autonomousBearing(oCNpc* player, oCNpc* npc) {
@@ -512,6 +522,7 @@ unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
         foe.heroReaches = player->IsInFightRange(npc, heroGap) != 0;
         npc->IsInFightRange(player, foeGap);
         foe.gap = std::isfinite(heroGap) ? heroGap : player->GetDistanceToVob(*npc);
+        foe.heroRange = static_cast<float>(player->GetFightRange());
         const float range = static_cast<float>(npc->GetFightRange());
         foe.foeRange = std::isfinite(foeGap) ? range - foeGap + foe.gap : range;
         foe.heroFaces = player->IsInFightFocus(npc) != 0;
@@ -553,18 +564,30 @@ unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
     sampleAutonomousSurroundings(player, focus, world, now);
 
     const bool approaching = command.maneuver == autonomous::Maneuver::Approach;
-    if (approaching) turnAutonomousHero(player, autonomousApproachPoint(player, focus, seen.gap, world, now));
+    unsigned keys = command.keys;
+    bool turning = false;
+    if (approaching) {
+        const zVEC3 point = autonomousApproachPoint(player, focus, seen.gap, world, now);
+        // Running through a sharp turn cuts the corner of the obstacle that the route avoids.
+        turning = turnAutonomousHero(player, point) > 40.0f;
+        if (turning) keys &= ~static_cast<unsigned>(autonomous::KeyForward);
+        else keys |= autonomous::KeyForward;
+    }
     else if (view.phase == autonomous::HeroPhase::Free || view.phase == autonomous::HeroPhase::PreHit ||
              view.phase == autonomous::HeroPhase::Drawing)
         turnAutonomousHero(player, vobPosition(focus));
 
     // A hero who presses a way without moving is stuck; a side step changes the geometry.
     const zVEC3 position = vobPosition(player);
-    if (!approaching || navigationHorizontal(position, run.stallPosition) > 45.0f) {
+    if (!approaching || turning || navigationHorizontal(position, run.stallPosition) > 45.0f) {
         run.stallPosition = position;
         run.stallSinceMs = now;
     } else if (now - run.stallSinceMs > 900) {
         ++run.metrics.stalls;
+        appendRuntimeEvent("combat.approach_stalled", {{"combat_id", combat.combatId}, {"position", vec(position)},
+            {"target_vob_id", combat.targetVobId}, {"gap", seen.gap}, {"route_points", run.route.size()},
+            {"route_index", run.routeIndex}, {"next_point", run.routeIndex < run.route.size() ?
+                json(vec(run.route[run.routeIndex])) : json(nullptr)}});
         run.stallSinceMs = now;
         run.route.clear();
         run.planner.reset();
@@ -586,7 +609,7 @@ unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
             {"bearing", seen.bearing}, {"incoming_impact_ms", std::isfinite(seen.impactMs) ? json(seen.impactMs) : json(nullptr)},
             {"combo", view.comboStep}, {"combo_max", view.comboMax}, {"player_phase", std::string(toString(view.phase))}});
     }
-    return command.keys;
+    return keys;
 }
 
 // The engine first runs the AI of every object and only then, in the same frame, the queued messages
