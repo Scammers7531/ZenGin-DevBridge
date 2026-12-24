@@ -43,6 +43,7 @@ add_subdirectory(third_party/gothic-api)
 
 add_library(ZenGinDevBridge SHARED
     src/Plugin_g2a.cpp
+    src/combat/AutonomousCombat.cpp
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
     src/gameplay/BodyState.cpp

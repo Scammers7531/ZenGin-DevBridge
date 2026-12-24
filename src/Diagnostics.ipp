@@ -363,6 +363,8 @@ struct PendingCombatController {
     // v0.4.5 adaptive tactics. Enabled only by combat_engage "tactics":"adaptive"; the legacy
     // controller path is unchanged when adaptive is false. Behaviour in Gothic II is unverified.
     bool adaptive = false;
+    // v0.9.5: every decision is taken in the player AI frame by AutonomousCombatRuntime.ipp.
+    bool autonomous = false;
     devbridge::combat::TacticalOptions tacticalOptions;
     std::string attackStyle = "forward";
     std::vector<std::string> extraTargetVobIds;
@@ -443,6 +445,9 @@ void recordPendingCombatActionCompletion();
 void updatePendingCombatDodgeObservation(bool forceFinalize = false);
 void processPendingCombatDodgeObservation();
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase);
+bool runAutonomousCombatFrame(oCAIHuman* self, void* edx, zCVob* vob, int& result);
+void autonomousOnDamage(oCNpc* victim, oCNpc* attacker, int loss);
+void autonomousOnParry(oCNpc* attacker, oCNpc* defender);
 
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result);
 auto PlayerHumanDoAIHook = Union::CreateHook(
@@ -587,6 +592,7 @@ void clearNavigationState();
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
     const bool combatFrame = runtimePerfCombatActive;
     RuntimePerfScope totalTiming(RuntimePerfMetric::PlayerAiHookTotal, combatFrame, combatFrame);
+    if (runAutonomousCombatFrame(self, edx, vob, result)) return;
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
@@ -1046,6 +1052,8 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
     }
     if (self) recordResolvedNpcDamage(self, healthBefore, victimDefendingBeforeDamage,
         victimFightMoveBeforeDamage, victimCanParadeAttackerBeforeDamage, damage);
+    if (self && healthBefore >= 0) autonomousOnDamage(self, damage.pNpcAttacker,
+        std::max(0, healthBefore - self->GetAttribute(NPC_ATR_HITPOINTS)));
 }
 
 void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker) {
@@ -1062,6 +1070,8 @@ void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc
     }
     if (playerController) recordCombatParadeEffect(self, attacker,
         playerHealthBefore, playerDefendingBefore, playerFightMoveBefore);
+    // HitCombo calls this on the controller of the attacker. The argument is the NPC that parried.
+    if (self) autonomousOnParry(self->npc, attacker);
 }
 
 struct PendingScreenshot {

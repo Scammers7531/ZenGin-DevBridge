@@ -126,6 +126,7 @@ enum class RuntimePerfMetric : std::size_t {
     NavigationGraph,
     NavigationLocal,
     NavigationObstacles,
+    AutonomousCombatFrame,
     Count
 };
 
@@ -363,7 +364,7 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "npc_damage_engine_original", "parade_hook_total", "parade_engine_original",
         "navigation_tick", "navigation_geometry", "script_trace_hook", "script_trace_index",
         "diagnostic_watch", "visual_diagnostics", "navigation_update", "navigation_graph",
-        "navigation_local", "navigation_obstacles"};
+        "navigation_local", "navigation_obstacles", "autonomous_combat_frame"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
     constexpr const char* navigationBuckets[] = {"le_10us", "le_25us", "le_50us", "le_100us",
@@ -1478,6 +1479,7 @@ void stopScriptTrace(const char* reason);
 // Menu opening is deferred until the request pump has returned.
 zCWorld* pendingMainMenuWorld = nullptr;
 #include "Lifecycle.ipp"
+#include "AutonomousCombatRuntime.ipp"
 #include "ScriptDiagnostics.ipp"
 
 bool validRequestId(const std::string& id) {

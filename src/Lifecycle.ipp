@@ -1329,6 +1329,11 @@ json combatTacticsSummary(const PendingCombatController& combat) {
         {"deadlock_escalations", combat.deadlockEscalations}, {"deadlock_level", combat.lastDeadlockLevel}};
 }
 
+json autonomousCombatSummary(const PendingCombatController& combat);
+void processAutonomousCombat(PendingCombatController& combat, oCNpc* player, std::uint64_t now);
+void startAutonomousCombat(PendingCombatController& combat, oCNpc* player, const json& request,
+                           const devbridge::combat::TacticalOptions& tactical);
+
 json combatControllerSnapshot() {
     if (!pendingCombatController.active) return lastCombatResult;
     const std::uint64_t now = unixTimeMs();
@@ -1352,7 +1357,8 @@ json combatControllerSnapshot() {
         {"block_incoming_attack_frames_while_defending", pendingCombatController.blockIncomingAttackFramesWhileDefending},
         {"block_incoming_attack_frames_in_guard_range", pendingCombatController.blockIncomingAttackFramesInGuardRange},
         {"max_attack_attempts", pendingCombatController.maxAttackAttempts},
-        {"tactics", pendingCombatController.adaptive ? combatTacticsSummary(pendingCombatController) : json("legacy")},
+        {"tactics", pendingCombatController.autonomous ? autonomousCombatSummary(pendingCombatController) :
+            pendingCombatController.adaptive ? combatTacticsSummary(pendingCombatController) : json("legacy")},
         {"control_ai_frames", pendingCombatController.controlAiFrames},
         {"action_state", pendingCombatController.actionState},
         {"input_released", pendingCombatController.inputFramesRemaining == 0 &&
@@ -1383,14 +1389,17 @@ std::string combatBlockTriggerPhase(const PendingCombatController& combat) {
     return "incoming_attack_or_windup";
 }
 
+void setAutonomousKeys(unsigned keys);
+
 void finishCombatController(bool success, const std::string& reason) {
     if (!pendingCombatController.active) return;
     restoreCombatGuardInput(pendingCombatController);
+    if (pendingCombatController.autonomous) setAutonomousKeys(0);
     const bool cleanupWorldMatched = currentWorld() == pendingCombatController.world;
     oCNpc* cleanupPlayer = cleanupWorldMatched ? oCNpc::player : nullptr;
     // A lethal hit can end the fight before the next controller tick scans damage.
     // Include only events not yet processed by this controller.
-    if (cleanupPlayer && cleanupPlayer == pendingCombatController.player) {
+    if (cleanupPlayer && cleanupPlayer == pendingCombatController.player && !pendingCombatController.autonomous) {
         auto& combat = pendingCombatController;
         const std::string playerId = vobHandle(cleanupPlayer);
         const auto first = std::upper_bound(combatDamageIndex.begin(), combatDamageIndex.end(),
@@ -1482,7 +1491,8 @@ void finishCombatController(bool success, const std::string& reason) {
         {"control_ai_frames", finished.controlAiFrames}, {"elapsed_ms", unixTimeMs() - finished.startedAtMs},
         {"input_released", true}, {"world_matched", sameWorld},
         {"target_life", target ? json{{"dead", target->IsDead() != 0}, {"unconscious", target->IsUnconscious() != 0}} : json(nullptr)}};
-    if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
+    if (finished.autonomous) lastCombatResult["tactics"] = autonomousCombatSummary(finished);
+    else if (finished.adaptive) lastCombatResult["tactics"] = combatTacticsSummary(finished);
     appendRuntimeEvent("combat.controller_finished", lastCombatResult);
     runtimePerfCombatActive = false;
     pendingCombatController = PendingCombatController{};
@@ -1699,9 +1709,12 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     if (stopCondition == "target_defeated") stopCondition = "target_neutralized";
 
     const std::string tactics = request.value("tactics", std::string("legacy"));
-    if (tactics != "legacy" && tactics != "adaptive")
-        fail("invalid_request", "tactics must be legacy or adaptive");
-    const bool adaptive = tactics == "adaptive";
+    if (tactics != "legacy" && tactics != "adaptive" && tactics != "autonomous")
+        fail("invalid_request", "tactics must be legacy, adaptive, or autonomous");
+    const bool autonomousTactics = tactics == "autonomous";
+    const bool adaptive = tactics == "adaptive" || autonomousTactics;
+    if (request.contains("weapon") && (!autonomousTactics || !request["weapon"].is_string()))
+        fail("invalid_request", "weapon is supported only as a string with tactics=autonomous");
     devbridge::combat::TacticalOptions tacticalOptions;
     std::string attackStyle = "forward";
     std::vector<std::string> extraTargetIds;
@@ -1718,9 +1731,9 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         readFlag("allow_strafe", tacticalOptions.allowStrafe);
         readFlag("allow_combo", tacticalOptions.allowCombo);
         readFlag("allow_counterattack", tacticalOptions.allowCounterattack);
-        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", 2, 1, 4);
+        comboMaxSteps = boundedRequestInt(request, "combo_max_steps", autonomousTactics ? 4 : 2, 1, 4);
         tacticalOptions.comboMaxSteps = comboMaxSteps;
-        attackStyle = request.value("attack_style", std::string("forward"));
+        attackStyle = request.value("attack_style", std::string(autonomousTactics ? "alternate" : "forward"));
         if (attackStyle != "forward" && attackStyle != "left" && attackStyle != "right" && attackStyle != "alternate")
             fail("invalid_request", "attack_style must be forward, left, right, or alternate");
         if (request.contains("target_vob_ids")) {
@@ -1740,11 +1753,13 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     } else {
         for (const char* key : {"allow_block", "allow_dodge", "allow_retreat", "allow_strafe", "allow_combo",
                                 "allow_counterattack", "combo_max_steps", "attack_style", "target_vob_ids"})
-            if (request.contains(key)) fail("invalid_request", std::string(key) + " requires tactics=adaptive");
+            if (request.contains(key)) fail("invalid_request", std::string(key) + " requires tactics=adaptive or autonomous");
     }
 
     PendingCombatController controller;
-    controller.adaptive = adaptive;
+    // The autonomous controller shares the request options but none of the adaptive decisions.
+    controller.adaptive = adaptive && !autonomousTactics;
+    controller.autonomous = autonomousTactics;
     controller.tacticalOptions = tacticalOptions;
     controller.attackStyle = attackStyle;
     controller.extraTargetVobIds = extraTargetIds;
@@ -1790,6 +1805,7 @@ json combatEngageResponse(const json& request, zCWorld* world) {
     // the controller could walk directly toward a vertically separated target, reach a
     // cave/height obstruction, and exhaust no_progress before any route was ever planned.
     planAdaptiveApproachRoute(controller, player, target, controller.startedAtMs);
+    if (autonomousTactics) startAutonomousCombat(controller, player, request, tacticalOptions);
     // Select the requested NPC through the engine's normal combat-target methods.
     player->SetEnemy(target);
     player->SetFocusVob(target);
@@ -1808,7 +1824,8 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         {"target_vob_id", targetId}, {"target_name", vobNameUtf8(target)},
         {"max_duration_seconds", duration}, {"max_attack_attempts", attackLimit},
         {"opening_observation_ms", openingObservationMs},
-        {"stop_condition", stopCondition}, {"tactics", tactics}, {"tactics_status", adaptive ? "experimental_unverified" : "legacy"},
+        {"stop_condition", stopCondition}, {"tactics", tactics},
+        {"tactics_status", autonomousTactics ? "autonomous" : adaptive ? "experimental_unverified" : "legacy"},
         {"control_ai_frames", 0}, {"result_confirmed", false}};
 }
 
@@ -2573,7 +2590,7 @@ bool dispatchRecoveryCounterAtTargetAiFrame(PendingCombatController& combat, oCN
 bool isPlayerCombatActionInProgress(int fightMove);
 
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase) {
-    if (!self || !vob) return;
+    if (!self || !vob || pendingCombatController.autonomous) return;
     RuntimePerfScope timing(RuntimePerfMetric::TargetAiObserver, runtimePerfCombatActive, runtimePerfCombatActive);
     // The target list passed to combat_engage is an initial snapshot. During an adaptive
     // fight, learn about nearby hostile NPCs as ZenGin updates their AI, so an attacker
@@ -3702,6 +3719,7 @@ void processPendingCombatController() {
     if (activeMenu() || conversationViewVisible() || dialogueIsActive(activeInformationManager()) || player->IsInGlobalCutscene()) {
         finishCombatController(false, "game_state_blocked"); return;
     }
+    if (combat.autonomous) { processAutonomousCombat(combat, player, now); return; }
     zCVob* targetVob = resolveVobHandle(combat.targetVobId, combat.world);
     const bool targetHandleValid = targetVob && targetVob != player &&
         classIsOrDerives(targetVob, oCNpc::classDef);
