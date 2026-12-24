@@ -24,6 +24,8 @@ Wymagane jest uprawnienie `allow_combat_control` w lokalnej konfiguracji. Okno g
 
 Limity czasu, prób i braku postępu, warunki zakończenia oraz komendy `combat_status` i `combat_cancel` działają tak jak w pozostałych trybach. Wróg, który zaatakuje bohatera podczas walki, jest uwzględniany w obronie, ale nie wydłuża jej celu.
 
+Gdy skończy się amunicja albo mana, bohater przechodzi na broń białą lub pięści. Jeśli okno gry jest nieaktywne dłużej niż 5 s, walka kończy się wynikiem `input_unavailable`.
+
 ## Co jest potwierdzane
 
 Wysłany klawisz ani animacja obrony nie są dowodem skutecznej obrony. Kontroler śledzi każdy cios od pierwszej klatki do rozliczenia przez silnik i zapisuje jeden wynik:
@@ -35,7 +37,7 @@ Wysłany klawisz ani animacja obrony nie są dowodem skutecznej obrony. Kontrole
 | `evaded` | Cios miał zasięg w chwili rozpoczęcia, bohater wykonał manewr obronny, a w klatce trafienia nie było obrażeń ani parowania. |
 | `out_of_reach` | Cios nie sięgał bohatera albo ominął go bez manewru obronnego. Nie liczy się jako obrona. |
 | `interrupted` | Trafienie bohatera przerwało cios przeciwnika przed klatką trafienia. |
-| `unresolved` | Animacja skończyła się bez rozliczenia, a przyczyny nie udało się ustalić. |
+| `unresolved` | Zamach skończył się przed klatką trafienia, a bohater go nie przerwał. Najczęściej przeciwnik sam zrezygnował z ciosu, na przykład żeby sparować. Nie liczy się jako obrona. |
 
 Własne ciosy bohatera mają wyniki `hit`, `parried` (sparował przeciwnik), `missed` i `aborted`. Kontratak jest liczony tylko wtedy, gdy trafił w ciągu 1,5 s po sparowanym lub ominiętym ciosie tego samego przeciwnika.
 

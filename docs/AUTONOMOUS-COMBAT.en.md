@@ -24,6 +24,8 @@ The `allow_combat_control` permission is required in the local configuration. Th
 
 The limits for time, attempts and missing progress, the stop conditions, and the `combat_status` and `combat_cancel` commands work as in the other modes. An enemy that attacks the hero during the fight is considered in the defence, but does not extend the goal of the fight.
 
+When ammunition or mana runs out, the hero changes to the melee weapon or fists. If the game window is inactive for more than 5 s, the fight ends with `input_unavailable`.
+
 ## What is confirmed
 
 A submitted key or a defence animation does not prove an effective defence. The controller follows every blow from its first frame until the engine resolves it, and records one outcome:
@@ -35,7 +37,7 @@ A submitted key or a defence animation does not prove an effective defence. The 
 | `evaded` | The blow had reach when it started, the hero performed a defensive maneuver, and the hit frame brought neither damage nor a parry. |
 | `out_of_reach` | The blow did not reach the hero, or missed without a defensive maneuver. It does not count as a defence. |
 | `interrupted` | A hit by the hero interrupted the opponent's blow before its hit frame. |
-| `unresolved` | The animation ended without a resolution and the cause could not be determined. |
+| `unresolved` | The swing ended before its hit frame and the hero did not interrupt it. Usually the foe gave up the blow itself, for example to parry. It does not count as a defence. |
 
 The hero's own blows have the outcomes `hit`, `parried` (the opponent parried), `missed` and `aborted`. A counterattack is counted only when it hits within 1.5 s after a parried or evaded blow of the same opponent.
 

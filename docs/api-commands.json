@@ -1079,6 +1079,7 @@
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
         "active",
+        "control_keys_down",
         "performance",
         "status"
       ],
@@ -1089,6 +1090,9 @@
       "response_types": {
         "active": {
           "type": "boolean"
+        },
+        "control_keys_down": {
+          "type": "integer"
         },
         "performance": {
           "type": "object"

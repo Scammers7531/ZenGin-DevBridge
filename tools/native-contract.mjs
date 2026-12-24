@@ -129,6 +129,7 @@ export function inspectNative(root = '.') {
         if (/^(?:vobReference|vobSummary|waypointSummary|combatNpcSummary|playerProgressionJson)\(/.test(x)) return 'null|object';
         if (/^(?:runtimePerformanceSnapshot|bodyStateJson|characterSupport|rayResult|dialogueStateResponse)\(/.test(x)) return 'object';
         if (/^(?:dialogueTopicName|dialogueViewText|dialogueViewTextSource|dialogueViewLines|activeMenuName)\(/.test(x)) return 'string';
+        if (/^controlKeysDown\(\)$/.test(x)) return 'integer';
         if (/^(?:distanceBetween|std::chrono::duration<double, std::milli>\(.*\)\.count)\(/.test(x)) return 'number';
         if (/^(?:cameraControl\.(?:overrideActive)|w\.active|scriptTraceActive|scriptTracePreparing|runtimeEventRecording|runtimeHumanCombatTraceEnabled)$/.test(x)) return 'boolean';
         if (/^(?:w\.(?:kind|reason)|cameraControl\.lastScenarioName|scriptTraceStopReason|settings\.scenarioRequestSymbol)$/.test(x)) return 'string';

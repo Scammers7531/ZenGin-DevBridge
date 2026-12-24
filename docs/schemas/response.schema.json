@@ -801,6 +801,9 @@
         "active": {
           "type": "boolean"
         },
+        "control_keys_down": {
+          "type": "integer"
+        },
         "performance": {
           "type": "object"
         },

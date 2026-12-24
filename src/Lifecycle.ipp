@@ -1831,6 +1831,14 @@ json combatEngageResponse(const json& request, zCWorld* world) {
         {"control_ai_frames", 0}, {"result_confirmed", false}};
 }
 
+// Read from the engine input at the time of the request, so a key that stays down after a fight is visible.
+int controlKeysDown() {
+    int down = 0;
+    if (zinput) for (const unsigned short key : {GAME_ACTION, GAME_UP, GAME_DOWN, GAME_LEFT, GAME_RIGHT,
+        GAME_STRAFELEFT, GAME_STRAFERIGHT, GAME_PARADE}) if (zinput->GetState(key) > 0.0f) ++down;
+    return down;
+}
+
 json combatStatusResponse(const json& request) {
     if (request.contains("combat_id")) {
         if (!request["combat_id"].is_string()) fail("invalid_request", "combat_id must be a string");
@@ -1838,11 +1846,13 @@ json combatStatusResponse(const json& request) {
         if (pendingCombatController.active && pendingCombatController.combatId == id) {
             json response = combatControllerSnapshot();
             response["performance"] = runtimePerformanceSnapshot();
+            response["control_keys_down"] = controlKeysDown();
             return response;
         }
         if (lastCombatResult.is_object() && lastCombatResult.value("combat_id", std::string{}) == id) {
             json response = lastCombatResult;
             response["performance"] = runtimePerformanceSnapshot();
+            response["control_keys_down"] = controlKeysDown();
             return response;
         }
         fail("combat_not_found", "combat_id does not identify the active or most recent combat");
@@ -1850,14 +1860,16 @@ json combatStatusResponse(const json& request) {
     if (pendingCombatController.active) {
         json response = combatControllerSnapshot();
         response["performance"] = runtimePerformanceSnapshot();
+        response["control_keys_down"] = controlKeysDown();
         return response;
     }
     if (lastCombatResult.is_object()) {
         json response = lastCombatResult;
         response["performance"] = runtimePerformanceSnapshot();
+        response["control_keys_down"] = controlKeysDown();
         return response;
     }
-    return {{"ok", true}, {"status", "idle"}, {"active", false},
+    return {{"ok", true}, {"status", "idle"}, {"active", false}, {"control_keys_down", controlKeysDown()},
         {"performance", runtimePerformanceSnapshot()}};
 }
 

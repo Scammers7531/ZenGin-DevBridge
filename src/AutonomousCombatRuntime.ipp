@@ -81,6 +81,8 @@ struct AutonomousRuntime {
     std::uint64_t stallSinceMs = 0;
     float bestGap = std::numeric_limits<float>::infinity();
     int spellId = 0;
+    int manaBeforeCast = -1, observedSpellCost = 0;
+    std::uint64_t windowInactiveSinceMs = 0;
 };
 AutonomousRuntime autonomousRuntime;
 
@@ -478,6 +480,26 @@ void requestAutonomousWeapon(oCNpc* player, std::uint64_t now) {
         {"source", source}, {"weapon_mode", current}});
 }
 
+// A bow without arrows and a spell without mana cannot win; the fight goes on with the melee weapon or fists.
+void updateAutonomousMode(oCNpc* player) {
+    AutonomousRuntime& run = autonomousRuntime;
+    const char* reason = nullptr;
+    if (run.mode == autonomous::Mode::Ranged) {
+        if (!player->HasRangedWeaponAndAmmo()) reason = "no_ammunition";
+    } else if (run.mode == autonomous::Mode::Magic) {
+        const int mana = player->GetAttribute(NPC_ATR_MANA);
+        if (run.manaBeforeCast > mana) run.observedSpellCost = std::max(run.observedSpellCost, run.manaBeforeCast - mana);
+        run.manaBeforeCast = mana;
+        if (mana <= 0 || mana < run.observedSpellCost) reason = "no_mana";
+    }
+    if (!reason) return;
+    run.mode = autonomous::Mode::Melee;
+    run.drawAttempts = 0;
+    run.drawSubmittedAtMs = 0;
+    appendRuntimeEvent("combat.weapon_fallback", {{"combat_id", pendingCombatController.combatId},
+        {"reason", reason}, {"weapon", "melee"}});
+}
+
 // Runs once per player AI frame, before the engine reads the input. Returns the keys for this frame.
 unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
     AutonomousRuntime& run = autonomousRuntime;
@@ -491,6 +513,7 @@ unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
     const AutonomousSwing own = readAutonomousSwing(player);
     trackOwnBlow(player, own, now);
 
+    updateAutonomousMode(player);
     autonomous::View view;
     view.nowMs = now;
     view.mode = run.mode;
@@ -543,6 +566,8 @@ unsigned prepareAutonomousFrame(oCNpc* player, zCWorld* world) {
     if (!autonomousWeaponReady(player, run.mode)) {
         view.phase = autonomous::HeroPhase::Drawing;
         requestAutonomousWeapon(player, now);
+    } else {
+        run.drawAttempts = 0;
     }
     view.backBlocked = run.backBlocked;
     view.leftBlocked = run.leftBlocked;
@@ -706,19 +731,31 @@ void processAutonomousCombat(PendingCombatController& combat, oCNpc* player, std
         ++open;
     }
     combat.lastPlayerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);
-    if (combat.stopCondition == "first_hit" && combat.targetHits > 0) { finishCombatController(true, "first_hit"); return; }
-    if (combat.stopCondition == "hit_count" && combat.targetHits >= combat.requiredHits) {
-        finishCombatController(true, "hit_count"); return;
-    }
     if (open == 0) {
         if (lost) finishCombatController(false, "target_lost");
         else finishCombatController(true, allDead ? "target_dead" : "target_unconscious");
         return;
     }
-    if (combat.lastPlayerHealth < combat.minimumPlayerHealth) { finishCombatController(false, "minimum_player_health"); return; }
-    if (now >= combat.deadlineMs) { finishCombatController(false, "timed_out"); return; }
-    if (now > combat.lastProgressAtMs + static_cast<std::uint64_t>(combat.noProgressLimitMs)) {
-        finishCombatController(false, "no_progress"); return;
+    // The same end conditions and reason names as in the other modes.
+    devbridge::combat::TerminalInputs inputs;
+    inputs.stopCondition = combat.stopCondition;
+    inputs.targetHits = combat.targetHits;
+    inputs.requiredHits = combat.requiredHits;
+    inputs.playerHealth = combat.lastPlayerHealth;
+    inputs.minimumPlayerHealth = combat.minimumPlayerHealth;
+    inputs.nowMs = now;
+    inputs.deadlineMs = combat.deadlineMs;
+    inputs.lastProgressAtMs = combat.lastProgressAtMs;
+    inputs.noProgressLimitMs = combat.noProgressLimitMs;
+    const auto terminal = devbridge::combat::evaluateTerminal(inputs);
+    if (terminal != devbridge::combat::TerminalReason::None) {
+        finishCombatController(devbridge::combat::isSuccessfulTerminal(terminal),
+            std::string(devbridge::combat::toReasonString(terminal)));
+        return;
     }
+    // The engine ignores the keys while another window is active; the hero would stand defenceless.
+    if (gameWindowActive()) run.windowInactiveSinceMs = 0;
+    else if (run.windowInactiveSinceMs == 0) run.windowInactiveSinceMs = now;
+    else if (now - run.windowInactiveSinceMs > 5000) { finishCombatController(false, "input_unavailable"); return; }
     if (combat.attackAttempts > combat.maxAttackAttempts) finishCombatController(false, "max_attack_attempts");
 }
