@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — candidate for owner review
+## v0.9.0 — accepted candidate, not released
 
 - Improved local search and prediction of active NPC movement during navigation.
 - Added navigation stage timings and traversal state samples. Protocol 1 and
@@ -22,6 +22,7 @@
   stairs no longer ends with `route_deviation`.
 - [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the candidate met every threshold
   of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
+- Trade, which was not tested, and a frame-time impact below 2% remain unconfirmed.
 - The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
 - [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
 

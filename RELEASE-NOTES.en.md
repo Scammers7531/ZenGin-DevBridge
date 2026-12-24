@@ -2,7 +2,7 @@
 
 <a id="english-v090"></a>
 
-## v0.9.0 — candidate, not released
+## v0.9.0 — accepted candidate, not released
 
 **Windows x86 · native DLL 0.9.0 · protocol 1 · 85 commands**
 
@@ -10,7 +10,9 @@ Autonomous navigation combines the WayNet with local search. It goes around movi
 
 The candidate passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. It completed a 66-minute stability session. Ladders, jumps across gaps and moving platforms remain out of scope. [Validation and limitations](docs/V0.9.0-NAVIGATION-VALIDATION.en.md) · [Guide](docs/NAVIGATION.en.md)
 
-DLL SHA-256 `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. The project owner decides on the release.
+Trade was not tested in this version, and its code has not changed since v0.8.5. A frame-time impact below 2% has no formal confirmation. The tests ran on one computer, in the NEWWORLD world.
+
+DLL SHA-256 `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. Publication needs the owner's separate approval.
 
 <a id="english-v085"></a>
 

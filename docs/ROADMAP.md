@@ -1,6 +1,6 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## Nawigacja v0.9.0 — kandydat do oceny
+## Nawigacja v0.9.0 — kandydat zaakceptowany
 
 Rozwijana jest nawigacja hybrydowa z lokalnym omijaniem NPC. [Badania](V0.9.0-NAVIGATION-RESEARCH.md)
 opisują wybór rozwiązania i ograniczenia. [Walidacja](V0.9.0-NAVIGATION-VALIDATION.md)

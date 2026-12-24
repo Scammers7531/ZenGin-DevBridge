@@ -2,8 +2,8 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
-The v0.9.0 candidate with autonomous navigation met its thresholds in [validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md)
-and awaits the owner's decision. It is not released. The stable release is listed below.
+The owner accepted the v0.9.0 candidate with autonomous navigation after [validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md).
+The candidate is not released yet. The stable release is listed below.
 
 **The current stable v0.8.5 release** improves client-side API access. The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) describe compatibility with the native v0.8.0 plugin.
 

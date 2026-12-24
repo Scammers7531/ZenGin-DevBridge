@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — kandydat do oceny właściciela
+## v0.9.0 — kandydat zaakceptowany, niewydany
 
 - Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.
 - Dodano pomiary kosztu etapów nawigacji i próbki stanów przejść. Protokół 1
@@ -22,6 +22,7 @@
   nie kończy się już wynikiem `route_deviation`.
 - [Walidacja](docs/V0.9.0-NAVIGATION-VALIDATION.md): kandydat spełnił wszystkie progi
   zamrożonej macierzy 187 przypadków i zaliczył 178, a v0.8.5 138.
+- Bez potwierdzenia pozostają handel, którego nie przetestowano, i wpływ na płynność poniżej 2%.
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 

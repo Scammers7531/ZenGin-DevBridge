@@ -2,7 +2,7 @@
 
 <a id="polski-v090"></a>
 
-## v0.9.0 — kandydat, niewydany
+## v0.9.0 — kandydat zaakceptowany, niewydany
 
 **Windows x86 · natywna DLL 0.9.0 · protokół 1 · 85 komend**
 
@@ -10,7 +10,9 @@ Nawigacja autonomiczna łączy WayNet z lokalnym wyszukiwaniem. Omija ruchome po
 
 Kandydat zaliczył 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszedł 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
 
-SHA-256 DLL `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. O wydaniu decyduje właściciel projektu.
+Handel nie został przetestowany w tej wersji, a jego kod nie zmienił się od v0.8.5. Wpływ na płynność poniżej 2% nie ma formalnego potwierdzenia. Testy wykonano na jednym komputerze, w świecie NEWWORLD.
+
+SHA-256 DLL `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. Publikacja wymaga osobnej zgody właściciela.
 
 <a id="polski-v085"></a>
 

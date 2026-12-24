@@ -2,8 +2,8 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-Kandydat v0.9.0 z nawigacją autonomiczną spełnił progi w [walidacji](docs/V0.9.0-NAVIGATION-VALIDATION.md)
-i czeka na decyzję właściciela. Nie jest wydany. Wydanie stabilne pozostaje wskazane poniżej.
+Właściciel zaakceptował kandydata v0.9.0 z nawigacją autonomiczną po [walidacji](docs/V0.9.0-NAVIGATION-VALIDATION.md).
+Kandydat nie jest jeszcze wydany. Wydanie stabilne pozostaje wskazane poniżej.
 
 **Aktualne stabilne wydanie v0.8.5** ułatwia dostęp do API po stronie klienta. [Katalog, schematy, diagnostyka i przewodnik dla agentów](docs/API-ACCESSIBILITY.md) opisują zgodność z natywnym pluginem v0.8.0.
 
