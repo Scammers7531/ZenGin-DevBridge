@@ -1,5 +1,16 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## v0.9.0 navigation — stable release
+
+The release contains hybrid navigation with local NPC avoidance. [Research](V0.9.0-NAVIGATION-RESEARCH.en.md)
+describes the design and limitations. [Validation](V0.9.0-NAVIGATION-VALIDATION.en.md)
+gives the results and remaining limitations. Possible next directions are faster
+detour selection at a cramped start, more reliable climbing, ladders and a NavMesh.
+
+Still to be resolved: `inventory_use`, which does not consume the healing potion,
+the growth of the handle count after a world load, a trade test and a more accurate
+measurement of the frame-time impact.
+
 ## v0.8.0 automation — stable release
 
 Comparison, aggregation, checkpoints and replay extend the existing runner. The [guide](ADVANCED-TESTING.en.md) describes scope and limitations. More complete world fingerprints and replay of nondeterministic events remain possible research directions.

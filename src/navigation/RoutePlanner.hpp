@@ -80,6 +80,8 @@ public:
     RouteTracker(std::vector<Vec3> points, double reachTolerance, double offRouteDistance,
                  std::uint64_t stuckMs, double minProgress = 10.0);
     ProgressUpdate observe(std::uint64_t nowMs, const Vec3& position);
+    // The caller took a proven shortcut past earlier points: the corridor now starts at position.
+    void advanceTo(int index, const Vec3& position);
     int nextIndex() const { return nextIndex_; }
     bool reached() const { return reached_; }
 

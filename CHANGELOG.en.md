@@ -1,5 +1,34 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.9.0 — stable release
+
+- Improved local search and prediction of active NPC movement during navigation.
+- Added navigation stage timings and traversal state samples. Protocol 1 and
+  the 85 commands remain unchanged.
+- The obstacle probe measures the character body from the feet, and approximate
+  rays no longer reject WayNet edges.
+- Navigation recognises doors, reports `door_locked`, goes around standing NPCs
+  and stops beside a goal occupied by an object. After sliding out of tolerance
+  it returns to the goal (`arrival_corrections`), and it ignores bodies on the ground.
+- `test_setup` gained the `move_npc` action for tests that need NPC movement.
+- Movement rejected by the engine, for example while the game window is inactive, ends
+  with an explicit `input_unavailable` instead of `movement_stalled`. `game_state` reports `window_active`
+  and `keyboard_focus`.
+- Movement also works when the game window lacks the keyboard focus or the leftover
+  Union splash screen covers it. The engine used to reject all control silently.
+- Navigation climbs an edge that leads to a higher goal when the ordinary way fails
+  and the engine confirms that the edge can be reached (`ledges_climbed`).
+- Route tracking follows the shortcuts taken by steering. A correct walk on winding
+  stairs no longer ends with `route_deviation`.
+- [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the version met every adopted
+  threshold of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
+- Trade, which was not tested, and a frame-time impact below 2% remain unconfirmed.
+- Known problems: `inventory_use` does not consume the healing potion, the same as in v0.8.5,
+  and the handle count grows by three on every world load for an unknown reason.
+- `Test-DevBridgeInstallation.ps1` expects plugin version 0.9.0 by default.
+- The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
+- [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
+
 ## v0.8.5 — stable release
 
 - Added the 85-command catalog, generated JSON schemas and CI consistency checks.

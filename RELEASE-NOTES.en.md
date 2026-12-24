@@ -1,4 +1,22 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v085) | [🇬🇧 English](#english-v085)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v090) | [🇬🇧 English](#english-v090)
+
+<a id="english-v090"></a>
+
+## v0.9.0 — stable release
+
+**Windows x86 · native DLL 0.9.0 · protocol 1 · 85 commands**
+
+Autonomous navigation combines the WayNet with local search. It goes around moving characters, opens doors for which the hero has a key, and safely refuses unreachable goals. It requires `allow_player_control:true`, and opening doors also requires `allow_world_interactions`. Ledge climbing is experimental.
+
+The version passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. It completed a 66-minute stability session. Ladders, jumps across gaps and moving platforms remain out of scope. [Validation and limitations](docs/V0.9.0-NAVIGATION-VALIDATION.en.md) · [Guide](docs/NAVIGATION.en.md)
+
+Trade was not tested in this version, and its code has not changed since v0.8.5. A frame-time impact below 2% has no formal confirmation. The tests ran on one computer, in the NEWWORLD world.
+
+Known problems: `inventory_use` does not consume the healing potion, the same as in v0.8.5. The process handle count grows by three on every world load, and the cause was not established. At a cramped start, detour selection can take over ten seconds.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/ZenGinDevBridge-0.9.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt)
+
+DLL SHA-256 `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. The checksum file gives the ZIP hash.
 
 <a id="english-v085"></a>
 

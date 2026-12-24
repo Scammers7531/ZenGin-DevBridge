@@ -18,6 +18,7 @@ Liczba przedmiotów w `test_setup` obejmuje wszystkie egzemplarze danej instancj
 {"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10}
 {"command":"test_setup","action":"remove_item","instance":"ITMI_GOLD","amount":10}
 {"command":"test_setup","action":"spawn_npc","instance":"<NPC_INSTANCE>","waypoint":"<WAYPOINT>","confirm_spawn":true}
+{"command":"test_setup","action":"move_npc","vob_id":"<NPC_VOB_ID>","waypoint":"<WAYPOINT>","confirm_move":true}
 {"command":"test_setup","action":"restore"}
 ```
 
@@ -28,6 +29,8 @@ Dla one_handed, two_handed, bow i crossbow opcjonalne `hit_chance` (0–100) ust
 Przywracanie przedmiotów sprawdza aktualną liczbę i wynik operacji. Jeśli liczba zmieniła się od zapisu wpisu, operacja jest pomijana i zgłaszana jako nieprzywrócona. Odtworzenie tworzy nowy przedmiot tego samego rodzaju.
 
 `set_time` przyjmuje hour, minute i opcjonalnie day. `set_daedalus_int` przyjmuje symbol i value, a symbol musi należeć do lokalnej listy `test_setup_symbols` i być zmienną całkowitą bez flag const i classvar. Element tablicy wymaga jawnego element_index (0–4095, w granicach symbolu). Przywracanie cofa zmianę tego samego elementu. `spawn_npc` wymaga instancji C_NPC, istniejącego punktu WayNet i jawnego potwierdzenia. Silnik może zakolejkować pojawienie się NPC.
+
+`move_npc` czyści kolejkę komunikatów wskazanego NPC i wysyła go do waypointu zwykłym ruchem silnika. Służy testom podążania i omijania. Odpowiedź potwierdza tylko wysłanie polecenia, dlatego przebytą drogę trzeba odczytać przez `npc_search`. NPC może przerwać marsz przez własną rutynę. Cofnięcie wymaga wczytania zapisu.
 
 Talent kowalstwa i odblokowanie konkretnej receptury są odrębnymi stanami. W izolowanym teście kowadła po ustawieniu talentu można odczytać `PLAYER_TALENT_SMITH` i ustawić właściwy indeks, jeśli symbol został jawnie dopuszczony w lokalnej konfiguracji. Przykład dla indeksu 0 użytego w walidacji zwykłego miecza
 

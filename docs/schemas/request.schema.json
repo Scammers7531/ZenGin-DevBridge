@@ -3202,6 +3202,7 @@
             "set_talent",
             "set_guild",
             "spawn_npc",
+            "move_npc",
             "give_item",
             "remove_item",
             "set_daedalus_int",
@@ -3229,9 +3230,17 @@
           ],
           "default": ""
         },
+        "confirm_move": {
+          "type": "boolean",
+          "default": false
+        },
         "confirm_spawn": {
           "type": "boolean",
           "default": false
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped handle of the NPC to move."
         },
         "day": {
           "type": "integer",
@@ -3493,6 +3502,30 @@
             ],
             "properties": {
               "confirm_spawn": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "move_npc"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "confirm_move",
+              "vob_id",
+              "waypoint"
+            ],
+            "properties": {
+              "confirm_move": {
                 "const": true
               }
             }

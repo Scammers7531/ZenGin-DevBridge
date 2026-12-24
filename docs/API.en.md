@@ -1,5 +1,12 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+Version v0.9.0 adds optional `navigation.obstacle_samples`,
+`navigation.avoidance_steps` and `navigation.observed_traversal_states` to
+`player_navigate`. The latter contains sampled `jump`, `climb`, `swim` and
+`dive` state names. Verify position to establish traversal. The
+`dynamic_obstacle` result indicates that the obstacle wait expired.
+See [navigation](NAVIGATION.en.md).
+
 The [API access guide](API-ACCESSIBILITY.en.md) describes the v0.8.5 machine catalog, schemas and integration examples. The native protocol and commands remain unchanged.
 
 The v0.8.0 client tools compare reports and replay scenarios through the existing API. Protocol 1 and 85 commands remain unchanged. See the [guide](ADVANCED-TESTING.en.md).
@@ -481,7 +488,7 @@ target_type is player, npc, or mover; npc and mover require target with a VOb na
 | waypoint_not_found | The waypoint was not found. |
 | object_not_mover | The requested VOb is not a zCMover. |
 | event_manager_unavailable | The engine does not expose the event queue required by the interaction. |
-| input_unavailable | The game input system is unavailable for player control. |
+| input_unavailable | The game input system is unavailable for player control, or the engine does not accept the submitted movement. Most common cause: the game window is not in the foreground. |
 | operation_busy | Another monitoring or player-control operation is active. |
 | target_not_found | The monitored target disappeared. |
 | reference_not_found | The monitor reference object disappeared. |
@@ -502,7 +509,7 @@ This section describes the 26 commands added in the public [v0.3.0 pre-release](
 
 ### Game state and menus
 
-`game_state` works without an active world when the menu or renderer hook is available. It returns `world_ready`, `world_name`, and states for gameplay, menus, dialogue, cutscenes, inventory, saving/loading, world transitions, death, and input lock. Each state includes a `confirmed`, `likely`, `unknown`, or `unavailable` certainty value; `control_blockers` explains why normal control may be unavailable. An inactive dialogue by itself does not prove that controls are available.
+`game_state` works without an active world when the menu or renderer hook is available. It returns `world_ready`, `world_name`, and states for gameplay, menus, dialogue, cutscenes, inventory, saving/loading, world transitions, death, and input lock. Each state includes a `confirmed`, `likely`, `unknown`, or `unavailable` certainty value; `control_blockers` explains why normal control may be unavailable. An inactive dialogue by itself does not prove that controls are available. The `window_active` field reports whether the game window is in the foreground. The engine accepts movement only from the active window, so `player_move`, `player_walk_to` and `player_navigate` end after about one second with `input_unavailable` when the window is inactive. Reads work as before. The `keyboard_focus` field reports whether the game window has the keyboard focus. Without it the engine rejects control even when another window of the same process, such as the Union splash screen, is in the foreground. Movement commands then bring back the game window and its focus themselves and add `keyboard_focus_restored` to the response. They never cover another program's window. A response with `input_unavailable` contains `input_diagnostics` with the state of the window, the focus and the bound keys.
 
 `menu_state` describes the active menu and selected item. `menu_list` returns a page of items with internal identifiers, display text, action type and action, availability, visibility, and selection state. `offset` ranges from 0 to 150 and `limit` from 1 to 100. Engine identifiers do not depend on the interface language; visible text may be German or Polish.
 

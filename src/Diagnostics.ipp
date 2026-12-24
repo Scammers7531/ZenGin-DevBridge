@@ -90,6 +90,9 @@ struct PendingPlayerControl {
     int initialPlayerHealth = -1;
     std::uint64_t controlAiFrames = 0;
     std::uint64_t inputStateFrames = 0;
+    std::uint64_t inputRejectedSinceMs = 0;
+    unsigned inputRejectedFrames = 0;
+    bool keyboardFocusRestored = false;
     std::uint64_t startMs = 0;
     std::uint64_t endMs = 0;
     std::uint64_t lastProgressMs = 0;
@@ -110,6 +113,9 @@ struct PendingPlayerControl {
     zVEC3 movementHeading = zVEC3(0.0f, 0.0f, 1.0f);
 };
 PendingPlayerControl pendingPlayerControl;
+// Longer than a brief focus change, shorter than the shortest default stall limit.
+constexpr std::uint64_t kInputRejectedLimitMs = 1000;
+constexpr unsigned kInputRejectedMinFrames = 10;
 
 struct PendingDialogueAdvance {
     bool active = false;
@@ -573,6 +579,8 @@ void finishPlayerControl(bool success, const std::string& reason);
 void processNavigationControl();
 bool confirmNavigationInteraction(zCWorld* world, oCNpc* player);
 bool retryInteractionApproach(std::uint64_t now);
+bool retryNavigationArrival(std::uint64_t now);
+void reportNavigationGoal();
 void appendNavigationResult(json& result);
 void clearNavigationState();
 
@@ -582,7 +590,10 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    // Navigation submits a door interaction while it owns the player. Withhold
+    // movement for those frames so the engine receives only the action key.
     bool injectMovement = pendingPlayerControl.active && !pendingPlayerControl.settling &&
+        !pendingVobInteraction.active &&
         !pendingDialogueAdvance.active && self && vob && player &&
         vob == player && player == pendingPlayerControl.player &&
         self == player->human_ai && !player->IsDead() && !player->IsUnconscious() &&
@@ -894,7 +905,18 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     }
     if (injectMovement) {
         ++pendingPlayerControl.controlAiFrames;
-        if (inputKey && zinput->GetState(inputKey) > 0.0f) ++pendingPlayerControl.inputStateFrames;
+        if (inputKey && zinput->GetState(inputKey) > 0.0f) {
+            ++pendingPlayerControl.inputStateFrames;
+            pendingPlayerControl.inputRejectedSinceMs = 0;
+            pendingPlayerControl.inputRejectedFrames = 0;
+        } else if (!inputKey || deferNativeJumpInput) {
+            pendingPlayerControl.inputRejectedSinceMs = 0;
+            pendingPlayerControl.inputRejectedFrames = 0;
+        } else {
+            // The engine drops submitted input while its window is not in the foreground.
+            if (!pendingPlayerControl.inputRejectedSinceMs) pendingPlayerControl.inputRejectedSinceMs = unixTimeMs();
+            ++pendingPlayerControl.inputRejectedFrames;
+        }
     }
     if (injectInteraction) ++pendingNpcInteraction.controlAiFrames;
     if (injectVobInteraction) ++pendingVobInteraction.controlAiFrames;
@@ -2498,6 +2520,26 @@ void restorePlayerInput() {
     pendingPlayerControl.inputStateSaved = false;
 }
 
+bool gameWindowActive();
+bool gameHasKeyboardFocus();
+bool restoreKeyboardFocus();
+
+// The engine drops simulated input while its window lacks the keyboard focus.
+json inputDiagnostics(unsigned short key) {
+    int boundControls = 0;
+    int pressedControls = 0;
+    if (zinput) {
+        zCArray<unsigned short> controls;
+        zinput->GetBinding(key, controls);
+        boundControls = controls.GetNum();
+        for (int i = 0; i < boundControls; ++i)
+            if (zinput->KeyPressed(controls[i])) ++pressedControls;
+    }
+    return {{"window_active", gameWindowActive()},
+            {"keyboard_focus", gameHasKeyboardFocus()},
+            {"bound_controls", boundControls}, {"pressed_controls", pressedControls}};
+}
+
 void completePlayerControl(bool success, const std::string& reason, bool positionSettled,
                            std::uint64_t settlementMs) {
     // A spell may take effect after input is restored, during position settlement.
@@ -2564,7 +2606,7 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["body_states_observed"] = observedStates;
     }
     if (finished.includeLedgeAnimation) response["ledge_animations_observed"] = finished.ledgeAnimationsObserved;
-    if (finished.nativeJump) {
+    if (finished.nativeJump && finished.command != "player_navigate") {
         response["native_jump_submitted"] = finished.nativeJumpSubmitted;
         response["native_jump_ledge_kind"] = finished.nativeJumpLedgeKind;
     }
@@ -2594,6 +2636,8 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         response["player_health_end"] = player ? json(player->GetAttribute(NPC_ATR_HITPOINTS)) : json(nullptr);
         response["combat_interrupted"] = finalReason == "combat_started" || finalReason == "player_damaged";
     }
+    if (finished.keyboardFocusRestored) response["keyboard_focus_restored"] = true;
+    if (finalReason == "input_unavailable") response["input_diagnostics"] = inputDiagnostics(finished.inputKey);
     if (finished.command == "player_navigate") {
         response["settlement_max_horizontal_step"] = finished.settleMaxHorizontalStep;
         response["settlement_max_vertical_step"] = finished.settleMaxVerticalStep;
@@ -2612,6 +2656,8 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason == "world_changed" ? "loaded world changed during player control" :
             finalReason == "player_unavailable" ? "player became unavailable or dead" :
             finalReason == "movement_timeout" ? "movement duration expired before reaching its target" :
+            finalReason == "door_locked" ? "a locked door blocks the route and the player has no matching key" :
+            finalReason == "input_unavailable" ? "the engine did not accept movement input; the game window must be in the foreground" :
             finalReason == "expected_body_state_not_observed" ? "the engine did not enter the body state expected for this modifier" :
             "player movement operation failed";
         queueResponse(std::move(response), finished.id, finished.command);
@@ -2632,11 +2678,15 @@ void finishPlayerControl(bool success, const std::string& reason) {
         return;
     }
 
+    if (pendingPlayerControl.command == "player_navigate") reportNavigationGoal();
+    // Without accepted input a stall says nothing about the route.
+    const bool inputRejected = pendingPlayerControl.inputRejectedFrames >= kInputRejectedMinFrames &&
+        (reason == "movement_stalled" || reason == "navigation_blocked");
     restorePlayerInput();
     const std::uint64_t now = unixTimeMs();
     pendingPlayerControl.settling = true;
     pendingPlayerControl.settlementSuccess = success;
-    pendingPlayerControl.settlementReason = reason;
+    pendingPlayerControl.settlementReason = inputRejected ? "input_unavailable" : reason;
     pendingPlayerControl.settleStartedMs = now;
     pendingPlayerControl.settleStableSinceMs = now;
     pendingPlayerControl.settleLastSampleMs = now;
@@ -2724,6 +2774,11 @@ void processPlayerControlSettlement() {
             success = false;
             finalReason = "movement_unsettled";
         } else if (targetDistance > pendingPlayerControl.tolerance) {
+            if (pendingPlayerControl.command == "player_navigate" && retryNavigationArrival(now)) {
+                pendingPlayerControl.settling = false;
+                pendingPlayerControl.settlementReason.clear();
+                return;
+            }
             success = false;
             finalReason = "target_overshot";
         }
@@ -3011,6 +3066,15 @@ void processPendingPlayerControl() {
                 finishPlayerControl(false, "combat_started");
                 return;
             }
+        }
+        if (pendingPlayerControl.inputRejectedFrames && restoreKeyboardFocus()) {
+            pendingPlayerControl.keyboardFocusRestored = true;
+            pendingPlayerControl.inputRejectedFrames = 0;
+        }
+        if (pendingPlayerControl.inputRejectedFrames >= kInputRejectedMinFrames &&
+            unixTimeMs() - pendingPlayerControl.inputRejectedSinceMs >= kInputRejectedLimitMs) {
+            finishPlayerControl(false, "input_unavailable");
+            return;
         }
         if (pendingPlayerControl.command == "player_navigate") {
             processNavigationControl();

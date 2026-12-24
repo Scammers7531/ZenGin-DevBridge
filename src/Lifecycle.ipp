@@ -4502,6 +4502,29 @@ void processPendingVobInteraction() {
     }
 }
 
+// The engine accepts keyboard state only while one of its windows is in the foreground.
+bool gameWindowActive() {
+    DWORD owner = 0;
+    const HWND foreground = GetForegroundWindow();
+    if (foreground) GetWindowThreadProcessId(foreground, &owner);
+    return owner == GetCurrentProcessId();
+}
+
+// zCInput_Win32 rejects simulated keys unless GetFocus() names the game window.
+// A window can come to the foreground without receiving the keyboard focus.
+bool gameHasKeyboardFocus() {
+    return hWndApp && GetFocus() == hWndApp;
+}
+
+// Union leaves its splash window open, and that window can take the foreground from
+// the game. Move the foreground and focus only between windows of this process, so
+// another program is never covered. A disabled game window has a dialog in front of it.
+bool restoreKeyboardFocus() {
+    if (!hWndApp || gameHasKeyboardFocus() || !gameWindowActive() || !IsWindowEnabled(hWndApp)) return false;
+    if (GetForegroundWindow() != hWndApp && !SetForegroundWindow(hWndApp)) return false;
+    SetFocus(hWndApp);
+    return gameHasKeyboardFocus();
+}
 json gameStateResponse(zCWorld* world) {
     const bool running = gameMan && gameMan->IsGameRunning() != 0;
     oCNpc* playerNpc = oCNpc::player;
@@ -4568,7 +4591,8 @@ json gameStateResponse(zCWorld* world) {
     const json worldName = world ? json(transcode(world->m_strlevelName.ToChar(), 1250, CP_UTF8)) : json(nullptr);
     return {{"ok", true}, {"game_running", running}, {"world_ready", world != nullptr},
             {"world_name", worldName},
-            {"player_ready", playerReady}, {"paused", paused}, {"dialogue_active", dialogue},
+            {"player_ready", playerReady}, {"paused", paused}, {"window_active", gameWindowActive()},
+            {"keyboard_focus", gameHasKeyboardFocus()}, {"dialogue_active", dialogue},
             {"cinematic_active", cinematic}, {"save_load_active", loading},
             {"world_transition_active", transitioning}, {"inventory_open", inventoryOpen},
             {"player_dead", dead}, {"player_unconscious", unconscious},
@@ -6587,6 +6611,28 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["instance"] = instance;
         record["waypoint"] = waypoint;
         record["note"] = "Spawn may be queued by the engine; reload the test world to undo";
+    } else if (action == "move_npc") {
+        // Fixture support: an NPC that is known to walk, for follow and crossing tests.
+        if (!request.value("confirm_move", false))
+            fail("confirmation_required", "move_npc requires confirm_move:true; reload the test world to undo");
+        const std::string waypoint = request.value("waypoint", std::string{});
+        if (!validSymbolName(waypoint)) fail("invalid_request", "move_npc requires a valid waypoint name");
+        zCWaypoint* destination = world->wayNet ? world->wayNet->GetWaypoint(zSTRING(waypoint.c_str())) : nullptr;
+        if (!destination) fail("waypoint_not_found", "move waypoint was not found");
+        zCVob* vob = requireVobHandle(request, world);
+        if (!classIsOrDerives(vob, oCNpc::classDef) || vob == player)
+            fail("invalid_target", "vob_id must identify an NPC other than the player");
+        auto* npc = static_cast<oCNpc*>(vob);
+        if (npc->IsDead() || npc->IsUnconscious()) fail("invalid_target", "NPC is dead or unconscious");
+        zCEventManager* manager = npc->GetEM();
+        if (!manager) fail("invalid_target", "NPC event manager is unavailable");
+        npc->ClearEM();
+        manager->OnMessage(zNEW(oCMsgMovement(oCMsgMovement::EV_GOROUTE, zSTRING(waypoint.c_str()))), npc);
+        record["vob_id"] = request["vob_id"];
+        record["waypoint"] = waypoint;
+        record["from"] = vec(vobPosition(npc));
+        record["confirmed"] = false;
+        record["note"] = "Movement was submitted; verify the NPC position. Reload the test world to undo";
     } else if (action == "give_item") {
         const std::string instance = request.value("instance", std::string{});
         testSetupItemSymbol(instance);

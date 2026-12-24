@@ -1690,6 +1690,7 @@
         "inventory_open": {
           "type": "boolean"
         },
+        "keyboard_focus": {},
         "menu_id": {
           "type": "string"
         },
@@ -1721,6 +1722,7 @@
           "type": "boolean"
         },
         "states": {},
+        "window_active": {},
         "world_name": {
           "type": [
             "null",
@@ -3497,6 +3499,53 @@
         },
         "reason": {
           "type": "string"
+        },
+        "navigation": {
+          "type": "object",
+          "properties": {
+            "obstacle_samples": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "avoidance_steps": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "observed_traversal_states": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "jump",
+                  "climb",
+                  "swim",
+                  "dive"
+                ]
+              }
+            },
+            "doors_opened": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "obstacle_detours": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "goal_occupied": {
+              "type": "boolean"
+            },
+            "arrival_corrections": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passage": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
         }
       },
       "required": [

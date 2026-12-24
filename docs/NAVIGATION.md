@@ -1,8 +1,65 @@
 [🇵🇱 Polski](NAVIGATION.md) | [🇬🇧 English](NAVIGATION.en.md)
 
-# Nawigacja autonomiczna v0.5.5
+# Nawigacja autonomiczna
 
-Wyniki walidacji i ograniczenia opisuje [raport nawigacji](V0.5.5-NAVIGATION-VALIDATION.md).
+## Wersja v0.9.0
+
+Cel waypoint jest porównywany z pozycją modelu postaci po uwzględnieniu
+zmierzonej wysokości jego początku nad podłożem. Projekcja wymaga poprawnych
+trafień podłoża w pobliżu waypointu i przy bohaterze.
+
+Klient wysyła żądanie anulowania także po odczytaniu pliku żądania przez
+plugin. Brak odpowiedzi pozostawia wynik niepotwierdzony.
+
+Projekt hybrydowy i ograniczenia opisuje [raport badań](V0.9.0-NAVIGATION-RESEARCH.md).
+Kontroler przewiduje krótki ruch aktywnych NPC. Pola `navigation.obstacle_samples`
+i `navigation.avoidance_steps` liczą próbki i aktualizacje obejścia.
+`navigation.observed_traversal_states` zawiera próbkowane stany skoku,
+wspinania, pływania i nurkowania. Obecność stanu nie potwierdza przejścia.
+Po zatrzymaniu z powodu ruchomej przeszkody możliwy jest wynik `dynamic_obstacle`.
+Kontroler nie uruchamia drabin.
+
+Zamknięte drzwi na trasie są przejściem, a nie ścianą. Gdy
+`allow_world_interactions` jest włączone, kontroler otwiera je tą samą natywną
+interakcją co `vob_interact`. Faza ma wtedy nazwę `opening_door`. Drzwi zamknięte na klucz wymagają
+posiadania klucza. Bez niego kontroler szuka innej drogi, a gdy jej nie ma,
+kończy z wynikiem `door_locked`. Nie używa wytrychów i nie omija blokad
+fabularnych. Pole `navigation.passage` opisuje ostatnie drzwi, w tym
+`required_key_instance`, a `navigation.doors_opened` podaje liczbę otwartych.
+W grze potwierdzono otwarcie i przejście dwojga drzwi otwieranych kluczem oraz
+wynik `door_locked` bez klucza. Pole `passage.locked` podaje stan z chwili
+wykrycia drzwi.
+
+Gdy zwykła droga zawiedzie, a cel leży wyżej, kontroler szuka krawędzi podłogi
+celu. Obsługuje różnicę poziomów od 50 do 320 jednostek i odległość celu do 700.
+Podchodzi do stopy ściany i wspina się tylko wtedy, gdy silnik potwierdzi, że
+krawędź jest osiągalna. Używa tego samego skoku co `player_move` z
+`native_jump:"standing"`. Fazy to `finding_ledge`, `approaching_ledge`
+i `climbing_ledge`. `navigation.ledges_climbed` liczy pokonane krawędzie, a
+`navigation.rejected_ledges` podaje odrzucone miejsca z polem `state`:
+`not_reached`, `not_offered` albo `not_climbed`. Kontroler nie zeskakuje z
+krawędzi i nie przeskakuje przepaści. Wspinanie nie dotyczy podążania ani celów
+podanych przez `vob_id`. Jest funkcją eksperymentalną: w części miejsc kończy się
+wynikiem `navigation_blocked`.
+
+Jeżeli stojący NPC blokuje drogę dłużej niż 1,5 sekundy, lokalny planer wyznacza
+obejście. `navigation.obstacle_detours` liczy takie próby, najwyżej trzy.
+`navigation.goal_occupied` oznacza, że punkt celu leży wewnątrz obiektu, na
+przykład pnia. Kontroler staje wtedy obok niego w granicach `tolerance`. Zbyt
+mała tolerancja kończy się wynikiem `navigation_blocked`. Leżące ciała nie są
+przeszkodami.
+
+Po zwolnieniu wejścia postać może się jeszcze przesunąć i opuścić granice
+`tolerance`. Kontroler wraca wtedy do celu, najwyżej dwa razy, co liczy pole
+`navigation.arrival_corrections`. Końcową pozycję ocenia z tą samą tolerancją.
+Jeżeli próby nie wystarczą, wynikiem jest `target_overshot`. Korekta nie dotyczy
+podążania ani celów interaktywnych.
+
+Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
+Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
+w przewidywanej trajektorii.
+
+Wyniki wersji v0.9.0 i ograniczenia opisuje [raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
 `allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.
@@ -44,15 +101,17 @@ objazdów i pomiarów geometrii.
 ## Algorytm i ograniczenia
 
 Graf WayNet jest budowany porcjami w kolejnych aktualizacjach. Planer Dijkstry rozważa kilka możliwych
-wejść i wyjść z grafu. Krótkie odcinki sprawdzają promienie w korytarzu
-postaci i próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
+wejść i wyjść z grafu. Krawędzie WayNetu wyznaczył autor świata, dlatego blokadę
+stwierdza na nich dopiero brak ruchu. Poza grafem kontroler sprawdza promienie na
+wysokości ciała, liczone od stóp z natywną wysokością kroku, oraz próbki podłoża. Po wykryciu przeszkody kontroler uruchamia lokalne
 wyszukiwanie A* na ograniczonej siatce. Sprawdza przejścia promieniami
 w kolejnych aktualizacjach. Monitor postępu wykrywa utrzymujące się zejście
-z trasy. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
+z trasy. Uwzględnia skróty, w których kontroler pomija punkt pośredni, bo następny
+jest już bezpośrednio dostępny. Po niepowodzeniu kontroler może wykluczyć krawędź i przeplanować
 trasę. Nie ma globalnej siatki przechodniości. Promienie nie symulują pełnej
 kolizji postaci ani animacji. Wąskie przejścia, ruchome przeszkody, drzwi,
 drabiny, strome zbocza i różne piętra mogą wymagać osobnej interakcji lub
-zakończyć się bez znalezienia drogi. Kontroler nie otwiera obiektów samodzielnie.
+zakończyć się bez znalezienia drogi. Poza drzwiami kontroler nie uruchamia obiektów.
 
 Walka, obrażenia, dialog, utrata celu i zmiana świata przerywają ruch.
 Po przerwaniu klient może wysłać nowe żądanie. Nie ma automatycznego
@@ -92,3 +151,22 @@ i wznowić ruch w granicach limitu prób. Pola `settlement_max_horizontal_step`
 i `settlement_max_vertical_step` podają największe przesunięcia między
 próbkami ostatniej fazy zatrzymywania, w jednostkach świata. Gotowość silnika
 nie gwarantuje wykonania interakcji. Sprawdź jej wynik osobnym poleceniem.
+
+## Pomiar aktualizacji
+
+`combat_status` udostępnia rozłączne przedziały `navigation_update.histogram_us`.
+Różnice liczników przed i po trasie pozwalają wyznaczyć górne ograniczenie p95
+czasu aktualizacji w mikrosekundach. Wartość `gt_1000us` nie daje dokładnego p95.
+
+## Sprawdzanie połączeń z WayNetem
+
+Kontroler rzutuje punkty pośrednie WayNet na wysokość początku
+modelu bohatera. Sprawdzanie połączeń z grafem odbywa się w ograniczonych
+porcjach na wątku gry. Gdy najbliższe punkty nie mają bezpośredniego
+połączenia, kontroler sprawdza szerszy, nadal ograniczony zbiór kandydatów.
+Raycasty są przybliżeniem korytarza i nie dowodzą przechodniości całej trasy.
+
+W wyniku nawigacji opcjonalne `last_geometry_failure` zawiera `reason`,
+`from` i `to` ostatniego zapisanego odrzuconego odcinka. Brak pola oznacza
+brak zapisanego odrzucenia. Wyniki i ograniczenia podaje
+[raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).

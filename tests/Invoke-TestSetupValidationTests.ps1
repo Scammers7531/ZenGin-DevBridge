@@ -25,7 +25,7 @@ foreach ($name in $names) {
 $plugin = Get-Content (Join-Path $root 'src/Plugin.ipp') -Raw
 $lifecycle = Get-Content (Join-Path $root 'src/Lifecycle.ipp') -Raw
 if ($plugin -notmatch 'allowTestSetup = false' -or $plugin -notmatch 'command == "test_setup"') { throw 'Missing default-off dispatch.' }
-foreach ($action in @('status','set_attribute','set_progression','set_talent','set_guild','give_item','remove_item','spawn_npc','set_daedalus_int','set_daedalus_float','set_daedalus_string','restore')) {
+foreach ($action in @('status','set_attribute','set_progression','set_talent','set_guild','give_item','remove_item','spawn_npc','move_npc','set_daedalus_int','set_daedalus_float','set_daedalus_string','restore')) {
     if ($lifecycle -notmatch ('action == "' + $action + '"')) { throw "Missing action $action" }
 }
 foreach ($marker in @('symbol->parent ||', 'only global Daedalus identifiers can be set', 'only matching non-const global Daedalus variables can be set')) {

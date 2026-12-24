@@ -122,6 +122,10 @@ enum class RuntimePerfMetric : std::size_t {
     ScriptTraceIndex,
     DiagnosticWatch,
     VisualDiagnostics,
+    NavigationUpdate,
+    NavigationGraph,
+    NavigationLocal,
+    NavigationObstacles,
     Count
 };
 
@@ -148,6 +152,7 @@ struct RuntimePerfAtomicAggregate {
 
 struct RuntimePerfDataset {
     std::array<RuntimePerfAggregate, kRuntimePerfMetricCount> hooks{};
+    std::array<std::uint64_t, 8> navigationUpdateHistogram{};
     std::array<std::uint64_t, 8> frameHistogram{};
     std::uint64_t frameSamples = 0;
     std::uint64_t frameTotalTicks = 0;
@@ -195,6 +200,15 @@ void addRuntimePerfSample(RuntimePerfAggregate& aggregate, std::uint64_t elapsed
     if (elapsedTicks >= frequency / 62) ++aggregate.over16Ms;
 }
 
+void addNavigationUpdateHistogram(RuntimePerfDataset& data, std::uint64_t ticks) noexcept {
+    const auto frequency = runtimePerfFrequency();
+    if (!frequency || !ticks) return;
+    constexpr std::array<double, 7> limitsUs{10, 25, 50, 100, 250, 500, 1000};
+    const double micros = static_cast<double>(ticks) * (1000000.0 / static_cast<double>(frequency));
+    const auto bucket = std::lower_bound(limitsUs.begin(), limitsUs.end(), micros) - limitsUs.begin();
+    ++data.navigationUpdateHistogram[static_cast<std::size_t>(bucket)];
+}
+
 void recordRuntimePerfSample(RuntimePerfMetric metric, std::uint64_t startCounter,
                              bool combatSample) noexcept {
     if (startCounter == 0) return;
@@ -203,7 +217,9 @@ void recordRuntimePerfSample(RuntimePerfMetric metric, std::uint64_t startCounte
     const std::size_t index = static_cast<std::size_t>(metric);
     if (index >= kRuntimePerfMetricCount) return;
     addRuntimePerfSample(runtimePerfLifetime.hooks[index], endCounter - startCounter);
+    if (metric == RuntimePerfMetric::NavigationUpdate) addNavigationUpdateHistogram(runtimePerfLifetime, endCounter - startCounter);
     if (combatSample) addRuntimePerfSample(runtimePerfLastFight.hooks[index], endCounter - startCounter);
+    if (combatSample && metric == RuntimePerfMetric::NavigationUpdate) addNavigationUpdateHistogram(runtimePerfLastFight, endCounter - startCounter);
 }
 
 void recordRuntimePerfDuration(RuntimePerfMetric metric, std::uint64_t elapsedTicks,
@@ -212,7 +228,9 @@ void recordRuntimePerfDuration(RuntimePerfMetric metric, std::uint64_t elapsedTi
     const std::size_t index = static_cast<std::size_t>(metric);
     if (index >= kRuntimePerfMetricCount) return;
     addRuntimePerfSample(runtimePerfLifetime.hooks[index], elapsedTicks);
+    if (metric == RuntimePerfMetric::NavigationUpdate) addNavigationUpdateHistogram(runtimePerfLifetime, elapsedTicks);
     if (combatSample) addRuntimePerfSample(runtimePerfLastFight.hooks[index], elapsedTicks);
+    if (combatSample && metric == RuntimePerfMetric::NavigationUpdate) addNavigationUpdateHistogram(runtimePerfLastFight, elapsedTicks);
 }
 
 struct RuntimePerfScope {
@@ -344,9 +362,16 @@ json runtimePerfDatasetJson(const RuntimePerfDataset& value) {
         "player_ai_hook_total", "player_ai_engine_original", "npc_damage_hook_total",
         "npc_damage_engine_original", "parade_hook_total", "parade_engine_original",
         "navigation_tick", "navigation_geometry", "script_trace_hook", "script_trace_index",
-        "diagnostic_watch", "visual_diagnostics"};
+        "diagnostic_watch", "visual_diagnostics", "navigation_update", "navigation_graph",
+        "navigation_local", "navigation_obstacles"};
     for (std::size_t index = 0; index < kRuntimePerfMetricCount; ++index)
         hooks[names[index]] = runtimePerfAggregateJson(value.hooks[index]);
+    constexpr const char* navigationBuckets[] = {"le_10us", "le_25us", "le_50us", "le_100us",
+        "le_250us", "le_500us", "le_1000us", "gt_1000us"};
+    json navigationHistogram = json::object();
+    for (std::size_t index = 0; index < value.navigationUpdateHistogram.size(); ++index)
+        navigationHistogram[navigationBuckets[index]] = value.navigationUpdateHistogram[index];
+    hooks["navigation_update"]["histogram_us"] = std::move(navigationHistogram);
     json histogram = json::object();
     const char* histogramNames[] = {"le_8ms", "le_12ms", "le_16_7ms", "le_20ms",
         "le_33_3ms", "le_50ms", "le_100ms", "gt_100ms"};

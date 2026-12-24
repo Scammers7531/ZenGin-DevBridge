@@ -3,7 +3,7 @@ name: dev-build
 
 on:
   push:
-    branches: ['main', 'development/**', 'codex/**', 'docs/public-audit-2026-12-21']
+    branches: ['main', 'development/**', 'codex/**', 'claude/**', 'docs/public-audit-2026-12-21']
   pull_request:
     branches: ['main']
   workflow_dispatch:

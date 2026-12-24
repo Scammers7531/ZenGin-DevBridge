@@ -1,5 +1,16 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## Nawigacja v0.9.0 — wydanie stabilne
+
+Wydanie zawiera nawigację hybrydową z lokalnym omijaniem NPC. [Badania](V0.9.0-NAVIGATION-RESEARCH.md)
+opisują wybór rozwiązania i ograniczenia. [Walidacja](V0.9.0-NAVIGATION-VALIDATION.md)
+podaje wyniki i pozostałe ograniczenia. Możliwe dalsze kierunki to szybszy wybór
+objazdu przy ciasnym starcie, pewniejsze wspinanie, drabiny i NavMesh.
+
+Do wyjaśnienia pozostają `inventory_use`, które nie zużywa mikstury leczniczej,
+przyrost liczby uchwytów po wczytaniu świata, test handlu i dokładniejszy pomiar
+wpływu na płynność.
+
 # Backlog i dalsze badania
 
 ## Dostęp do API v0.8.5 — wydanie stabilne

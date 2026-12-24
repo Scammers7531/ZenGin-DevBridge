@@ -1,5 +1,12 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
+Wersja v0.9.0 rozszerza odpowiedź `player_navigate` o opcjonalne pola
+`navigation.obstacle_samples`, `navigation.avoidance_steps` i
+`navigation.observed_traversal_states`. Ostatnie pole zawiera próbkowane nazwy
+stanów `jump`, `climb`, `swim` i `dive`. Przejście wymaga sprawdzenia pozycji.
+Wynik `dynamic_obstacle` oznacza przekroczony czas oczekiwania na przeszkodę.
+Szczegóły opisuje [nawigacja](NAVIGATION.md).
+
 Katalog maszynowy, schematy i przykłady integracji v0.8.5 opisuje [przewodnik dostępu do API](API-ACCESSIBILITY.md). Natywny protokół i komendy pozostają bez zmian.
 
 Narzędzia klienta v0.8.0 porównują raporty i odtwarzają scenariusze przez istniejące API. Protokół 1 i 85 komend pozostają bez zmian. Zobacz [przewodnik](ADVANCED-TESTING.md).
@@ -481,7 +488,7 @@ target_type to player, npc albo mover; npc i mover wymagają target z nazwą VOb
 | waypoint_not_found | Nie znaleziono waypointa. |
 | object_not_mover | Wskazany VOb nie jest zCMover. |
 | event_manager_unavailable | Silnik nie udostępnia kolejki zdarzeń wymaganej przez interakcję. |
-| input_unavailable | System wejścia gry nie jest dostępny dla sterowania bohaterem. |
+| input_unavailable | System wejścia gry nie jest dostępny dla sterowania bohaterem albo silnik nie przyjmuje wysyłanego ruchu. Najczęstsza przyczyna: okno gry nie jest na pierwszym planie. |
 | operation_busy | Inna operacja monitorowania lub sterowania jest aktywna. |
 | target_not_found | Zniknął monitorowany cel. |
 | reference_not_found | Zniknął obiekt odniesienia monitora. |
@@ -502,7 +509,7 @@ Ta sekcja opisuje 26 komend dodanych w publicznym wydaniu [v0.3.0 (Pre-release)]
 
 ### Stan gry i menu
 
-`game_state` działa bez aktywnego świata, jeśli hook menu lub renderera jest dostępny. Zwraca `world_ready`, `world_name`, stany gry, menu, dialogu, sceny, ekwipunku, zapisu/odczytu, zmiany świata, śmierci i blokady wejścia. Każdy stan ma oznaczenie `confirmed`, `likely`, `unknown` lub `unavailable`; pola `control_blockers` wyjaśniają, dlaczego zwykłe sterowanie może być niedostępne. Brak aktywnego dialogu sam w sobie nie potwierdza dostępności sterowania.
+`game_state` działa bez aktywnego świata, jeśli hook menu lub renderera jest dostępny. Zwraca `world_ready`, `world_name`, stany gry, menu, dialogu, sceny, ekwipunku, zapisu/odczytu, zmiany świata, śmierci i blokady wejścia. Każdy stan ma oznaczenie `confirmed`, `likely`, `unknown` lub `unavailable`; pola `control_blockers` wyjaśniają, dlaczego zwykłe sterowanie może być niedostępne. Brak aktywnego dialogu sam w sobie nie potwierdza dostępności sterowania. Pole `window_active` informuje, czy okno gry jest na pierwszym planie. Silnik przyjmuje ruch tylko z aktywnego okna, dlatego `player_move`, `player_walk_to` i `player_navigate` kończą się po około sekundzie wynikiem `input_unavailable`, gdy okno jest nieaktywne. Odczyty działają bez zmian. Pole `keyboard_focus` mówi, czy okno gry ma fokus klawiatury. Bez niego silnik odrzuca sterowanie, nawet gdy na pierwszym planie jest inne okno tego samego procesu, na przykład ekran startowy Union. Komendy ruchu przywracają wtedy okno gry i fokus same i dodają do odpowiedzi `keyboard_focus_restored`. Nigdy nie zasłaniają okna innego programu. Odpowiedź z `input_unavailable` zawiera `input_diagnostics` ze stanem okna, fokusu i przypisanych klawiszy.
 
 `menu_state` opisuje aktywne menu i zaznaczoną pozycję. `menu_list` zwraca stronę pozycji z wewnętrznymi identyfikatorami, widocznym tekstem, typem i akcją, dostępnością, widocznością i stanem zaznaczenia. `offset` ma zakres 0–150, a `limit` 1–100. Identyfikatory silnika nie zależą od języka interfejsu; tekst wyświetlany może być niemiecki lub polski.
 

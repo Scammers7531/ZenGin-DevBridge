@@ -148,6 +148,13 @@ RouteTracker::RouteTracker(std::vector<Vec3> points, double reachTolerance, doub
     if (points_.size() < 2) reached_ = true;
 }
 
+void RouteTracker::advanceTo(int index, const Vec3& position) {
+    if (reached_ || index <= nextIndex_ || index >= static_cast<int>(points_.size())) return;
+    nextIndex_ = index;
+    points_[static_cast<std::size_t>(index - 1)] = position;
+    initialized_ = false;
+}
+
 ProgressUpdate RouteTracker::observe(std::uint64_t nowMs, const Vec3& position) {
     ProgressUpdate update;
     if (reached_) {

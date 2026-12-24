@@ -192,12 +192,17 @@ try{
         $now=[DateTime]::UtcNow
         $externalCancel=$CancelFile -and (Test-Path -LiteralPath $CancelFile -PathType Leaf)
         if(-not $cancelSent -and ($externalCancel -or $now -ge $deadline)){
+            # The plugin may already have consumed request.json while an
+            # asynchronous operation is still running. Its ID remains owned
+            # by this client until the response or cancellation deadline.
+            $ownsRequest=$true
             if(Test-Path -LiteralPath $requestPath){
-                try{
+                try {
                     $pending=Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8|ConvertFrom-Json
-                    if($pending.id -eq $id){[IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))}
-                }catch{}
+                    $ownsRequest=$pending.id -ceq $id
+                } catch { $ownsRequest=$false }
             }
+            if($ownsRequest){[IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))}
             $cancelSent=$true
             $cancelReason=if($externalCancel){'external'}else{'timeout'}
             $cancelDeadline=$now.AddSeconds(3)
@@ -223,14 +228,22 @@ try{
 finally{
     if($lockStream){$lockStream.Dispose()}
     if(Test-Path -LiteralPath $tempPath){Remove-Item -LiteralPath $tempPath -Force}
+    $lockRemoved=!(Test-Path -LiteralPath $lockPath)
     if($lockAcquired -and (Test-Path -LiteralPath $lockPath)){
-        try{
-            if([IO.File]::ReadAllText($lockPath,[Text.Encoding]::ASCII) -eq $id){
+        for($attempt=0;$attempt -lt 10;$attempt++){
+            try{
+                if([IO.File]::ReadAllText($lockPath,[Text.Encoding]::ASCII) -cne $id){break}
                 Remove-Item -LiteralPath $lockPath -Force -ErrorAction Stop
+                $lockRemoved=$true
+                break
+            }catch{
+                Start-Sleep -Milliseconds 25
             }
-        }catch{}
+        }
     }
-    if($ownerCreated -and (Test-Path -LiteralPath $ownerPath)) {
+    # Keep the owner record if deletion failed so abandoned-lock recovery
+    # can still verify the process and deadline.
+    if($ownerCreated -and $lockRemoved -and (Test-Path -LiteralPath $ownerPath)) {
         Remove-Item -LiteralPath $ownerPath -Force -ErrorAction SilentlyContinue
     }
 }
