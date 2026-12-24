@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — accepted candidate, not released
+## v0.9.0 — stable release
 
 - Improved local search and prediction of active NPC movement during navigation.
 - Added navigation stage timings and traversal state samples. Protocol 1 and
@@ -20,9 +20,12 @@
   and the engine confirms that the edge can be reached (`ledges_climbed`).
 - Route tracking follows the shortcuts taken by steering. A correct walk on winding
   stairs no longer ends with `route_deviation`.
-- [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the candidate met every threshold
-  of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
+- [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the version met every adopted
+  threshold of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
 - Trade, which was not tested, and a frame-time impact below 2% remain unconfirmed.
+- Known problems: `inventory_use` does not consume the healing potion, the same as in v0.8.5,
+  and the handle count grows by three on every world load for an unknown reason.
+- `Test-DevBridgeInstallation.ps1` expects plugin version 0.9.0 by default.
 - The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
 - [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
 

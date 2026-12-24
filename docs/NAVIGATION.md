@@ -2,7 +2,7 @@
 
 # Nawigacja autonomiczna
 
-## Kandydat v0.9.0
+## Wersja v0.9.0
 
 Cel waypoint jest porównywany z pozycją modelu postaci po uwzględnieniu
 zmierzonej wysokości jego początku nad podłożem. Projekcja wymaga poprawnych
@@ -59,7 +59,7 @@ Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
 Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
 w przewidywanej trajektorii.
 
-Wyniki kandydata v0.9.0 i ograniczenia opisuje [raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
+Wyniki wersji v0.9.0 i ograniczenia opisuje [raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
 `allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.

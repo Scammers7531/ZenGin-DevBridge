@@ -1,6 +1,6 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
-Kandydat v0.9.0 rozszerza odpowiedź `player_navigate` o opcjonalne pola
+Wersja v0.9.0 rozszerza odpowiedź `player_navigate` o opcjonalne pola
 `navigation.obstacle_samples`, `navigation.avoidance_steps` i
 `navigation.observed_traversal_states`. Ostatnie pole zawiera próbkowane nazwy
 stanów `jump`, `climb`, `swim` i `dive`. Przejście wymaga sprawdzenia pozycji.

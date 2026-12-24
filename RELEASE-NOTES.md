@@ -2,17 +2,21 @@
 
 <a id="polski-v090"></a>
 
-## v0.9.0 — kandydat zaakceptowany, niewydany
+## v0.9.0 — wydanie stabilne
 
 **Windows x86 · natywna DLL 0.9.0 · protokół 1 · 85 komend**
 
 Nawigacja autonomiczna łączy WayNet z lokalnym wyszukiwaniem. Omija ruchome postacie, otwiera drzwi, do których bohater ma klucz, i bezpiecznie odrzuca cele nieosiągalne. Wymaga `allow_player_control:true`, a otwieranie drzwi także `allow_world_interactions`. Wspinanie na krawędzie jest eksperymentalne.
 
-Kandydat zaliczył 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszedł 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
+Wersja zaliczyła 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszła 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
 
 Handel nie został przetestowany w tej wersji, a jego kod nie zmienił się od v0.8.5. Wpływ na płynność poniżej 2% nie ma formalnego potwierdzenia. Testy wykonano na jednym komputerze, w świecie NEWWORLD.
 
-SHA-256 DLL `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. Publikacja wymaga osobnej zgody właściciela.
+Znane problemy: `inventory_use` nie zużywa mikstury leczniczej, tak samo jak w v0.8.5. Liczba uchwytów procesu rośnie o trzy na każde wczytanie świata, a przyczyny nie ustalono. Przy ciasnym starcie wybór objazdu może trwać kilkanaście sekund.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/ZenGinDevBridge-0.9.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt)
+
+SHA-256 DLL `6FD3889BD125E0643014FCB26A60083073908C4D59EFB3D023D1670EBF161CDD`. Sumę ZIP podaje plik z sumami.
 
 <a id="polski-v085"></a>
 

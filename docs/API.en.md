@@ -1,6 +1,6 @@
 [🇵🇱 Polski](API.md) | [🇬🇧 English](API.en.md)
 
-The v0.9.0 candidate adds optional `navigation.obstacle_samples`,
+Version v0.9.0 adds optional `navigation.obstacle_samples`,
 `navigation.avoidance_steps` and `navigation.observed_traversal_states` to
 `player_navigate`. The latter contains sampled `jump`, `climb`, `swim` and
 `dive` state names. Verify position to establish traversal. The

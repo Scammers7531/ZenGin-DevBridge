@@ -2,7 +2,7 @@
 
 # Autonomous navigation
 
-## v0.9.0 candidate
+## Version v0.9.0
 
 Waypoint targets are compared with the player model origin using its measured
 height above the ground. Projection requires valid ground hits near the

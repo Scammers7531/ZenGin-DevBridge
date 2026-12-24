@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.0 — kandydat zaakceptowany, niewydany
+## v0.9.0 — wydanie stabilne
 
 - Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.
 - Dodano pomiary kosztu etapów nawigacji i próbki stanów przejść. Protokół 1
@@ -20,9 +20,12 @@
   droga zawiedzie, a silnik potwierdzi osiągalność (`ledges_climbed`).
 - Śledzenie trasy uwzględnia skróty sterowania. Poprawny marsz po krętych schodach
   nie kończy się już wynikiem `route_deviation`.
-- [Walidacja](docs/V0.9.0-NAVIGATION-VALIDATION.md): kandydat spełnił wszystkie progi
-  zamrożonej macierzy 187 przypadków i zaliczył 178, a v0.8.5 138.
+- [Walidacja](docs/V0.9.0-NAVIGATION-VALIDATION.md): wersja spełniła wszystkie przyjęte
+  progi zamrożonej macierzy 187 przypadków i zaliczyła 178, a v0.8.5 138.
 - Bez potwierdzenia pozostają handel, którego nie przetestowano, i wpływ na płynność poniżej 2%.
+- Znane problemy: `inventory_use` nie zużywa mikstury leczniczej, tak samo jak w v0.8.5,
+  a liczba uchwytów rośnie o trzy na każde wczytanie świata z nieustalonej przyczyny.
+- `Test-DevBridgeInstallation.ps1` domyślnie oczekuje wersji pluginu 0.9.0.
 - [Audyt](docs/V0.9.0-AUDIT.md) opisuje przyczyny wyników poprzedniego kandydata.
 - [Badania i ograniczenia](docs/V0.9.0-NAVIGATION-RESEARCH.md) opisują zakres prac.
 
