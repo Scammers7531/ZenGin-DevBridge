@@ -5573,14 +5573,40 @@ json inventoryUseResponse(const json& request) {
             {"engine_accepted", accepted != 0}, {"result_confirmed", false},
             {"instance_id", instanceId}, {"spell_id", spellId}, {"result_requires_observation", true}};
     }
-    const int accepted = playerNpc->UseItem(item);
+    // Items with an interaction scheme (potions, food, documents) are used the way the engine's
+    // own inventory does it: oCNpcInventory::HandleEvent sends EV_USEITEMTOSTATE with the next
+    // interaction state. That plays the animation, runs the item script and consumes the item.
+    // oCNpc::UseItem knows only torches and the "nutrition" field. It reports success for a
+    // potion without doing anything, so it is left to items without a scheme.
+    const zSTRING scheme = item->GetSchemeName();
+    const bool usesScheme = scheme.Length() > 0;
+    bool accepted = false;
+    const char* route = "oCNpc::UseItem";
+    std::string reason;
+    if (usesScheme) {
+        route = "oCMsgManipulate::EV_USEITEMTOSTATE";
+        zCEventManager* const events = playerNpc->GetEM();
+        if (!events) fail("event_manager_unavailable", "player event manager is unavailable");
+        if (playerNpc->interactItem) reason = "item_interaction_active";
+        else if (!playerNpc->CanUse(item)) reason = "engine_can_use_rejected";
+        else {
+            events->OnMessage(zNEW(oCMsgManipulate(oCMsgManipulate::EV_USEITEMTOSTATE, static_cast<zCVob*>(item),
+                playerNpc->interactItemCurrentState + 1)), item);
+            accepted = true;
+        }
+    } else {
+        accepted = playerNpc->UseItem(item) != 0;
+        if (!accepted) reason = "engine_can_use_rejected";
+    }
     appendRuntimeEvent("world.inventory_use_submitted", {{"instance_id", instanceId},
-        {"name_id", expectedName}, {"amount_before", amountBefore},
-        {"engine_accepted", accepted != 0}, {"result_confirmed", false}});
-    return {{"ok", accepted != 0}, {"status", accepted ? "submitted" : "rejected"},
-            {"engine_accepted", accepted != 0}, {"result_confirmed", false},
+        {"name_id", expectedName}, {"amount_before", amountBefore}, {"source", route},
+        {"engine_accepted", accepted}, {"result_confirmed", false}});
+    json result = {{"ok", accepted}, {"status", accepted ? "submitted" : "rejected"},
+            {"engine_accepted", accepted}, {"result_confirmed", false}, {"source", route},
             {"instance_id", instanceId}, {"name_id", expectedName},
             {"amount_before", amountBefore}, {"result_requires_observation", true}};
+    if (!accepted) result["reason"] = reason;
+    return result;
 }
 
 json inventoryActionResponse(const json& request, const std::string& command) {
