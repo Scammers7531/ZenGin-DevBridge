@@ -2028,12 +2028,16 @@
         "name_id": {
           "type": "string"
         },
+        "reason": {
+          "type": "string"
+        },
         "result_confirmed": {
           "type": "boolean"
         },
         "result_requires_observation": {
           "type": "boolean"
         },
+        "source": {},
         "spell_id": {
           "type": "integer"
         },
@@ -5355,6 +5359,9 @@
         "camera_observation": {},
         "effect": {},
         "elapsed_ms": {
+          "type": "number"
+        },
+        "enumeration_ms": {
           "type": "number"
         },
         "expectations": {},

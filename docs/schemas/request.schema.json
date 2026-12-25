@@ -371,17 +371,47 @@
           "type": "integer",
           "minimum": 1
         },
+        "allow_block": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_combo": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_counterattack": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_dodge": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_retreat": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_strafe": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
         "attack_style": {
           "type": "string",
+          "enum": [
+            "forward",
+            "left",
+            "right",
+            "alternate"
+          ],
           "default": "forward",
-          "description": "forward, left, right, or alternate. The autonomous default is alternate."
+          "description": "Only with tactics adaptive or autonomous. The autonomous default is alternate."
         },
         "combo_max_steps": {
           "type": "integer",
           "default": 2,
           "minimum": 1,
           "maximum": 4,
-          "description": "The autonomous default is 4."
+          "description": "Only with tactics adaptive or autonomous. The autonomous default is 4."
         },
         "max_attack_attempts": {
           "type": "integer",
@@ -437,7 +467,12 @@
           "description": "World-scoped NPC or object handle."
         },
         "target_vob_ids": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "description": "Further opponents; only with tactics adaptive or autonomous."
         },
         "weapon": {
           "type": "string",
@@ -452,9 +487,105 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "target_vob_id"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tactics": {
+                "enum": [
+                  "adaptive",
+                  "autonomous"
+                ]
+              }
+            },
+            "required": [
+              "tactics"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "allow_block"
+                  ]
+                },
+                {
+                  "required": [
+                    "allow_dodge"
+                  ]
+                },
+                {
+                  "required": [
+                    "allow_retreat"
+                  ]
+                },
+                {
+                  "required": [
+                    "allow_strafe"
+                  ]
+                },
+                {
+                  "required": [
+                    "allow_combo"
+                  ]
+                },
+                {
+                  "required": [
+                    "allow_counterattack"
+                  ]
+                },
+                {
+                  "required": [
+                    "attack_style"
+                  ]
+                },
+                {
+                  "required": [
+                    "combo_max_steps"
+                  ]
+                },
+                {
+                  "required": [
+                    "target_vob_ids"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tactics": {
+                "enum": [
+                  "autonomous"
+                ]
+              }
+            },
+            "required": [
+              "tactics"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "weapon"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     {
       "type": "object",
@@ -1044,7 +1175,8 @@
           "minimum": 1
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -1053,7 +1185,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "instance_id"
       ],
       "additionalProperties": true
     },
@@ -1129,7 +1262,8 @@
           "minimum": 1
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -1138,7 +1272,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "instance_id"
       ],
       "additionalProperties": true
     },
@@ -1168,7 +1303,8 @@
           "minimum": 1
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -1181,7 +1317,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "instance_id"
       ],
       "additionalProperties": true
     },
@@ -1211,7 +1348,8 @@
           "minimum": 1
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -1220,7 +1358,8 @@
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "instance_id"
       ],
       "additionalProperties": true
     },
@@ -3868,7 +4007,8 @@
           "maximum": 32767
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number of this row; a different one is refused as stale."
         },
         "name_id": {
           "type": "string",
@@ -3878,15 +4018,24 @@
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "maximum": 4095
+          "maximum": 4095,
+          "description": "Row returned by trade_items for the same side."
         },
         "side": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "npc",
+            "player"
+          ],
+          "description": "Side that gives the item."
         }
       },
       "required": [
         "id",
-        "command"
+        "command",
+        "side",
+        "row_index",
+        "instance_id"
       ],
       "additionalProperties": true
     },

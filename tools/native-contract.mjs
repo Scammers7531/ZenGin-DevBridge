@@ -3,15 +3,20 @@ import fs from 'node:fs';
 // Static inspection only. The native handlers remain authoritative for validation.
 export function inspectNative(root = '.') {
   const files = ['src/Plugin.ipp','src/Diagnostics.ipp','src/Lifecycle.ipp',
-    'src/VisualDiagnostics.ipp','src/AudiovisualDiagnostics.ipp','src/NavigationRuntime.ipp','src/ScriptDiagnostics.ipp'];
+    'src/VisualDiagnostics.ipp','src/AudiovisualDiagnostics.ipp','src/NavigationRuntime.ipp','src/ScriptDiagnostics.ipp',
+    'src/AutonomousCombatRuntime.ipp'];
   const sources = files.map(f => fs.readFileSync(root + '/' + f, 'utf8').replace(/\r/g, ''));
   const plugin = sources[0];
   const functions = new Map();
+  const overloads = new Set();
   for (const source of sources) {
     const re = /^(?:[\w:<>,*&]+[ \t]+)+([A-Za-z_]\w*)\s*\([^;{]*\)\s*(?:const\s*)?\{\s*$/gm;
     for (const m of source.matchAll(re)) {
       const end = source.indexOf('\n}', m.index + m[0].length);
-      if (end >= 0 && !functions.has(m[1])) functions.set(m[1], source.slice(m.index, end + 2));
+      if (end < 0) continue;
+      // Only the first body is inspected, so a second one must be known to the checker.
+      if (functions.has(m[1])) overloads.add(m[1]);
+      else functions.set(m[1], source.slice(m.index, end + 2));
     }
   }
   const cap = plugin.slice(plugin.indexOf('json readOnly = {'), plugin.indexOf('json result = {{"read_only"'));
@@ -55,6 +60,7 @@ export function inspectNative(root = '.') {
       else if(type==='string') value=d.match(/"([^"\\]*)"/)?.[1];
       if (type) add(m[1],{type,...(value!==undefined?{default:value}:{})});
     }
+    for (const m of body.matchAll(/readFlag\("(\w+)"/g)) add(m[1],{type:'boolean'});
     for (const m of body.matchAll(/request(?:\.contains\(|\.at\(|\[)"(\w+)"/g)) add(m[1]);
     for (const name of Object.keys(result)) {
       for (const [type, probe] of Object.entries({string:'is_string',boolean:'is_boolean',array:'is_array',object:'is_object',number:'is_number',integer:'is_number_integer'})) {
@@ -105,6 +111,15 @@ export function inspectNative(root = '.') {
     }
     for(const key of ['ok','id','command','protocol_version','plugin_version','error','error_code']) fields.delete(key);
     return [...fields].sort();
+  }
+  // Fields whose absence is refused as invalid_request. Conditions on other parameters are not
+  // evaluated here; the checker lists those cases explicitly.
+  function refusedWhenMissing(name) {
+    const result = new Set();
+    for (const part of handlerParts(name))
+      for (const m of part.matchAll(/if \(((?:(?!\bfail\()[^;{])*)\)\s*(?:\{\s*)?fail\("invalid_request"/g))
+        for (const field of m[1].matchAll(/!request\.contains\("(\w+)"\)/g)) result.add(field[1]);
+    return [...result].sort();
   }
   function errorCodes(name) {
     return [...new Set(handlerParts(name).flatMap(part =>
@@ -176,5 +191,5 @@ export function inspectNative(root = '.') {
         return [k,{type:types.length===1?types[0]:types}];
       }));
   }
-  return {capabilities,dispatch,handlerParts,responseFields,responseTypes,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
+  return {capabilities,dispatch,overloads,refusedWhenMissing,handlerParts,responseFields,responseTypes,errorCodes,parameters: name => parameters(dispatch.get(name)||'',3,new Set())};
 }

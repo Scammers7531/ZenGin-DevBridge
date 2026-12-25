@@ -1,8 +1,8 @@
 {
   "catalog_version": 1,
   "protocol_version": 1,
-  "native_version": "0.9.5",
-  "notes": "Catalog annotations describe the native v0.9.5 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
+  "native_version": "1.0.0",
+  "notes": "Catalog annotations describe the native v1.0.0 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
   "commands": [
     {
       "name": "audio_diagnostics",
@@ -38,7 +38,7 @@
         "id": "example-1",
         "command": "audio_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -87,7 +87,7 @@
         "id": "example-1",
         "command": "camera_get",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -195,7 +195,7 @@
         "id": "example-1",
         "command": "camera_restore",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -286,7 +286,7 @@
         "id": "example-1",
         "command": "camera_set",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -372,7 +372,7 @@
         "id": "example-1",
         "command": "combat_attack",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -486,7 +486,7 @@
         "id": "example-1",
         "command": "combat_block",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -589,7 +589,7 @@
         "id": "example-1",
         "command": "combat_cancel",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -676,7 +676,7 @@
         "id": "example-1",
         "command": "combat_dodge",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -768,17 +768,47 @@
       "experimental": true,
       "limitations": "Adaptive tactics are experimental. Autonomous tactics need the game window in the foreground. Submitted input does not guarantee a hit or defensive effect.",
       "parameters": {
+        "allow_block": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_combo": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_counterattack": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_dodge": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_retreat": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
+        "allow_strafe": {
+          "type": "boolean",
+          "description": "Only with tactics adaptive or autonomous."
+        },
         "attack_style": {
           "type": "string",
+          "enum": [
+            "forward",
+            "left",
+            "right",
+            "alternate"
+          ],
           "default": "forward",
-          "description": "forward, left, right, or alternate. The autonomous default is alternate."
+          "description": "Only with tactics adaptive or autonomous. The autonomous default is alternate."
         },
         "combo_max_steps": {
           "type": "integer",
           "default": 2,
           "minimum": 1,
           "maximum": 4,
-          "description": "The autonomous default is 4."
+          "description": "Only with tactics adaptive or autonomous. The autonomous default is 4."
         },
         "max_attack_attempts": {
           "type": "integer",
@@ -834,7 +864,12 @@
           "description": "World-scoped NPC or object handle."
         },
         "target_vob_ids": {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "description": "Further opponents; only with tactics adaptive or autonomous."
         },
         "weapon": {
           "type": "string",
@@ -850,13 +885,14 @@
       "example_request": {
         "id": "example-1",
         "command": "combat_engage",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "target_vob_id": "w1-v2"
       },
       "example_response": {
         "id": "example-1",
         "command": "combat_engage",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -869,7 +905,9 @@
         "timeout",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "target_vob_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -928,6 +966,103 @@
         "target_vob_id": {
           "type": "string"
         }
+      },
+      "constraints": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "tactics": {
+                  "enum": [
+                    "adaptive",
+                    "autonomous"
+                  ]
+                }
+              },
+              "required": [
+                "tactics"
+              ]
+            },
+            "then": {},
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "allow_block"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "allow_dodge"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "allow_retreat"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "allow_strafe"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "allow_combo"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "allow_counterattack"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "attack_style"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "combo_max_steps"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "target_vob_ids"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "tactics": {
+                  "enum": [
+                    "autonomous"
+                  ]
+                }
+              },
+              "required": [
+                "tactics"
+              ]
+            },
+            "then": {},
+            "else": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "weapon"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
       }
     },
     {
@@ -958,7 +1093,7 @@
         "id": "example-1",
         "command": "combat_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1064,7 +1199,7 @@
         "id": "example-1",
         "command": "combat_status",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1143,7 +1278,7 @@
         "id": "example-1",
         "command": "daedalus_read",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1251,7 +1386,7 @@
         "id": "example-1",
         "command": "daedalus_search",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1345,7 +1480,7 @@
         "id": "example-1",
         "command": "damage_history",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1408,7 +1543,7 @@
         "id": "example-1",
         "command": "dialogue_advance",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1495,7 +1630,7 @@
         "id": "example-1",
         "command": "dialogue_choices",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1565,7 +1700,7 @@
         "id": "example-1",
         "command": "dialogue_history",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1616,7 +1751,7 @@
         "id": "example-1",
         "command": "dialogue_select",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1695,7 +1830,7 @@
         "id": "example-1",
         "command": "dialogue_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1862,7 +1997,7 @@
         "id": "example-1",
         "command": "events_read",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -1941,7 +2076,7 @@
         "id": "example-1",
         "command": "events_start",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2014,7 +2149,7 @@
         "id": "example-1",
         "command": "events_stop",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2075,7 +2210,7 @@
         "id": "example-1",
         "command": "game_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2191,7 +2326,8 @@
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -2201,13 +2337,14 @@
       "example_request": {
         "id": "example-1",
         "command": "inventory_equip",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "instance_id": 6760
       },
       "example_response": {
         "id": "example-1",
         "command": "inventory_equip",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2219,11 +2356,14 @@
         "inventory_item_not_equipped",
         "inventory_item_not_found",
         "inventory_scan_limit",
+        "operation_rejected",
         "protocol_version_unsupported",
         "timeout",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "instance_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -2313,7 +2453,7 @@
         "id": "example-1",
         "command": "inventory_list",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2376,7 +2516,8 @@
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -2386,13 +2527,14 @@
       "example_request": {
         "id": "example-1",
         "command": "inventory_unequip",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "instance_id": 6760
       },
       "example_response": {
         "id": "example-1",
         "command": "inventory_unequip",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2408,7 +2550,9 @@
         "timeout",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "instance_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -2479,7 +2623,8 @@
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -2493,13 +2638,14 @@
       "example_request": {
         "id": "example-1",
         "command": "inventory_use",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "instance_id": 6760
       },
       "example_response": {
         "id": "example-1",
         "command": "inventory_use",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2508,12 +2654,15 @@
         "invalid_request",
         "inventory_item_not_found",
         "inventory_limit_exceeded",
+        "operation_rejected",
         "protocol_version_unsupported",
         "spell_not_registered",
         "timeout",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "instance_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -2521,13 +2670,16 @@
         "engine_accepted",
         "instance_id",
         "name_id",
+        "reason",
         "result_confirmed",
         "result_requires_observation",
+        "source",
         "spell_id",
         "status"
       ],
       "observed_error_codes": [
         "ambiguous_spell",
+        "event_manager_unavailable",
         "invalid_request",
         "inventory_item_not_found",
         "inventory_limit_exceeded",
@@ -2579,7 +2731,8 @@
       "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
       "parameters": {
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number returned by inventory_list for the current game."
         },
         "name_id": {
           "type": "string",
@@ -2589,13 +2742,14 @@
       "example_request": {
         "id": "example-1",
         "command": "item_drop",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "instance_id": 6760
       },
       "example_response": {
         "id": "example-1",
         "command": "item_drop",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2611,7 +2765,9 @@
         "timeout",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "instance_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -2696,7 +2852,7 @@
         "id": "example-1",
         "command": "item_pickup",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2795,7 +2951,7 @@
         "id": "example-1",
         "command": "journal_read",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -2880,7 +3036,7 @@
         "id": "example-1",
         "command": "lock_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3041,7 +3197,7 @@
         "id": "example-1",
         "command": "menu_back",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3113,7 +3269,7 @@
         "id": "example-1",
         "command": "menu_list",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3197,7 +3353,7 @@
         "id": "example-1",
         "command": "menu_open",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3297,7 +3453,7 @@
         "id": "example-1",
         "command": "menu_select",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3366,7 +3522,7 @@
         "id": "example-1",
         "command": "menu_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3444,7 +3600,7 @@
         "id": "example-1",
         "command": "mob_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3713,7 +3869,7 @@
         "id": "example-1",
         "command": "monitor",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -3877,7 +4033,7 @@
         "id": "example-1",
         "command": "mover_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4025,7 +4181,7 @@
         "id": "example-1",
         "command": "npc_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4099,7 +4255,7 @@
         "id": "example-1",
         "command": "npc_interact",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4229,7 +4385,7 @@
         "id": "example-1",
         "command": "npc_search",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true,
         "results": [],
         "matches_scanned": 0
@@ -4309,7 +4465,7 @@
         "id": "example-1",
         "command": "ping",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true,
         "plugin": "ZenGinDevBridge",
         "world_ready": true,
@@ -4366,7 +4522,7 @@
         "id": "example-1",
         "command": "player_collision",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4471,7 +4627,7 @@
         "id": "example-1",
         "command": "player_move",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4591,7 +4747,7 @@
         "id": "example-1",
         "command": "player_navigate",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4671,7 +4827,7 @@
         "id": "example-1",
         "command": "player_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4774,7 +4930,7 @@
         "id": "example-1",
         "command": "player_teleport",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4887,7 +5043,7 @@
         "id": "example-1",
         "command": "player_turn",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -4991,7 +5147,7 @@
         "id": "example-1",
         "command": "player_walk_to",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5106,7 +5262,7 @@
         "id": "example-1",
         "command": "raycast",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5259,7 +5415,7 @@
         "id": "example-1",
         "command": "raycast_batch",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5321,7 +5477,7 @@
         "id": "example-1",
         "command": "resource_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5416,13 +5572,14 @@
         "id": "example-1",
         "command": "save_create",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
         "capability_disabled",
         "game_state_blocked",
         "invalid_request",
+        "operation_id_conflict",
         "overwrite_confirmation_required",
         "protocol_version_unsupported",
         "save_manager_unavailable",
@@ -5475,7 +5632,7 @@
         "id": "example-1",
         "command": "save_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5549,7 +5706,7 @@
         "id": "example-1",
         "command": "save_list",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5637,7 +5794,7 @@
         "id": "example-1",
         "command": "save_load",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5646,6 +5803,7 @@
         "game_state_blocked",
         "invalid_request",
         "load_confirmation_required",
+        "operation_id_conflict",
         "operation_in_progress",
         "protocol_version_unsupported",
         "save_incompatible",
@@ -5700,7 +5858,7 @@
         "id": "example-1",
         "command": "save_status",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5774,7 +5932,7 @@
         "id": "example-1",
         "command": "scenario_start",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5861,7 +6019,7 @@
         "id": "example-1",
         "command": "scenario_status",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -5927,7 +6085,7 @@
         "id": "example-1",
         "command": "screenshot",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6026,7 +6184,7 @@
         "id": "example-1",
         "command": "script_trace",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6175,7 +6333,7 @@
         "id": "example-1",
         "command": "surface_grid",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6381,7 +6539,7 @@
         "id": "example-1",
         "command": "test_setup",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6611,6 +6769,7 @@
         "item_removal_unconfirmed",
         "player_unavailable",
         "setup_ledger_full",
+        "setup_state_uncertain",
         "spawn_unavailable",
         "spawn_unconfirmed",
         "symbol_write_unconfirmed",
@@ -6661,7 +6820,7 @@
         "id": "example-1",
         "command": "trade_cancel",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6749,7 +6908,7 @@
         "id": "example-1",
         "command": "trade_commit",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6888,7 +7047,7 @@
         "id": "example-1",
         "command": "trade_items",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -6929,7 +7088,7 @@
         "id": "example-1",
         "command": "trade_state",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7040,7 +7199,8 @@
           "maximum": 32767
         },
         "instance_id": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Item instance number of this row; a different one is refused as stale."
         },
         "name_id": {
           "type": "string",
@@ -7050,22 +7210,31 @@
           "type": "integer",
           "default": 0,
           "minimum": 0,
-          "maximum": 4095
+          "maximum": 4095,
+          "description": "Row returned by trade_items for the same side."
         },
         "side": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "npc",
+            "player"
+          ],
+          "description": "Side that gives the item."
         }
       },
       "example_request": {
         "id": "example-1",
         "command": "trade_transfer",
-        "protocol_version": 1
+        "protocol_version": 1,
+        "side": "npc",
+        "row_index": 0,
+        "instance_id": 7083
       },
       "example_response": {
         "id": "example-1",
         "command": "trade_transfer",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7082,7 +7251,11 @@
         "trade_transfer_rejected",
         "unknown_command"
       ],
-      "required": [],
+      "required": [
+        "side",
+        "row_index",
+        "instance_id"
+      ],
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
@@ -7205,7 +7378,7 @@
         "id": "example-1",
         "command": "trigger_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7294,7 +7467,7 @@
         "id": "example-1",
         "command": "trigger_search",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7453,7 +7626,7 @@
         "id": "example-1",
         "command": "visual_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7475,6 +7648,7 @@
         "camera_observation",
         "effect",
         "elapsed_ms",
+        "enumeration_ms",
         "expectations",
         "finding_counts",
         "findings",
@@ -7505,6 +7679,9 @@
           "type": "boolean"
         },
         "elapsed_ms": {
+          "type": "number"
+        },
+        "enumeration_ms": {
           "type": "number"
         },
         "finding_counts": {
@@ -7612,7 +7789,7 @@
         "id": "example-1",
         "command": "vob",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7705,7 +7882,7 @@
         "id": "example-1",
         "command": "vob_focus",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7791,7 +7968,7 @@
         "id": "example-1",
         "command": "vob_hierarchy",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -7876,7 +8053,7 @@
         "id": "example-1",
         "command": "vob_interact",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8016,7 +8193,7 @@
         "id": "example-1",
         "command": "vob_search",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8118,7 +8295,7 @@
         "id": "example-1",
         "command": "waynet_check",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8213,7 +8390,7 @@
         "id": "example-1",
         "command": "waynet_local_graph",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8307,7 +8484,7 @@
         "id": "example-1",
         "command": "waynet_nearest",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8393,7 +8570,7 @@
         "id": "example-1",
         "command": "waynet_route",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8471,7 +8648,7 @@
         "id": "example-1",
         "command": "waypoint_inspect",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8542,7 +8719,7 @@
         "id": "example-1",
         "command": "waypoint_search",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8623,7 +8800,7 @@
         "id": "example-1",
         "command": "weapon_draw",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
@@ -8723,7 +8900,7 @@
         "id": "example-1",
         "command": "weapon_sheath",
         "protocol_version": 1,
-        "plugin_version": "0.9.5",
+        "plugin_version": "1.0.0",
         "ok": true
       },
       "typical_errors": [
