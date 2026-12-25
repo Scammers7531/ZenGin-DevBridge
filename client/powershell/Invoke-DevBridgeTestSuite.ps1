@@ -111,8 +111,8 @@ if (Test-Path -LiteralPath $resultRoot) {
 $deadline = [DateTime]::UtcNow.AddSeconds([int]$suite.max_duration_seconds)
 $rows = [Collections.Generic.List[object]]::new()
 $stopped = $false
-function Invoke-Api([string]$Command, [hashtable]$Payload = @{}, [string[]]$AcknowledgeUnconfirmed = @()) {
-    $raw = & $client -GameRoot $GameRoot -Command $Command -PayloadJson (ConvertTo-Json $Payload -Compress -Depth 12) -TimeoutSeconds 20 -AcknowledgeUnconfirmed $AcknowledgeUnconfirmed
+function Invoke-Api([string]$Command, [hashtable]$Payload = @{}, [hashtable]$ClientOptions = @{}) {
+    $raw = & $client -GameRoot $GameRoot -Command $Command -PayloadJson (ConvertTo-Json $Payload -Compress -Depth 12) -TimeoutSeconds 20 @ClientOptions
     if ($LASTEXITCODE -ne 0 -or -not $raw) { throw "IPC failure for $Command." }
     $answer = $raw | ConvertFrom-Json
     if (-not $answer.ok) { throw "API rejected $Command." }
@@ -167,21 +167,56 @@ function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration, [string]
     $script:baselineWorlds[$Slot] = $WorldName
     return (Get-DevBridgeObjectHash $fingerprint)
 }
-function Get-UnconfirmedRequests {
+function Get-ExchangeDirectory {
     $exchangeName = 'ZenGinDevBridge'
     $configPath = Join-Path $GameRoot 'ZenGinDevBridge.config.json'
     if (Test-Path -LiteralPath $configPath -PathType Leaf) {
         $configured = (Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json).exchange_directory
         if ($configured) { $exchangeName = [string]$configured }
     }
-    $exchange = Join-Path $GameRoot $exchangeName
+    return (Join-Path $GameRoot $exchangeName)
+}
+function Get-UnconfirmedRequests {
+    $exchange = Get-ExchangeDirectory
     if (Test-Path -LiteralPath $exchange -PathType Container) { Get-DevBridgeUnconfirmedIds $exchange }
 }
-function Restore-Baseline([int]$Slot) {
-    # Loading the confirmed baseline is the documented recovery from an unconfirmed
-    # mutation: it replaces the game state, and the checks below verify the result.
+# Loading the confirmed baseline is the documented recovery from an unconfirmed mutation: it
+# replaces the game state. The records of these requests stay in place until the operation,
+# the slot, the generation, the world and the player state are verified, so an interrupted
+# recovery keeps blocking every later client. Only the IDs known at the start are settled.
+function Restore-ConfirmedBaseline($Entry) {
     $unconfirmed = @(Get-UnconfirmedRequests)
-    $previousGeneration = Get-WorldGeneration (Invoke-Api player_state @{} $unconfirmed)
+    $slot = [int]$Entry.slot
+    $test = $Entry.test
+    $hasReference = $test.Contains('expected_baseline_sha256') -or $script:baselineFingerprints.ContainsKey($slot) -or
+        $baselineChecks.Count -gt 0 -or ($baselineChecksBySlot.ContainsKey($slot) -and $baselineChecksBySlot[$slot].Count -gt 0)
+    if ($unconfirmed.Count -and -not $hasReference) {
+        # A lost save_create may have changed the very save that would be loaded.
+        foreach ($id in $unconfirmed) {
+            $command = $null
+            try { $command = [string](Get-Content -LiteralPath (Join-Path (Get-ExchangeDirectory) "unconfirmed.$id.json") -Raw -Encoding UTF8 | ConvertFrom-Json).owner.command } catch {}
+            if (-not $command -or $command -ceq 'save_create') {
+                throw "Unconfirmed request $id may have changed a save. Provide baseline checks or an expected fingerprint, or decide with -AcknowledgeUnconfirmed."
+            }
+        }
+    }
+    $restored = Restore-Baseline $slot $unconfirmed
+    if ($test.Contains('expected_baseline_sha256') -and
+        $restored.fingerprint_sha256 -cne ([string]$test.expected_baseline_sha256).ToUpperInvariant()) {
+        throw 'Restored baseline does not match the recorded fingerprint; stopping before scenario mutations.'
+    }
+    if ($test.Contains('expected_baseline_world') -and $restored.world_name -cne $test.expected_baseline_world) {
+        throw 'Restored world does not match the recorded world; stopping before scenario mutations.'
+    }
+    # A late response may have settled some of them during the recovery.
+    $open = @(Get-UnconfirmedRequests | Where-Object { $_ -cin $unconfirmed })
+    if ($open.Count) { $null = Invoke-Api ping @{} @{ AcknowledgeUnconfirmed=$open; BaselineRestored=$true } }
+    $restored['acknowledged_unconfirmed'] = $unconfirmed
+    return $restored
+}
+function Restore-Baseline([int]$Slot, [string[]]$Unconfirmed) {
+    $recovery = if ($Unconfirmed.Count) { @{ RecoverUnconfirmed=$Unconfirmed } } else { @{} }
+    $previousGeneration = Get-WorldGeneration (Invoke-Api player_state)
     $menu = Invoke-Api menu_state
     if (-not $menu.active) {
         # Use the game-local API. No operating-system keyboard events are sent.
@@ -191,7 +226,7 @@ function Restore-Baseline([int]$Slot) {
         }
         $games = @(Get-Process -Name Gothic2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
         if ($games.Count -ne 1) { throw 'Cannot identify one isolated game process.' }
-        $null = Invoke-Api menu_open @{open_main_menu=$true;confirm_open_main_menu=$true}
+        $null = Invoke-Api menu_open @{open_main_menu=$true;confirm_open_main_menu=$true} $recovery
         $until = [DateTime]::UtcNow.AddSeconds(15)
         do {
             Start-Sleep -Milliseconds 500
@@ -203,8 +238,8 @@ function Restore-Baseline([int]$Slot) {
         $list = Invoke-Api menu_list
         $load = @($list.items | Where-Object { $_.item_id -match 'LOAD|LADEN' -and $_.visible -and $_.selectable -and -not $_.disabled })
         if ($load.Count -ne 1) { throw 'Cannot identify one available load menu item.' }
-        $null = Invoke-Api menu_select @{menu_id=$list.menu_id;item_id=$load[0].item_id}
-        $null = Invoke-Api menu_open @{confirm_item_id=$load[0].item_id}
+        $null = Invoke-Api menu_select @{menu_id=$list.menu_id;item_id=$load[0].item_id} $recovery
+        $null = Invoke-Api menu_open @{confirm_item_id=$load[0].item_id} $recovery
         $until = [DateTime]::UtcNow.AddSeconds(15)
         do {
             Start-Sleep -Milliseconds 500
@@ -213,7 +248,7 @@ function Restore-Baseline([int]$Slot) {
         if ($menu.menu_id -notmatch 'LOAD|LADEN') { throw 'Load menu was not confirmed.' }
     }
     $id = 'suite-' + [Guid]::NewGuid().ToString('N')
-    $null = Invoke-Api save_load @{ slot=$Slot; confirm_load_slot=$Slot; operation_id=$id }
+    $null = Invoke-Api save_load @{ slot=$Slot; confirm_load_slot=$Slot; operation_id=$id } $recovery
     $until = [DateTime]::UtcNow.AddSeconds(90)
     do {
         Start-Sleep -Seconds 2
@@ -235,7 +270,7 @@ function Restore-Baseline([int]$Slot) {
         if ($loaded) {
             if ([string]::IsNullOrWhiteSpace([string]$state.world_name)) { throw 'Loaded world identity is unavailable.' }
             $fingerprintHash = Confirm-BaselineState $Slot $previousGeneration ([string]$state.world_name)
-            return @{ operation_id=$id; slot=$Slot; status='confirmed'; acknowledged_unconfirmed=$unconfirmed
+            return @{ operation_id=$id; slot=$Slot; status='confirmed'
                 fingerprint_sha256=$fingerprintHash;
                 world_name=[string]$state.world_name;
                 engine_load_returned=$status.last_operation.engine_load_returned;
@@ -263,15 +298,8 @@ try {
             $baselineReady = $false
             try {
                 if ($entry.requires_baseline) {
-                    $row['baseline_before']=Restore-Baseline $entry.slot
-                    if ($entry.test.Contains('expected_baseline_sha256') -and
-                        $row.baseline_before.fingerprint_sha256 -cne ([string]$entry.test.expected_baseline_sha256).ToUpperInvariant()) {
-                        throw 'Restored baseline does not match the recorded fingerprint; stopping before scenario mutations.'
-                    }
-                    if ($entry.test.Contains('expected_baseline_world') -and
-                        $row.baseline_before.world_name -cne $entry.test.expected_baseline_world) {
-                        throw 'Restored world does not match the recorded world; stopping before scenario mutations.'
-                    }
+                    $row['baseline_before']=Restore-ConfirmedBaseline $entry
+
                     $baselineReady=$true
                 }
                 $args = @('-NoProfile','-File',$runner,'-SequencePath',$entry.path,'-GameRoot',$GameRoot,'-ResultPath',$reportPath,'-CancelFile',$cancelPath)
@@ -315,7 +343,7 @@ try {
                 $row.status='ERROR'; $row.reason=$_.Exception.Message; $stopped=$true
             } finally {
                 if ($baselineReady) {
-                    try { $row['baseline_after']=Restore-Baseline $entry.slot }
+                    try { $row['baseline_after']=Restore-ConfirmedBaseline $entry }
                     catch { $row.status='ERROR'; $row.reason="Restore failed: $($_.Exception.Message)"; $stopped=$true }
                 }
             }

@@ -13,7 +13,12 @@ param(
     [string]$GameRoot,
     [string]$CancelFile,
     # Confirms that the caller checked or restored the game state after these requests.
-    [string[]]$AcknowledgeUnconfirmed
+    [string[]]$AcknowledgeUnconfirmed,
+    # With -AcknowledgeUnconfirmed: records that a verified baseline restore settled them.
+    [switch]$BaselineRestored,
+    # Allows one step of loading a save while exactly these requests are unconfirmed.
+    # Their records stay, so an interrupted recovery still blocks every other mutation.
+    [string[]]$RecoverUnconfirmed
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')
@@ -49,8 +54,16 @@ if($PayloadJson){
         if($property.Name -in @('id','command','protocol_version','expires_at_unix_ms')){throw 'Payload cannot replace the request envelope'}
     }
 }
-$acknowledged=@($AcknowledgeUnconfirmed | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-foreach($entry in $acknowledged){if($entry -cnotmatch '^[a-f0-9]{32}$'){throw '-AcknowledgeUnconfirmed requires request IDs from the unconfirmed.<id>.json files.'}}
+function Read-RequestIds([string[]]$Values,[string]$Parameter){
+    $ids=@($Values | ForEach-Object { "$_" -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach($entry in $ids){if($entry -cnotmatch '^[a-f0-9]{32}$'){throw "$Parameter requires request IDs from the unconfirmed.<id>.json files."}}
+    return $ids
+}
+$acknowledged=@(Read-RequestIds $AcknowledgeUnconfirmed '-AcknowledgeUnconfirmed')
+$recovering=@(Read-RequestIds $RecoverUnconfirmed '-RecoverUnconfirmed')
+if($recovering.Count -and ($acknowledged.Count -or $Command -notin $DevBridgeRecoveryCommands)){
+    throw "-RecoverUnconfirmed only allows $($DevBridgeRecoveryCommands -join ', ') and no acknowledgement in the same call."
+}
 $changesState=-not (Test-DevBridgeAllowedWhileUnconfirmed $Command $payload)
 
 $id=[Guid]::NewGuid().ToString('N')
@@ -64,6 +77,7 @@ $ownerPath=Join-Path $ExchangeDirectory "client-owner.$id.json"
 $ownerCreated=$false
 $published=$false
 $answered=$false
+$rejected=$null
 function Write-IpcRecord([string]$Path,$Record){
     [IO.File]::WriteAllText($Path,(ConvertTo-Json -InputObject $Record -Compress -Depth 20),[Text.UTF8Encoding]::new($false))
 }
@@ -76,6 +90,8 @@ function Resolve-UnconfirmedRequest([string]$RequestId,[string]$Outcome,$Respons
     $marker=Join-Path $ExchangeDirectory "unconfirmed.$RequestId.json"
     if(-not (Test-Path -LiteralPath $marker -PathType Leaf)){return}
     $record=Read-IpcRecord $marker
+    # An incomplete late response proves nothing, so the request stays unconfirmed.
+    if($Response -and ($null -eq $record -or (Get-DevBridgeEnvelopeProblem $Response $RequestId ([string]$record.owner.command)))){return}
     Write-IpcRecord (Join-Path $ExchangeDirectory "abandoned.$RequestId.json") @{owner=$record.owner;outcome=$Outcome;response=$Response}
     [IO.File]::Delete($marker)
 }
@@ -102,8 +118,9 @@ function Repair-AbandonedClientLock {
         $response=$null
         if (Test-Path -LiteralPath $responsePath) {
             try { $response=Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return $false }
-            # A late response to an even earlier request says nothing about this one.
-            if ($response.id -cne $previous) { $response=$null }
+            # Neither a late response to an even earlier request nor an incomplete one
+            # says anything about this request.
+            if (Get-DevBridgeEnvelopeProblem $response $previous ([string]$owner.command)) { $response=$null }
         }
         # A missing response is uncertain. Wait as long as the original client would
         # have waited, and preserve the uncertainty before allowing another request.
@@ -155,6 +172,10 @@ try{
         deadline_ms=([DateTimeOffset]$deadline).ToUnixTimeMilliseconds();command=$Command;changes_state=$changesState}
     [IO.File]::WriteAllText($ownerPath,(ConvertTo-Json -InputObject $owner -Compress),[Text.UTF8Encoding]::new($false))
     $ownerCreated=$true
+    # The plugin removes an answered request right after its response. A slow file system can
+    # delay that; wait for a moment instead of failing, but never remove the file here.
+    $cleanupUntil=[DateTime]::UtcNow.AddSeconds([Math]::Min($DevBridgeRequestCleanupSeconds,$TimeoutSeconds/2))
+    while((Test-Path -LiteralPath $requestPath) -and [DateTime]::UtcNow -lt $cleanupUntil){Start-Sleep -Milliseconds 50}
     if(Test-Path -LiteralPath $requestPath){throw 'Unprocessed request exists and was preserved'}
     $unconfirmed=@(Get-DevBridgeUnconfirmedIds $ExchangeDirectory)
     if($unconfirmed.Count -and (Test-Path -LiteralPath $responsePath)){
@@ -164,10 +185,15 @@ try{
     }
     foreach($entry in $acknowledged){
         if($entry -cnotin $unconfirmed){throw "No unconfirmed request $entry exists; nothing was sent."}
-        Resolve-UnconfirmedRequest $entry 'acknowledged' $null
+        Resolve-UnconfirmedRequest $entry $(if($BaselineRestored){'baseline_restored'}else{'acknowledged'}) $null
     }
     $unconfirmed=@(Get-DevBridgeUnconfirmedIds $ExchangeDirectory)
-    if($changesState -and $unconfirmed.Count){
+    # A late response may settle one of them meanwhile; a request added later is a new problem.
+    $unexpected=@($unconfirmed|Where-Object{$_ -cnotin $recovering})
+    if($recovering.Count -and $unexpected.Count){
+        throw "Nothing was sent: another request became unconfirmed during the recovery ($($unexpected -join ', '))."
+    }
+    if($changesState -and $unconfirmed.Count -and -not $recovering.Count){
         throw "Nothing was sent: the outcome of an earlier state-changing request is unconfirmed ($($unconfirmed -join ', ')). Check the game state with read-only commands or restore a save, then repeat with -AcknowledgeUnconfirmed <id>."
     }
     # A previous response is no longer needed once its client released the lock. Remove it
@@ -200,10 +226,20 @@ try{
     $cancelReason=$null
     while($true){
         if(Test-Path -LiteralPath $responsePath){
-            try{
-                $response=Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8|ConvertFrom-Json
-                if($response.id -eq $id){
+            # A file that is busy or still being written is read again. Everything after a
+            # complete response runs outside this block, so its errors are not hidden.
+            $response=$null
+            try{$response=Get-Content -LiteralPath $responsePath -Raw -Encoding UTF8|ConvertFrom-Json}catch{$response=$null}
+            if($null -ne $response){
+                if($response.id -ceq $id){
+                    $problem=Get-DevBridgeEnvelopeProblem $response $id $Command
+                    if($problem){
+                        $rejected=$response
+                        throw "The response to $Command is incomplete: $problem. The outcome is unconfirmed; do not retry mutations automatically."
+                    }
+                    $answered=$true
                     $responseJson=ConvertTo-Json -InputObject $response -Depth 20
+                    Write-Output $responseJson
                     if($SaveJsonPath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($SaveJsonPath),$responseJson,[Text.UTF8Encoding]::new($false))}
                     if($ExportCsvPath){
                         $rows=@()
@@ -227,29 +263,22 @@ try{
                         if($csvParent -and -not(Test-Path -LiteralPath $csvParent)){[void][IO.Directory]::CreateDirectory($csvParent)}
                         $rows|Export-Csv -LiteralPath ([IO.Path]::GetFullPath($ExportCsvPath)) -NoTypeInformation -Encoding UTF8
                     }
-                    $answered=$true
-                    Write-Output $responseJson
                     if(-not $response.ok){exit 2}
                     exit 0
                 }
-                # A response to an earlier request never completes this one.
-                if($response.id -cmatch '^[a-f0-9]{32}$'){Resolve-UnconfirmedRequest $response.id 'late_response_received' $response}
-            }catch{}
+                # A response to an earlier request never completes this one. If it cannot be
+                # recorded now, the earlier request simply stays unconfirmed.
+                if($response.id -cmatch '^[a-f0-9]{32}$'){try{Resolve-UnconfirmedRequest $response.id 'late_response_received' $response}catch{}}
+            }
         }
         $now=[DateTime]::UtcNow
         $externalCancel=$CancelFile -and (Test-Path -LiteralPath $CancelFile -PathType Leaf)
         if(-not $cancelSent -and ($externalCancel -or $now -ge $deadline)){
             # The plugin may already have consumed request.json while an
             # asynchronous operation is still running. Its ID remains owned
-            # by this client until the response or cancellation deadline.
-            $ownsRequest=$true
-            if(Test-Path -LiteralPath $requestPath){
-                try {
-                    $pending=Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8|ConvertFrom-Json
-                    $ownsRequest=$pending.id -ceq $id
-                } catch { $ownsRequest=$false }
-            }
-            if($ownsRequest){[IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))}
+            # by this client until the response or cancellation deadline. The marker names
+            # only this ID, so it is sent even while request.json cannot be read.
+            [IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))
             $cancelSent=$true
             $cancelReason=if($externalCancel){'external'}else{'timeout'}
             $cancelDeadline=$now.AddSeconds($DevBridgeResponseGraceSeconds)
@@ -278,7 +307,10 @@ finally{
     # Written before the lock is released. If it cannot be written, the error keeps the
     # lock and the owner record, and recovery decides later.
     if($published -and -not $answered -and $changesState){
-        Write-IpcRecord (Join-Path $ExchangeDirectory "unconfirmed.$id.json") @{owner=$owner}
+        $record=@{owner=$owner}
+        if($null -ne $rejected){$record.rejected_response=$rejected}
+        if($recovering.Count){$record.recovery_for=$recovering}
+        Write-IpcRecord (Join-Path $ExchangeDirectory "unconfirmed.$id.json") $record
     }
     $lockRemoved=!(Test-Path -LiteralPath $lockPath)
     if($lockAcquired -and (Test-Path -LiteralPath $lockPath)){
