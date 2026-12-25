@@ -49,18 +49,43 @@ function Path([string]$Name) { Join-Path $script:exchange $Name }
 function Exists([string]$Name) { Test-Path -LiteralPath (Path $Name) -PathType Leaf }
 function Read-Json([string]$Name) { [IO.File]::ReadAllText((Path $Name)) | ConvertFrom-Json }
 function Write-Json([string]$Name, $Value) { [IO.File]::WriteAllText((Path $Name), (ConvertTo-Json $Value -Compress -Depth 10), $utf8) }
+# Another process (a security scanner, an indexer) may hold a file for a moment. Only that
+# is waited for, up to one deadline; nothing is sent or executed again. A lasting lock is
+# reported as a test error with the time and the last exception.
+function Invoke-WhenFree([scriptblock]$Action, [string]$What, [int]$Milliseconds = 10000) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try { return (& $Action) }
+        catch {
+            $cause = $_.Exception; while ($cause.InnerException) { $cause = $cause.InnerException }
+            $busy = ($cause -is [IO.IOException] -and $cause -isnot [IO.FileNotFoundException] -and
+                $cause -isnot [IO.DirectoryNotFoundException]) -or $cause -is [UnauthorizedAccessException]
+            if (-not $busy) { throw }
+            if ($watch.ElapsedMilliseconds -ge $Milliseconds) {
+                throw "TEST ERROR: $What stayed busy for $($watch.ElapsedMilliseconds) ms: $($cause.GetType().Name) $($cause.Message)"
+            }
+        }
+        Start-Sleep -Milliseconds 25
+    }
+}
 # The plugin takes the pending request and executes it once.
-function Receive-Request($Process) {
+function Receive-Request($Process, [int]$BusyMilliseconds = 10000) {
     Wait-Until { (Exists 'request.json') -or $Process.HasExited } 'The client did not publish a request.'
     if (-not (Exists 'request.json')) { throw "The client exited before publishing: $((Wait-Client $Process).err)" }
-    $request = Read-Json 'request.json'
+    $text = Invoke-WhenFree {
+        $stream = [IO.File]::Open((Path 'request.json'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
+        try { [IO.StreamReader]::new($stream, $utf8).ReadToEnd() } finally { $stream.Dispose() }
+    } 'request.json' $BusyMilliseconds
+    # The client publishes the request with one rename, so partial text is a client fault.
+    try { $request = $text | ConvertFrom-Json } catch { throw "The published request is malformed: $text" }
+    Assert ([string]$request.id -cmatch '^[a-f0-9]{32}$') "The published request has no valid ID: $text"
     $script:executed.Add([string]$request.id)
     return $request
 }
 function Publish-Response($Request, [bool]$RemoveRequest = $true) {
     Write-Json 'response.tmp' @{ id = $Request.id; command = $Request.command; ok = $true; protocol_version = 1; plugin_version = 'mock' }
-    [IO.File]::Move((Path 'response.tmp'), (Path 'response.json'), $true)
-    if ($RemoveRequest) { [IO.File]::Delete((Path 'request.json')) }
+    [void](Invoke-WhenFree { [IO.File]::Move((Path 'response.tmp'), (Path 'response.json'), $true) } 'response.json')
+    if ($RemoveRequest) { [void](Invoke-WhenFree { [IO.File]::Delete((Path 'request.json')) } 'request.json') }
 }
 function Complete-Request($Process) {
     $request = Receive-Request $Process
@@ -111,6 +136,21 @@ try {
     if ($IsWindows) { $hosts['ps51'] = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     foreach ($label in $hosts.Keys) {
         $script:label = $label; $script:shell = $hosts[$label]
+
+        # 0. A busy request file is neither a missing request nor a second execution.
+        New-Exchange 'busy'
+        $process = Start-Client 'inventory_use'
+        Wait-Until { Exists 'request.json' } 'The client did not publish a request.'
+        $holder = Invoke-WhenFree { [IO.File]::Open((Path 'request.json'), 'Open', 'Read', 'None') } 'request.json'
+        try {
+            $busyError = ''
+            try { [void](Receive-Request $process 300) } catch { $busyError = $_.Exception.Message }
+            Assert ($busyError -match '^TEST ERROR: request\.json stayed busy') "A lasting lock was not reported as a test error: $busyError"
+            Assert ($script:executed.Count -eq 0 -and -not $process.HasExited) 'An unread request was counted as executed.'
+        } finally { $holder.Dispose() }
+        [void](Complete-Request $process)
+        Assert ($script:executed.Count -eq 1) 'The request was not executed exactly once.'
+        "PASS: [$label] a busy request file delays the mock, a lasting lock is a test error, and the request runs once"
 
         # 1. The client exits after the game took a mutation and before the response is visible.
         New-Exchange 'exited'
