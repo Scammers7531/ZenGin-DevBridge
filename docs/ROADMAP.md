@@ -1,5 +1,12 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## Walka autonomiczna v0.9.5 — kandydat, niewydany
+
+Kontroler hybrydowy walczy bronią białą, pięściami, łukiem, kuszą i czarami.
+[Walidacja](V0.9.5-COMBAT-VALIDATION.md) podaje wyniki i ograniczenia. Możliwe dalsze
+kierunki to walka z trzema i więcej silnymi bestiami, utrzymywanie dystansu przez maga,
+inne czary oraz przeciwnicy walczący na odległość.
+
 ## Nawigacja v0.9.0 — wydanie stabilne
 
 Wydanie zawiera nawigację hybrydową z lokalnym omijaniem NPC. [Badania](V0.9.0-NAVIGATION-RESEARCH.md)

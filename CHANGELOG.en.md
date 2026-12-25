@@ -1,5 +1,28 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.9.5 — candidate, not released
+
+- Added a third `combat_engage` mode: `tactics:"autonomous"`. The hero alone attacks, parries,
+  jumps back, counterattacks and chooses the target among several opponents. It fights with melee
+  weapons, fists, a bow, a crossbow and spells (`weapon`). [Guide](docs/AUTONOMOUS-COMBAT.en.md).
+- The `legacy` (default) and `adaptive` modes, protocol 1 and the 85 commands remain unchanged.
+- Every blow has an outcome confirmed by the engine. Added the events
+  `combat.autonomous_maneuver`, `combat.blow_resolved`, `combat.player_parry_confirmed`,
+  `combat.threat_registered`, `combat.approach_stalled` and `combat.weapon_fallback`.
+- `combat_status` reports `control_keys_down`, the number of control keys that are down.
+- The PowerShell client waits up to 10 s instead of 3 s for the reply after a cancelled request. The
+  same time applies before the lock of an exited client is reclaimed, and in the
+  `Invoke-DevBridgeTestSequence.ps1` and `Invoke-DevBridgeRoute.ps1` scripts, which could
+  terminate the client before it ended.
+- The client sends no further state change while the outcome of the previous one is unknown. A late
+  response or the new `-AcknowledgeUnconfirmed` parameter resolves it.
+  [Rules](docs/API.en.md#unconfirmed-requests).
+- `Test-DevBridgeInstallation.ps1` expects plugin version 0.9.5 by default.
+- [Validation](docs/V0.9.5-COMBAT-VALIDATION.en.md): 100 wins in 100 basic fights,
+  against 67 for v0.9.0. The damage taken per fight fell by 85%.
+- Limitations: the game window must be in the foreground, and `menu_open` does not open the menu
+  during a fight, the same as in v0.9.0.
+
 ## v0.9.0 — stable release
 
 - Improved local search and prediction of active NPC movement during navigation.

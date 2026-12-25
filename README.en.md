@@ -20,6 +20,10 @@ Modders can automatically check whether an NPC reaches its destination, a switch
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
+## v0.9.5 — candidate, not released
+
+The hero fights alone with melee weapons, fists, a bow, a crossbow and spells: `combat_engage` with `tactics:"autonomous"`. In the tests it won 100 of 100 basic fights, and v0.9.0 won 67. The stable v0.9.0 remains the version to download. [Guide](docs/AUTONOMOUS-COMBAT.en.md) · [Validation](docs/V0.9.5-COMBAT-VALIDATION.en.md)
+
 ## v0.9.0 — stable release
 
 Navigation combines the WayNet with local search, goes around moving characters, follows NPCs and opens doors for which the hero has a key. It passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. The release keeps 85 commands and protocol 1. Trade was not tested, and a frame-time impact below 2% has no formal confirmation. Climbing is experimental, and navigation does not support ladders. [Guide](docs/NAVIGATION.en.md) · [Validation and known problems](docs/V0.9.0-NAVIGATION-VALIDATION.en.md)
@@ -170,6 +174,7 @@ Output: `build\g2a-release\ZenGinDevBridge.dll`. The script does not install the
 ```powershell
 pwsh -NoProfile -File .\tests\Invoke-MockProtocolTests.ps1
 pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
+pwsh -NoProfile -File .\tests\Invoke-ClientRecoveryTests.ps1
 ```
 
 The mock checks protocol routing; it does not replace in-engine tests. Run runtime tests only in an isolated installation. Additional examples and historical results are available in the [archived README](https://github.com/Scammers7531/ZenGin-DevBridge/blob/ebe4f30bccc3e290a4b9bfb4101dae0d762a4fff/README.en.md).

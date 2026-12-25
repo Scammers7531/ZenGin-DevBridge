@@ -1,5 +1,12 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## v0.9.5 autonomous combat — candidate, not released
+
+A hybrid controller fights with melee weapons, fists, a bow, a crossbow and spells. The
+[validation](V0.9.5-COMBAT-VALIDATION.en.md) gives the results and limitations. Possible next
+directions are fights against three or more strong beasts, keeping the distance as a caster,
+other spells, and opponents that fight from a distance.
+
 ## v0.9.0 navigation — stable release
 
 The release contains hybrid navigation with local NPC avoidance. [Research](V0.9.0-NAVIGATION-RESEARCH.en.md)

@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
+. (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')   # also defines $script:ReadOnlyCommands
 $script:SupportedCommands = @(
     'ping','vob','raycast','raycast_batch','surface_grid','scenario_start','scenario_status',
     'camera_get','camera_set','camera_restore','vob_search','vob_hierarchy','npc_search','npc_inspect',
@@ -31,14 +32,6 @@ $script:SupportedCommands = @(
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
     'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','audio_diagnostics','resource_diagnostics','script_trace'
-)
-$script:ReadOnlyCommands = @(
-    'ping','vob','raycast','raycast_batch','surface_grid','scenario_status','camera_get','vob_search','vob_hierarchy',
-    'npc_search','npc_inspect','player_state','player_collision','waypoint_search','waypoint_inspect','waynet_nearest',
-    'waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search',
-    'trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','game_state','menu_state','menu_list','save_list',
-    'save_inspect','save_status','dialogue_state','dialogue_choices','dialogue_history','inventory_list','journal_read',
-    'events_read','combat_state','damage_history','combat_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )
 $script:MutatingCommands = @($script:SupportedCommands | Where-Object { $_ -notin $script:ReadOnlyCommands })
 function Test-StepMutates($Step) {
@@ -576,16 +569,17 @@ function Invoke-SequenceStep($Step, [hashtable]$Previous, [string]$TempRoot, [st
         try {
             [void]$process.Start()
             $stdout = $process.StandardOutput.ReadToEndAsync(); $stderr = $process.StandardError.ReadToEndAsync()
-            $clientDeadline = [DateTime]::UtcNow.AddSeconds(([int]$Step.timeout_seconds + 8))
+            $clientDeadline = [DateTime]::UtcNow.AddSeconds((Get-DevBridgeClientExitLimit ([int]$Step.timeout_seconds)))
             if ($Deadline -ne [DateTime]::MinValue -and $Deadline -lt $clientDeadline) { $clientDeadline = $Deadline }
             $stopReason = $null
             while (-not $process.WaitForExit(100)) {
                 if ($CancelSignal -and (Test-Path -LiteralPath $CancelSignal -PathType Leaf)) { $stopReason='CANCELLED' }
                 elseif ([DateTime]::UtcNow -ge $clientDeadline) { $stopReason='TIMEOUT' }
                 if ($stopReason) {
-                    # Let the client forward cancellation and release its IPC lock before terminating it.
+                    # Let the client forward cancellation, wait for a late response and release
+                    # its IPC lock before terminating it.
                     [IO.File]::WriteAllText($stopPath, 'cancel')
-                    if (-not $process.WaitForExit(5000)) {
+                    if (-not $process.WaitForExit(1000 * (Get-DevBridgeClientExitLimit 0))) {
                         try { $process.Kill($true); [void]$process.WaitForExit(2000) } catch {}
                     }
                     return [pscustomobject]@{ status=$stopReason; response=$null; error='client cancellation requested at the bounded deadline'; attempt=$attempt }

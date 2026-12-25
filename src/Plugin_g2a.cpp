@@ -1,5 +1,6 @@
 // Portable combat logic is included before the engine namespaces so its standard headers
 // are never first-included inside HOOKSPACE.
+#include "combat/AutonomousCombat.hpp"
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
 #include "gameplay/BodyState.hpp"

@@ -41,7 +41,7 @@ Talent kowalstwa i odblokowanie konkretnej receptury są odrębnymi stanami. W i
 
 Wybór receptury wymaga też odpowiednich materiałów i narzędzi. Sprawdź zmianę ekwipunku po zakończeniu dialogu. Po próbie przywróć ustawienia i wczytaj bazowy zapis, jeśli rozgrywka zmieniła przedmioty.
 
-Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore` cofa odwracalne wpisy od najnowszego, usuwa przywrócone wpisy z dziennika, pomija wpisy z innego świata i zgłasza wpisy nieodwracalne. Nie cofa pojawienia się NPC ani skutków dalszej rozgrywki. Po takich zmianach wczytaj bazowy zapis i uruchom ponownie grę, aby wyczyścić dziennik. Przy 128 wpisach kolejne zmiany są odrzucane. Zmiany przedmiotów dotyczą instancji, a odtworzenie usuniętego przedmiotu tworzy nowy obiekt.
+Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore` cofa odwracalne wpisy od najnowszego, usuwa przywrócone wpisy z dziennika, pomija wpisy z innego świata i zgłasza wpisy nieodwracalne. Nie cofa pojawienia się NPC ani skutków dalszej rozgrywki. Po takich zmianach wczytaj bazowy zapis i uruchom ponownie grę, aby wyczyścić dziennik. Dziennik mieści 128 wpisów. Po jego zapełnieniu plugin od wersji 0.9.5 usuwa wpisy dotyczące świata, który został już wczytany ponownie, a gdy takich nie ma, odrzuca kolejne zmiany. Zmiany przedmiotów dotyczą instancji, a odtworzenie usuniętego przedmiotu tworzy nowy obiekt.
 
 `give_item` zwraca `item_addition_unconfirmed`, gdy ponowny odczyt ekwipunku nie potwierdzi żądanej liczby. Odpowiedź zawiera `amount_before`, `amount_after` i `confirmed`. Niepotwierdzony wpis może wymagać ponownego wczytania bazowego zapisu.
 

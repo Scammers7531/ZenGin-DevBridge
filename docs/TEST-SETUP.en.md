@@ -41,7 +41,7 @@ The smithing talent and unlocking a particular recipe are separate states. In an
 
 Recipe selection also requires the appropriate materials and tools. Check inventory after the dialogue ends. Restore settings after the trial and reload the baseline save if gameplay changed items.
 
-The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. At 128 entries further changes are rejected. Item changes apply to instances, and restoring a removed item creates a new object.
+The response includes a ledger ID and observed values. `restore` reverses eligible entries newest first, removes restored entries from the ledger, skips entries from another world and reports irreversible entries. It cannot undo NPC spawning or subsequent gameplay. After such changes, reload the baseline save and restart the game to clear the ledger. The ledger holds 128 entries. When it is full, the plugin (since version 0.9.5) drops entries of a world that has since been reloaded; if there are none, it rejects further changes. Item changes apply to instances, and restoring a removed item creates a new object.
 
 `give_item` returns `item_addition_unconfirmed` when the inventory readback does not confirm the requested quantity. The response includes `amount_before`, `amount_after` and `confirmed`. An unconfirmed entry may require reloading the baseline save.
 

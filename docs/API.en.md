@@ -114,10 +114,26 @@ The default exchange folder is <game-root>\ZenGinDevBridge. A local configuratio
 | plugin-heartbeat.json | Plugin version, protocol version, hook status, and configuration validity. |
 | diagnostics.jsonl | Append-only error codes with request ID/command when available; no executable or working-directory paths. |
 | client.lock | Created exclusively by the bundled PowerShell client and contains its owner ID. |
+| client-owner.<id>.json | The process, deadline and command of the client that holds the lock. |
+| unconfirmed.<id>.json | A state change without a confirmed outcome; holds back further state changes of the bundled client. |
+| abandoned.<id>.json | The recorded outcome of a request that its client did not see. |
 
 Send one request at a time. The plugin validates the request ID before using it in a cancellation filename. Requests larger than 64 KiB are rejected. The plugin publishes responses by replacing a temporary file atomically. If response publication fails, it retries without rerunning the command.
 
-`client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes and leaves a lock file behind, verify that no DevBridge client is active before removing it manually.
+`client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes, the next client reclaims its lock by the rules below. Before you remove the file manually, verify that no DevBridge client is active.
+
+#### Unconfirmed requests
+
+A finished response can become visible several seconds late. The client therefore waits up to ten seconds for it after a cancellation, and the next client reclaims the lock of an exited process only ten seconds after the request deadline. Both values come from `DevBridgeResponseGraceSeconds` in `client/powershell/DevBridge.IpcPolicy.ps1`.
+
+If no response to a state-changing command arrives, the client creates `unconfirmed.<id>.json`. It is then unknown whether the game executed the command. While the file exists, the bundled client sends no further state changes, and it never repeats the earlier one by itself. Reads, `screenshot` and the stopping commands still work: `combat_cancel`, `camera_restore`, `events_stop`, and the `stop` action of `monitor` and `script_trace`.
+
+One of two events allows state changes again:
+
+1. **A late response with the same `id` arrives.** The client matches it to the right request, also while it handles the next one.
+2. **You confirm that you checked the state.** Read the game state or load a save in the game menu, then add `-AcknowledgeUnconfirmed <id>` to the next call. A test suite with `-ConfirmBaselineRestore` does this when it restores the baseline save.
+
+The outcome is stored in `abandoned.<id>.json`, in the `outcome` field: `response_received`, `unconfirmed`, `late_response_received` or `acknowledged`. A pending `request.json` is never removed or replaced.
 
 ### PowerShell client
 
@@ -144,7 +160,7 @@ The included client runs in Windows PowerShell 5.1 and PowerShell 7; the test sc
 
 At request admission, the plugin first rejects an expired deadline as `timeout`. After processing begins, it checks cancellation and expiry at checkpoints; player-control operations have additional completion codes described below. A client may create `cancel.<id>`; the plugin checks it at safe checkpoints, including between frames during multi-frame scans. If cancellation and expiry are observed in the same check, `cancelled` takes precedence. Cancellation does not interrupt an engine call already in progress. `camera_restore` ignores cancellation markers, but the request still needs a valid envelope and an unexpired deadline.
 
-After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to three seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection; do not send another request until the previous one has been processed or manually resolved.
+After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to ten seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection. [Unconfirmed requests](#unconfirmed-requests) describes the next steps.
 
 ## Response envelope and errors
 
@@ -693,6 +709,21 @@ On historical DLL B9F0E1E9, SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630BD1
 
 Before its first attack attempt, the controller performs a short initial observation. The start response and `combat.controller_started` event report `opening_observation_ms`: up to 1500 ms in `legacy`, bounded by half of `no_progress_seconds`, and 0 ms in `adaptive` so the first controller cycle can immediately begin drawing the equipped weapon. Only `legacy` can wait up to 8 s for the target's first attack animation when the weapon is drawn and distance allows it; status reports `action_state:"waiting_for_target_windup"`. Adaptive handles its own `Wait` decisions and does not pass them to this legacy branch. The adaptive `Wait` branch fix was confirmed in two actual trials on x86 DLL `740B784928475C3CAC4C9CF78BBA2136B9B51E3A8346F60F133BA059B576531E`: after detecting a Goblin `PREHIT` (12), backward-plus-lateral input ran for 12 frames and moved the hero by 126.83 and 129.00 units; no additional damage was recorded during the full 250 ms after input release. The hero was at 35/40 HP. This confirms those two movement responses, not a native dodge animation or reliability against other attacks. `combat_status` and the final combat result report `block_incoming_attack_frames_while_defending` and `block_incoming_attack_frames_in_guard_range`. These count observed overlap among target attack frames, player defense, and guard range; they are not counts of blocked hits.
 
+#### `combat_engage` autonomous combat (v0.9.5)
+
+`tactics:"autonomous"` starts a controller that decides in every AI frame of the hero and gives the engine ordinary keys. It requires `allow_combat_control` and the game window in the foreground. `legacy` remains the default mode. The [guide](AUTONOMOUS-COMBAT.en.md) describes the options, how it works, and the results.
+
+```json
+{"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","tactics":"autonomous","weapon":"melee","target_vob_ids":["<other_npc_vob_id>"]}
+```
+
+- `weapon` (this mode only): `melee` (default), `ranged`, or `magic`. A missing weapon, ammunition, or spell at the start ends the request with `weapon_unavailable`. When ammunition or mana runs out during the fight, the hero changes to the melee weapon or fists, and the plugin records a `combat.weapon_fallback` event with the reason `no_ammunition` or `no_mana`.
+- The `target_vob_ids`, `attack_style`, `combo_max_steps`, and `allow_*` fields work as in the `adaptive` mode, but `attack_style` defaults to `alternate` and `combo_max_steps` to 4.
+- The start response reports `tactics_status:"autonomous"`. The `tactics` object in `combat_status` and in the final result contains the outcomes of the hero's blows (`own_blows`) and of the foes' blows (`foe_blows`), `counterattack_hits`, damage dealt and taken, shots, spells, and the number of detours and stalls.
+- `combat_status` also reports `control_keys_down`: the number of control keys that the engine treats as held at this moment. It should be 0 after the fight ends.
+- The end reasons are the same as in the other modes. In addition, `input_unavailable` means that the game window was inactive for more than 5 s.
+- Events: `combat.autonomous_maneuver`, `combat.blow_resolved`, `combat.player_parry_confirmed`, `combat.threat_registered`, `combat.approach_stalled`, and `combat.weapon_fallback`.
+
 #### `combat_engage` adaptive tactics (v0.4.5, experimental)
 
 A control variant with `allow_block:true` and `allow_dodge:false` on this DLL ended with the hero dead after 15.243 s: the controller started at hero HP 30/40 and Wolf HP 20; the hero made 2 attacks and hit once (Wolf 20→15), then took three 10 HP hits. One `EV_DEFEND` kept the hero defending during 86 attack frames, but 0 frames were recorded in guard range and 0 parries occurred. The final hit at distance 216.8 dealt the full 10 HP with `isDefending:true` and `CanParade:false`. The save and input were restored, and the post-test ping succeeded. The preceding dodge trial started at 40/40 HP and a different distance, so this is not a paired comparison. This result does not confirm protection against a Wolf and does not replace a parry test against a human opponent.
@@ -771,7 +802,7 @@ Runtime in Gothic with Orlan on build 43D4 confirmed a dagger sale and commit: p
 
 While event recording is active, each successful explicit `journal_read` emits `world.journal_observed` as a `result_observation`. The event contains page bounds and topic metadata: title, section, status, entry count, and `entries_fingerprint`; it does not contain entry text. The first page read establishes a baseline. A change to the same page emits `world.journal_state_transition` with `before`, `after`, and `observation_method:"journal_read_sampling"`. The cache keys pages by world, section, `offset`, and `limit`, retains at most 64 pages per session, and resets at `events_start`/`events_stop`. The `journal_observation` category is returned by `events_start`. Runtime in Gothic on the earlier `B3F2EEF0` DLL confirmed two filterable observation events from two reads of the same page. The page did not change, so transition-event emission remains unconfirmed. These are explicit samples, so changes between `journal_read` calls may be missed; entry text can be retrieved with a separate read. No API command was added.
 
-The `oCAniCtrl_Human::StartParadeEffects` hook emits `combat.parry_effect` for each observed call on the player's animation controller. The callback alone does not establish whether the player defended or the opponent parried the player's strike. The event includes `player_defensive_attribution_confirmed` and `attacker_in_parade_move`; the `parry_effects` counter in `combat_state` and the controller result increments only when the player's defending state/parade move is observed before or after the callback and the tracked opponent is not in `NPC_FIGHTMOVE_PARADE`. Even an attributed effect does not prove damage was avoided; inspect HP and `combat.damage_resolved` separately.
+The `oCAniCtrl_Human::StartParadeEffects` hook emits `combat.parry_effect` for each observed call on the player's animation controller. The callback alone does not establish whether the player defended or the opponent parried the player's strike. The event includes `player_defensive_attribution_confirmed` and `attacker_in_parade_move`; the `parry_effects` counter in `combat_state` and the controller result increments only when the player's defending state/parade move is observed before or after the callback and the tracked opponent is not in `NPC_FIGHTMOVE_PARADE`. Even an attributed effect does not prove damage was avoided; inspect HP and `combat.damage_resolved` separately. The v0.9.5 audit established that the engine calls this function on the attacker's controller, so the event describes the hero's blow parried by a foe. `combat.player_parry_confirmed` confirms a parry made by the hero.
 
 `combat.block_observed` and `combat.block_unconfirmed` events include `guard_release_reason`. `target_attack_recovered` means the controller closed the guard after 3 s without a target fight move in an attack phase, removed its own queued parade message, and resumed controller updates after 50 ms; `guard_window_elapsed` means the full guard window expired. These describe why a guard attempt ended; they do not confirm a successful parry.
 

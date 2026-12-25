@@ -11,7 +11,7 @@ fi
 OUT="$(mktemp -d)"
 CXX_BIN="${CXX:-g++}"
 FLAGS=(-std=c++20 -Wall -Wextra -Wpedantic -Werror -I"$ROOT/src")
-for name in CombatControllerCore CombatTactics; do
+for name in AutonomousCombat CombatControllerCore CombatTactics; do
     "$CXX_BIN" "${FLAGS[@]}" "$ROOT/src/combat/$name.cpp" "$ROOT/tests/cloud/${name}Tests.cpp" -o "$OUT/$name"
     "$OUT/$name"
 done

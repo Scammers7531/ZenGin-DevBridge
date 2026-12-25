@@ -1,5 +1,19 @@
 [🇵🇱 Polski](RELEASE-NOTES.md#polski-v090) | [🇬🇧 English](#english-v090)
 
+<a id="english-v095"></a>
+
+## v0.9.5 — candidate, not released
+
+**Windows x86 · native DLL 0.9.5 · protocol 1 · 85 commands**
+
+The hero can fight alone: `combat_engage` with `tactics:"autonomous"` attacks, parries, jumps back and counterattacks, and also shoots a bow and a crossbow and casts spells. The game engine resolves all hits. It requires `allow_combat_control:true` and the game window in the foreground. The existing modes are unchanged.
+
+In the frozen matrix the hero won 100 of 100 basic fights, against 67 with v0.9.0, and took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The version completed a 70-minute stability test. [Validation and limitations](docs/V0.9.5-COMBAT-VALIDATION.en.md) · [Guide](docs/AUTONOMOUS-COMBAT.en.md)
+
+A win is not guaranteed. The tests ran on one computer, in the NEWWORLD world, and of the spells only the firebolt and the icebolt were checked. Trade was not tested.
+
+DLL SHA-256 `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
+
 <a id="english-v090"></a>
 
 ## v0.9.0 — stable release

@@ -22,6 +22,10 @@ Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa prze
 
 [Szybki start](#szybki-start) · [Integracja AI](#korzystanie-z-ai) · [API](docs/API.md) · [Współtworzenie](CONTRIBUTING.md)
 
+## v0.9.5 — kandydat, niewydany
+
+Bohater walczy samodzielnie bronią białą, pięściami, łukiem, kuszą i czarami: `combat_engage` z `tactics:"autonomous"`. W testach wygrał 100 ze 100 walk podstawowych, a v0.9.0 67. Do pobrania pozostaje stabilna v0.9.0. [Przewodnik](docs/AUTONOMOUS-COMBAT.md) · [Walidacja](docs/V0.9.5-COMBAT-VALIDATION.md)
+
 ## v0.9.0 — wydanie stabilne
 
 Nawigacja łączy WayNet z lokalnym wyszukiwaniem, omija ruchome postacie, podąża za NPC i otwiera drzwi, do których bohater ma klucz. Zaliczyła 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Zachowano 85 komend i protokół 1. Handel nie został przetestowany, a wpływ na płynność poniżej 2% nie ma formalnego potwierdzenia. Wspinanie jest eksperymentalne, a nawigacja nie obsługuje drabin. [Przewodnik](docs/NAVIGATION.md) · [Walidacja i znane problemy](docs/V0.9.0-NAVIGATION-VALIDATION.md)
@@ -172,6 +176,7 @@ Wynik: `build\g2a-release\ZenGinDevBridge.dll`. Skrypt nie instaluje pluginu. Do
 ```powershell
 pwsh -NoProfile -File .\tests\Invoke-MockProtocolTests.ps1
 pwsh -NoProfile -File .\tests\Invoke-ClientLockTests.ps1
+pwsh -NoProfile -File .\tests\Invoke-ClientRecoveryTests.ps1
 ```
 
 Mock sprawdza routing protokołu, nie zastępuje testów w grze. Testy runtime wykonuj wyłącznie w izolowanej instalacji. Dodatkowe przykłady i historyczne wyniki znajdują się w [archiwalnym README](https://github.com/Scammers7531/ZenGin-DevBridge/blob/ebe4f30bccc3e290a4b9bfb4101dae0d762a4fff/README.md).

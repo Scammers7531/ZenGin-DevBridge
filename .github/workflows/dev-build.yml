@@ -62,6 +62,7 @@ jobs:
             './tests/Invoke-RouteRunnerValidationTests.ps1',
             './tests/Invoke-SessionWatcherTests.ps1',
             './tests/Invoke-ClientLockTests.ps1',
+            './tests/Invoke-ClientRecoveryTests.ps1',
             './tests/Invoke-RuntimeHealthTests.ps1',
             './tests/Invoke-MultiSlotBaselineTests.ps1',
             './tests/Invoke-ItemDropSafetyTests.ps1',

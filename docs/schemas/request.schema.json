@@ -373,13 +373,15 @@
         },
         "attack_style": {
           "type": "string",
-          "default": "forward"
+          "default": "forward",
+          "description": "forward, left, right, or alternate. The autonomous default is alternate."
         },
         "combo_max_steps": {
           "type": "integer",
           "default": 2,
           "minimum": 1,
-          "maximum": 4
+          "maximum": 4,
+          "description": "The autonomous default is 4."
         },
         "max_attack_attempts": {
           "type": "integer",
@@ -425,7 +427,8 @@
           "type": "string",
           "enum": [
             "legacy",
-            "adaptive"
+            "adaptive",
+            "autonomous"
           ],
           "default": "legacy"
         },
@@ -435,6 +438,16 @@
         },
         "target_vob_ids": {
           "type": "array"
+        },
+        "weapon": {
+          "type": "string",
+          "enum": [
+            "melee",
+            "ranged",
+            "magic"
+          ],
+          "default": "melee",
+          "description": "Only with tactics autonomous."
         }
       },
       "required": [

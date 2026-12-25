@@ -18,6 +18,7 @@ param(
 )
 
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')
 if ($PlanOnly -eq $Execute) { throw 'Specify exactly one of -PlanOnly or -Execute.' }
 if ($Execute -and -not $AllowControl) { throw '-Execute requires the explicit -AllowControl switch.' }
 $resolvedRoot=[IO.Path]::GetFullPath($GameRoot)
@@ -26,6 +27,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $resolvedRoot 'System\Gothic2.exe') 
 }
 $ClientScript=[IO.Path]::GetFullPath($ClientScript)
 if (-not (Test-Path -LiteralPath $ClientScript -PathType Leaf)) { throw "Client script not found: $ClientScript" }
+# A custom client may not support cancellation.
+$clientCanCancel=(Get-Command -Name $ClientScript).Parameters.ContainsKey('CancelFile')
 
 $configPath=Join-Path $resolvedRoot 'ZenGinDevBridge.config.json'
 $config=[ordered]@{exchange_directory='ZenGinDevBridge';allow_player_control=$false}
@@ -56,21 +59,25 @@ function Invoke-DevBridgeClient([string]$Command,[System.Collections.IDictionary
         [void]$startInfo.ArgumentList.Add('-PayloadJson')
         [void]$startInfo.ArgumentList.Add((ConvertTo-Json -InputObject $Payload -Compress -Depth 16))
     }
+    $stopPath=Join-Path ([IO.Path]::GetTempPath()) ("ZenGinDevBridge-route-"+[Guid]::NewGuid().ToString('N')+'.cancel')
+    if ($clientCanCancel) { [void]$startInfo.ArgumentList.Add('-CancelFile'); [void]$startInfo.ArgumentList.Add($stopPath) }
     $process=[Diagnostics.Process]::new(); $process.StartInfo=$startInfo
     try {
         [void]$process.Start()
         $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
-        $waitMs=($TimeoutSeconds+8)*1000
+        $waitMs=1000*(Get-DevBridgeClientExitLimit $TimeoutSeconds)
         if ($MaximumWaitMs -gt 0) { $waitMs=[Math]::Min($waitMs,$MaximumWaitMs) }
         if (-not $process.WaitForExit($waitMs)) {
-            try { $process.Kill($true) } catch {}
+            # Stop the movement and let the client record the outcome before terminating it.
+            [IO.File]::WriteAllText($stopPath,'cancel')
+            if (-not $clientCanCancel -or -not $process.WaitForExit(1000*(Get-DevBridgeClientExitLimit 0))) { try { $process.Kill($true) } catch {} }
             throw "Client process timed out while running '$Command'."
         }
         $outText=$stdout.GetAwaiter().GetResult(); $errText=$stderr.GetAwaiter().GetResult()
         try { $response=$outText | ConvertFrom-Json -ErrorAction Stop }
         catch { throw "Client '$Command' returned invalid JSON. $($errText.Trim()) $($outText.Trim())" }
         return $response
-    } finally { $process.Dispose() }
+    } finally { $process.Dispose(); Remove-Item -LiteralPath $stopPath -Force -ErrorAction SilentlyContinue }
 }
 
 function Test-HostilePlayerEnemy($PlayerState) {

@@ -114,10 +114,26 @@ Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfig
 | plugin-heartbeat.json | Wersja pluginu i protokołu, status hooka oraz poprawność konfiguracji. |
 | diagnostics.jsonl | Dziennik dopisywanych kodów błędów, z `id` i komendą, jeśli są dostępne; bez ścieżek do pliku wykonywalnego ani katalogu roboczego. |
 | client.lock | Blokada tworzona na wyłączność przez dołączonego klienta PowerShell; zawiera identyfikator jej właściciela. |
+| client-owner.<id>.json | Proces, termin i komenda klienta, który trzyma blokadę. |
+| unconfirmed.<id>.json | Zmiana stanu bez potwierdzonego wyniku; wstrzymuje kolejne zmiany stanu dołączonego klienta. |
+| abandoned.<id>.json | Zapisany wynik żądania, którego klient nie doczekał. |
 
 Wysyłaj jedno żądanie naraz. Plugin sprawdza identyfikator żądania przed użyciem go w nazwie pliku anulowania. Żądania większe niż 64 KiB są odrzucane. Plugin publikuje odpowiedzi przez atomową podmianę pliku tymczasowego. Po błędzie zapisu odpowiedzi ponawia jej publikację bez ponownego wykonania komendy.
 
-`client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie i pozostawi plik blokady, przed usunięciem go ręcznie upewnij się, że żaden klient DevBridge nie działa.
+`client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie, następny klient sam odzyskuje jego blokadę według zasad opisanych niżej. Przed ręcznym usunięciem pliku upewnij się, że żaden klient DevBridge nie działa.
+
+#### Niepotwierdzone żądania
+
+Gotowa odpowiedź może stać się widoczna z kilkusekundowym opóźnieniem. Dlatego klient czeka na nią do dziesięciu sekund po anulowaniu, a następny klient odzyskuje blokadę zakończonego procesu dopiero dziesięć sekund po terminie żądania. Obie wartości pochodzą z `DevBridgeResponseGraceSeconds` w `client/powershell/DevBridge.IpcPolicy.ps1`.
+
+Jeśli odpowiedź na komendę zmieniającą stan nie nadejdzie, klient tworzy plik `unconfirmed.<id>.json`. Nie wiadomo wtedy, czy gra wykonała komendę. Dopóki plik istnieje, dołączony klient nie wysyła kolejnych zmian stanu i nigdy sam nie ponawia poprzedniej. Nadal działają odczyty, `screenshot` oraz komendy zatrzymujące: `combat_cancel`, `camera_restore`, `events_stop` i akcja `stop` w `monitor` i `script_trace`.
+
+Blokadę zmian znosi jedno z dwóch zdarzeń:
+
+1. **Nadejdzie spóźniona odpowiedź z tym samym `id`.** Klient dopasowuje ją do właściwego żądania, także w trakcie obsługi następnego.
+2. **Potwierdzisz sprawdzenie stanu.** Odczytaj stan gry albo wczytaj zapis w menu gry, a potem dodaj do następnego wywołania `-AcknowledgeUnconfirmed <id>`. Zestaw testów z `-ConfirmBaselineRestore` robi to przy przywracaniu zapisu bazowego.
+
+Wynik trafia do `abandoned.<id>.json` w polu `outcome`: `response_received`, `unconfirmed`, `late_response_received` albo `acknowledged`. Oczekujący `request.json` nigdy nie jest usuwany ani zastępowany.
 
 ### Klient PowerShell
 
@@ -144,7 +160,7 @@ Dołączony klient działa w Windows PowerShell 5.1 i PowerShell 7; skrypty test
 
 Przy przyjmowaniu żądania plugin najpierw odrzuca przekroczony termin jako `timeout`. Po rozpoczęciu obsługi sprawdza anulowanie i termin na punktach kontrolnych; operacje sterowania bohaterem mają dodatkowe kody zakończenia opisane niżej. Klient może utworzyć `cancel.<id>`; plugin sprawdza go na bezpiecznych punktach kontrolnych, między innymi podczas skanowania wieloklatkowego. Jeśli znacznik i termin zostaną zauważone w tej samej kontroli, pierwszeństwo ma `cancelled`. Anulowanie nie przerywa natychmiast trwającego wywołania silnika. `camera_restore` nie reaguje na znacznik anulowania, ale żądanie musi nadal mieć poprawną kopertę i nieprzekroczony termin.
 
-Dołączony klient po osiągnięciu własnego limitu czasu zapisuje znacznik tylko wtedy, gdy `request.json` nadal zawiera jego `id`, a następnie czeka do trzech sekund na odpowiedź. Nie usuwa aktywnego żądania. Jeśli nie otrzyma potwierdzenia w tym czasie, kończy pracę z błędem i pozostawia stan plików do sprawdzenia; nie wysyłaj kolejnego żądania, dopóki poprzednie nie zostanie obsłużone lub ręcznie wyjaśnione.
+Dołączony klient po osiągnięciu własnego limitu czasu zapisuje znacznik tylko wtedy, gdy `request.json` nadal zawiera jego `id`, a następnie czeka do dziesięciu sekund na odpowiedź. Nie usuwa aktywnego żądania. Jeśli nie otrzyma potwierdzenia w tym czasie, kończy pracę z błędem i pozostawia stan plików do sprawdzenia. Dalsze kroki opisują [niepotwierdzone żądania](#niepotwierdzone-żądania).
 
 ## Koperta odpowiedzi i błędy
 
@@ -693,6 +709,21 @@ Na historycznej DLL B9F0E1E9, SHA-256 B9F0E1E9978D3051921331CD09F3989BA48158630B
 
 Przed pierwszą próbą ataku kontroler wykonuje krótką obserwację początkową. Odpowiedź startowa i zdarzenie `combat.controller_started` podają `opening_observation_ms`: w trybie `legacy` maksymalnie 1500 ms, ograniczone połową `no_progress_seconds`, a w trybie `adaptive` 0 ms, aby pierwszy cykl kontrolera mógł od razu rozpocząć dobywanie wyposażonej broni. Tylko `legacy`, gdy broń jest dobyta i dystans na to pozwala, może czekać do 8 s na pierwszą animację ataku celu; status wtedy raportuje `action_state:"waiting_for_target_windup"`. Adaptive obsługuje własne decyzje `Wait` i nie przekazuje ich do tej gałęzi legacy. Poprawkę gałęzi `Wait` potwierdzono w dwóch rzeczywistych próbach na x86 DLL `740B784928475C3CAC4C9CF78BBA2136B9B51E3A8346F60F133BA059B576531E`: po wykryciu ruchu Goblina `PREHIT` (12) wejście cofania i ruchu bocznego działało przez 12 klatek, przemieściło bohatera o 126,83 i 129,00 jednostki, a w pełnych 250 ms po zwolnieniu wejścia nie zarejestrowano dalszych obrażeń. Bohater miał 35/40 HP. To potwierdza te dwie reakcje ruchowe, nie natywną animację uniku ani niezawodność wobec innych ciosów. Wynik `combat_status` i końcowy wynik walki raportują liczniki `block_incoming_attack_frames_while_defending` oraz `block_incoming_attack_frames_in_guard_range`. Są to liczniki nakładania się obserwowanych klatek ataku, obrony i zasięgu; nie są liczbą zablokowanych trafień.
 
+#### Walka autonomiczna `combat_engage` (v0.9.5)
+
+`tactics:"autonomous"` uruchamia kontroler, który decyduje w każdej klatce AI bohatera i podaje silnikowi zwykłe klawisze. Wymaga `allow_combat_control` i okna gry na pierwszym planie. Tryb `legacy` pozostaje domyślny. Opcje, sposób działania i wyniki opisuje [przewodnik](AUTONOMOUS-COMBAT.md).
+
+```json
+{"command":"combat_engage","target_vob_id":"<current_npc_vob_id>","tactics":"autonomous","weapon":"melee","target_vob_ids":["<other_npc_vob_id>"]}
+```
+
+- `weapon` (tylko w tym trybie): `melee` (domyślnie), `ranged` albo `magic`. Brak broni, amunicji lub czaru przy starcie kończy żądanie błędem `weapon_unavailable`. Gdy amunicja albo mana skończy się w trakcie walki, bohater przechodzi na broń białą lub pięści, a plugin zapisuje zdarzenie `combat.weapon_fallback` z powodem `no_ammunition` lub `no_mana`.
+- Pola `target_vob_ids`, `attack_style`, `combo_max_steps` i `allow_*` działają tak jak w trybie `adaptive`, ale domyślnie `attack_style` to `alternate`, a `combo_max_steps` to 4.
+- Odpowiedź startowa podaje `tactics_status:"autonomous"`. Obiekt `tactics` w `combat_status` i w wyniku końcowym zawiera rozliczenie ciosów bohatera (`own_blows`) i przeciwników (`foe_blows`), `counterattack_hits`, zadane i otrzymane obrażenia, strzały, czary oraz liczbę objazdów i postojów.
+- `combat_status` podaje też `control_keys_down`: liczbę klawiszy sterowania, które silnik uznaje w tej chwili za wciśnięte. Po zakończeniu walki powinno to być 0.
+- Powody zakończenia są takie same jak w pozostałych trybach. Dodatkowo `input_unavailable` oznacza, że okno gry było nieaktywne dłużej niż 5 s.
+- Zdarzenia: `combat.autonomous_maneuver`, `combat.blow_resolved`, `combat.player_parry_confirmed`, `combat.threat_registered`, `combat.approach_stalled` i `combat.weapon_fallback`.
+
 #### Taktyki adaptacyjne `combat_engage` (v0.4.5, eksperymentalne)
 
 Wariant kontrolny z `allow_block:true` i `allow_dodge:false` na tej DLL zginął po 15,243 s: kontroler rozpoczął przy HP bohatera 30/40 i wilka 20; bohater wykonał 2 ataki, trafił raz (wilka 20→15), a następnie otrzymał trzy trafienia po 10 HP. Jedno `EV_DEFEND` utrzymywało obronę przez 86 klatek ruchu ataku, ale 0 klatek zarejestrowano w zasięgu guarda i 0 parowań. Ostatnie trafienie z dystansu 216,8 zadało pełne 10 HP przy `isDefending:true` i `CanParade:false`. Zapis i wejście przywrócono, a ping po teście zadziałał. Wcześniejsza próba z unikami zaczynała się przy 40/40 HP i innym dystansie, dlatego nie jest to porównanie sparowane. Wynik nie potwierdza skutecznej obrony wilka i nie zastępuje testu parowania z ludzkim przeciwnikiem.
@@ -771,7 +802,7 @@ Na buildzie 43D4 runtime Gothicu z handlarzem Orlanem potwierdził sprzedaż szt
 
 Podczas aktywnego rejestrowania udane jawne `journal_read` emituje `world.journal_observed` jako `result_observation`. Zdarzenie zawiera zakres strony oraz metadane tematów: tytuł, sekcję, status, liczbę wpisów i `entries_fingerprint`; nie zawiera tekstu wpisów. Pierwszy odczyt strony tworzy baseline. Zmiana tej samej strony emituje `world.journal_state_transition` z wartościami `before`, `after` i `observation_method:"journal_read_sampling"`. Cache identyfikuje stronę przez świat, sekcję, `offset` i `limit`, przechowuje maksymalnie 64 strony na sesję oraz resetuje się przy `events_start`/`events_stop`. Kategoria `journal_observation` jest zwracana przez `events_start`. Runtime Gothica na wcześniejszej DLL `B3F2EEF0` potwierdził dwa filtrowalne zdarzenia obserwacji po dwóch odczytach tej samej strony. Strona nie zmieniła się, więc emisja zdarzenia przejścia stanu pozostaje niepotwierdzona. Są to jawne próbki, dlatego zmiany między wywołaniami `journal_read` mogą zostać pominięte; tekst wpisów można pobrać osobnym odczytem. Nie dodano komendy API.
 
-Hook `oCAniCtrl_Human::StartParadeEffects` emituje `combat.parry_effect` przy każdym zarejestrowanym wywołaniu na kontrolerze animacji bohatera. Sam callback nie rozstrzyga, czy bronił się bohater, czy przeciwnik parował jego cios. Zdarzenie zawiera `player_defensive_attribution_confirmed` i `attacker_in_parade_move`; licznik `parry_effects` w `combat_state` i wyniku kontrolera zwiększa się tylko wtedy, gdy przed lub po callbacku widać stan obrony/animację parady bohatera, a śledzony przeciwnik nie jest w `NPC_FIGHTMOVE_PARADE`. Nawet potwierdzone przypisanie efektu nie dowodzi uniknięcia obrażeń — trzeba osobno sprawdzić HP i `combat.damage_resolved`.
+Hook `oCAniCtrl_Human::StartParadeEffects` emituje `combat.parry_effect` przy każdym zarejestrowanym wywołaniu na kontrolerze animacji bohatera. Sam callback nie rozstrzyga, czy bronił się bohater, czy przeciwnik parował jego cios. Zdarzenie zawiera `player_defensive_attribution_confirmed` i `attacker_in_parade_move`; licznik `parry_effects` w `combat_state` i wyniku kontrolera zwiększa się tylko wtedy, gdy przed lub po callbacku widać stan obrony/animację parady bohatera, a śledzony przeciwnik nie jest w `NPC_FIGHTMOVE_PARADE`. Nawet potwierdzone przypisanie efektu nie dowodzi uniknięcia obrażeń — trzeba osobno sprawdzić HP i `combat.damage_resolved`. Audyt v0.9.5 ustalił, że silnik wywołuje tę funkcję na kontrolerze atakującego, więc zdarzenie opisuje cios bohatera sparowany przez przeciwnika. Parowanie wykonane przez bohatera potwierdza `combat.player_parry_confirmed`.
 
 Zdarzenia `combat.block_observed` i `combat.block_unconfirmed` zawierają `guard_release_reason`. Wartość `target_attack_recovered` oznacza, że kontroler zamknął guard po 3 s bez fight move celu należącego do fazy ataku, usunął własną oczekującą wiadomość parowania i wznowił aktualizację kontrolera po 50 ms; `guard_window_elapsed` oznacza upłynięcie pełnego okna guarda. Są to powody zamknięcia próby obrony, nie potwierdzenie sparowania.
 
