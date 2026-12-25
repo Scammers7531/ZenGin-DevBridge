@@ -293,7 +293,7 @@ void autonomousOnDamage(oCNpc* victim, oCNpc* attacker, int loss) {
         foe->ownHitAtMs = now;
         run.metrics.damageDealt += std::max(0, loss);
         if (loss > 0) {
-            ++pendingCombatController.targetHits;
+            if (foe->required) ++pendingCombatController.targetHits;
             pendingCombatController.lastProgressAtMs = now;
         }
         if (foe->defendedAtMs != 0 && now - foe->defendedAtMs <= 1500) {
@@ -698,7 +698,9 @@ void startAutonomousCombat(PendingCombatController& combat, oCNpc* player, const
     AutonomousRuntime next;
     next.brain = autonomous::Brain(options);
     if (weapon == "ranged") {
-        if (!player->GetEquippedRangedWeapon()) fail("weapon_unavailable", "no ranged weapon is equipped");
+        // A drawn bow has left its slot and is reported only as the weapon in hand.
+        const int drawn = player->GetWeaponMode();
+        if (!player->GetEquippedRangedWeapon() && drawn != NPC_WEAPON_BOW && drawn != NPC_WEAPON_CBOW) fail("weapon_unavailable", "no ranged weapon is equipped");
         if (!player->HasRangedWeaponAndAmmo()) fail("weapon_unavailable", "the ranged weapon has no ammunition");
         next.mode = autonomous::Mode::Ranged;
     } else if (weapon == "magic") {
