@@ -4,6 +4,8 @@
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
 #include "gameplay/BodyState.hpp"
+#include "ipc/Publication.hpp"
+#include "ipc/WindowsFiles.hpp"
 #include "navigation/RoutePlanner.hpp"
 #include "navigation/RouteSupervisor.hpp"
 #include "navigation/Follow.hpp"

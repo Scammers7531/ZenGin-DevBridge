@@ -47,6 +47,8 @@ add_library(ZenGinDevBridge SHARED
     src/combat/CombatControllerCore.cpp
     src/combat/CombatTactics.cpp
     src/gameplay/BodyState.cpp
+    src/ipc/Publication.cpp
+    src/ipc/WindowsFiles.cpp
     src/navigation/RoutePlanner.cpp
     src/navigation/RouteSupervisor.cpp
     src/navigation/Follow.cpp

@@ -581,6 +581,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowDialogueControl = false;
         settings.allowWorldInteractions = false;
         settings.allowCombatControl = false;
+        settings.allowTestSetup = false;
         settings.allowScriptTracing = false;
         settings.configError = error.what();
     }
@@ -716,21 +717,20 @@ PendingScan pendingScan;
 
 struct RequestState {
     bool active = false;
-    bool responsePending = false;
     std::string id;
     std::string command;
     std::uint64_t deadlineMs = 0;
     json response;
 };
 RequestState requestState;
-std::string removalPendingId;
+// Owns the answered request until its file is gone. No new request is read before that.
+devbridge::ipc::PublicationState publication;
 
 enum class RequestReadResult : LONG {
     Ready = 0,
     Missing,
     Unavailable,
     TooLarge,
-    OpenFailed,
     Malformed,
     InvalidIdentity
 };
@@ -764,13 +764,6 @@ bool cachedCancelMarkerFound = false;
 DWORD cancelMarkerCheckRetryAt = 0;
 DWORD cancelMarkerCheckLastQueuedAt = 0;
 
-enum class ResponseWriteResult : LONG {
-    Published = 0,
-    PublishedRequestRemovalPending,
-    RequestMismatch,
-    Failed
-};
-
 struct ResponseWriteJob {
     std::filesystem::path directory;
     json response;
@@ -779,7 +772,9 @@ struct ResponseWriteJob {
     std::uint64_t queuedCounter = 0;
     std::uint64_t elapsedTicks = 0;
     bool combatSample = false;
-    ResponseWriteResult result = ResponseWriteResult::Failed;
+    bool cleanUp = false;  // the response is visible; only the request file is left
+    devbridge::ipc::PublishResult published = devbridge::ipc::PublishResult::Retry;
+    devbridge::ipc::CleanupResult cleaned = devbridge::ipc::CleanupResult::Pending;
 };
 
 enum class BackgroundFileWriteKind {
@@ -794,13 +789,16 @@ struct BackgroundFileWriteJob {
     bool combatSample = false;
 };
 
+devbridge::ipc::ConfirmedOnce heartbeatSignal;
+enum : LONG { kHeartbeatRunning = 0, kHeartbeatWritten, kHeartbeatFailed };
+std::atomic<LONG> heartbeatWriteState{kHeartbeatRunning};
+
 SRWLOCK diagnosticWriteLock = SRWLOCK_INIT;
 DWORD WINAPI bridgeBackgroundFileWriteWorker(void* parameter);
 DWORD WINAPI bridgeCancelMarkerCheckWorker(void* parameter);
 
 ResponseWriteJob* pendingResponseWrite = nullptr;
 std::atomic<bool> responseWriteFinished{false};
-DWORD responseWriteRetryAt = 0;
 
 struct CameraControl {
     bool overrideActive = false;
@@ -846,7 +844,7 @@ bool isIntegerScalarSymbol(const zCPar_Symbol* symbol) {
 
 std::string safeErrorText(const std::string& text) {
     constexpr size_t kMaximumErrorLength = 256;
-    std::string safe = text.substr(0, kMaximumErrorLength);
+    std::string safe = devbridge::ipc::truncateUtf8(text, kMaximumErrorLength);
     for (char& c : safe) {
         if (static_cast<unsigned char>(c) < 0x20) c = ' ';
     }
@@ -983,65 +981,32 @@ void writeDiagnostic(const std::string& code, const std::string& id = {},
     }
 }
 
-bool requestFileMatches(const std::filesystem::path& path, const std::string& id) {
-    try {
-        std::error_code ec;
-        const auto size = std::filesystem::file_size(path, ec);
-        if (ec || size > kRequestLimit) return false;
-        std::ifstream input(path, std::ios::binary);
-        if (!input) return false;
-        const json request = json::parse(input);
-        return request.is_object() && request.contains("id") && request["id"].is_string() &&
-            request["id"].get<std::string>() == id;
-    } catch (...) {
-        return false;
-    }
-}
-
-ResponseWriteResult publishBridgeResponse(const std::filesystem::path& dir,
-                                          const json& response,
-                                          const std::string& expectedId) noexcept {
-    try {
-        const auto requestPath = dir / L"request.json";
-        if (expectedId.empty() || !requestFileMatches(requestPath, expectedId))
-            return ResponseWriteResult::RequestMismatch;
-        const auto tmp = dir / L"response.tmp";
-        const auto dst = dir / L"response.json";
-        {
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            out << response.dump();
-            out.close();
-            if (!out) return ResponseWriteResult::Failed;
-        }
-        if (!MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING))
-            return ResponseWriteResult::Failed;
-        if (requestFileMatches(requestPath, expectedId)) {
-            std::error_code ec;
-            const bool removed = std::filesystem::remove(requestPath, ec);
-            if ((!removed || ec) && requestFileMatches(requestPath, expectedId))
-                return ResponseWriteResult::PublishedRequestRemovalPending;
-        }
-        std::error_code ec;
-        const auto markerName = std::wstring(L"cancel.") + std::filesystem::path(expectedId).wstring();
-        std::filesystem::remove(dir / markerName, ec);
-        return ResponseWriteResult::Published;
-    } catch (const std::exception&) {
-        return ResponseWriteResult::Failed;
-    } catch (...) {
-        return ResponseWriteResult::Failed;
-    }
-}
-
+// This worker receives only immutable IPC data and filesystem paths. All
+// engine pointers and ZenGin calls remain confined to the game thread.
 DWORD WINAPI bridgeResponseWriteWorker(void* parameter) {
+    using devbridge::ipc::PublishResult;
     RuntimeWorkerHealth health;
-    // This worker receives only immutable IPC data and filesystem paths. All
-    // engine pointers and ZenGin calls remain confined to the game thread.
     auto* job = static_cast<ResponseWriteJob*>(parameter);
     if (!job) return 0;
     try {
-        job->result = publishBridgeResponse(job->directory, job->response, job->id);
+        devbridge::ipc::WindowsFiles files;
+        if (job->cleanUp) {
+            job->cleaned = devbridge::ipc::removeAnsweredRequest(
+                files, job->directory / L"request.json", kRequestLimit, job->id);
+        } else {
+            // Invalid characters are replaced: a response that cannot be written would keep
+            // its request open for ever.
+            job->published = devbridge::ipc::publishResponse(files, job->directory, kRequestLimit, job->id,
+                job->response.dump(-1, ' ', false, json::error_handler_t::replace));
+        }
+        if (job->cleanUp ? job->cleaned == devbridge::ipc::CleanupResult::Gone :
+                           job->published == PublishResult::Completed) {
+            std::error_code ec;
+            std::filesystem::remove(job->directory /
+                (std::wstring(L"cancel.") + std::filesystem::path(job->id).wstring()), ec);
+        }
     } catch (...) {
-        job->result = ResponseWriteResult::Failed;
+        // The results keep the values that decide nothing: Retry and Pending.
     }
     const std::uint64_t completedCounter = runtimePerfCounter();
     if (completedCounter > job->queuedCounter)
@@ -1051,51 +1016,43 @@ DWORD WINAPI bridgeResponseWriteWorker(void* parameter) {
 }
 
 void processPendingBridgeResponseWrite() noexcept {
+    using devbridge::ipc::PublicationState;
+    using devbridge::ipc::PublishResult;
+    const std::uint64_t now = GetTickCount64();
     try {
         if (pendingResponseWrite) {
             if (!responseWriteFinished.load(std::memory_order_acquire)) return;
             responseWriteFinished.store(false, std::memory_order_relaxed);
 
-            ResponseWriteJob* completed = pendingResponseWrite;
+            std::unique_ptr<ResponseWriteJob> completed(pendingResponseWrite);
             pendingResponseWrite = nullptr;
             recordRuntimePerfDuration(RuntimePerfMetric::IpcResponseWrite,
                                       completed->elapsedTicks, completed->combatSample);
-            const ResponseWriteResult result = completed->result;
-            const std::string id = completed->id;
-            const std::string command = completed->command;
-            if (result == ResponseWriteResult::PublishedRequestRemovalPending) {
-                removalPendingId = id;
-                writeDiagnostic("request_removal_pending", id, command);
-            }
-            if (result == ResponseWriteResult::Failed)
-                requestState.response = std::move(completed->response);
-            delete completed;
-
-            if (result == ResponseWriteResult::Published ||
-                result == ResponseWriteResult::PublishedRequestRemovalPending) {
-                requestState = RequestState{};
-                responseWriteRetryAt = 0;
-                if (result == ResponseWriteResult::PublishedRequestRemovalPending)
-                    writeDiagnostic("response_published_request_removal_pending", id, command);
-            } else if (result == ResponseWriteResult::RequestMismatch) {
-                writeDiagnostic("response_request_mismatch", id, command);
-                requestState = RequestState{};
-                responseWriteRetryAt = 0;
+            if (completed->cleanUp) {
+                publication.cleaned(completed->cleaned, now);
+                if (publication.cleaningUp())
+                    writeDiagnostic("request_removal_retry_pending", completed->id, completed->command);
             } else {
-                writeDiagnostic("response_write_failed", id, command);
-                responseWriteRetryAt = GetTickCount() + 200;
+                if (completed->published == PublishResult::Retry) {
+                    requestState.response = std::move(completed->response);
+                    writeDiagnostic("response_write_failed", completed->id, completed->command);
+                } else if (completed->published == PublishResult::CleanupPending) {
+                    requestState.response = nullptr;
+                    writeDiagnostic("request_removal_pending", completed->id, completed->command);
+                } else if (completed->published == PublishResult::Abandoned) {
+                    writeDiagnostic("response_request_mismatch", completed->id, completed->command);
+                }
+                publication.published(completed->published, now);
             }
+            if (publication.idle()) requestState = RequestState{};
             return;
         }
 
-        if (!requestState.responsePending) return;
-        const DWORD now = GetTickCount();
-        if (responseWriteRetryAt != 0 && static_cast<LONG>(now - responseWriteRetryAt) < 0)
-            return;
-
+        const PublicationState::Work work = publication.next(now);
+        if (work == PublicationState::Work::None) return;
         std::unique_ptr<ResponseWriteJob> job(new (std::nothrow) ResponseWriteJob());
         if (!job) {
-            responseWriteRetryAt = now + 200;
+            publication.workFailed(now);
             writeDiagnostic("response_writer_unavailable", requestState.id, requestState.command);
             return;
         }
@@ -1104,21 +1061,21 @@ void processPendingBridgeResponseWrite() noexcept {
         job->command = requestState.command;
         job->queuedCounter = runtimePerfCounter();
         job->combatSample = runtimePerfCombatActive;
-        job->response = std::move(requestState.response);
+        job->cleanUp = work == PublicationState::Work::CleanUp;
+        if (!job->cleanUp) job->response = std::move(requestState.response);
         pendingResponseWrite = job.get();
         responseWriteFinished.store(false, std::memory_order_relaxed);
         if (!QueueUserWorkItem(&bridgeResponseWriteWorker, job.get(), WT_EXECUTEDEFAULT)) {
             pendingResponseWrite = nullptr;
-            requestState.response = std::move(job->response);
-            responseWriteRetryAt = now + 200;
+            if (!job->cleanUp) requestState.response = std::move(job->response);
+            publication.workFailed(now);
             writeDiagnostic("response_writer_queue_failed", requestState.id, requestState.command);
         } else {
             job.release();
-            responseWriteRetryAt = 0;
         }
     } catch (...) {
         writeDiagnostic("response_writer_dispatch_error", requestState.id, requestState.command);
-        responseWriteRetryAt = GetTickCount() + 200;
+        publication.workFailed(now);
     }
 }
 
@@ -1128,10 +1085,10 @@ void queueResponse(json response, const std::string& id, const std::string& comm
     response["protocol_version"] = kProtocolVersion;
     response["plugin_version"] = DEVBRIDGE_VERSION;
     requestState.active = true;
-    requestState.responsePending = true;
     requestState.id = id;
     requestState.command = command;
     requestState.response = std::move(response);
+    publication.responseReady(id);
 }
 
 void queueError(const std::string& id, const std::string& command,
@@ -1500,58 +1457,53 @@ DWORD WINAPI bridgeRequestReadWorker(void* parameter) {
     const std::uint64_t started = runtimePerfCounter();
     try {
         std::error_code ec;
-        const auto size = std::filesystem::file_size(job->path, ec);
-        if (ec == std::errc::no_such_file_or_directory) {
+        devbridge::ipc::WindowsFiles files;
+        std::string content;
+        const auto status = files.read(job->path, kRequestLimit, content);
+        if (status == devbridge::ipc::ReadStatus::Missing) {
             job->result = RequestReadResult::Missing;
-        } else if (ec) {
+        } else if (status == devbridge::ipc::ReadStatus::Unavailable) {
+            // A busy file or a read error says nothing about the content.
             job->result = RequestReadResult::Unavailable;
-        } else if (size > kRequestLimit) {
+        } else if (status == devbridge::ipc::ReadStatus::TooLarge) {
             job->result = RequestReadResult::TooLarge;
-            std::filesystem::remove(job->path, ec);
+            files.removeIfUnchanged(job->path, kRequestLimit, content);
         } else {
-            std::ifstream input(job->path, std::ios::binary);
-            if (!input) {
-                job->result = RequestReadResult::OpenFailed;
-            } else {
-                try {
-                    job->request = json::parse(input);
-                    input.close();
-                    if (!job->request.is_object() || !job->request.contains("id") ||
-                        !job->request["id"].is_string() || !job->request.contains("command") ||
-                        !job->request["command"].is_string()) {
-                        job->result = RequestReadResult::Malformed;
+            try {
+                job->request = json::parse(content);
+                if (!job->request.is_object() || !job->request.contains("id") ||
+                    !job->request["id"].is_string() || !job->request.contains("command") ||
+                    !job->request["command"].is_string()) {
+                    job->result = RequestReadResult::Malformed;
+                } else {
+                    const std::string id = job->request.at("id").get<std::string>();
+                    const std::string command = job->request.at("command").get<std::string>();
+                    if (!validRequestId(id) || command.empty() || command.size() > 64 ||
+                        command.find('\0') != std::string::npos) {
+                        job->result = RequestReadResult::InvalidIdentity;
                     } else {
-                        const std::string id = job->request.at("id").get<std::string>();
-                        const std::string command = job->request.at("command").get<std::string>();
-                        if (!validRequestId(id) || command.empty() || command.size() > 64 ||
-                            command.find('\0') != std::string::npos) {
-                            job->result = RequestReadResult::InvalidIdentity;
-                        } else {
-                            job->result = RequestReadResult::Ready;
-                            if (!job->request.contains("expires_at_unix_ms")) {
-                                const auto modified = std::filesystem::last_write_time(job->path, ec);
-                                if (ec) {
-                                    job->legacyTimestampValid = false;
-                                } else {
-                                    const auto age = std::filesystem::file_time_type::clock::now() - modified;
-                                    const auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
-                                    const std::uint64_t now = unixTimeMs();
-                                    job->legacyDeadlineMs = ageMs < 0 ||
-                                        static_cast<std::uint64_t>(ageMs) >= kLegacyRequestLifetimeMs ? now :
-                                        now + kLegacyRequestLifetimeMs - static_cast<std::uint64_t>(ageMs);
-                                }
+                        job->result = RequestReadResult::Ready;
+                        if (!job->request.contains("expires_at_unix_ms")) {
+                            const auto modified = std::filesystem::last_write_time(job->path, ec);
+                            if (ec) {
+                                job->legacyTimestampValid = false;
+                            } else {
+                                const auto age = std::filesystem::file_time_type::clock::now() - modified;
+                                const auto ageMs = std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
+                                const std::uint64_t now = unixTimeMs();
+                                job->legacyDeadlineMs = ageMs < 0 ||
+                                    static_cast<std::uint64_t>(ageMs) >= kLegacyRequestLifetimeMs ? now :
+                                    now + kLegacyRequestLifetimeMs - static_cast<std::uint64_t>(ageMs);
                             }
                         }
                     }
-                } catch (...) {
-                    input.close();
-                    job->result = RequestReadResult::Malformed;
                 }
-                if (job->result == RequestReadResult::Malformed ||
-                    job->result == RequestReadResult::InvalidIdentity) {
-                    std::filesystem::remove(job->path, ec);
-                }
+            } catch (...) {
+                job->result = RequestReadResult::Malformed;
             }
+            if (job->result == RequestReadResult::Malformed ||
+                job->result == RequestReadResult::InvalidIdentity)
+                files.removeIfUnchanged(job->path, kRequestLimit, content);
         }
     } catch (...) {
         job->result = RequestReadResult::Unavailable;
@@ -1635,19 +1587,24 @@ DWORD WINAPI bridgeBackgroundFileWriteWorker(void* parameter) {
     const std::uint64_t elapsed = started != 0 && completed > started ? completed - started : 0;
     if (job->kind == BackgroundFileWriteKind::Diagnostic)
         recordRuntimePerfAsync(runtimePerfBackgroundDiagnostics, elapsed, succeeded);
-    else
+    else {
         recordRuntimePerfAsync(runtimePerfBackgroundHeartbeats, elapsed, succeeded);
+        heartbeatWriteState.store(succeeded ? kHeartbeatWritten : kHeartbeatFailed, std::memory_order_release);
+    }
     return 0;
 }
 
 void writeHookHeartbeat() {
     RuntimePerfScope timing(RuntimePerfMetric::HeartbeatWrite);
-    static std::atomic_flag written = ATOMIC_FLAG_INIT;
-    static DWORD retryAt = 0;
-    if (written.test()) return;
+    if (heartbeatSignal.done()) return;
+    const std::uint64_t now = GetTickCount64();
+    if (heartbeatSignal.running()) {
+        const LONG state = heartbeatWriteState.load(std::memory_order_acquire);
+        if (state != kHeartbeatRunning) heartbeatSignal.finished(state == kHeartbeatWritten, now);
+        return;
+    }
+    if (!heartbeatSignal.shouldStart(now)) return;
     try {
-        const DWORD now = GetTickCount();
-        if (retryAt != 0 && static_cast<LONG>(now - retryAt) < 0) return;
         loadBridgeSettings();
         if (!bridgeSettings().loaded) return;
         const auto dir = exchangeDirectory();
@@ -1664,21 +1621,22 @@ void writeHookHeartbeat() {
         job->directory = dir;
         job->payload = status.dump();
         job->combatSample = runtimePerfCombatActive;
+        heartbeatWriteState.store(kHeartbeatRunning, std::memory_order_relaxed);
         if (QueueUserWorkItem(&bridgeBackgroundFileWriteWorker, job.get(), WT_EXECUTEDEFAULT)) {
             job.release();
-            written.test_and_set();
+            heartbeatSignal.started();
         } else {
             runtimePerfBackgroundHeartbeats.failures.fetch_add(1, std::memory_order_relaxed);
-            retryAt = now + 1000;
+            heartbeatSignal.finished(false, now);
         }
     } catch (...) {
         runtimePerfBackgroundHeartbeats.failures.fetch_add(1, std::memory_order_relaxed);
-        retryAt = GetTickCount() + 1000;
+        heartbeatSignal.finished(false, now);
     }
 }
 
 void processRequest() {
-    if (requestState.responsePending) {
+    if (!publication.idle()) {
         processPendingBridgeResponseWrite();
         return;
     }
@@ -1720,7 +1678,6 @@ void processRequest() {
         switch (readResult) {
         case RequestReadResult::Missing: return;
         case RequestReadResult::TooLarge: writeDiagnostic("request_too_large"); return;
-        case RequestReadResult::OpenFailed: writeDiagnostic("request_open_failed"); return;
         case RequestReadResult::Malformed: writeDiagnostic("malformed_request"); return;
         case RequestReadResult::InvalidIdentity: writeDiagnostic("invalid_request_identity"); return;
         default: writeDiagnostic("request_file_unavailable"); return;
@@ -1735,19 +1692,6 @@ void processRequest() {
 
     const std::string id = request.at("id").get<std::string>();
     const std::string command = request.at("command").get<std::string>();
-
-    if (!removalPendingId.empty()) {
-        if (id == removalPendingId) {
-            std::error_code removeError;
-            const bool removed = std::filesystem::remove(exchangeDirectory() / L"request.json", removeError);
-            if (removed || removeError == std::errc::no_such_file_or_directory)
-                removalPendingId.clear();
-            else
-                writeDiagnostic("request_removal_retry_pending", id, command);
-            return; // the response was already published; never execute this request again
-        }
-        removalPendingId.clear();
-    }
 
     requestState = RequestState{};
     requestState.active = true;

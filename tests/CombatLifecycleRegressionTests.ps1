@@ -352,9 +352,14 @@ foreach ($functionName in @('void processPendingNpcInteraction()', 'void process
 }
 $checks.Add('Pending NPC and MOB interactions refresh target handles before dereference')
 
-if ($plugin -notmatch 'PublishedRequestRemovalPending' -or $plugin -notmatch 'removalPendingId\s*=\s*id' -or
-    $plugin -notmatch 'never execute this request again') {
-    throw 'A published response with a retained request file must suppress duplicate command execution.'
+# The rules themselves are tested in tests/ipc/PublicationTests.cpp. Here: the plugin uses them,
+# and the game thread neither reads a new request nor deletes files before the state is idle.
+$dispatch = $plugin.Substring($plugin.IndexOf('void processRequest()', [StringComparison]::Ordinal))
+$dispatch = $dispatch.Substring(0, $dispatch.IndexOf('void pumpBridgeRuntime()', [StringComparison]::Ordinal))
+if ($dispatch -notmatch '(?s)^void processRequest\(\) \{\s*if \(!publication\.idle\(\)\) \{\s*processPendingBridgeResponseWrite\(\);\s*return;' -or
+    $dispatch -match 'std::filesystem::remove' -or $plugin -notmatch 'publication\.responseReady\(id\)' -or
+    $plugin -notmatch 'json::error_handler_t::replace') {
+    throw 'An answered request must block new reads until its file is gone, without file work in the game thread.'
 }
 $checks.Add('IPC response publication prevents replay when request-file removal is delayed')
 
