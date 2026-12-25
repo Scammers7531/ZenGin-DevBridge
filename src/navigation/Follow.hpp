@@ -29,6 +29,9 @@ public:
     std::uint64_t holdMs() const { return holdMs_; }
     int transitions() const { return transitions_; }
     double maxDistanceSeen() const { return maxDistance_; }
+    // Time during which the last observed distance did not exceed maxDistance.
+    std::uint64_t inBandMs() const { return inBandMs_; }
+    double lastDistance() const { return lastDistance_; }
 
 private:
     FollowConfig config_;
@@ -37,7 +40,8 @@ private:
     std::uint64_t lastMs_ = 0;
     std::uint64_t missingSinceMs_ = 0;
     bool missing_ = false;
-    std::uint64_t walkMs_ = 0, holdMs_ = 0;
+    std::uint64_t walkMs_ = 0, holdMs_ = 0, inBandMs_ = 0;
+    double lastDistance_ = -1.0;         // negative: the target was not observed
     int transitions_ = 0;
     double maxDistance_ = 0.0;
 };

@@ -102,6 +102,12 @@ struct Command {
     bool started = false;       // a new maneuver started in this frame
 };
 
+// A counterattack counts when it takes health from the foe whose blow the hero has just defended.
+constexpr std::uint64_t kCounterHitWindowMs = 1500;
+constexpr bool isCounterHit(int healthLoss, std::uint64_t defendedAtMs, std::uint64_t nowMs) {
+    return healthLoss > 0 && defendedAtMs != 0 && nowMs >= defendedAtMs && nowMs - defendedAtMs <= kCounterHitWindowMs;
+}
+
 class Brain {
 public:
     explicit Brain(Options options = {}, Tuning tuning = {}) : options_(options), tuning_(tuning) {}

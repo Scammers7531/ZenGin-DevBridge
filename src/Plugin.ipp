@@ -446,6 +446,7 @@ zCVob* resolveVobHandle(const std::string& id, zCWorld* world);
 
 bool validRequestId(const std::string& id);
 void advanceVobHandleGeneration();
+std::uint64_t currentWorldGeneration();
 
 std::uint64_t unixTimeMs() {
     FILETIME fileTime{};
@@ -704,6 +705,7 @@ struct PendingScan {
     std::string id;
     std::uint64_t deadlineMs = 0;
     zCWorld* world = nullptr;
+    std::uint64_t worldGeneration = 0;
     std::vector<RayProbe> probes;
     std::vector<json> rows;
     size_t next = 0;
@@ -1080,6 +1082,7 @@ void processPendingBridgeResponseWrite() noexcept {
 }
 
 void queueResponse(json response, const std::string& id, const std::string& command) {
+    devbridge::ipc::completeFailure(response);
     response["id"] = id;
     response["command"] = command;
     response["protocol_version"] = kProtocolVersion;
@@ -1178,7 +1181,7 @@ void startRayBatch(const json& request,const std::string& id) {
     const int defaults=request.value("default_flags",1058);
     if(defaults<0||defaults>32767)throw std::runtime_error("invalid default_flags");
     PendingScan job;job.active=true;job.id=id;job.deadlineMs=requestState.deadlineMs;
-    job.world=(ogame!=nullptr)?ogame->GetGameWorld():nullptr;
+    job.world=(ogame!=nullptr)?ogame->GetGameWorld():nullptr;job.worldGeneration=currentWorldGeneration();
     job.probes.reserve(list.size());job.rows.resize(list.size());
     for(size_t i=0;i<list.size();++i){const auto& p=list.at(i);const int flags=p.value("flags",defaults);
         if(flags<0||flags>32767)throw std::runtime_error("invalid probe flags");
@@ -1198,6 +1201,7 @@ void startSurfaceGrid(const json& request,const std::string& id) {
     if(nx<=0||nz<=0||nx*nz>kGridLimit)throw std::runtime_error("grid exceeds 121 samples");
     PendingScan job;job.active=true;job.grid=true;job.includeBBox=request.value("include_bbox",false);job.id=id;
     job.deadlineMs=requestState.deadlineMs;job.world=(ogame!=nullptr)?ogame->GetGameWorld():nullptr;
+    job.worldGeneration=currentWorldGeneration();
     job.countX=nx;job.countZ=nz;job.spacing=spacing;job.radiusX=rx;job.radiusZ=rz;job.probes.reserve(nx*nz);job.rows.resize(nx*nz);
     const float x0=center.n[0]-rx,z0=center.n[2]-rz;const zVEC3 direction(0,-down,0);
     for(int rzidx=0;rzidx<nz;++rzidx)for(int cx=0;cx<nx;++cx){
@@ -1222,7 +1226,8 @@ void processPendingScan() {
             failScan("world_not_ready", "no world is currently loaded");
             return;
         }
-        if (world != pendingScan.world) {
+        // A load can put a new world at the same address; the generation tells them apart.
+        if (world != pendingScan.world || pendingScan.worldGeneration != currentWorldGeneration()) {
             failScan("world_changed", "loaded world changed while the scan was running");
             return;
         }
@@ -1294,16 +1299,23 @@ struct CameraRestoreResult {
     bool aiRestored = false;
 };
 
-CameraRestoreResult releaseCameraOverride(bool restore) {
+enum class CameraRelease {
+    Discard,      // the world is gone: the saved pointers must not be used
+    KeepNewView,  // the same world shows another camera: only the camera AI gets its flags back
+    Restore       // the saved view and the camera AI flags
+};
+
+CameraRestoreResult releaseCameraOverride(CameraRelease mode) {
     CameraRestoreResult result;
-    if (cameraControl.savedValid && restore && ogame != nullptr) {
+    if (cameraControl.savedValid && mode != CameraRelease::Discard && ogame != nullptr) {
         zCWorld* world = currentWorld();
         result.worldMatched = world != nullptr && world == cameraControl.savedWorld;
         if (result.worldMatched) {
             zCCamera* camera = ogame->GetCamera();
             zCVob* cameraVob = ogame->GetCameraVob();
             zCAICamera* ai = ogame->GetCameraAI();
-            if (camera == cameraControl.savedCamera && cameraVob == cameraControl.activeCameraVob) {
+            if (mode == CameraRelease::Restore && camera == cameraControl.savedCamera &&
+                cameraVob == cameraControl.activeCameraVob) {
                 cameraVob->SetTrafoObjToWorld(cameraControl.savedTransform);
                 camera->SetTransform(zCAM_TRAFO_WORLD, cameraControl.savedCameraWorldTransform);
                 result.transformRestored = true;
@@ -1337,7 +1349,7 @@ void observeWorldChange() {
         return;
     }
     if (world != observedWorld || name != observedWorldName) {
-        releaseCameraOverride(false);
+        releaseCameraOverride(CameraRelease::Discard);
         advanceVobHandleGeneration();
         cameraControl.lastScenarioDispatched = 0;
         cameraControl.lastScenarioName.clear();
@@ -1437,6 +1449,26 @@ void stopScriptTrace(const char* reason);
 zCWorld* pendingMainMenuWorld = nullptr;
 #include "Lifecycle.ipp"
 #include "AutonomousCombatRuntime.ipp"
+
+// Called whenever handles of the old world become invalid. A new world can reuse the address of
+// the old one, so a remembered pointer proves nothing. After this no pending operation matches
+// the current world, and each one ends through its ordinary "world changed" path, which does not
+// touch objects of the old world.
+void detachOperationsFromWorld() {
+    zCWorld* const replaced = reinterpret_cast<zCWorld*>(static_cast<std::uintptr_t>(1));
+    if (pendingScan.active) pendingScan.world = replaced;
+    if (pendingPlayerControl.active) pendingPlayerControl.world = replaced;
+    if (pendingDialogueAdvance.active) pendingDialogueAdvance.world = replaced;
+    if (pendingNpcInteraction.active) pendingNpcInteraction.world = replaced;
+    if (pendingVobInteraction.active) pendingVobInteraction.world = replaced;
+    if (pendingCombatAction.active) pendingCombatAction.world = replaced;
+    if (pendingCombatDodgeObservation.active) pendingCombatDodgeObservation.world = replaced;
+    if (pendingCombatController.active) pendingCombatController.world = replaced;
+    if (pendingMonitor.active) pendingMonitor.world = replaced;
+    pendingTradeTransfer = PendingTradeTransfer{};
+    pendingMainMenuWorld = nullptr;
+    humanCombatTraceBaseline = HumanCombatTraceBaseline{};
+}
 #include "ScriptDiagnostics.ipp"
 
 bool validRequestId(const std::string& id) {
@@ -2048,7 +2080,7 @@ void processRequest() {
                 if (cameraControl.savedValid &&
                     (cameraControl.savedWorld != world || cameraControl.savedCamera != camera ||
                      cameraControl.activeCameraVob != camVob))
-                    releaseCameraOverride(cameraControl.savedWorld == world);
+                    releaseCameraOverride(cameraControl.savedWorld == world ? CameraRelease::Restore : CameraRelease::Discard);
                 if (!cameraControl.savedValid) {
                     cameraControl.savedWorld = world;
                     cameraControl.savedCamera = camera;
@@ -2085,7 +2117,7 @@ void processRequest() {
                 result["look_at"] = vec(target);
                 result["world_matrix"] = matrixJson(pose);
             } else if (command == "camera_restore") {
-                const CameraRestoreResult restored = releaseCameraOverride(true);
+                const CameraRestoreResult restored = releaseCameraOverride(CameraRelease::Restore);
                 result["override_active"] = false;
                 result["restored"] = restored.transformRestored;
                 result["camera_ai_restored"] = restored.aiRestored;
@@ -2162,7 +2194,29 @@ void pumpBridgeRuntime() {
             runStage("request_processing_error", [] { processRequest(); });
         }
     }
+    runStage("screenshot_processing_error", [] { processPendingScreenshotWrite(); });
     runStage("response_processing_error", [] { processPendingBridgeResponseWrite(); });
+}
+
+// The old world still exists here, so the camera can be restored safely. Everything else that
+// remembers the world is detached by the new generation.
+void endWorldGeneration() {
+    releaseCameraOverride(CameraRelease::Restore);
+    advanceVobHandleGeneration();
+    // The scenario state is replaced together with the world.
+    cameraControl.lastScenarioDispatched = 0;
+    cameraControl.lastScenarioName.clear();
+}
+
+// Every change of the world content disposes the old one first, also a level change that puts
+// the next world at the same address.
+void __fastcall BridgeWorldDispose(oCWorld* self, void* edx);
+auto WorldDisposeHook = Union::CreateHook(
+    SIGNATURE_OF(&oCWorld::DisposeWorld), &BridgeWorldDispose, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeWorldDispose(oCWorld* self, void* edx) {
+    if (engineLoadDepth == 0 && self && static_cast<zCWorld*>(self) == currentWorld()) endWorldGeneration();
+    WorldDisposeHook(self, edx);
 }
 
 // Loads can reuse world and player addresses between observed frames.
@@ -2176,7 +2230,7 @@ auto LoadSavegameHook = Union::CreateHook(
 struct EngineLoadObservation {
     const char* method;
     explicit EngineLoadObservation(const char* name) : method(name) {
-        if (engineLoadDepth++ == 0) advanceVobHandleGeneration();
+        if (engineLoadDepth++ == 0) endWorldGeneration();
     }
     ~EngineLoadObservation() {
         if (--engineLoadDepth == 0 && std::uncaught_exceptions() == 0) {
@@ -2217,7 +2271,9 @@ void __fastcall BridgeCameraActivate(zCCamera* self, void* edx) {
             self == cameraControl.activeCamera && ogame->GetCamera() == cameraControl.activeCamera;
         const bool sameCameraVob = sameCamera && ogame->GetCameraVob() == cameraControl.activeCameraVob;
         if (!sameCameraVob) {
-            releaseCameraOverride(false);
+            // camera_set stopped the camera AI. Its flags must not stay changed in a world
+            // that goes on with another camera.
+            releaseCameraOverride(sameWorld ? CameraRelease::KeepNewView : CameraRelease::Discard);
         } else {
             cameraControl.activeCameraVob->SetTrafoObjToWorld(cameraControl.overrideTransform);
             self->SetTransform(zCAM_TRAFO_WORLD, cameraControl.overrideTransform);

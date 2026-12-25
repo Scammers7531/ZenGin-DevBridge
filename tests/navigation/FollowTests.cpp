@@ -25,6 +25,10 @@ int main() {
         check(c.transitions() == 2, "two transitions");
         check(c.maxDistanceSeen() == 700, "max distance tracked");
         check(c.holdMs() + c.walkMs() == 400, "time accounting adds up");
+        check(c.inBandMs() == 300 && c.lastDistance() == 500, "time inside the band excludes the 100 ms beyond max");
+        c.decide(500, false, 0);
+        c.decide(600, false, 0);
+        check(c.inBandMs() == 400 && c.lastDistance() < 0, "a missing target is not inside the band");
     }
     // Lost target.
     {

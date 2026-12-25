@@ -16,8 +16,10 @@ const char* toString(FollowAction action) {
 FollowAction FollowController::decide(std::uint64_t nowMs, bool targetPresent, double distance) {
     const std::uint64_t elapsed = started_ && nowMs >= lastMs_ ? nowMs - lastMs_ : 0;
     if (started_) (walking_ ? walkMs_ : holdMs_) += elapsed;
+    if (started_ && lastDistance_ >= 0.0 && lastDistance_ <= config_.maxDistance) inBandMs_ += elapsed;
     started_ = true;
     lastMs_ = nowMs;
+    lastDistance_ = targetPresent ? distance : -1.0;
     if (!targetPresent) {
         if (!missing_) { missing_ = true; missingSinceMs_ = nowMs; }
         if (nowMs - missingSinceMs_ >= config_.lostAfterMs) return FollowAction::Lost;

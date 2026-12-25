@@ -1075,7 +1075,8 @@ void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc
 }
 
 struct PendingScreenshot {
-    bool active = false;
+    bool active = false;      // until the response is queued
+    bool captured = false;    // the picture was handed to the writer
     std::string id;
     std::string filename;
 };
@@ -1121,7 +1122,9 @@ std::string vobNameUtf8(zCVob* vob) {
 }
 
 struct VobHandleRegistry {
-    std::uint64_t worldGeneration = 1;
+    // The first value differs in every game process, so a handle that a client kept from an
+    // earlier process is unknown here and never names another object.
+    std::uint64_t worldGeneration = unixTimeMs();
     std::uint64_t nextHandle = 1;
     std::unordered_map<std::string, zCVob*> byId;
     std::unordered_map<zCVob*, std::string> byPointer;
@@ -1129,10 +1132,13 @@ struct VobHandleRegistry {
 };
 VobHandleRegistry vobHandleRegistry;
 void invalidateLiveVobSnapshot();
+void detachOperationsFromWorld();
+
+std::uint64_t currentWorldGeneration() { return vobHandleRegistry.worldGeneration; }
 
 void advanceVobHandleGeneration() {
     ++vobHandleRegistry.worldGeneration;
-    if (vobHandleRegistry.worldGeneration == 0) vobHandleRegistry.worldGeneration = 1;
+    detachOperationsFromWorld();
     vobHandleRegistry.nextHandle = 1;
     vobHandleRegistry.byId.clear();
     vobHandleRegistry.byPointer.clear();
@@ -1202,7 +1208,7 @@ const std::unordered_set<zCVob*>& liveVobPointers(zCWorld* world) {
 
 zCVob* resolveVobHandle(const std::string& id, zCWorld* world) {
     RuntimePerfScope timing(RuntimePerfMetric::VobHandleResolve);
-    if (!world || id.size() > 64) return nullptr;
+    if (!world || world != currentWorld() || id.size() > 64) return nullptr;
     const auto found = vobHandleRegistry.byId.find(id);
     if (found == vobHandleRegistry.byId.end()) return nullptr;
     zCVob* candidate = found->second;
@@ -1232,16 +1238,28 @@ void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob);
 auto WorldRemoveVobHook = Union::CreateHook(
     SIGNATURE_OF(&oCWorld::RemoveVob), &BridgeWorldRemoveVob, Union::HookType::Hook_Detours);
 
-void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob) {
+void forgetVobHandle(zCVob* vob) {
     invalidateLiveVobSnapshot();
-    if (vob) {
-        const auto byPointer = vobHandleRegistry.byPointer.find(vob);
-        if (byPointer != vobHandleRegistry.byPointer.end()) {
-            vobHandleRegistry.byId.erase(byPointer->second);
-            vobHandleRegistry.byPointer.erase(byPointer);
-        }
-    }
+    const auto byPointer = vobHandleRegistry.byPointer.find(vob);
+    if (byPointer == vobHandleRegistry.byPointer.end()) return;
+    vobHandleRegistry.byId.erase(byPointer->second);
+    vobHandleRegistry.byPointer.erase(byPointer);
+}
+
+void __fastcall BridgeWorldRemoveVob(oCWorld* self, void* edx, zCVob* vob) {
+    if (vob) forgetVobHandle(vob);
     WorldRemoveVobHook(self, edx, vob);
+}
+
+// The engine reports here every object that leaves a world, including the children of a removed
+// object and objects removed without oCWorld::RemoveVob.
+void __fastcall BridgeVobRemovedFromWorld(zCWorld* self, void* edx, zCVob* vob);
+auto VobRemovedFromWorldHook = Union::CreateHook(
+    SIGNATURE_OF(&zCWorld::VobRemovedFromWorld), &BridgeVobRemovedFromWorld, Union::HookType::Hook_Detours);
+
+void __fastcall BridgeVobRemovedFromWorld(zCWorld* self, void* edx, zCVob* vob) {
+    if (vob) forgetVobHandle(vob);
+    VobRemovedFromWorldHook(self, edx, vob);
 }
 
 zVEC3 vobPosition(zCVob* vob) {
@@ -3168,6 +3186,9 @@ json playerTeleport(const json& request, zCWorld* world) {
     if (player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is dead or unconscious");
     if (request.contains("position") && request.contains("waypoint"))
         fail("invalid_request", "provide position or waypoint, not both");
+    // Checked before the hero moves: an invalid request must not change anything.
+    const bool hasLookAt = request.contains("look_at");
+    const zVEC3 lookAt = hasLookAt ? readVec(request.at("look_at")) : zVEC3(0, 0, 0);
     zVEC3 target(0, 0, 0);
     std::string teleportApi = "zCVob::SetPositionWorld";
     int engineResult = -1;
@@ -3182,8 +3203,7 @@ json playerTeleport(const json& request, zCWorld* world) {
         checkRequestControl(requestState.id, requestState.deadlineMs);
         const zVEC3 before = vobPosition(player);
         engineResult = player->BeamTo(zSTRING(encoded.c_str()));
-        if (request.contains("look_at")) {
-            const zVEC3 lookAt = readVec(request.at("look_at"));
+        if (hasLookAt) {
             const zVEC3 heading(lookAt.n[0] - target.n[0], 0.0f, lookAt.n[2] - target.n[2]);
             zVEC3 unitHeading;
             if (unitHorizontalDirection(heading, unitHeading)) player->SetHeadingAtWorld(unitHeading);
@@ -3197,8 +3217,7 @@ json playerTeleport(const json& request, zCWorld* world) {
     checkRequestControl(requestState.id, requestState.deadlineMs);
     const zVEC3 before = vobPosition(player);
     player->SetPositionWorld(target);
-    if (request.contains("look_at")) {
-        const zVEC3 lookAt = readVec(request.at("look_at"));
+    if (hasLookAt) {
         const zVEC3 heading(lookAt.n[0] - target.n[0], 0.0f, lookAt.n[2] - target.n[2]);
         zVEC3 unitHeading;
         if (unitHorizontalDirection(heading, unitHeading)) player->SetHeadingAtWorld(unitHeading);
@@ -3232,25 +3251,85 @@ json playerTurn(const json& request, zCWorld* world) {
 
 void beginScreenshot(const std::string& id) {
     if (pendingScreenshot.active) fail("operation_busy", "a screenshot is already pending");
+    pendingScreenshot = PendingScreenshot{};
     pendingScreenshot.active = true;
     pendingScreenshot.id = id;
     pendingScreenshot.filename = "devbridge-" + id + ".tga";
 }
 
-void capturePendingScreenshot() {
-    if (!pendingScreenshot.active) return;
-    const std::string id = pendingScreenshot.id;
-    const std::string filename = pendingScreenshot.filename;
+// The picture is copied from the renderer in the game thread and written by a worker. One
+// uncompressed frame has several megabytes, which a slow disk would turn into a visible stall.
+struct ScreenshotWriteJob {
+    std::filesystem::path directory;
+    std::filesystem::path path;
+    unsigned char header[18]{};
+    std::vector<unsigned char> pixels;
+    const char* errorCode = nullptr;
+    const char* error = "";
+    std::uintmax_t bytes = 0;
+};
+ScreenshotWriteJob* pendingScreenshotWrite = nullptr;
+std::atomic<bool> screenshotWriteFinished{false};
+
+DWORD WINAPI bridgeScreenshotWriteWorker(void* parameter) {
+    RuntimeWorkerHealth health;
+    auto* job = static_cast<ScreenshotWriteJob*>(parameter);
+    if (!job) return 0;
+    const auto failed = [job](const char* code, const char* text) { job->errorCode = code; job->error = text; };
+    try {
+        std::error_code ec;
+        std::filesystem::create_directories(job->directory, ec);
+        if (ec) failed("screenshot_directory_unavailable", "cannot create screenshot output directory");
+        else {
+            // CREATE_NEW never replaces an existing file, not even one that appeared just now.
+            const HANDLE file = CreateFileW(job->path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                            CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file == INVALID_HANDLE_VALUE) {
+                if (GetLastError() == ERROR_FILE_EXISTS) failed("screenshot_exists", "screenshot path already exists");
+                else failed("screenshot_save_failed", "screenshot output file could not be opened");
+            } else {
+                DWORD written = 0;
+                bool ok = WriteFile(file, job->header, sizeof(job->header), &written, nullptr) && written == sizeof(job->header);
+                for (std::size_t done = 0; ok && done < job->pixels.size(); done += written)
+                    ok = WriteFile(file, job->pixels.data() + done,
+                        static_cast<DWORD>(std::min<std::size_t>(job->pixels.size() - done, 1u << 20)), &written, nullptr) && written > 0;
+                CloseHandle(file);
+                if (ok) job->bytes = sizeof(job->header) + job->pixels.size();
+                else {
+                    std::filesystem::remove(job->path, ec);
+                    failed("screenshot_save_failed", "screenshot image data could not be written");
+                }
+            }
+        }
+    } catch (...) {
+        failed("screenshot_failed", "unexpected screenshot error");
+    }
+    screenshotWriteFinished.store(true, std::memory_order_release);
+    return 0;
+}
+
+void processPendingScreenshotWrite() {
+    if (!pendingScreenshotWrite || !screenshotWriteFinished.load(std::memory_order_acquire)) return;
+    screenshotWriteFinished.store(false, std::memory_order_relaxed);
+    const std::unique_ptr<ScreenshotWriteJob> job(pendingScreenshotWrite);
+    pendingScreenshotWrite = nullptr;
+    const PendingScreenshot finished = pendingScreenshot;
     pendingScreenshot = PendingScreenshot{};
+    if (job->errorCode) { queueError(finished.id, "screenshot", job->errorCode, job->error); return; }
+    queueResponse({{"ok", true}, {"filename", finished.filename}, {"path", job->path.string()},
+        {"format", "TGA"}, {"bytes", job->bytes}, {"capture_stage", "after_render_blit"}}, finished.id, "screenshot");
+}
+
+void capturePendingScreenshot() {
+    if (!pendingScreenshot.active || pendingScreenshot.captured) return;
+    const std::string id = pendingScreenshot.id;
+    const auto refuse = [&id](const char* code, const std::string& text) {
+        pendingScreenshot = PendingScreenshot{};
+        queueError(id, "screenshot", code, text);
+    };
     try {
         checkRequestControl(id, requestState.deadlineMs);
         if (!zrenderer) fail("renderer_unavailable", "renderer is unavailable");
-        const auto dir = exchangeDirectory();
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        if (ec) fail("screenshot_directory_unavailable", "cannot create screenshot output directory");
-        const auto path = dir / std::filesystem::path(filename);
-        if (std::filesystem::exists(path, ec)) fail("screenshot_exists", "screenshot path already exists");
         std::unique_ptr<zCTextureConvert> image(zrenderer->CreateTextureConvert());
         if (!image) fail("screenshot_capture_failed", "renderer could not create a texture conversion buffer");
         if (!zrenderer->Vid_GetFrontBufferCopy(*image)) fail("screenshot_capture_failed", "renderer could not copy the front buffer");
@@ -3261,47 +3340,39 @@ void capturePendingScreenshot() {
             textureInfo.sizeX > 65535 || textureInfo.sizeY > 65535 ||
             textureInfo.texFormat != zRND_TEX_FORMAT_BGRA_8888)
             fail("screenshot_capture_failed", "renderer returned an unsupported screenshot buffer");
-        const std::size_t pixelBytes = static_cast<std::size_t>(textureInfo.sizeX) *
-            static_cast<std::size_t>(textureInfo.sizeY) * 4;
-        if (pixelBytes > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        // 64-bit arithmetic: 65535 x 65535 x 4 does not fit into the 32-bit size type.
+        const std::uint64_t pixelBytes = static_cast<std::uint64_t>(textureInfo.sizeX) *
+            static_cast<std::uint64_t>(textureInfo.sizeY) * 4;
+        if (pixelBytes > 256u * 1024u * 1024u)
             fail("screenshot_capture_failed", "screenshot buffer exceeds the supported size");
 
-        std::vector<unsigned char> pixels(pixelBytes);
-        const int rowPitch = textureInfo.sizeX * 4;
-        if (!image->CopyTextureDataTo(0, pixels.data(), rowPitch))
+        std::unique_ptr<ScreenshotWriteJob> job(new ScreenshotWriteJob());
+        job->directory = exchangeDirectory();
+        job->path = job->directory / std::filesystem::path(pendingScreenshot.filename);
+        job->pixels.resize(static_cast<std::size_t>(pixelBytes));
+        if (!image->CopyTextureDataTo(0, job->pixels.data(), textureInfo.sizeX * 4))
             fail("screenshot_capture_failed", "renderer could not copy screenshot pixels");
-
-        unsigned char header[18]{};
-        header[2] = 2; // Uncompressed true-color TGA.
-        header[12] = static_cast<unsigned char>(textureInfo.sizeX & 0xff);
-        header[13] = static_cast<unsigned char>((textureInfo.sizeX >> 8) & 0xff);
-        header[14] = static_cast<unsigned char>(textureInfo.sizeY & 0xff);
-        header[15] = static_cast<unsigned char>((textureInfo.sizeY >> 8) & 0xff);
-        header[16] = 32;
-        header[17] = 0x28; // Eight alpha bits, top-left image origin.
-        std::ofstream output(path, std::ios::binary | std::ios::out | std::ios::trunc);
-        if (!output) fail("screenshot_save_failed", "screenshot output file could not be opened");
-        output.write(reinterpret_cast<const char*>(header), sizeof(header));
-        output.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixelBytes));
-        output.flush();
-        if (!output) {
-            output.close();
-            std::filesystem::remove(path, ec);
-            fail("screenshot_save_failed", "screenshot image data could not be written");
+        job->header[2] = 2; // Uncompressed true-color TGA.
+        job->header[12] = static_cast<unsigned char>(textureInfo.sizeX & 0xff);
+        job->header[13] = static_cast<unsigned char>((textureInfo.sizeX >> 8) & 0xff);
+        job->header[14] = static_cast<unsigned char>(textureInfo.sizeY & 0xff);
+        job->header[15] = static_cast<unsigned char>((textureInfo.sizeY >> 8) & 0xff);
+        job->header[16] = 32;
+        job->header[17] = 0x28; // Eight alpha bits, top-left image origin.
+        screenshotWriteFinished.store(false, std::memory_order_relaxed);
+        pendingScreenshotWrite = job.get();
+        if (!QueueUserWorkItem(&bridgeScreenshotWriteWorker, job.get(), WT_EXECUTELONGFUNCTION)) {
+            pendingScreenshotWrite = nullptr;
+            fail("screenshot_save_failed", "screenshot writer could not be started");
         }
-        output.close();
-        ec.clear();
-        const auto bytes = std::filesystem::file_size(path, ec);
-        if (ec || bytes == 0) fail("screenshot_save_failed", "screenshot file is missing or empty");
-        json response = {{"ok", true}, {"filename", filename}, {"path", path.string()},
-            {"format", "TGA"}, {"bytes", bytes}, {"capture_stage", "after_render_blit"}};
-        queueResponse(std::move(response), id, "screenshot");
+        job.release();
+        pendingScreenshot.captured = true;
     } catch (const BridgeError& error) {
-        queueError(id, "screenshot", error.code, error.what());
+        refuse(error.code.c_str(), error.what());
     } catch (const std::exception& error) {
-        queueError(id, "screenshot", "screenshot_failed", safeErrorText(error.what()));
+        refuse("screenshot_failed", safeErrorText(error.what()));
     } catch (...) {
-        queueError(id, "screenshot", "screenshot_failed", "unexpected screenshot error");
+        refuse("screenshot_failed", "unexpected screenshot error");
     }
 }
 

@@ -50,6 +50,8 @@ struct NavigationState {
     std::vector<int> route;
     std::size_t graphIndex = 0, routeIndex = 0;
     std::unique_ptr<nav::FollowController> follower;
+    bool followTargetPresentAtEnd = false;
+    float followDistanceAtEnd = -1.0f;
     std::unique_ptr<nav::LocalPlanner> local;
     std::unique_ptr<nav::RouteTracker> tracker;
     nav::MotionWatchdog motion;
@@ -404,6 +406,10 @@ void appendNavigationResult(json& result) {
         result["navigation"]["follow_walk_ms"] = navigation.follower->walkMs();
         result["navigation"]["follow_hold_ms"] = navigation.follower->holdMs();
         result["navigation"]["follow_transitions"] = navigation.follower->transitions();
+        result["navigation"]["follow_in_band_ms"] = navigation.follower->inBandMs();
+        result["navigation"]["follow_target_present_at_end"] = navigation.followTargetPresentAtEnd;
+        result["navigation"]["follow_distance_at_end"] = navigation.followDistanceAtEnd >= 0.0f ?
+            json(navigation.followDistanceAtEnd) : json(nullptr);
     }
 }
 
@@ -1019,6 +1025,12 @@ void processNavigationControl() {
     const std::uint64_t now = unixTimeMs();
     if (now >= control.endMs) {
         control.targetPosition = n.goal;
+        if (n.follow) {
+            // follow_completed only says that the time has passed. State where the target is now.
+            zCVob* const target = resolveTrackedVobHandle(n.targetId, world);
+            n.followTargetPresentAtEnd = target != nullptr;
+            n.followDistanceAtEnd = target ? distanceBetween(vobPosition(player), vobPosition(target)) : -1.0f;
+        }
         finishPlayerControl(n.follow, n.follow ? "follow_completed" : "movement_timeout"); return;
     }
     if (now < n.nextUpdate) return;

@@ -300,7 +300,7 @@ void autonomousOnDamage(oCNpc* victim, oCNpc* attacker, int loss) {
             if (foe->required) ++pendingCombatController.targetHits;
             pendingCombatController.lastProgressAtMs = now;
         }
-        if (foe->defendedAtMs != 0 && now - foe->defendedAtMs <= 1500) {
+        if (autonomous::isCounterHit(loss, foe->defendedAtMs, now)) {
             ++run.metrics.counterHits;
             foe->defendedAtMs = 0;
         }

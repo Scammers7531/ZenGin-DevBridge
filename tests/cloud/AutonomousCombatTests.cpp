@@ -289,9 +289,19 @@ void testMagicReleasesAction() {
     check(cast && released, "invests in the spell and releases ACTION between spells");
 }
 
+void testCounterHitMetric() {
+    // Every foe keeps its own time, so a blow against another foe is judged with that foe's time.
+    check(isCounterHit(1, 1000, 1000) && isCounterHit(10, 1000, 2499) && isCounterHit(10, 1000, 2500), "damage within 1500 ms counts");
+    check(!isCounterHit(10, 1000, 2501), "damage after 1501 ms does not count");
+    check(!isCounterHit(0, 1000, 1100) && !isCounterHit(-1, 1000, 1100), "a blow without health loss does not count");
+    check(!isCounterHit(10, 0, 1100), "damage to a foe that was not defended against does not count");
+    check(!isCounterHit(10, 1000, 999), "a clock step back does not count");
+}
+
 }  // namespace
 
 int main() {
+    testCounterHitMetric();
     testNoFoe();
     testApproachAndTurn();
     testSideBlowKeepsAction();

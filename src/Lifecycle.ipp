@@ -113,8 +113,7 @@ struct HumanCombatTraceBaseline {
 };
 HumanCombatTraceBaseline humanCombatTraceBaseline;
 json lastSaveOperation = nullptr;
-std::unordered_map<std::string, json> saveOperationResults;
-std::deque<std::string> saveOperationOrder;
+devbridge::ipc::OperationLedger saveOperations;
 PendingTradeTransfer pendingTradeTransfer;
 std::string pendingLoadOperationId;
 zCWorld* pendingLoadStartWorld = nullptr;
@@ -1339,8 +1338,10 @@ json combatControllerSnapshot() {
     const std::uint64_t now = unixTimeMs();
     const int playerHealth = pendingCombatController.player && currentWorld() == pendingCombatController.world ?
         pendingCombatController.player->GetAttribute(NPC_ATR_HITPOINTS) : -1;
-    const int targetHealth = pendingCombatController.target && currentWorld() == pendingCombatController.world ?
-        pendingCombatController.target->GetAttribute(NPC_ATR_HITPOINTS) : -1;
+    // The object can leave the world between two controller steps; ask the registry first.
+    zCVob* const targetVob = resolveTrackedVobHandle(pendingCombatController.targetVobId, pendingCombatController.world);
+    const int targetHealth = targetVob && classIsOrDerives(targetVob, oCNpc::classDef) ?
+        static_cast<oCNpc*>(targetVob)->GetAttribute(NPC_ATR_HITPOINTS) : -1;
     return {{"ok", true}, {"combat_id", pendingCombatController.combatId}, {"status", "running"},
         {"target_vob_id", pendingCombatController.targetVobId}, {"stop_condition", pendingCombatController.stopCondition},
         {"elapsed_ms", now - pendingCombatController.startedAtMs},
@@ -4824,14 +4825,20 @@ void storeSaveOperation(json& operation) {
     const std::string status = operation.value("status", std::string{});
     operation["ok"] = status == "running" || status == "loading" || status == "completed";
     lastSaveOperation = operation;
-    const std::string id = operation.value("operation_id", std::string{});
-    if (id.empty()) return;
-    if (saveOperationResults.find(id) == saveOperationResults.end()) saveOperationOrder.push_back(id);
-    saveOperationResults[id] = operation;
-    while (saveOperationOrder.size() > 64) {
-        saveOperationResults.erase(saveOperationOrder.front());
-        saveOperationOrder.pop_front();
+    saveOperations.store(operation.value("operation_id", std::string{}), operation);
+}
+
+// Returns the earlier result when the same operation is asked for again. An ID that was used
+// for another kind, slot, name or overwrite decision is refused before anything changes.
+const json* repeatedSaveOperation(const std::string& id, const json& intent) {
+    using Match = devbridge::ipc::OperationLedger::Match;
+    switch (saveOperations.match(id, intent)) {
+    case Match::New: return nullptr;
+    case Match::Conflict:
+        fail("operation_id_conflict", "operation_id was already used for a different save operation");
+    case Match::Same: break;
     }
+    return saveOperations.result(id);
 }
 
 std::string operationId(const json& request, const char* kind) {
@@ -4855,9 +4862,9 @@ void requireSaveOperations() {
 
 void updatePendingSaveLoad(bool loading) {
     if (pendingLoadOperationId.empty()) return;
-    const auto found = saveOperationResults.find(pendingLoadOperationId);
-    if (found == saveOperationResults.end()) return;
-    json operation = found->second;
+    const json* const found = saveOperations.result(pendingLoadOperationId);
+    if (!found) return;
+    json operation = *found;
     const std::string id = pendingLoadOperationId;
     if (loading) {
         pendingLoadSawTransition = true;
@@ -4898,8 +4905,20 @@ json saveCreateResponse(const json& request) {
         fail("invalid_request", "save_create requires integer slot");
     const int slot = boundedRequestInt(request, "slot", -1, 0, kSaveSlotLimit - 1);
     const std::string id = operationId(request, "save-create");
-    const auto previous = saveOperationResults.find(id);
-    if (previous != saveOperationResults.end()) return previous->second;
+    if (request.contains("overwrite") && !request["overwrite"].is_boolean())
+        fail("invalid_request", "overwrite must be a boolean");
+    const bool overwrite = request.value("overwrite", false);
+    std::string newName;
+    if (request.contains("name")) {
+        if (!request["name"].is_string()) fail("invalid_request", "save name must be a string");
+        const std::string name = request["name"].get<std::string>();
+        if (name.empty() || name.size() > 64 || name.find('\0') != std::string::npos)
+            fail("invalid_request", "save name must contain 1..64 UTF-8 bytes");
+        newName = transcode(name, CP_UTF8, 1250);
+    }
+    const json intent = {{"type", "save_create"}, {"slot", slot}, {"overwrite", overwrite},
+                         {"name", newName.empty() ? json(nullptr) : request["name"]}};
+    if (const json* const earlier = repeatedSaveOperation(id, intent)) return *earlier;
     if (!gameMan || !ogame || !gameMan->IsGameRunning() || !currentWorld() || !oCNpc::player)
         fail("game_state_blocked", "saving requires an active game world and player");
     if (ogame->inLoadSaveGame || ogame->inLevelChange || ogame->IsOnPause() ||
@@ -4916,28 +4935,23 @@ json saveCreateResponse(const json& request) {
     const int beforeDay = info->m_TimeDay;
     const int beforeHour = info->m_TimeHour;
     const int beforeMinute = info->m_TimeMin;
-    if (request.contains("overwrite") && !request["overwrite"].is_boolean())
-        fail("invalid_request", "overwrite must be a boolean");
-    const bool overwrite = request.value("overwrite", false);
     if (exists && (!overwrite || !request.contains("confirm_overwrite_slot") ||
         boundedRequestInt(request, "confirm_overwrite_slot", -1, 0, kSaveSlotLimit - 1) != slot))
         fail("overwrite_confirmation_required", "occupied save slots require overwrite=true and confirm_overwrite_slot matching the slot");
-    if (request.contains("name")) {
-        if (!request["name"].is_string()) fail("invalid_request", "save name must be a string");
-        const std::string name = request["name"].get<std::string>();
-        if (name.empty() || name.size() > 64 || name.find('\0') != std::string::npos)
-            fail("invalid_request", "save name must contain 1..64 UTF-8 bytes");
-        const std::string cp1250 = transcode(name, CP_UTF8, 1250);
-        info->m_Name = zSTRING(cp1250.c_str());
-    }
     checkRequestControl(requestState.id, requestState.deadlineMs);
     json operation = {{"operation_id", id}, {"type", "save_create"}, {"status", "running"},
                       {"slot", slot}, {"started_at_unix_ms", unixTimeMs()}, {"overwrite", exists}};
+    saveOperations.begin(id, intent);
     storeSaveOperation(operation);
     appendRuntimeEvent("save_create.started", {{"operation_id", id}, {"slot", slot}});
+    // The slot gets its new name only for the write itself. Nothing can refuse the request
+    // between this line and the engine call.
+    const std::string beforeName = info->m_Name.ToChar() ? info->m_Name.ToChar() : "";
+    if (!newName.empty()) info->m_Name = zSTRING(newName.c_str());
     gameMan->Write_Savegame(slot);
     oCSavegameInfo* updatedInfo = manager->GetSavegame(slot);
     const bool slotExistsAfter = updatedInfo && updatedInfo->DoesSavegameExist() != 0;
+    if (!newName.empty() && updatedInfo && !slotExistsAfter) updatedInfo->m_Name = zSTRING(beforeName.c_str());
     const bool metadataChanged = updatedInfo &&
         (transcode(updatedInfo->m_SaveDate.ToChar(), 1250, CP_UTF8) != beforeSaveDate ||
          transcode(updatedInfo->m_WorldName.ToChar(), 1250, CP_UTF8) != beforeWorld ||
@@ -4965,8 +4979,8 @@ json saveLoadResponse(const json& request) {
         boundedRequestInt(request, "confirm_load_slot", -1, 0, kSaveSlotLimit - 1) != slot)
         fail("load_confirmation_required", "save_load requires confirm_load_slot matching the requested slot");
     const std::string id = operationId(request, "save-load");
-    const auto previous = saveOperationResults.find(id);
-    if (previous != saveOperationResults.end()) return previous->second;
+    const json intent = {{"type", "save_load"}, {"slot", slot}};
+    if (const json* const earlier = repeatedSaveOperation(id, intent)) return *earlier;
     if (!gameMan || !gameMan->menu_load_savegame ||
         activeMenu() != gameMan->menu_load_savegame ||
         gameMan->menu_load_savegame->mode != oCMenuSavegame::LOAD)
@@ -5040,6 +5054,7 @@ json saveLoadResponse(const json& request) {
                       {"pre_load_world_ready", pendingLoadStartWorld != nullptr},
                       {"transition_observed", false},
                       {"result_confirmed", false}};
+    saveOperations.begin(id, intent);
     storeSaveOperation(operation);
     appendRuntimeEvent("save_load.started", {{"operation_id", id}, {"slot", slot}});
     const int handled = loadMenu->HandleEvent(KEY_RETURN);
@@ -5058,7 +5073,8 @@ json saveLoadResponse(const json& request) {
     } else {
         updatePendingSaveLoad(transitionStarted);
     }
-    return saveOperationResults[id];
+    const json* const stored = saveOperations.result(id);
+    return stored ? *stored : operation;
 }
 
 json saveListResponse(const json& request) {
@@ -6281,9 +6297,9 @@ int testSetupInvAmount(oCNpc* player, const std::string& instance) {
     return static_cast<int>(amount);
 }
 
-bool testSetupRemoveItems(oCNpc* player, const std::string& instance, int amount) {
+devbridge::gameplay::StackRemoval testSetupRemoveItems(oCNpc* player, const std::string& instance, int amount) {
     const int instanceId = parser ? parser->GetIndex(zSTRING(instance.c_str())) : -1;
-    if (instanceId < 0) return false;
+    if (instanceId < 0) fail("configured_symbol_missing", "item instance was not found");
     // The engine protects equipped items. Check availability before changing
     // anything, and select an unequipped object even when the first match is active.
     int available = 0;
@@ -6296,29 +6312,46 @@ bool testSetupRemoveItems(oCNpc* player, const std::string& instance, int amount
     }
     if (available < amount)
         fail("item_equipped_conflict", "unequip the item before removing the requested amount");
-    int remaining = amount;
-    while (remaining > 0) {
-        const int before = testSetupInvAmount(player, instance);
-        zCListSort<oCItem>* node = &player->inventory2.inventory;
-        oCItem* item = nullptr;
-        for (int count = 0; node && count < 4096; ++count, node = node->next) {
-            if (node->data && node->data->instanz == instanceId && node->data->amount > 0 &&
-                !(node->data->flags & ITM_FLAG_ACTIVE)) {
-                item = node->data;
-                break;
-            }
-        }
-        if (!item) return false;
-        // Remove a whole stack when possible to avoid rescanning for each unit.
-        // Verify the exact quantity after each inventory operation.
-        const int take = std::min(remaining, item->amount);
-        player->RemoveFromInv(item, take);
-        const int after = testSetupInvAmount(player, instance);
-        if (after != before - take)
-            fail("item_removal_unconfirmed", "inventory removal did not change the count as requested");
-        remaining -= take;
-    }
-    return true;
+    // The amount is counted after every entry, so a refusal half-way is reported and not lost.
+    oCItem* selected = nullptr;
+    return devbridge::gameplay::removeStacks(amount,
+        [&] { try { return testSetupInvAmount(player, instance); } catch (const BridgeError&) { return -1; } },
+        [&] {
+            selected = nullptr;
+            zCListSort<oCItem>* node = &player->inventory2.inventory;
+            for (int count = 0; node && count < 4096; ++count, node = node->next)
+                if (node->data && node->data->instanz == instanceId && node->data->amount > 0 &&
+                    !(node->data->flags & ITM_FLAG_ACTIVE)) { selected = node->data; break; }
+            return selected ? selected->amount : 0;
+        },
+        [&](int take) { player->RemoveFromInv(selected, take); });
+}
+
+// A change that the engine applied only in part is kept in the ledger without undo data.
+// Repeating or reversing it blindly could duplicate or destroy items, so test_setup stays
+// closed until the baseline save is loaded.
+json testSetupUncertainChange(json record, const char* code, const std::string& message) {
+    record["state"] = "uncertain";
+    record["confirmed"] = false;
+    record["requires_baseline_restore"] = true;
+    record["world_generation"] = vobHandleRegistry.worldGeneration;
+    record.erase("undo");
+    testSetupLedger.push_back(record);
+    ++nextTestSetupId;
+    appendRuntimeEvent("testsetup.uncertain", record);
+    record["ok"] = false;
+    record["error_code"] = code;
+    record["error"] = message;
+    record["test_setup"] = true;
+    record["natural_gameplay"] = false;
+    return record;
+}
+
+bool testSetupHasUncertainChange() {
+    return std::any_of(testSetupLedger.begin(), testSetupLedger.end(), [](const json& row) {
+        return row.value("state", std::string{}) == "uncertain" &&
+            row.value("world_generation", std::uint64_t{0}) == vobHandleRegistry.worldGeneration;
+    });
 }
 
 int testSetupInsertItem(oCNpc* player, const std::string& instance, int amount, bool& fallback) {
@@ -6445,8 +6478,16 @@ json testSetupRestore(oCNpc* player) {
             const int before = testSetupInvAmount(player, instance);
             if (amount > 0 && before >= amount &&
                 (!undo.contains("expected_current") || before == undo.at("expected_current").get<int>())) {
-                ok = testSetupRemoveItems(player, instance, amount) &&
-                     testSetupInvAmount(player, instance) == before - amount;
+                const auto removal = testSetupRemoveItems(player, instance, amount);
+                ok = removal.complete();
+                if (!ok && !removal.untouched()) {
+                    // Half undone: neither the undo data nor the old amount is valid any more.
+                    row["state"] = "uncertain";
+                    row["requires_baseline_restore"] = true;
+                    row["restore_error"] = "partial_removal: " + removal.reason;
+                    row["amount_after"] = removal.after;
+                    row.erase("undo");
+                }
             }
         } else if (kind == "guild") {
             player->SetGuild(undo.at("guild").get<int>());
@@ -6515,6 +6556,8 @@ json testSetupResponse(const json& request, zCWorld* world) {
         testSetupLedger.erase(std::remove_if(testSetupLedger.begin(), testSetupLedger.end(), [](const json& row) {
             return row.value("world_generation", std::uint64_t{0}) != vobHandleRegistry.worldGeneration;
         }), testSetupLedger.end());
+    if (action != "restore" && testSetupHasUncertainChange())
+        fail("setup_state_uncertain", "an earlier change was applied only in part; load the baseline save before changing the setup again");
     if (action != "restore" && testSetupLedger.size() >= 128)
         fail("setup_ledger_full", "restore or reload the test world before applying more changes");
     if (!world || !ogame) fail("world_not_ready", "no world is currently loaded");
@@ -6676,7 +6719,16 @@ json testSetupResponse(const json& request, zCWorld* world) {
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
         const int before = testSetupInvAmount(player, instance);
         bool fallback = false;
-        const int after = testSetupInsertItem(player, instance, amount, fallback);
+        int after = 0;
+        try {
+            after = testSetupInsertItem(player, instance, amount, fallback);
+        } catch (const BridgeError& error) {
+            if (error.code == "item_creation_failed") throw;   // the engine created nothing
+            record["instance"] = instance;
+            record["amount_requested"] = amount;
+            record["amount_before"] = before;
+            return testSetupUncertainChange(std::move(record), "item_addition_unconfirmed", error.what());
+        }
         if (fallback) record["insertion_fallback_used"] = true;
         oCItem* item = testSetupInvItem(player, instance);
         const std::string itemName = item ? vobNameUtf8(item) : std::string{};
@@ -6698,10 +6750,20 @@ json testSetupResponse(const json& request, zCWorld* world) {
         const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
         const int before = testSetupInvAmount(player, instance);
         if (before < amount) fail("insufficient_items", "the player does not carry the requested amount");
-        if (!testSetupRemoveItems(player, instance, amount))
-            fail("item_removal_unconfirmed", "inventory amount did not change as requested");
-        const int after = testSetupInvAmount(player, instance);
-        if (after != before - amount) fail("item_removal_unconfirmed", "inventory amount did not change as requested");
+        const auto removal = testSetupRemoveItems(player, instance, amount);
+        if (!removal.complete()) {
+            if (removal.untouched()) fail("item_removal_unconfirmed", "the engine did not remove the item; nothing changed");
+            record["instance"] = instance;
+            record["target"] = "player";
+            record["amount_requested"] = amount;
+            record["amount_before"] = removal.before;
+            record["amount_after"] = removal.after >= 0 ? json(removal.after) : json(nullptr);
+            record["amount_removed"] = removal.after >= 0 ? json(removal.removed()) : json(nullptr);
+            record["partial_change"] = true;
+            return testSetupUncertainChange(std::move(record), "item_removal_unconfirmed",
+                "the engine removed only a part of the requested amount; load the baseline save");
+        }
+        const int after = removal.after;
         record["instance"] = instance;
         record["amount_removed"] = amount;
         record["amount_before"] = before;
@@ -6751,8 +6813,13 @@ json testSetupResponse(const json& request, zCWorld* world) {
         int before = 0; symbol->GetValue(before, index);
         symbol->SetValue(value, index);
         int after = 0; symbol->GetValue(after, index);
-        if (after != value) fail("symbol_write_unconfirmed", "the variable did not take the requested value");
         record["symbol"] = name;
+        if (after != value) {
+            record["before"] = before;
+            record["after"] = after;
+            if (after == before) fail("symbol_write_unconfirmed", "the variable did not take the requested value; nothing changed");
+            return testSetupUncertainChange(std::move(record), "symbol_write_unconfirmed", "the variable took a different value than requested");
+        }
         record["before"] = before;
         record["after"] = after;
         record["confirmed"] = true;

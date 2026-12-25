@@ -344,6 +344,9 @@ json visualDiagnostics(const json& request, zCWorld* world) {
     if (classContains.size() > 64 || findingCode.size() > 64) fail("invalid_request", "filter text is too long");
     zCArray<zCVob*> vobs;
     if (!zCVob::classDef) fail("world_not_ready", "VOb class is unavailable");
+    // The engine lists all objects in one call that cannot be interrupted. budget_ms covers the
+    // examination below; the time of the call is reported separately.
+    const auto enumerationStarted = std::chrono::steady_clock::now();
     world->SearchVobListByBaseClass(zCVob::classDef, vobs, &world->globalVobTree);
     const int total = std::max(0, vobs.numInArray);
     const int cursor = boundedRequestInt(request, "cursor", 0, 0, 1000000);
@@ -354,6 +357,7 @@ json visualDiagnostics(const json& request, zCWorld* world) {
     int next = std::min(cursor, total);
     bool budgetExhausted = false;
     const auto started = std::chrono::steady_clock::now();
+    const double enumerationMs = std::chrono::duration<double, std::milli>(started - enumerationStarted).count();
     for (; next < total && iterated < scanLimit && static_cast<int>(rows.size()) < limit; ++next) {
         // Budżet czasowy chroni główny wątek gry; wynik częściowy wznawia się przez next_cursor.
         if (iterated > 0 && (scanned > 0 || (iterated & 63) == 0) &&
@@ -387,6 +391,7 @@ json visualDiagnostics(const json& request, zCWorld* world) {
                 {"finding_counts", counts}, {"returned", rows.size()}, {"vobs", rows},
                 {"partial", partial}, {"budget_exhausted", budgetExhausted},
                 {"next_cursor", partial ? json(next) : json(nullptr)},
+                {"enumeration_ms", enumerationMs},
                 {"elapsed_ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count()},
                 {"verified_in_game", false}};
 }
