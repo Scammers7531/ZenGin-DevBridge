@@ -2,7 +2,7 @@
 
 <a id="english-v095"></a>
 
-## v0.9.5 — candidate, not released
+## v0.9.5 — stable release
 
 **Windows x86 · native DLL 0.9.5 · protocol 1 · 85 commands**
 
@@ -13,6 +13,8 @@ In the frozen matrix the hero won 100 of 100 basic fights, against 67 with v0.9.
 A win is not guaranteed. The tests ran on one computer, in the NEWWORLD world, and of the spells only the firebolt and the icebolt were checked. Trade was not tested.
 
 DLL SHA-256 `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/SHA256SUMS-v0.9.5.txt)
 
 <a id="english-v090"></a>
 

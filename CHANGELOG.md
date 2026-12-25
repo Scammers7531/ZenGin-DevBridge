@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.5 — kandydat, niewydany
+## v0.9.5 — wydanie stabilne
 
 - Dodano trzeci tryb `combat_engage`: `tactics:"autonomous"`. Bohater sam atakuje, paruje,
   odskakuje, kontratakuje i wybiera cel wśród kilku przeciwników. Walczy bronią białą,

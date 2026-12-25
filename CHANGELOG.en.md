@@ -1,6 +1,6 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v0.9.5 — candidate, not released
+## v0.9.5 — stable release
 
 - Added a third `combat_engage` mode: `tactics:"autonomous"`. The hero alone attacks, parries,
   jumps back, counterattacks and chooses the target among several opponents. It fights with melee

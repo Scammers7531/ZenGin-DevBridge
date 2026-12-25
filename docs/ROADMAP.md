@@ -1,6 +1,6 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## Walka autonomiczna v0.9.5 — kandydat, niewydany
+## Walka autonomiczna v0.9.5 — wydanie stabilne
 
 Kontroler hybrydowy walczy bronią białą, pięściami, łukiem, kuszą i czarami.
 [Walidacja](V0.9.5-COMBAT-VALIDATION.md) podaje wyniki i ograniczenia. Możliwe dalsze

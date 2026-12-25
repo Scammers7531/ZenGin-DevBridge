@@ -2,7 +2,7 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-**Aktualne stabilne wydanie v0.9.0** dodaje nawigację autonomiczną: bohater sam planuje trasę, omija postacie i przeszkody oraz bezpiecznie przerywa ruch, gdy cel jest nieosiągalny. [Walidacja](docs/V0.9.0-NAVIGATION-VALIDATION.md) podaje wyniki i ograniczenia.
+**Aktualne stabilne wydanie v0.9.5** dodaje tryb walki `autonomous` obok zachowanych `legacy` i `adaptive`. Walidacja wykazała 100/100 zwycięstw w podstawowej macierzy oraz 18/20 w trudnych próbach. [Raport](docs/V0.9.5-COMBAT-VALIDATION.md) podaje wyniki i ograniczenia.
 
 [Katalog, schematy, diagnostyka i przewodnik dla agentów](docs/API-ACCESSIBILITY.md) ułatwiają dostęp do API po stronie klienta.
 
@@ -18,13 +18,13 @@ ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzię
 
 Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
-**[Pobierz v0.9.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/ZenGinDevBridge-0.9.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt)
+**[Pobierz v0.9.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/SHA256SUMS-v0.9.5.txt)
 
 [Szybki start](#szybki-start) · [Integracja AI](#korzystanie-z-ai) · [API](docs/API.md) · [Współtworzenie](CONTRIBUTING.md)
 
-## v0.9.5 — kandydat, niewydany
+## v0.9.5 — wydanie stabilne
 
-Bohater walczy samodzielnie bronią białą, pięściami, łukiem, kuszą i czarami: `combat_engage` z `tactics:"autonomous"`. W testach wygrał 100 ze 100 walk podstawowych, a v0.9.0 67. Do pobrania pozostaje stabilna v0.9.0. [Przewodnik](docs/AUTONOMOUS-COMBAT.md) · [Walidacja](docs/V0.9.5-COMBAT-VALIDATION.md)
+Bohater walczy samodzielnie bronią białą, pięściami, łukiem, kuszą i czarami: `combat_engage` z `tactics:"autonomous"`. W testach wygrał 100 ze 100 walk podstawowych, a v0.9.0 67; w trudnych próbach wygrał 18 z 20. [Przewodnik](docs/AUTONOMOUS-COMBAT.md) · [Walidacja i ograniczenia](docs/V0.9.5-COMBAT-VALIDATION.md)
 
 ## v0.9.0 — wydanie stabilne
 

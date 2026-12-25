@@ -2,7 +2,7 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
-**The current stable v0.9.0 release** adds autonomous navigation: the hero plans a route, goes around characters and obstacles, and stops safely when the goal is unreachable. The [validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md) gives the results and limitations.
+**The current stable v0.9.5 release** adds `autonomous` combat alongside the retained `legacy` and `adaptive` modes. Validation recorded 100/100 wins in the basic matrix and 18/20 in difficult trials. The [report](docs/V0.9.5-COMBAT-VALIDATION.en.md) gives results and limitations.
 
 The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) simplify client-side API access.
 
@@ -16,13 +16,13 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v0.9.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/ZenGinDevBridge-0.9.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt)
+**[Download v0.9.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/SHA256SUMS-v0.9.5.txt)
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
-## v0.9.5 — candidate, not released
+## v0.9.5 — stable release
 
-The hero fights alone with melee weapons, fists, a bow, a crossbow and spells: `combat_engage` with `tactics:"autonomous"`. In the tests it won 100 of 100 basic fights, and v0.9.0 won 67. The stable v0.9.0 remains the version to download. [Guide](docs/AUTONOMOUS-COMBAT.en.md) · [Validation](docs/V0.9.5-COMBAT-VALIDATION.en.md)
+The hero fights alone with melee weapons, fists, a bow, a crossbow and spells: `combat_engage` with `tactics:"autonomous"`. It won 100 of 100 basic fights, compared with 67 for v0.9.0, and 18 of 20 difficult trials. [Guide](docs/AUTONOMOUS-COMBAT.en.md) · [Validation and limitations](docs/V0.9.5-COMBAT-VALIDATION.en.md)
 
 ## v0.9.0 — stable release
 

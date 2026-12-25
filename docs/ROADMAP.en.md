@@ -1,6 +1,6 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v0.9.5 autonomous combat — candidate, not released
+## v0.9.5 autonomous combat — stable release
 
 A hybrid controller fights with melee weapons, fists, a bow, a crossbow and spells. The
 [validation](V0.9.5-COMBAT-VALIDATION.en.md) gives the results and limitations. Possible next

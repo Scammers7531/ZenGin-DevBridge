@@ -2,7 +2,7 @@
 
 <a id="polski-v095"></a>
 
-## v0.9.5 — kandydat, niewydany
+## v0.9.5 — wydanie stabilne
 
 **Windows x86 · natywna DLL 0.9.5 · protokół 1 · 85 komend**
 
@@ -13,6 +13,8 @@ W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a w v0.9.0 
 Wygrana nie jest gwarantowana. Testy wykonano na jednym komputerze, w świecie NEWWORLD, a z czarów sprawdzono ognistą i lodową strzałę. Handlu nie przetestowano.
 
 SHA-256 DLL `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
+
+[ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/SHA256SUMS-v0.9.5.txt)
 
 <a id="polski-v090"></a>
 
