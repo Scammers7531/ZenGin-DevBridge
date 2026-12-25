@@ -144,7 +144,7 @@ The included client runs in Windows PowerShell 5.1 and PowerShell 7; the test sc
 
 At request admission, the plugin first rejects an expired deadline as `timeout`. After processing begins, it checks cancellation and expiry at checkpoints; player-control operations have additional completion codes described below. A client may create `cancel.<id>`; the plugin checks it at safe checkpoints, including between frames during multi-frame scans. If cancellation and expiry are observed in the same check, `cancelled` takes precedence. Cancellation does not interrupt an engine call already in progress. `camera_restore` ignores cancellation markers, but the request still needs a valid envelope and an unexpired deadline.
 
-After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to three seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection; do not send another request until the previous one has been processed or manually resolved.
+After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to ten seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection; do not send another request until the previous one has been processed or manually resolved.
 
 ## Response envelope and errors
 

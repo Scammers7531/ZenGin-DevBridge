@@ -205,13 +205,15 @@ try{
             if($ownsRequest){[IO.File]::WriteAllText($cancelPath,'',[Text.UTF8Encoding]::new($false))}
             $cancelSent=$true
             $cancelReason=if($externalCancel){'external'}else{'timeout'}
-            $cancelDeadline=$now.AddSeconds(3)
+            # The file system can hold the finished response for several seconds before
+            # it becomes visible, for example while a security scanner inspects it.
+            $cancelDeadline=$now.AddSeconds(10)
         }elseif($cancelSent -and $now -ge $cancelDeadline){
             if(-not (Test-Path -LiteralPath $requestPath) -and (Test-Path -LiteralPath $cancelPath)){
                 Remove-Item -LiteralPath $cancelPath -Force -ErrorAction SilentlyContinue
             }
             if($cancelReason -eq 'external'){
-                throw "Cancelled after a cancellation marker was sent; no response arrived within 3 seconds. Check the request files in $ExchangeDirectory."
+                throw "Cancelled after a cancellation marker was sent; no response arrived within 10 seconds. Check the request files in $ExchangeDirectory."
             }
             $healthState='unavailable'
             if($GameRoot){

@@ -4,16 +4,20 @@ param(
     [Parameter(Mandatory)][string]$Dll,
     [Parameter(Mandatory)][string]$NativeRevision,
     [Parameter(Mandatory)][string]$DllSha256,
-    [Parameter(Mandatory)][string]$OutputZip
+    [Parameter(Mandatory)][string]$OutputZip,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='0.9.0',
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$BaseSha256='81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD',
+    # Documents that the base archive does not contain, without the language suffix.
+    [string[]]$ExtraDocs=@('V0.9.0-NAVIGATION-RESEARCH','V0.9.0-NAVIGATION-VALIDATION','V0.9.0-AUDIT','V0.9.0-C5-RESULTS','V0.9.0-C11-RESULTS')
 )
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $releaseRoot=[IO.Path]::GetFullPath((Join-Path $root 'build/releases'))
 $output=[IO.Path]::GetFullPath($OutputZip)
 if(!$output.StartsWith($releaseRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Output must be inside build/releases'}
-$sumPath=Join-Path (Split-Path -Parent $output) 'SHA256SUMS-v0.9.0.txt'
+$sumPath=Join-Path (Split-Path -Parent $output) "SHA256SUMS-v$Version.txt"
 if((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $sumPath)){throw 'Output already exists'}
-if((Get-FileHash -LiteralPath $BaseZip).Hash -ne '81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD'){throw 'Unexpected base archive'}
+if((Get-FileHash -LiteralPath $BaseZip).Hash -ne $BaseSha256){throw 'Unexpected base archive'}
 if((Get-FileHash -LiteralPath $Dll).Hash -ne $DllSha256){throw 'DLL hash mismatch'}
 $binary=[IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Dll).Path)
 $pe=[BitConverter]::ToInt32($binary,0x3c)
@@ -46,7 +50,7 @@ function Write-ZipEntry($Archive,[string]$Name,[byte[]]$Bytes){
     $entry.LastWriteTime=[DateTimeOffset]::new(2026,1,1,0,0,0,[TimeSpan]::Zero)
     $stream=$entry.Open();try{$stream.Write($Bytes,0,$Bytes.Length)}finally{$stream.Dispose()}
 }
-$extra=@(foreach($doc in 'NAVIGATION-RESEARCH','NAVIGATION-VALIDATION','AUDIT','C5-RESULTS','C11-RESULTS'){"docs/V0.9.0-$doc.md";"docs/V0.9.0-$doc.en.md"})
+$extra=@(foreach($doc in $ExtraDocs){"docs/$doc.md";"docs/$doc.en.md"})
 $base=[IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BaseZip).Path)
 $archive=$null;$hashes=[ordered]@{}
 try{
@@ -67,7 +71,7 @@ try{
         }
         Write-ZipEntry $archive $name $bytes;$hashes[$name]=Get-BytesHash $bytes
     }
-    $manifest=[ordered]@{version='0.9.0';plugin_version='0.9.0';protocol_version=1;architecture='x86';api_commands=85;
+    $manifest=[ordered]@{version=$Version;plugin_version=$Version;protocol_version=1;architecture='x86';api_commands=85;
         source_revision=$revision;native_source_revision=$NativeRevision;dll_sha256=$hashes['ZenGinDevBridge.dll'];files=$hashes} | ConvertTo-Json -Depth 10
     Write-ZipEntry $archive 'manifest.json' ([Text.UTF8Encoding]::new($false).GetBytes($manifest+[Environment]::NewLine))
 }finally{if($archive){$archive.Dispose()};$base.Dispose()}
