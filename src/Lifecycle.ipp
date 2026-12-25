@@ -5284,25 +5284,25 @@ json dialogueSelectResponse(const json& request) {
     for (const json& choice : choices)
         if (choice.value("index", -1) == choiceIndex)
             informationManagerChoice = choice.value("source", std::string{}) == "information_manager";
-    zCViewDialogChoice* view = nullptr;
-    if (!informationManagerChoice) {
-        view = manager->DlgChoice;
-        if (!view || !view->IsActive() || choiceIndex >= view->Choices)
-            fail("stale_dialogue_choice", "the engine choice view changed before selection");
-    }
+    zCViewDialogChoice* view = manager->DlgChoice;
+    const bool viewUsable = view && view->IsActive() && choiceIndex < view->Choices;
+    if (!viewUsable && !informationManagerChoice)
+        fail("stale_dialogue_choice", "the engine choice view changed before selection");
 
     bool engineHandled = false;
-    if (informationManagerChoice) {
-        manager->OnChoice(choiceIndex);
-        engineHandled = true;
-    } else if (manager->Mode == oCInformationManager::INFO_MGR_MODE_INFO && manager->Npc) {
-        manager->OnInfo(choiceIndex);
-        engineHandled = true;
-    } else {
+    if (viewUsable) {
+        // The same way as the player's Enter key. The view ends its selection, and the manager
+        // then starts the chosen line. Calling OnInfo or OnChoice directly left the view open and
+        // the manager waiting, so the talk was stuck for ever after a trade.
         view->Select(choiceIndex);
         if (view->ChoiceSelected != choiceIndex)
             fail("dialogue_selection_failed", "the engine did not select the requested choice row");
         engineHandled = view->HandleEvent(KEY_RETURN) != 0;
+        // The game does this once per frame. Doing it now lets the response state the result.
+        if (engineHandled) manager->Update();
+    } else {
+        manager->OnChoice(choiceIndex);
+        engineHandled = true;
     }
     const bool activeAfter = dialogueEngineSessionActive(manager);
     const std::string topicAfter = dialogueTopicName(manager);
@@ -5310,6 +5310,7 @@ json dialogueSelectResponse(const json& request) {
         {"topic_before", topic}, {"choice_id", request["choice_id"]},
         {"choice_index", choiceIndex}, {"choice_text", selectedText}, {"topic_after", topicAfter},
         {"source", informationManagerChoice ? "information_manager" : "engine_choice_view"},
+        {"route", viewUsable ? "choice_view_enter" : "oCInformationManager::OnChoice"},
         {"engine_handled", engineHandled}, {"active_after", activeAfter}});
     return {{"ok", true}, {"choice_id", request["choice_id"]}, {"choice_index", choiceIndex},
             {"choice_text", selectedText}, {"engine_handled", engineHandled}, {"topic_before", topic},
