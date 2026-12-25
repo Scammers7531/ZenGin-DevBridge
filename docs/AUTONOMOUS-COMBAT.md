@@ -34,14 +34,14 @@ Wysłany klawisz ani animacja obrony nie są dowodem skutecznej obrony. Kontrole
 | --- | --- |
 | `hit` | Silnik wywołał `oCNpc::OnDamage` dla tego ciosu. |
 | `parried` | Silnik sam uznał parowanie i wywołał `StartParadeEffects`. |
-| `evaded` | Cios miał zasięg w chwili rozpoczęcia, bohater wykonał manewr obronny, a w klatce trafienia nie było obrażeń ani parowania. |
+| `evaded` | W chwili rozpoczęcia ciosu bohater był w zasięgu przeciwnika powiększonym o 90 jednostek na jego krok w przód, w klatce trafienia trwał odskok lub krok w bok, a silnik nie zgłosił obrażeń ani parowania. Pola `gap_at_start` i `foe_range` pozwalają osobno wybrać ciosy, które sięgały bohatera od początku. |
 | `out_of_reach` | Cios nie sięgał bohatera albo ominął go bez manewru obronnego. Nie liczy się jako obrona. |
 | `interrupted` | Trafienie bohatera przerwało cios przeciwnika przed klatką trafienia. |
 | `unresolved` | Zamach skończył się przed klatką trafienia, a bohater go nie przerwał. Najczęściej przeciwnik sam zrezygnował z ciosu, na przykład żeby sparować. Nie liczy się jako obrona. |
 
 Własne ciosy bohatera mają wyniki `hit`, `parried` (sparował przeciwnik), `missed` i `aborted`. Kontratak jest liczony tylko wtedy, gdy trafił w ciągu 1,5 s po sparowanym lub ominiętym ciosie tego samego przeciwnika.
 
-Zdarzenia: `combat.autonomous_maneuver` (rozpoczęty manewr wraz z powodem), `combat.blow_resolved` (wynik ciosu) i `combat.player_parry_confirmed` (bohater sparował; działa w każdym trybie i poza kontrolerem). Liczniki zawiera obiekt `tactics` w `combat_status` i w wyniku końcowym.
+Zdarzenia: `combat.autonomous_maneuver` (rozpoczęty manewr wraz z powodem), `combat.blow_resolved` (wynik ciosu) i `combat.player_parry_confirmed` (bohater sparował; działa w każdym trybie i poza kontrolerem). Pełny bufor zdarzeń usuwa najpierw wpisy informacyjne, takie jak `combat.autonomous_maneuver`; rozstrzygnięcia ciosów (`combat.blow_resolved`) i potwierdzone parowania należą do wpisów ważnych i pozostają dłużej. Liczniki zawiera obiekt `tactics` w `combat_status` i w wyniku końcowym.
 
 ## Dlaczego wcześniejsze tryby słabo się broniły
 

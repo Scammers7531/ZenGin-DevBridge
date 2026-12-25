@@ -31,6 +31,7 @@ struct AutonomousBlow {
     float hitFrame = 0.0f, comboStart = 0.0f, comboEnd = 0.0f, impactFrame = 0.0f;
     float gapAtStart = 0.0f;
     float gapAtImpact = 0.0f;
+    float rangeAtStart = 0.0f;
     bool reachedAtStart = false;
     bool reachedAtImpact = false;
     bool damage = false;
@@ -170,6 +171,7 @@ void resolveFoeBlow(AutonomousFoe& foe, std::uint64_t now, BlowOutcome outcome) 
         {"hp_loss", foe.blow.loss}, {"windup_ms", foe.blow.windupMs},
         {"gap_at_start", foe.blow.gapAtStart}, {"gap_at_impact", foe.blow.gapAtImpact},
         {"reach_at_start", foe.blow.reachedAtStart}, {"reach_at_impact", foe.blow.reachedAtImpact},
+        {"foe_range", foe.blow.rangeAtStart},
         {"combo", foe.blow.combo}, {"player_maneuver", std::string(toString(foe.blow.heroManeuver))}});
     foe.blow = AutonomousBlow{};
 }
@@ -195,8 +197,9 @@ void trackFoeBlow(AutonomousFoe& foe, oCNpc* npc, oCNpc* player, std::uint64_t n
     }
     // Damage and parry reports arrive from their own hooks in the same or the next frame.
     if (blow.active && blow.impactAtMs != 0 && (blow.damage || blow.parry || now >= blow.impactAtMs + 60 || !sameBlow)) {
+        // A blow that goes wide during a parade is not an evasion; a parade counts only when the engine confirms it.
         const bool defended = blow.heroManeuver == autonomous::Maneuver::JumpBack ||
-            blow.heroManeuver == autonomous::Maneuver::Parade || blow.heroManeuver == autonomous::Maneuver::Strafe;
+            blow.heroManeuver == autonomous::Maneuver::Strafe;
         resolveFoeBlow(foe, now, blow.damage ? BlowOutcome::Hit : blow.parry ? BlowOutcome::Parried :
             defended && blow.reachedAtStart ? BlowOutcome::Evaded : BlowOutcome::OutOfReach);
         blow.animation = swing.animation;       // do not count the rest of this animation again
@@ -212,7 +215,8 @@ void trackFoeBlow(AutonomousFoe& foe, oCNpc* npc, oCNpc* player, std::uint64_t n
         blow.startedAtMs = now;
         blow.windupMs = swing.impactMs();
         blow.gapAtStart = gap;
-        blow.reachedAtStart = gap <= range + 90.0f;
+        blow.rangeAtStart = range;
+        blow.reachedAtStart = gap <= range + 90.0f;     // foes step forward during the blow
     }
     if (blow.active) blow.lastFrame = swing.frame;
     else if (!swing.active) blow.lastFrame = 0.0f;

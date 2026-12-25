@@ -519,7 +519,7 @@ std::string runtimeEventCaptureMode(const std::string& type) {
         type == "world.npc_observed" || type == "world.npc_state_transition" ||
         type == "world.journal_observed" || type == "world.journal_state_transition" ||
         type == "world.mob_observed" || type == "world.mover_observed" ||
-        type == "world.trigger_observed")
+        type == "world.trigger_observed" || type == "combat.blow_resolved")
         return "result_observation";
     if ((type.size() >= 10 && type.rfind("_submitted") == type.size() - 10) ||
         (type.size() >= 10 && type.rfind("_requested") == type.size() - 10) ||
