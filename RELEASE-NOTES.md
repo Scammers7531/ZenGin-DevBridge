@@ -1,5 +1,19 @@
 [🇵🇱 Polski](#polski-v090) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v090)
 
+<a id="polski-v095"></a>
+
+## v0.9.5 — kandydat, niewydany
+
+**Windows x86 · natywna DLL 0.9.5 · protokół 1 · 85 komend**
+
+Bohater potrafi walczyć samodzielnie: `combat_engage` z `tactics:"autonomous"` atakuje, paruje, odskakuje i kontratakuje, a do tego strzela z łuku i kuszy oraz rzuca czary. Wszystkie trafienia rozlicza silnik gry. Wymaga `allow_combat_control:true` i okna gry na pierwszym planie. Dotychczasowe tryby pozostają bez zmian.
+
+W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a w v0.9.0 67, i otrzymywał o 85% mniej obrażeń. Z 20 walk celowo nierównych wygrał 18. Wersja przeszła 70-minutowy test stabilności. [Walidacja i ograniczenia](docs/V0.9.5-COMBAT-VALIDATION.md) · [Przewodnik](docs/AUTONOMOUS-COMBAT.md)
+
+Wygrana nie jest gwarantowana. Testy wykonano na jednym komputerze, w świecie NEWWORLD, a z czarów sprawdzono ognistą i lodową strzałę. Handlu nie przetestowano.
+
+SHA-256 DLL `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
+
 <a id="polski-v090"></a>
 
 ## v0.9.0 — wydanie stabilne

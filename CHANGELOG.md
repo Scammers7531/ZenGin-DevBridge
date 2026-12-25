@@ -1,5 +1,28 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v0.9.5 — kandydat, niewydany
+
+- Dodano trzeci tryb `combat_engage`: `tactics:"autonomous"`. Bohater sam atakuje, paruje,
+  odskakuje, kontratakuje i wybiera cel wśród kilku przeciwników. Walczy bronią białą,
+  pięściami, łukiem, kuszą i czarami (`weapon`). [Przewodnik](docs/AUTONOMOUS-COMBAT.md).
+- Tryby `legacy` (domyślny) i `adaptive`, protokół 1 oraz 85 komend pozostają bez zmian.
+- Każdy cios ma wynik potwierdzony przez silnik. Dodano zdarzenia
+  `combat.autonomous_maneuver`, `combat.blow_resolved`, `combat.player_parry_confirmed`,
+  `combat.threat_registered`, `combat.approach_stalled` i `combat.weapon_fallback`.
+- `combat_status` podaje `control_keys_down`, czyli liczbę wciśniętych klawiszy sterowania.
+- Klient PowerShell czeka do 10 s zamiast 3 s na odpowiedź po anulowaniu żądania. Ten sam
+  czas obowiązuje przed odzyskaniem blokady zakończonego klienta oraz w skryptach
+  `Invoke-DevBridgeTestSequence.ps1` i `Invoke-DevBridgeRoute.ps1`, które wcześniej mogły
+  przerwać klienta przed jego upływem.
+- Klient nie wysyła kolejnej zmiany stanu, dopóki wynik poprzedniej jest nieznany. Wyjaśnia go
+  spóźniona odpowiedź albo nowy parametr `-AcknowledgeUnconfirmed`.
+  [Zasady](docs/API.md#niepotwierdzone-żądania).
+- `Test-DevBridgeInstallation.ps1` domyślnie oczekuje wersji pluginu 0.9.5.
+- [Walidacja](docs/V0.9.5-COMBAT-VALIDATION.md): 100 zwycięstw w 100 walkach podstawowych,
+  a w v0.9.0 67. Obrażenia otrzymane na walkę spadły o 85%.
+- Ograniczenia: okno gry musi być na pierwszym planie, a `menu_open` nie otwiera menu
+  w trakcie walki, tak samo jak w v0.9.0.
+
 ## v0.9.0 — wydanie stabilne
 
 - Rozwinięto lokalne wyszukiwanie i przewidywanie ruchu aktywnych NPC podczas nawigacji.

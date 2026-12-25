@@ -53,6 +53,12 @@ An audit of the code and an analysis of the engine's behaviour found concrete ca
 4. **The parry counter measured the other side.** The engine calls `StartParadeEffects` on the controller of the attacker. The `parry_effects` field and the `combat.parry_effect` event in the `legacy` and `adaptive` modes therefore described parries by the opponent. They keep working the same way for compatibility, and `combat.player_parry_confirmed` describes confirmed parries by the hero.
 5. **Tempo and range were fixed.** The distance was measured between the centres of the characters and blows were sent at fixed intervals. Now the engine's own range test (`IsInFightRange`) and the current animation frame decide.
 
+## Results
+
+In the frozen matrix the hero won 100 of 100 basic fights, and the `adaptive` mode of v0.9.0 won 67. It also took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The controller takes about 0.05 ms per frame on average on an i5-6300U processor. The [validation](V0.9.5-COMBAT-VALIDATION.en.md) describes the method, the results of single scenarios and the limitations.
+
+The mode does not guarantee a win. The weakest result is the fight against three snappers at once (3 of 5), and a caster can be wounded when the opponent comes close.
+
 ## Architecture
 
 | Solution | Advantages | Why not alone |
