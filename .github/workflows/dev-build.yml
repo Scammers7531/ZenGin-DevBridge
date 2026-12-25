@@ -24,6 +24,7 @@ jobs:
           node tools/check-api-contract.mjs --self-test
           node tools/generate-api-schemas.mjs --check
           node tools/summarize-trials.mjs --self-test
+          node tools/check-docs.mjs --self-test
           python3 -m py_compile client/examples/devbridge_read.py
           python3 client/examples/devbridge_read.py --help
       - name: Portable combat core unit tests (no Gothic, no Union API)
@@ -85,11 +86,12 @@ jobs:
             './tests/Invoke-AdvancedAutomationTests.ps1',
             './tests/Invoke-MenuSafetyContractTests.ps1'
             './tests/Invoke-ApiAccessibilityTests.ps1',
+            './tests/Invoke-PackagingTests.ps1',
             './tests/Invoke-InstallationDiagnosticsTests.ps1'
           )
           foreach ($test in $tests) {
             & pwsh -NoProfile -File $test
-            if ($LASTEXITCODE -ne 0) { throw "Regression test failed: $test" }
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Regression test failed: $test"; throw "Regression test failed: $test" }
           }
       - name: Record DLL SHA-256
         shell: pwsh

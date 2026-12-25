@@ -45,6 +45,7 @@ struct AutonomousFoe {
     std::string vobId;
     bool required = false;              // named in the request; the fight ends when all of these are beaten
     bool beaten = false;
+    bool dead = false;
     AutonomousBlow blow;
     std::uint64_t defendedAtMs = 0;     // last blow of this foe that the hero parried or evaded
     std::uint64_t ownHitAtMs = 0;
@@ -652,7 +653,7 @@ void setAutonomousKeys(unsigned keys) {
     if (!zinput) return;
     for (const auto& entry : map) zinput->SetState(entry.game, keys & entry.key ? 1 : 0);
 }
-bool runAutonomousCombatFrame(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
+bool runAutonomousCombatFrame(oCAIHuman* self, zCVob* vob, const std::function<void()>& engineAi) {
     PendingCombatController& combat = pendingCombatController;
     if (!autonomousCombatActive() || !self || !vob || !zinput || vob != combat.player || oCNpc::player != combat.player ||
         self != combat.player->human_ai || currentWorld() != combat.world ||
@@ -664,7 +665,7 @@ bool runAutonomousCombatFrame(oCAIHuman* self, void* edx, zCVob* vob, int& resul
     }
     setAutonomousKeys(keys);
     RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, true, true);
-    PlayerHumanDoAIHook(self, edx, vob, result);
+    engineAi();
     return true;
 }
 
@@ -730,10 +731,11 @@ void processAutonomousCombat(PendingCombatController& combat, oCNpc* player, std
     int open = 0, lost = 0;
     bool allDead = true;
     for (AutonomousFoe& foe : run.foes) {
-        if (!foe.required || foe.beaten) continue;
+        if (!foe.required) continue;
+        if (foe.beaten) { allDead = allDead && foe.dead; continue; }
         oCNpc* npc = autonomousNpc(foe, combat.world);
         if (!npc) { ++lost; continue; }
-        if (npc->IsDead() || npc->IsUnconscious()) { foe.beaten = true; allDead = allDead && npc->IsDead(); continue; }
+        if (npc->IsDead() || npc->IsUnconscious()) { foe.beaten = true; foe.dead = npc->IsDead() != 0; allDead = allDead && foe.dead; continue; }
         ++open;
     }
     combat.lastPlayerHealth = player->GetAttribute(NPC_ATR_HITPOINTS);

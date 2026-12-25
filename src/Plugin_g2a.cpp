@@ -4,6 +4,7 @@
 #include "combat/CombatControllerCore.hpp"
 #include "combat/CombatTactics.hpp"
 #include "gameplay/BodyState.hpp"
+#include "gameplay/EngineHookGuard.hpp"
 #include "gameplay/StackRemoval.hpp"
 #include "ipc/OperationResults.hpp"
 #include "ipc/Publication.hpp"
@@ -19,6 +20,7 @@
 #include "visual/VisualFindings.hpp"
 #include "visual/ResourceName.hpp"
 #include <array>
+#include <functional>
 #include <Union/Hook.h>
 #include <ZenGin/zGothicAPI.h>
 

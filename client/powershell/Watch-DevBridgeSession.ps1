@@ -307,7 +307,9 @@ function Add-ApiProbeFields([pscustomobject]$Row,$Probe) {
         $Row | Add-Member -NotePropertyName $name -NotePropertyValue $value
     }
 }
-function Get-ExternalLogFindings([string[]]$Paths,[hashtable]$Offsets,[int]$MaxBytes) {
+# Reports the complete lines that appeared since the previous call. A line that the game is still
+# writing waits for the next call; -Final reports it, because no later call will.
+function Get-ExternalLogFindings([string[]]$Paths,[hashtable]$Offsets,[int]$MaxBytes,[switch]$Final) {
     $findings = [Collections.Generic.List[object]]::new()
     foreach ($path in $Paths) {
         if ([string]::IsNullOrWhiteSpace($path)) { continue }
@@ -317,19 +319,30 @@ function Get-ExternalLogFindings([string[]]$Paths,[hashtable]$Offsets,[int]$MaxB
                 $findings.Add([pscustomobject]@{ source_path=$fullPath; category='log_unavailable'; text='Log file does not exist.' })
                 continue
             }
-            $length = (Get-Item -LiteralPath $fullPath).Length
-            $offset = 0L
-            if ($Offsets.ContainsKey($fullPath)) { $offset = [long]$Offsets[$fullPath] }
-            if ($length -lt $offset) { $offset = 0L }
-            if (($length - $offset) -gt $MaxBytes) { $offset = $length - $MaxBytes }
-            if ($length -le $offset) { $Offsets[$fullPath] = $length; continue }
             $stream = [IO.File]::Open($fullPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
             try {
+                # The file can grow while it is read. Exactly the bytes counted here are read and skipped later.
+                $length = $stream.Length
+                $offset = 0L
+                if ($Offsets.ContainsKey($fullPath)) { $offset = [long]$Offsets[$fullPath] }
+                if ($length -lt $offset) { $offset = 0L }
+                if (($length - $offset) -gt $MaxBytes) { $offset = $length - $MaxBytes }
+                $buffer = [byte[]]::new([int]($length - $offset))
                 $stream.Position = $offset
-                $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8,$true)
-                try { $lines = $reader.ReadToEnd() -split '\r?\n' } finally { $reader.Dispose() }
-            } finally { if ($stream) { $stream.Dispose() } }
-            $Offsets[$fullPath] = $length
+                $count = 0
+                while ($count -lt $buffer.Length) {
+                    $read = $stream.Read($buffer,$count,$buffer.Length - $count)
+                    if ($read -le 0) { break }
+                    $count += $read
+                }
+            } finally { $stream.Dispose() }
+            if (-not $Final -and $count -lt $MaxBytes) {
+                $lineEnd = if ($count) { [Array]::LastIndexOf($buffer,[byte]10,$count - 1) } else { -1 }
+                $count = $lineEnd + 1
+            }
+            $Offsets[$fullPath] = $offset + $count
+            if (-not $count) { continue }
+            $lines = [Text.Encoding]::UTF8.GetString($buffer,0,$count).TrimStart([char]0xFEFF) -split '\r?\n'
             foreach ($line in $lines) {
                 $trimmed = ([string]$line).Trim()
                 if (-not $trimmed) { continue }
@@ -388,7 +401,7 @@ try {
     if ($null -eq $identity) {
         $timestamp = [DateTime]::UtcNow
         $api = Get-ApiObservation $exchangePath $timestamp
-        $logs = Get-ExternalLogFindings $LogPath $logOffsets $MaxLogBytes
+        $logs = Get-ExternalLogFindings $LogPath $logOffsets $MaxLogBytes -Final
         $row = [pscustomobject]@{ timestamp_utc=$timestamp.ToString('o'); state='not_running'; process_id=$null; executable_path=$expectedPath; started_utc=$null; cpu_seconds=$null; working_set_bytes=$null; private_bytes=$null; thread_count=$null; handle_count=$null; responding=$null; plugin_marker_age_seconds=$null; plugin_marker_pid=$null; plugin_marker_relation=$null; plugin_version=$null; plugin_world_ready=$null; plugin_config_valid=$null; api_request_state=$api.api_request_state; api_command=$api.api_command; api_request_id=$api.api_request_id; api_request_age_seconds=$api.api_request_age_seconds; api_deadline_passed=$api.api_deadline_passed; api_response_relation=$api.api_response_relation; game_activity_state=$api.game_activity_state; api_note=$api.api_note; external_log_findings=$logs; note='No process with the selected executable path was observed before the start deadline; no restart was attempted.' }
         Add-ApiProbeFields $row $null
         $rows.Add($row)
@@ -398,7 +411,7 @@ try {
             $timestamp = [DateTime]::UtcNow
             $current = Get-CimInstance Win32_Process -Filter "ProcessId=$($identity.ProcessId)" -ErrorAction SilentlyContinue
             if ($null -eq $current) {
-                $rows.Add([pscustomobject]@{ timestamp_utc=$timestamp.ToString('o'); state='exit_observed'; process_id=[int]$identity.ProcessId; executable_path=$expectedPath; started_utc=if($identityStart){$identityStart.ToString('o')}else{$null}; cpu_seconds=$null; working_set_bytes=$null; private_bytes=$null; thread_count=$null; handle_count=$null; responding=$null; plugin_marker_age_seconds=$null; plugin_marker_pid=$null; plugin_marker_relation=$null; plugin_version=$null; plugin_world_ready=$null; plugin_config_valid=$null; note='The selected PID disappeared. This observation does not determine whether the process exited normally or crashed.' })
+                $rows.Add([pscustomobject]@{ timestamp_utc=$timestamp.ToString('o'); state='exit_observed'; process_id=[int]$identity.ProcessId; executable_path=$expectedPath; started_utc=if($identityStart){$identityStart.ToString('o')}else{$null}; cpu_seconds=$null; working_set_bytes=$null; private_bytes=$null; thread_count=$null; handle_count=$null; responding=$null; plugin_marker_age_seconds=$null; plugin_marker_pid=$null; plugin_marker_relation=$null; plugin_version=$null; plugin_world_ready=$null; plugin_config_valid=$null; external_log_findings=@(Get-ExternalLogFindings $LogPath $logOffsets $MaxLogBytes -Final); note='The selected PID disappeared. This observation does not determine whether the process exited normally or crashed.' })
                 break
             }
             $currentPath = if ($current.ExecutablePath) { [IO.Path]::GetFullPath($current.ExecutablePath) } else { '' }
@@ -423,7 +436,7 @@ try {
             $markerRelation = if ($null -eq $markerPid) { 'missing_or_unreadable' } elseif ($markerPid -eq [int]$identity.ProcessId) { 'same_pid' } else { 'different_pid' }
             $state = if ($null -eq $process) { 'process_metrics_unavailable' } elseif ($responding -eq $false) { 'window_not_responding' } else { 'running' }
             $api = Get-ApiObservation $exchangePath $timestamp
-            $logs = Get-ExternalLogFindings $LogPath $logOffsets $MaxLogBytes
+            $logs = Get-ExternalLogFindings $LogPath $logOffsets $MaxLogBytes -Final:($Once -or $timestamp -ge $endTime)
             $probe = $null
             if ($ProbeApi -and $timestamp -ge $nextProbeAt) {
                 $probe = Invoke-ApiProbe $exchangePath $ProbeTimeoutSeconds

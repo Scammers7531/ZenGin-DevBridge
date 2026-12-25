@@ -2161,10 +2161,21 @@ void pumpBridgeRuntime() {
     const auto runStage = [](const char* name, auto&& stage) noexcept {
         try {
             stage();
+            return true;
         } catch (...) {
-            try { writeDiagnostic(name); } catch (...) {}
+            writeDiagnostic(name);
+            return false;
         }
     };
+    if (hookFaultPending) {
+        hookFaultPending = false;
+        runStage("control_release_error", [] { finishPlayerControl(false, "controller_error"); });
+        runStage("control_release_error", [] { finishCombatController(false, "controller_error"); });
+        runStage("control_release_error", [] {
+            pendingCombatAction.inputFramesRemaining = 0;
+            recordPendingCombatActionCompletion();
+        });
+    }
     runStage("cancel_marker_processing_error", [] { processPendingCancelMarkerCheck(); });
     runStage("heartbeat_processing_error", [] { writeHookHeartbeat(); });
     runStage("world_change_processing_error", [] { observeWorldChange(); });
@@ -2177,9 +2188,11 @@ void pumpBridgeRuntime() {
     runStage("dialogue_advance_processing_error", [] { processPendingDialogueAdvance(); });
     runStage("npc_interaction_processing_error", [] { processPendingNpcInteraction(); });
     runStage("vob_interaction_processing_error", [] { processPendingVobInteraction(); });
-    runStage("combat_action_processing_error", [] { processPendingCombatAction(); });
+    if (!runStage("combat_action_processing_error", [] { processPendingCombatAction(); })) hookFaultPending = true;
     runStage("combat_dodge_observation_error", [] { processPendingCombatDodgeObservation(); });
-    runStage("combat_controller_processing_error", [] { processPendingCombatController(); });
+    // A controller that fails here would otherwise hold the hero for ever.
+    if (!runStage("combat_controller_processing_error", [] { processPendingCombatController(); }))
+        runStage("control_release_error", [] { finishCombatController(false, "controller_error"); });
     if (pendingScan.active) {
         runStage("scan_processing_error", [] { processPendingScan(); });
     } else if (pendingPlayerControl.active) {

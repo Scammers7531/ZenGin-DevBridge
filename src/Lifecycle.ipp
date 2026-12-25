@@ -332,9 +332,9 @@ std::string dialogueViewLines(zCViewDialogChoice* view) {
         const std::string text = transcode(line->Text.ToChar(), 1250, CP_UTF8);
         if (text.empty()) continue;
         if (!result.empty()) result.push_back('\n');
-        result += text.substr(0, 512);
+        result += devbridge::ipc::truncateUtf8(text, 512);
         if (result.size() > 2048) {
-            result.resize(2048);
+            result = devbridge::ipc::truncateUtf8(result, 2048);
             break;
         }
     }
@@ -351,7 +351,7 @@ json dialogueScreenTextLines() {
         if (line && line->timed) {
             const std::string text = transcode(line->text.ToChar(), 1250, CP_UTF8);
             if (!text.empty())
-                rows.push_back({{"index", index}, {"text", text.substr(0, 512)},
+                rows.push_back({{"index", index}, {"text", devbridge::ipc::truncateUtf8(text, 512)},
                                 {"x", line->posx}, {"y", line->posy},
                                 {"timer", std::isfinite(line->timer) ? json(line->timer) : json(nullptr)},
                                 {"in_print_window", line->inPrintWin != 0},
@@ -374,7 +374,7 @@ json dialogueGameConversationTextLines() {
         if (line) {
             const std::string text = transcode(line->text.ToChar(), 1250, CP_UTF8);
             if (!text.empty())
-                rows.push_back({{"index", index}, {"text", text.substr(0, 512)},
+                rows.push_back({{"index", index}, {"text", devbridge::ipc::truncateUtf8(text, 512)},
                                 {"x", line->posx}, {"y", line->posy},
                                 {"timer", std::isfinite(line->timer) ? json(line->timer) : json(nullptr)},
                                 {"timed", line->timed != 0},
@@ -417,7 +417,7 @@ std::string dialogueGameConversationText(oCInformationManager* manager) {
         if (!result.empty()) result.push_back('\n');
         result += text;
         if (result.size() > 2048) {
-            result.resize(2048);
+            result = devbridge::ipc::truncateUtf8(result, 2048);
             break;
         }
     }
@@ -433,7 +433,7 @@ std::string dialogueScreenText() {
         if (!result.empty()) result.push_back('\n');
         result += text;
         if (result.size() > 2048) {
-            result.resize(2048);
+            result = devbridge::ipc::truncateUtf8(result, 2048);
             break;
         }
     }
@@ -892,7 +892,7 @@ void recordCombatParadeEffect(oCAniCtrl_Human* animationController, oCNpc* attac
             attackerFightMove == oCNpc::NPC_FIGHTMOVE_PARADE);
     const bool targetMatchesController = pendingCombatController.active &&
         pendingCombatController.player == player && pendingCombatController.world == currentWorld() &&
-        pendingCombatController.target == attacker;
+        attacker && pendingCombatController.target == attacker;
     if (targetMatchesController && playerParadeEffectAttributedToDefense) {
         ++pendingCombatController.blockParryEffects;
         pendingCombatController.lastEffectiveBlockAtMs = unixTimeMs();
@@ -929,7 +929,7 @@ void recordResolvedNpcDamage(oCNpc* victim, int healthBefore, bool victimDefendi
     if (actualLoss > 0 && victim == pendingCombatController.player &&
         pendingCombatController.active && pendingCombatController.adaptive &&
         pendingCombatController.blockAttemptPending &&
-        attackerNpc == pendingCombatController.target &&
+        attackerNpc && attackerNpc == pendingCombatController.target &&
         pendingCombatController.blockParryEffectsThisAttempt == 0) {
         pendingCombatController.adaptiveDodgeFallback = true;
         pendingCombatController.adaptiveDefenseActiveForAttackCycle = false;

@@ -44,6 +44,33 @@ try {
     'PASS: watcher reports an absent process without starting or stopping anything'
     'PASS: watcher targets the canonical executable under the selected game root'
 
+    # The game can write to the log while the watcher reads it. Every line counts once.
+    $watcherAst = [Management.Automation.Language.Parser]::ParseInput($source,[ref]$null,[ref]$null)
+    $reader = $watcherAst.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-ExternalLogFindings' },$true)
+    . ([scriptblock]::Create($reader.Extent.Text))
+    $growingLog = Join-Path $tempRoot 'growing.log'
+    $write = { param($text) [IO.File]::AppendAllText($growingLog,$text,[Text.UTF8Encoding]::new($false)) }
+    $offsets = @{}
+    & $write "Startup complete`r`nERROR: first`r`n"
+    $before = (Microsoft.PowerShell.Management\Get-Item -LiteralPath $growingLog).Length
+    & $write "ERROR: written during the read`r`n"
+    # The size that a file system query returns can be older than the content that a read returns.
+    function Get-Item { param($LiteralPath) [pscustomobject]@{ Length=$before } }
+    $found = @(Get-ExternalLogFindings @($growingLog) $offsets 65536)
+    Remove-Item Function:\Get-Item
+    $found += @(Get-ExternalLogFindings @($growingLog) $offsets 65536)
+    if (($found.text -join '|') -ne 'ERROR: first|ERROR: written during the read') { throw "A line written during the read was lost or repeated: $($found.text -join '|')" }
+    & $write 'ERR'
+    $found = @(Get-ExternalLogFindings @($growingLog) $offsets 65536)
+    & $write "OR: written in two parts`r`nERROR: no line end"
+    $found += @(Get-ExternalLogFindings @($growingLog) $offsets 65536)
+    if (($found.text -join '|') -ne 'ERROR: written in two parts') { throw "A line written in two parts was split: $($found.text -join '|')" }
+    $found = @(Get-ExternalLogFindings @($growingLog) $offsets 65536 -Final)
+    if (($found.text -join '|') -ne 'ERROR: no line end') { throw 'The last call lost a line without a line end.' }
+    [IO.File]::WriteAllText($growingLog,"ERROR: new file`r`n",[Text.UTF8Encoding]::new($false))
+    if (@(Get-ExternalLogFindings @($growingLog) $offsets 65536).text -ne 'ERROR: new file') { throw 'A replaced log was not read from its start.' }
+    'PASS: lines written during a read are reported once, also when they arrive in parts'
+
     $fakeGamePath = Join-Path $tempRoot 'System\Gothic2.exe'
     $pingExePath = Join-Path $env:windir 'System32\PING.EXE'
     if (-not (Test-Path -LiteralPath $pingExePath -PathType Leaf)) { throw 'Windows ping executable was not found for the isolated process fixture.' }

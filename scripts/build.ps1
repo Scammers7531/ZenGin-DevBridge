@@ -128,4 +128,9 @@ if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
 $dll = Join-Path $buildDirectory 'ZenGinDevBridge.dll'
 if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Build completed without producing $dll" }
 Get-FileHash -LiteralPath $dll -Algorithm SHA256
+. (Join-Path $PSScriptRoot 'DevBridge.BuildRecord.ps1')
+$recordPath = Join-Path $buildDirectory 'ZenGinDevBridge.build.json'
+$record = New-DevBridgeBuildRecord $projectRoot $dll (Split-Path -Leaf $vcRoot) $WindowsSdkVersion
+[IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+Write-Output "Build record: $recordPath"
 Write-Output "Build output: $dll"

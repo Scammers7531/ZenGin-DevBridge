@@ -425,5 +425,15 @@ if ($rangedAim -lt 0 -or
 }
 $checks.Add('Ranged attacks hold aim before the shot and stop on invalid targets')
 
+foreach ($hook in @('BridgePlayerHumanDoAI','BridgeNpcOnDamage','BridgeStartParadeEffects')) {
+    if ($diagnostics -notmatch "(?s)void __fastcall $hook\([^)]*\)\s*\{\s*const auto engine = [^\n]+\n\s*devbridge::gameplay::runGuardedHook\(") {
+        throw "$hook must run its observations under the engine hook guard."
+    }
+}
+if ($lifecycle -match '\.substr\(0,\s*512\)|\.resize\(2048\)' -or $diagnostics -match 'text\.resize\(') {
+    throw 'Text limits must not cut a UTF-8 character.'
+}
+$checks.Add('Combat hooks keep the engine call when an observation fails; text limits keep whole characters')
+
 [pscustomobject]@{status='PASS';passed=$checks.Count;failed=0;checks=$checks.ToArray()} |
     ConvertTo-Json -Depth 4

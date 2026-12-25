@@ -2,17 +2,19 @@
 param(
     [Parameter(Mandatory)][string]$BaseZip,
     [Parameter(Mandatory)][string]$Dll,
-    [Parameter(Mandatory)][string]$NativeRevision,
-    [Parameter(Mandatory)][string]$DllSha256,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$DllSha256,
+    # ZenGinDevBridge.build.json, which scripts/build.ps1 writes next to the DLL.
+    [Parameter(Mandatory)][string]$BuildRecord,
     [Parameter(Mandatory)][string]$OutputZip,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='0.9.0',
-    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$BaseSha256='81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD',
+    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$BaseSha256,
     # Documents that the base archive does not contain, without the language suffix.
-    [string[]]$ExtraDocs=@('V0.9.0-NAVIGATION-RESEARCH','V0.9.0-NAVIGATION-VALIDATION','V0.9.0-AUDIT','V0.9.0-C5-RESULTS','V0.9.0-C11-RESULTS'),
+    [string[]]$ExtraDocs=@(),
     # Other repository files that the base archive does not contain.
-    [string[]]$ExtraFiles=@('client/powershell/DevBridge.IpcPolicy.ps1')
+    [string[]]$ExtraFiles=@()
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot '../scripts/DevBridge.BuildRecord.ps1')
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $releaseRoot=[IO.Path]::GetFullPath((Join-Path $root 'build/releases'))
 $output=[IO.Path]::GetFullPath($OutputZip)
@@ -28,8 +30,9 @@ $revision=(& git -C $root rev-parse HEAD).Trim()
 if($LASTEXITCODE -ne 0){throw 'Cannot determine revision'}
 $changes=@(& git -C $root status --porcelain)
 if($LASTEXITCODE -ne 0 -or $changes.Count){throw 'Commit changes before packaging'}
-& git -C $root merge-base --is-ancestor $NativeRevision $revision
-if($LASTEXITCODE -ne 0){throw 'Native revision is not an ancestor'}
+$record=Get-Content -LiteralPath $BuildRecord -Raw -Encoding UTF8 | ConvertFrom-Json
+$problem=Get-DevBridgeBuildRecordProblem $record $DllSha256 $Version (Get-DevBridgeNativeInputs $root $revision)
+if($problem){throw "Cannot package this DLL: $problem"}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Get-BytesHash([byte[]]$Bytes){[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))}
 function Read-ZipEntry($Entry){$stream=$Entry.Open();$memory=[IO.MemoryStream]::new();try{$stream.CopyTo($memory);return ,$memory.ToArray()}finally{$memory.Dispose();$stream.Dispose()}}
@@ -74,7 +77,7 @@ try{
         Write-ZipEntry $archive $name $bytes;$hashes[$name]=Get-BytesHash $bytes
     }
     $manifest=[ordered]@{version=$Version;plugin_version=$Version;protocol_version=1;architecture='x86';api_commands=85;
-        source_revision=$revision;native_source_revision=$NativeRevision;dll_sha256=$hashes['ZenGinDevBridge.dll'];files=$hashes} | ConvertTo-Json -Depth 10
+        source_revision=$revision;native_source_revision=$record.source_revision;dll_sha256=$hashes['ZenGinDevBridge.dll'];build=$record;files=$hashes} | ConvertTo-Json -Depth 10
     Write-ZipEntry $archive 'manifest.json' ([Text.UTF8Encoding]::new($false).GetBytes($manifest+[Environment]::NewLine))
 }finally{if($archive){$archive.Dispose()};$base.Dispose()}
 $verify=[IO.Compression.ZipFile]::OpenRead($output)

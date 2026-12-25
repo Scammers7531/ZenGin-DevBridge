@@ -36,7 +36,7 @@ foreach ($marker in @('amount_before','amount_after','item_addition_unconfirmed'
 }
 foreach ($marker in @('testSetupInvAmount','node->data->instanz == instanceId',
         'amount += std::max(0, node->data->amount)', 'testSetupRemoveItems',
-        'player->RemoveFromInv(item, take)', 'item_equipped_conflict')) {
+        'player->RemoveFromInv(selected, take)', '!(node->data->flags & ITM_FLAG_ACTIVE)', 'item_equipped_conflict')) {
     if (-not $lifecycle.Contains($marker)) { throw "Missing multi-item inventory guard: $marker" }
 }
 foreach ($marker in @('element_index','array variables require an explicit element_index','symbol->GetValue(now, index)')) {

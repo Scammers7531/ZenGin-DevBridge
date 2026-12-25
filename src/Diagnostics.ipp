@@ -445,7 +445,7 @@ void recordPendingCombatActionCompletion();
 void updatePendingCombatDodgeObservation(bool forceFinalize = false);
 void processPendingCombatDodgeObservation();
 void observeCombatTargetAiFrame(oCAIHuman* self, zCVob* vob, const char* framePhase);
-bool runAutonomousCombatFrame(oCAIHuman* self, void* edx, zCVob* vob, int& result);
+bool runAutonomousCombatFrame(oCAIHuman* self, zCVob* vob, const std::function<void()>& engineAi);
 void autonomousOnDamage(oCNpc* victim, oCNpc* attacker, int loss);
 void autonomousOnParry(oCNpc* attacker, oCNpc* defender);
 
@@ -589,10 +589,29 @@ void reportNavigationGoal();
 void appendNavigationResult(json& result);
 void clearNavigationState();
 
+// Set when our own code failed inside an engine hook. The next pump then ends the active control,
+// because a controller that cannot finish its frame must not keep the hero.
+bool hookFaultPending = false;
+void reportHookFault(const char* code) noexcept {
+    hookFaultPending = true;
+    writeDiagnostic(code);
+}
+
+void processPlayerAiFrame(oCAIHuman* self, zCVob* vob, const std::function<void()>& engineAi);
+
 void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, int& result) {
+    const auto engine = [&] { PlayerHumanDoAIHook(self, edx, vob, result); };
+    devbridge::gameplay::runGuardedHook(
+        [&](devbridge::gameplay::EngineCall& call) {
+            processPlayerAiFrame(self, vob, [&] { call.run(engine); });
+        },
+        engine, [] { reportHookFault("player_ai_hook_error"); });
+}
+
+void processPlayerAiFrame(oCAIHuman* self, zCVob* vob, const std::function<void()>& engineAi) {
     const bool combatFrame = runtimePerfCombatActive;
     RuntimePerfScope totalTiming(RuntimePerfMetric::PlayerAiHookTotal, combatFrame, combatFrame);
-    if (runAutonomousCombatFrame(self, edx, vob, result)) return;
+    if (runAutonomousCombatFrame(self, vob, engineAi)) return;
     // Sample the selected enemy's AI before its current frame can resolve a hit.
     observeCombatTargetAiFrame(self, vob, "before_engine_ai");
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
@@ -845,7 +864,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         !injectCombatAction && !injectCombatController && !injectDialogueAdvance) {
         {
             RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
-            PlayerHumanDoAIHook(self, edx, vob, result);
+            engineAi();
         }
         observeCombatTargetAiFrame(self, vob, "after_engine_ai");
         if (humanCombatTraceInputMask >= 0)
@@ -971,7 +990,7 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
         samplePlayerControlFrame(player);
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::PlayerAiEngine, combatFrame, combatFrame);
-        PlayerHumanDoAIHook(self, edx, vob, result);
+        engineAi();
     }
     if (injectMovement && pendingPlayerControl.active) samplePlayerControlFrame(player);
     if (injectDialogueAdvance && restore.restorePrimary) {
@@ -1034,7 +1053,18 @@ void __fastcall BridgePlayerHumanDoAI(oCAIHuman* self, void* edx, zCVob* vob, in
     }
 }
 
+void processNpcDamage(oCNpc* self, oCNpc::oSDamageDescriptor& damage, const std::function<void()>& engineDamage);
+
 void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescriptor& damage) {
+    const auto engine = [&] { NpcOnDamageHook(self, edx, damage); };
+    devbridge::gameplay::runGuardedHook(
+        [&](devbridge::gameplay::EngineCall& call) {
+            processNpcDamage(self, damage, [&] { call.run(engine); });
+        },
+        engine, [] { reportHookFault("npc_damage_hook_error"); });
+}
+
+void processNpcDamage(oCNpc* self, oCNpc::oSDamageDescriptor& damage, const std::function<void()>& engineDamage) {
     const bool combatFrame = runtimePerfCombatActive;
     RuntimePerfScope totalTiming(RuntimePerfMetric::NpcDamageHookTotal, combatFrame, combatFrame);
     const int healthBefore = self ? self->GetAttribute(NPC_ATR_HITPOINTS) : -1;
@@ -1048,7 +1078,7 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
     }
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::NpcDamageEngine, combatFrame, combatFrame);
-        NpcOnDamageHook(self, edx, damage);
+        engineDamage();
     }
     if (self) recordResolvedNpcDamage(self, healthBefore, victimDefendingBeforeDamage,
         victimFightMoveBeforeDamage, victimCanParadeAttackerBeforeDamage, damage);
@@ -1056,7 +1086,18 @@ void __fastcall BridgeNpcOnDamage(oCNpc* self, void* edx, oCNpc::oSDamageDescrip
         std::max(0, healthBefore - self->GetAttribute(NPC_ATR_HITPOINTS)));
 }
 
+void processParadeEffects(oCAniCtrl_Human* self, oCNpc* attacker, const std::function<void()>& engineParade);
+
 void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc* attacker) {
+    const auto engine = [&] { StartParadeEffectsHook(self, edx, attacker); };
+    devbridge::gameplay::runGuardedHook(
+        [&](devbridge::gameplay::EngineCall& call) {
+            processParadeEffects(self, attacker, [&] { call.run(engine); });
+        },
+        engine, [] { reportHookFault("parade_hook_error"); });
+}
+
+void processParadeEffects(oCAniCtrl_Human* self, oCNpc* attacker, const std::function<void()>& engineParade) {
     const bool combatFrame = runtimePerfCombatActive;
     RuntimePerfScope totalTiming(RuntimePerfMetric::ParadeHookTotal, combatFrame, combatFrame);
     oCNpc* player = oCNpc::player;
@@ -1066,7 +1107,7 @@ void __fastcall BridgeStartParadeEffects(oCAniCtrl_Human* self, void* edx, oCNpc
     const int playerFightMoveBefore = playerController ? player->GetCurrentFightMove() : -1;
     {
         RuntimePerfScope engineTiming(RuntimePerfMetric::ParadeEngine, combatFrame, combatFrame);
-        StartParadeEffectsHook(self, edx, attacker);
+        engineParade();
     }
     if (playerController) recordCombatParadeEffect(self, attacker,
         playerHealthBefore, playerDefendingBefore, playerFightMoveBefore);
@@ -1240,6 +1281,8 @@ auto WorldRemoveVobHook = Union::CreateHook(
 
 void forgetVobHandle(zCVob* vob) {
     invalidateLiveVobSnapshot();
+    // The object may be destroyed before the controller resolves its handle again.
+    if (static_cast<zCVob*>(pendingCombatController.target) == vob) pendingCombatController.target = nullptr;
     const auto byPointer = vobHandleRegistry.byPointer.find(vob);
     if (byPointer == vobHandleRegistry.byPointer.end()) return;
     vobHandleRegistry.byId.erase(byPointer->second);
@@ -4448,7 +4491,7 @@ json daedalusRead(const json& request) {
             zSTRING value; symbol->GetValue(value, element);
             std::string text = transcode(value.ToChar(), 1250, CP_UTF8);
             const bool valueTruncated = text.size() > 4096;
-            if (valueTruncated) text.resize(4096);
+            if (valueTruncated) text = devbridge::ipc::truncateUtf8(text, 4096);
             values.push_back(text);
             if (valueTruncated) result["string_value_truncated"] = true;
         }
