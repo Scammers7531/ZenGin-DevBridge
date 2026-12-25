@@ -48,7 +48,7 @@ Uzupełnić źródło katalogu i wygenerować schematy. Ryzyko odrzucenia starsz
 
 **potwierdzone** · `src/Lifecycle.ipp:5553–5566,5614–5617 + src/Plugin.ipp:1125–1142,1855,2156 + tools/generate-api-schemas.mjs:59–68` · A04 A12
 
-Odmowa CanUse albo ReadySpell lub UseItem zwracające zero daje ok=false i status rejected. Zwykła queueResponse dopisuje metadane bez error i error_code wymaganych przez schemat.
+Gdy CanUse odmawia lub ReadySpell albo UseItem zwraca zero, odpowiedź ma ok=false i status rejected. Zwykła queueResponse dopisuje metadane bez error i error_code wymaganych przez schemat.
 
 To odrębna gałąź od wyjątku obsłużonego przez queueError. Walidator może sklasyfikować odmowę jako uszkodzony transport. Test mikstury z ok=true nie bada tej gałęzi.
 

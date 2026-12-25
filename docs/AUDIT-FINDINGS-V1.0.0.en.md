@@ -48,7 +48,7 @@ Update the catalog source and regenerate schemas. Risk of rejecting legacy varia
 
 **confirmed** · `src/Lifecycle.ipp:5553–5566,5614–5617 + src/Plugin.ipp:1125–1142,1855,2156 + tools/generate-api-schemas.mjs:59–68` · A04 A12
 
-A CanUse denial or zero from ReadySpell or UseItem yields ok=false and status rejected. Normal queueResponse adds metadata without error and error_code required by the schema.
+When CanUse denies use or ReadySpell or UseItem returns zero, the response has ok=false and status rejected. Normal queueResponse adds metadata without error and error_code required by the schema.
 
 This branch differs from an exception handled by queueError. A validator may classify rejection as corrupt transport. The potion trial with ok=true does not exercise this branch.
 
