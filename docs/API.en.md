@@ -114,10 +114,26 @@ The default exchange folder is <game-root>\ZenGinDevBridge. A local configuratio
 | plugin-heartbeat.json | Plugin version, protocol version, hook status, and configuration validity. |
 | diagnostics.jsonl | Append-only error codes with request ID/command when available; no executable or working-directory paths. |
 | client.lock | Created exclusively by the bundled PowerShell client and contains its owner ID. |
+| client-owner.<id>.json | The process, deadline and command of the client that holds the lock. |
+| unconfirmed.<id>.json | A state change without a confirmed outcome; holds back further state changes of the bundled client. |
+| abandoned.<id>.json | The recorded outcome of a request that its client did not see. |
 
 Send one request at a time. The plugin validates the request ID before using it in a cancellation filename. Requests larger than 64 KiB are rejected. The plugin publishes responses by replacing a temporary file atomically. If response publication fails, it retries without rerunning the command.
 
-`client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes and leaves a lock file behind, verify that no DevBridge client is active before removing it manually.
+`client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes, the next client reclaims its lock by the rules below. Before you remove the file manually, verify that no DevBridge client is active.
+
+#### Unconfirmed requests
+
+A finished response can become visible several seconds late. The client therefore waits up to ten seconds for it after a cancellation, and the next client reclaims the lock of an exited process only ten seconds after the request deadline. Both values come from `DevBridgeResponseGraceSeconds` in `client/powershell/DevBridge.IpcPolicy.ps1`.
+
+If no response to a state-changing command arrives, the client creates `unconfirmed.<id>.json`. It is then unknown whether the game executed the command. While the file exists, the bundled client sends no further state changes, and it never repeats the earlier one by itself. Reads, `screenshot` and the stopping commands still work: `combat_cancel`, `camera_restore`, `events_stop`, and the `stop` action of `monitor` and `script_trace`.
+
+One of two events allows state changes again:
+
+1. **A late response with the same `id` arrives.** The client matches it to the right request, also while it handles the next one.
+2. **You confirm that you checked the state.** Read the game state or load a save in the game menu, then add `-AcknowledgeUnconfirmed <id>` to the next call. A test suite with `-ConfirmBaselineRestore` does this when it restores the baseline save.
+
+The outcome is stored in `abandoned.<id>.json`, in the `outcome` field: `response_received`, `unconfirmed`, `late_response_received` or `acknowledged`. A pending `request.json` is never removed or replaced.
 
 ### PowerShell client
 
@@ -144,7 +160,7 @@ The included client runs in Windows PowerShell 5.1 and PowerShell 7; the test sc
 
 At request admission, the plugin first rejects an expired deadline as `timeout`. After processing begins, it checks cancellation and expiry at checkpoints; player-control operations have additional completion codes described below. A client may create `cancel.<id>`; the plugin checks it at safe checkpoints, including between frames during multi-frame scans. If cancellation and expiry are observed in the same check, `cancelled` takes precedence. Cancellation does not interrupt an engine call already in progress. `camera_restore` ignores cancellation markers, but the request still needs a valid envelope and an unexpired deadline.
 
-After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to ten seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection; do not send another request until the previous one has been processed or manually resolved.
+After its own timeout, the bundled client writes a marker only if `request.json` still contains its ID, then waits up to ten seconds for a response. It does not delete a pending request. If no acknowledgment arrives, it exits with an error and leaves the file state for inspection. [Unconfirmed requests](#unconfirmed-requests) describes the next steps.
 
 ## Response envelope and errors
 

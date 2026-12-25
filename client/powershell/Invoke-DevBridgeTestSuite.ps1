@@ -13,6 +13,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'DevBridge.TestArtifacts.psm1') -Force
+. (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')
 $runner = Join-Path $PSScriptRoot 'Invoke-DevBridgeTestSequence.ps1'
 $client = Join-Path $PSScriptRoot 'Query-DevBridge.ps1'
 $pwsh = (Get-Command pwsh -ErrorAction Stop).Source
@@ -110,8 +111,8 @@ if (Test-Path -LiteralPath $resultRoot) {
 $deadline = [DateTime]::UtcNow.AddSeconds([int]$suite.max_duration_seconds)
 $rows = [Collections.Generic.List[object]]::new()
 $stopped = $false
-function Invoke-Api([string]$Command, [hashtable]$Payload = @{}) {
-    $raw = & $client -GameRoot $GameRoot -Command $Command -PayloadJson (ConvertTo-Json $Payload -Compress -Depth 12) -TimeoutSeconds 20
+function Invoke-Api([string]$Command, [hashtable]$Payload = @{}, [string[]]$AcknowledgeUnconfirmed = @()) {
+    $raw = & $client -GameRoot $GameRoot -Command $Command -PayloadJson (ConvertTo-Json $Payload -Compress -Depth 12) -TimeoutSeconds 20 -AcknowledgeUnconfirmed $AcknowledgeUnconfirmed
     if ($LASTEXITCODE -ne 0 -or -not $raw) { throw "IPC failure for $Command." }
     $answer = $raw | ConvertFrom-Json
     if (-not $answer.ok) { throw "API rejected $Command." }
@@ -166,8 +167,21 @@ function Confirm-BaselineState([int]$Slot, [string]$PreviousGeneration, [string]
     $script:baselineWorlds[$Slot] = $WorldName
     return (Get-DevBridgeObjectHash $fingerprint)
 }
+function Get-UnconfirmedRequests {
+    $exchangeName = 'ZenGinDevBridge'
+    $configPath = Join-Path $GameRoot 'ZenGinDevBridge.config.json'
+    if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+        $configured = (Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json).exchange_directory
+        if ($configured) { $exchangeName = [string]$configured }
+    }
+    $exchange = Join-Path $GameRoot $exchangeName
+    if (Test-Path -LiteralPath $exchange -PathType Container) { Get-DevBridgeUnconfirmedIds $exchange }
+}
 function Restore-Baseline([int]$Slot) {
-    $previousGeneration = Get-WorldGeneration (Invoke-Api player_state)
+    # Loading the confirmed baseline is the documented recovery from an unconfirmed
+    # mutation: it replaces the game state, and the checks below verify the result.
+    $unconfirmed = @(Get-UnconfirmedRequests)
+    $previousGeneration = Get-WorldGeneration (Invoke-Api player_state @{} $unconfirmed)
     $menu = Invoke-Api menu_state
     if (-not $menu.active) {
         # Use the game-local API. No operating-system keyboard events are sent.
@@ -221,7 +235,7 @@ function Restore-Baseline([int]$Slot) {
         if ($loaded) {
             if ([string]::IsNullOrWhiteSpace([string]$state.world_name)) { throw 'Loaded world identity is unavailable.' }
             $fingerprintHash = Confirm-BaselineState $Slot $previousGeneration ([string]$state.world_name)
-            return @{ operation_id=$id; slot=$Slot; status='confirmed';
+            return @{ operation_id=$id; slot=$Slot; status='confirmed'; acknowledged_unconfirmed=$unconfirmed
                 fingerprint_sha256=$fingerprintHash;
                 world_name=[string]$state.world_name;
                 engine_load_returned=$status.last_operation.engine_load_returned;

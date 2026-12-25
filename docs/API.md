@@ -114,10 +114,26 @@ Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfig
 | plugin-heartbeat.json | Wersja pluginu i protokołu, status hooka oraz poprawność konfiguracji. |
 | diagnostics.jsonl | Dziennik dopisywanych kodów błędów, z `id` i komendą, jeśli są dostępne; bez ścieżek do pliku wykonywalnego ani katalogu roboczego. |
 | client.lock | Blokada tworzona na wyłączność przez dołączonego klienta PowerShell; zawiera identyfikator jej właściciela. |
+| client-owner.<id>.json | Proces, termin i komenda klienta, który trzyma blokadę. |
+| unconfirmed.<id>.json | Zmiana stanu bez potwierdzonego wyniku; wstrzymuje kolejne zmiany stanu dołączonego klienta. |
+| abandoned.<id>.json | Zapisany wynik żądania, którego klient nie doczekał. |
 
 Wysyłaj jedno żądanie naraz. Plugin sprawdza identyfikator żądania przed użyciem go w nazwie pliku anulowania. Żądania większe niż 64 KiB są odrzucane. Plugin publikuje odpowiedzi przez atomową podmianę pliku tymczasowego. Po błędzie zapisu odpowiedzi ponawia jej publikację bez ponownego wykonania komendy.
 
-`client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie i pozostawi plik blokady, przed usunięciem go ręcznie upewnij się, że żaden klient DevBridge nie działa.
+`client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie, następny klient sam odzyskuje jego blokadę według zasad opisanych niżej. Przed ręcznym usunięciem pliku upewnij się, że żaden klient DevBridge nie działa.
+
+#### Niepotwierdzone żądania
+
+Gotowa odpowiedź może stać się widoczna z kilkusekundowym opóźnieniem. Dlatego klient czeka na nią do dziesięciu sekund po anulowaniu, a następny klient odzyskuje blokadę zakończonego procesu dopiero dziesięć sekund po terminie żądania. Obie wartości pochodzą z `DevBridgeResponseGraceSeconds` w `client/powershell/DevBridge.IpcPolicy.ps1`.
+
+Jeśli odpowiedź na komendę zmieniającą stan nie nadejdzie, klient tworzy plik `unconfirmed.<id>.json`. Nie wiadomo wtedy, czy gra wykonała komendę. Dopóki plik istnieje, dołączony klient nie wysyła kolejnych zmian stanu i nigdy sam nie ponawia poprzedniej. Nadal działają odczyty, `screenshot` oraz komendy zatrzymujące: `combat_cancel`, `camera_restore`, `events_stop` i akcja `stop` w `monitor` i `script_trace`.
+
+Blokadę zmian znosi jedno z dwóch zdarzeń:
+
+1. **Nadejdzie spóźniona odpowiedź z tym samym `id`.** Klient dopasowuje ją do właściwego żądania, także w trakcie obsługi następnego.
+2. **Potwierdzisz sprawdzenie stanu.** Odczytaj stan gry albo wczytaj zapis w menu gry, a potem dodaj do następnego wywołania `-AcknowledgeUnconfirmed <id>`. Zestaw testów z `-ConfirmBaselineRestore` robi to przy przywracaniu zapisu bazowego.
+
+Wynik trafia do `abandoned.<id>.json` w polu `outcome`: `response_received`, `unconfirmed`, `late_response_received` albo `acknowledged`. Oczekujący `request.json` nigdy nie jest usuwany ani zastępowany.
 
 ### Klient PowerShell
 
@@ -144,7 +160,7 @@ Dołączony klient działa w Windows PowerShell 5.1 i PowerShell 7; skrypty test
 
 Przy przyjmowaniu żądania plugin najpierw odrzuca przekroczony termin jako `timeout`. Po rozpoczęciu obsługi sprawdza anulowanie i termin na punktach kontrolnych; operacje sterowania bohaterem mają dodatkowe kody zakończenia opisane niżej. Klient może utworzyć `cancel.<id>`; plugin sprawdza go na bezpiecznych punktach kontrolnych, między innymi podczas skanowania wieloklatkowego. Jeśli znacznik i termin zostaną zauważone w tej samej kontroli, pierwszeństwo ma `cancelled`. Anulowanie nie przerywa natychmiast trwającego wywołania silnika. `camera_restore` nie reaguje na znacznik anulowania, ale żądanie musi nadal mieć poprawną kopertę i nieprzekroczony termin.
 
-Dołączony klient po osiągnięciu własnego limitu czasu zapisuje znacznik tylko wtedy, gdy `request.json` nadal zawiera jego `id`, a następnie czeka do dziesięciu sekund na odpowiedź. Nie usuwa aktywnego żądania. Jeśli nie otrzyma potwierdzenia w tym czasie, kończy pracę z błędem i pozostawia stan plików do sprawdzenia; nie wysyłaj kolejnego żądania, dopóki poprzednie nie zostanie obsłużone lub ręcznie wyjaśnione.
+Dołączony klient po osiągnięciu własnego limitu czasu zapisuje znacznik tylko wtedy, gdy `request.json` nadal zawiera jego `id`, a następnie czeka do dziesięciu sekund na odpowiedź. Nie usuwa aktywnego żądania. Jeśli nie otrzyma potwierdzenia w tym czasie, kończy pracę z błędem i pozostawia stan plików do sprawdzenia. Dalsze kroki opisują [niepotwierdzone żądania](#niepotwierdzone-żądania).
 
 ## Koperta odpowiedzi i błędy
 

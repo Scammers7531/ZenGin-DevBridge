@@ -16,6 +16,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')
 function Convert-CimCreationDate($Value) {
     if ($null -eq $Value) { return $null }
     if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
@@ -140,7 +141,7 @@ function Invoke-ApiProbe([string]$ExchangePath,[int]$TimeoutSeconds) {
             return [pscustomobject]@{ api_probe_state=$state; api_probe_request_id=$null; api_probe_response_relation=$responseRelation; api_probe_ok=$null; api_probe_plugin_version=$null; api_probe_world_ready=$null; api_probe_elapsed_ms=0; api_probe_note=$note }
         }
         $cancelSent = $false
-        $responseGraceDeadline = $deadline.AddSeconds(3)
+        $responseGraceDeadline = $deadline.AddSeconds($DevBridgeProbeGraceSeconds)
         while ([DateTime]::UtcNow -lt $responseGraceDeadline) {
             if (Test-Path -LiteralPath $responsePath -PathType Leaf) {
                 try {

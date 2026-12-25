@@ -9,6 +9,7 @@ param(
     [ValidatePattern('^$|^[0-9A-Fa-f]{64}$')][string]$ExpectedDllSha256
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'DevBridge.IpcPolicy.ps1')
 $checks = [Collections.Generic.List[object]]::new()
 function Add-Check([string]$Name,[string]$Status,[string]$Detail,[string]$Remedy) {
     $checks.Add(@{name=$Name;status=$Status;detail=$Detail;remedy=$Remedy})
@@ -103,6 +104,10 @@ if ($validConfig) {
                 }
             } catch { $detail = 'Lock owner could not be inspected.' }
             Add-Check 'ipc_lock' 'WARN' $detail 'Inspect the owning client and pending request before manual recovery. No files were changed.'
+        }
+        $unconfirmed = @(Get-DevBridgeUnconfirmedIds $exchange)
+        if ($unconfirmed.Count) {
+            Add-Check 'ipc_unconfirmed' 'WARN' "Unconfirmed state-changing requests: $($unconfirmed -join ', ')." 'Check the game state or restore a save, then pass -AcknowledgeUnconfirmed <id> to Query-DevBridge.ps1.'
         }
         if (Test-Path -LiteralPath (Join-Path $exchange 'request.json')) {
             Add-Check 'ipc_request' 'WARN' 'A pending request exists.' 'Wait for the owning client; do not retry an uncertain mutation.'

@@ -8,7 +8,9 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='0.9.0',
     [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$BaseSha256='81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD',
     # Documents that the base archive does not contain, without the language suffix.
-    [string[]]$ExtraDocs=@('V0.9.0-NAVIGATION-RESEARCH','V0.9.0-NAVIGATION-VALIDATION','V0.9.0-AUDIT','V0.9.0-C5-RESULTS','V0.9.0-C11-RESULTS')
+    [string[]]$ExtraDocs=@('V0.9.0-NAVIGATION-RESEARCH','V0.9.0-NAVIGATION-VALIDATION','V0.9.0-AUDIT','V0.9.0-C5-RESULTS','V0.9.0-C11-RESULTS'),
+    # Other repository files that the base archive does not contain.
+    [string[]]$ExtraFiles=@('client/powershell/DevBridge.IpcPolicy.ps1')
 )
 $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -50,7 +52,7 @@ function Write-ZipEntry($Archive,[string]$Name,[byte[]]$Bytes){
     $entry.LastWriteTime=[DateTimeOffset]::new(2026,1,1,0,0,0,[TimeSpan]::Zero)
     $stream=$entry.Open();try{$stream.Write($Bytes,0,$Bytes.Length)}finally{$stream.Dispose()}
 }
-$extra=@(foreach($doc in $ExtraDocs){"docs/$doc.md";"docs/$doc.en.md"})
+$extra=@(foreach($doc in $ExtraDocs){"docs/$doc.md";"docs/$doc.en.md"})+$ExtraFiles
 $base=[IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BaseZip).Path)
 $archive=$null;$hashes=[ordered]@{}
 try{
