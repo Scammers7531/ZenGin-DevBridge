@@ -1,96 +1,108 @@
+[🇵🇱 Polski](AUDIT-COVERAGE-V1.0.0.md) | [🇬🇧 English](AUDIT-COVERAGE-V1.0.0.en.md)
+
 # Macierz audytu v1.0.0
 
 Baza `323e4777d68d2a3fb14f7d8e69a4b09b0afd20a2`. Inwentaryzacja wszystkich 257 ścieżek Git. Indeks jest mechaniczny. Wskazuje początki rozpoznanych definicji, może pomijać makra, metody i przeciążenia. Nie oznacza przeglądu każdej linii ani wykonania testów. Kod zależności pozostaje poza analizą wewnętrzną.
 
-## Plan kontroli
+## Jak czytać 85 wpisów
 
-A–B architektura i życie obiektów, C IPC, D kontrakty, E sterowanie, F koszty, G uprawnienia, H–I wiarygodność i problemy otwarte, J dystrybucja.
+L wskazuje wiersz dyspozytora w src/Plugin.ipp. Parametry pochodzą z api-commands.json. Końcowa * oznacza tylko bezwarunkowe wymagania katalogu. Braki opisuje A04. Dostęp i ustawienia pochodzą z capabilities. + oznacza dopuszczenie przez filtr aktywnej walki L1758, − oznacza operation_busy. Pozostałe warunki nadal obowiązują. Błędy to maksymalnie dwa przykładowe kody wyodrębnione przez native-contract.mjs z obsługi komendy, także gałęzi wspólnych. Brak literału nie wyklucza błędu.
 
-- `audio_diagnostics` — Próbkuj diagnostykę dźwięku i muzyki.
-- `camera_get` — Odczytaj transformację kamery.
-- `camera_restore` — Przywróć zapisany stan kamery.
-- `camera_set` — Zmień położenie i orientację kamery.
-- `combat_attack` — Wyślij wejście ataku.
-- `combat_block` — Wyślij wejście bloku.
-- `combat_cancel` — Anuluj kontroler walki.
-- `combat_dodge` — Wyślij wejście uniku.
-- `combat_engage` — Uruchom kontroler walki.
-- `combat_state` — Odczytaj stan walki.
-- `combat_status` — Odczytaj stan kontrolera walki.
-- `daedalus_read` — Odczytaj symbol Daedalusa.
-- `daedalus_search` — Wyszukaj symbole Daedalusa.
-- `damage_history` — Odczytaj historię obrażeń.
-- `dialogue_advance` — Przejdź do kolejnej kwestii dialogu.
-- `dialogue_choices` — Wyświetl dostępne kwestie dialogowe.
-- `dialogue_history` — Odczytaj zarejestrowane zdarzenia dialogowe.
-- `dialogue_select` — Wybierz dostępną kwestię.
-- `dialogue_state` — Odczytaj stan dialogu.
-- `events_read` — Odczytaj zdarzenia z bufora.
-- `events_start` — Rozpocznij rejestrowanie zdarzeń.
-- `events_stop` — Zatrzymaj rejestrowanie zdarzeń.
-- `game_state` — Odczytaj stan gry i świata.
-- `inventory_equip` — Wyposaż przedmiot.
-- `inventory_list` — Wyświetl przedmioty ekwipunku bohatera.
-- `inventory_unequip` — Zdejmij przedmiot.
-- `inventory_use` — Użyj przedmiotu z ekwipunku.
-- `item_drop` — Upuść przedmiot z ekwipunku.
-- `item_pickup` — Podnieś przedmiot ze świata.
-- `journal_read` — Odczytaj wpisy dziennika.
-- `lock_state` — Sprawdź informacje o zamku.
-- `menu_back` — Wróć w menu.
-- `menu_list` — Wyświetl pozycje menu.
-- `menu_open` — Zażądaj otwarcia menu głównego.
-- `menu_select` — Aktywuj pozycję menu.
-- `menu_state` — Sprawdź bieżące menu.
-- `mob_inspect` — Sprawdź obiekt interaktywny.
-- `monitor` — Monitoruj wybrane zmiany stanu.
-- `mover_inspect` — Sprawdź mover.
-- `npc_inspect` — Sprawdź NPC i dostępne dane diagnostyczne.
-- `npc_interact` — Zażądaj interakcji z NPC.
-- `npc_search` — Wyszukaj NPC.
-- `ping` — Sprawdź plugin i dostępne możliwości.
-- `player_collision` — Sprawdź informacje o kolizjach bohatera.
-- `player_move` — Wyślij ograniczoną czasowo sekwencję wejścia.
-- `player_navigate` — Nawiguj do celu w świecie.
-- `player_state` — Odczytaj pozycję i stan bohatera.
-- `player_teleport` — Zażądaj teleportacji bohatera.
-- `player_turn` — Obróć bohatera w stronę punktu.
-- `player_walk_to` — Idź w stronę celu.
-- `raycast` — Prześlij promień przez geometrię świata.
-- `raycast_batch` — Prześlij wiele promieni w kolejnych klatkach.
-- `resource_diagnostics` — Sprawdź nazwane zasoby w VDFS.
-- `save_create` — Zażądaj utworzenia zapisu.
-- `save_inspect` — Sprawdź metadane slotu zapisu.
-- `save_list` — Wyświetl sloty zapisów.
-- `save_load` — Zażądaj wczytania zapisu.
-- `save_status` — Odczytaj stan ostatniej operacji zapisu.
-- `scenario_start` — Uruchom skonfigurowany scenariusz.
-- `scenario_status` — Odczytaj skonfigurowane symbole scenariusza.
-- `screenshot` — Zapisz zrzut ekranu gry.
-- `script_trace` — Steruj śledzeniem funkcji Daedalusa.
-- `surface_grid` — Próbkuj powierzchnie na siatce.
-- `test_setup` — Przygotuj jawnie dozwolony stan testowy.
-- `trade_cancel` — Anuluj handel.
-- `trade_commit` — Potwierdź handel.
-- `trade_items` — Wyświetl przedmioty handlowe.
-- `trade_state` — Odczytaj stan handlu.
-- `trade_transfer` — Przenieś przedmioty w handlu.
-- `trigger_inspect` — Sprawdź konfigurację i stan triggera.
-- `trigger_search` — Wyszukaj triggery.
-- `visual_diagnostics` — Sprawdź zasoby wizualne i projekcję.
-- `vob` — Sprawdź nazwany obiekt świata.
-- `vob_focus` — Ustaw koncentrację na obiekcie świata.
-- `vob_hierarchy` — Sprawdź hierarchię obiektu świata.
-- `vob_interact` — Zażądaj interakcji z obiektem świata.
-- `vob_search` — Wyszukaj obiekty świata według filtrów.
-- `waynet_check` — Sprawdź spójność WayNet.
-- `waynet_local_graph` — Odczytaj lokalny graf WayNet.
-- `waynet_nearest` — Znajdź najbliższy punkt WayNet.
-- `waynet_route` — Oblicz trasę WayNet.
-- `waypoint_inspect` — Sprawdź punkt WayNet.
-- `waypoint_search` — Wyszukaj punkty WayNet.
-- `weapon_draw` — Zażądaj dobycia broni.
-- `weapon_sheath` — Zażądaj schowania broni.
+H podaje raportowane w v0.8.5 OK / skutek / odmowę z V0.8.5-API-MATRIX.md. C2 to rzeczywisty wynik katalogowy v0.9.5 z regress-c2.log L4–88 przy ograniczonych uprawnieniach, 85 zgodnych odpowiedzi według walidatora. Dodatkowe obserwacje C2 pochodzą z L90–120 lub przebiegów walki i nawigacji. T liczy pliki testowe zawierające dokładny identyfikator, także listy. Służy jedynie wyszukiwaniu. Ostatnia kolumna wskazuje też niezależną kontrolę, której brakuje lub którą warto utrzymać. Kreska oznacza brak dowodu w danym źródle.
+
+Każdy wiersz przeszedł statyczną kontrolę nazw, deklaracji uprawnień i rozpoznanych pól z uwzględnieniem obu przewodników API. Kontrola walidacji, wartości domyślnych, semantyki wyniku i rzeczywistego egzekwowania uprawnień jest częściowa. Dowód z gry dotyczy tylko podanych wyników historycznych i C2. Inne warianty pozytywne, negatywne, graniczne, współbieżne, stanów, skutków i uprawnień pozostają niezweryfikowane bez niezależnej obserwacji. Symulacji nie liczono jako wyniku z gry.
+
+| Trasa | Parametry katalogu | Dostęp / flaga / walka | Przykłady błędów | H | C2 | T | Dowód i kontrola graniczna |
+|---|---|---|---|---|---|---:|---|
+| `audio_diagnostics` L1913 | expected_sound, limit | read / — / + | invalid_request, world_not_ready | OK / — / — | OK | 2 | Źródło aktywne a słyszalność, krótki dźwięk |
+| `camera_get` L2048 | — | read / — / + | camera_unavailable, world_not_ready | OK / — / — | OK | 2 | Macierz przy zmianie kamery |
+| `camera_restore` L2143 | — | control / — / − | — | OK / Przywrócenie zgłoszone po zmianie kamery / — | OK | 2 | C2 zgłoszenie przywrócenia, sprawdź AI po zmianie świata |
+| `camera_set` L2075 | look_at, position*, target_vob | control / allow_camera_control / − | camera_unavailable, capability_disabled | OK / Flaga aktywnego nadpisania / capability_disabled | capability_disabled | 1 | C2 nadpisanie, sprawdź transformację i cofnięcie |
+| `combat_attack` L1797 | target_vob_id | control / allow_combat_control / − | capability_disabled, combat_target_not_focused | — / — / capability_disabled | capability_disabled | 2 | Wymagany kontakt i zmiana HP, nie sam atak sterownika |
+| `combat_block` L1797 | target_vob_id, wait_for_attack, wait_for_attack_timeout_ms | control / allow_combat_control / − | capability_disabled, combat_target_not_focused | — / — / capability_disabled | capability_disabled | 3 | Oddziel blok ręczny od parowania autonomous |
+| `combat_cancel` L1803 | combat_id | control / — / + | combat_not_found | OK / — / — | OK | 5 | C2 anulowanie, zbadaj równoczesny koniec i stan klawiszy A08 |
+| `combat_dodge` L1797 | direction, target_vob_id, wait_for_attack, wait_for_attack_timeout_ms | control / allow_combat_control / − | capability_disabled, combat_target_not_focused | — / — / capability_disabled | capability_disabled | 3 | Przemieszczenie przy ścianie i odzyskanie klawiszy |
+| `combat_engage` L1799 | attack_style, combo_max_steps, max_attack_attempts, max_duration_seconds, minimum_player_health, no_progress_seconds, required_hits, stop_condition, tactics, target_vob_id, target_vob_ids, weapon | control / allow_combat_control / − | capability_disabled, combat_target_unavailable | — / — / capability_disabled | capability_disabled | 8 | C2 utrata 10 HP celu i 120 walk, osobno przerwanie |
+| `combat_state` L1792 | target_vob_id | read / — / + | combat_target_unavailable, invalid_request | OK / — / — | OK | 9 | Porównaj z HP, także po utracie celu |
+| `combat_status` L1801 | combat_id | read / — / + | combat_not_found, invalid_request | OK / — / — | OK | 5 | Koniec i stary identyfikator operacji |
+| `daedalus_read` L1907 | count, start_index, symbol* | read / — / + | configured_symbol_missing, configured_symbol_unavailable | — / — / configured_symbol_missing | configured_symbol_missing | 4 | C2 odczyt, kontrola typu i końca tablicy |
+| `daedalus_search` L1905 | limit, name_contains, offset, scan_limit, start_index | read / — / + | invalid_request, parser_unavailable | OK / — / — | OK | 2 | Brak symbolu a pusty wynik, limit |
+| `damage_history` L1794 | limit, after_event_id | read / — / + | — | OK / — / — | OK | 2 | C2 odczyt, sprawdź źródło i przepełnienie |
+| `dialogue_advance` L1840 | — | mutation / allow_dialogue_control / − | dialogue_choice_required, dialogue_not_active | — / — / capability_disabled | capability_disabled | 1 | Zmiana kwestii po pominięciu, koniec rozmowy |
+| `dialogue_choices` L1836 | — | read / — / + | — | OK / — / — | OK | 2 | C2 lista, ponów po zmianie rozmówcy |
+| `dialogue_history` L1842 | after_id, limit, type | read / — / + | — | OK / — / — | OK | 2 | Kolejność i ucięcie historii |
+| `dialogue_select` L1838 | choice_id*, topic | mutation / allow_dialogue_control / − | dialogue_not_active, dialogue_not_waiting_for_choice | — / — / capability_disabled | capability_disabled | 1 | Zmieniona lista przed wyborem i efekt skryptu |
+| `dialogue_state` L1834 | — | read / — / + | — | OK / — / — | OK | 3 | C2 otwarcie rozmowy nie dowodzi handlu A10 |
+| `events_read` L1876 | after_id, limit, type | read / — / + | invalid_request | OK / — / — | OK | 3 | Numeracja i luka po przepełnieniu |
+| `events_start` L1874 | capacity, combat_trace | mutation / — / − | invalid_request | OK / Odpowiedź recording=true / — | OK | 3 | Pierwsze zdarzenie po filtrze |
+| `events_stop` L1878 | — | mutation / — / − | — | OK / Odpowiedź recording=false / — | OK | 1 | Brak nowych wpisów po zatrzymaniu |
+| `game_state` L1812 | — | read / — / + | — | OK / — / — | OK | 14 | Menu lub zmiana świata bez gracza |
+| `inventory_equip` L1856 | instance_id, name_id | mutation / allow_world_interactions / − | ambiguous_inventory_item, event_manager_unavailable | — / — / capability_disabled | capability_disabled | 7 | C2 cykl broni, sprawdź konkretną instancję A04 |
+| `inventory_list` L1852 | limit, offset | read / — / + | invalid_request | OK / — / — | OK | 13 | Porównaj stosy przed i po, pusta lista |
+| `inventory_unequip` L1856 | instance_id, name_id | mutation / allow_world_interactions / − | ambiguous_inventory_item, event_manager_unavailable | — / — / capability_disabled | capability_disabled | 5 | C2 cykl broni, brak przedmiotu w slocie A04 |
+| `inventory_use` L1854 | instance_id, name_id, ready_spell | mutation / allow_world_interactions / − | ambiguous_spell, invalid_request | — / — / capability_disabled | capability_disabled | 2 | C2 żywność tak, leczenie FAIL A04/A05/A09 |
+| `item_drop` L1856 | instance_id, name_id | mutation / allow_world_interactions / − | ambiguous_inventory_item, event_manager_unavailable | — / — / capability_disabled | capability_disabled | 5 | C2 spadek liczby jabłek do stanu początkowego A04 |
+| `item_pickup` L1850 | vob_id* | mutation / allow_world_interactions / − | event_manager_unavailable, interaction_unavailable | — / — / capability_disabled | capability_disabled | 1 | C2 ponowny wzrost liczby jabłek, sprawdź tożsamość obiektu |
+| `journal_read` L1871 | limit, offset, section | read / — / + | invalid_request | OK / — / — | OK | 3 | C2 odczyt, porównaj nowy wpis po dialogu |
+| `lock_state` L1868 | include_interaction_position, name, vob_id | read / — / + | invalid_request, object_not_lockable | — / — / vob_not_found | vob_not_found | 2 | Zamek a brak klucza |
+| `menu_back` L1822 | — | mutation / allow_menu_control / − | menu_unavailable | — / — / menu_unavailable | menu_unavailable | 1 | Powrót o jeden poziom bez drugiego wejścia |
+| `menu_list` L1816 | limit, offset | read / — / + | invalid_request | OK / — / — | OK | 1 | Widoczne i wyłączone pozycje |
+| `menu_open` L1820 | confirm_destructive, confirm_item_id, confirm_open_main_menu, open_main_menu | mutation / allow_menu_control / − | destructive_confirmation_required, menu_action_confirmation_required | OK / Otwarto menu w sekwencji startowej / menu_unavailable | menu_unavailable | 1 | Otwieranie tylko po potwierdzeniu, pauza |
+| `menu_select` L1818 | item_id*, menu_id | mutation / allow_menu_control / − | invalid_request, menu_item_not_found | OK / Wybrano pozycję w sekwencji startowej / menu_unavailable | menu_unavailable | 1 | Nieaktualna pozycja po przejściu menu |
+| `menu_state` L1814 | — | read / — / + | — | OK / — / — | OK | 3 | Zanik menu w trakcie odczytu |
+| `mob_inspect` L1868 | include_interaction_position, name, vob_id | read / — / + | invalid_request, object_not_lockable | — / — / vob_not_found | vob_not_found | 2 | Obiekt zajęty i wolny |
+| `monitor` L1942 | action, duration_ms, include_ai_changes, interval_ms, max_changes, max_samples, names, reference_vob, stagnation_ms, stop_on_change, symbols, target, target_type, target_vob_id | control / — / + | invalid_request, object_not_mover | OK / Uruchomienie i zatrzymanie obserwacji audio / invalid_request | invalid_request | 5 | C2 start i stop, śledź utracone próbki |
+| `mover_inspect` L1918 | name* | read / — / + | invalid_request, object_not_mover | — / — / invalid_request, vob_not_found | vob_not_found | 3 | Położenie przed i po sygnale |
+| `npc_inspect` L1886 | dialogue_info_limit, include_dialogue_infos, inventory_limit, name, vob_id | read / — / + | invalid_request, object_not_npc | OK / — / — | OK | 4 | Nieistniejący cel, po usunięciu i ponownym wczytaniu |
+| `npc_interact` L1844 | vob_id* | mutation / allow_dialogue_control, allow_world_interactions / − | input_unavailable, interaction_unavailable | — / — / capability_disabled | capability_disabled | 1 | C2 rozmowa oraz odmowy, brak wymiany A10 |
+| `npc_search` L1884 | center, center_vob, guild_contains, instance_contains, limit, name_contains, offset, radius, scan_limit | read / — / + | invalid_request, npc_search_unavailable | OK / — / — | OK | 11 | Dwa błędne żądania, kontroluj zasięg |
+| `ping` L1805 | — | read / — / + | — | OK / — / — | OK | 21 | C2 po błędzie, sprawdź też generację |
+| `player_collision` L1891 | — | read / — / + | player_unavailable, world_not_ready | OK / — / — | OK | 3 | C2 odczyt, porównaj z fizyczną przeszkodą |
+| `player_move` L1930 | direction*, duration_ms, expect_body_state, expect_mana_decrease, include_ledge_animation, keys, ladder_pause_after_ms, ladder_pause_ms, ladder_reverse_after_ms, ladder_vob_id, native_jump, stagnation_ms | control / allow_player_control / − | capability_disabled, combat_started | OK / Ruch i zwolnienie wejścia zgłoszone przez silnik / capability_disabled | capability_disabled | 8 | C2 ruch 276, sprawdź brak ruchu i zwolnienie |
+| `player_navigate` L1936 | duration_ms, follow, mode, target, vob_id, waypoint, tolerance, follow_start_distance | control / allow_player_control / − | capability_disabled, invalid_request | — / — / capability_disabled | capability_disabled | 1 | C2 macierz 187, oddziel follow i pozycję A07/A14 |
+| `player_state` L1889 | include_ledge_probe | read / — / + | invalid_request, player_unavailable | OK / — / — | OK | 20 | Wartości przed i po, brak bohatera |
+| `player_teleport` L1926 | look_at, position, waypoint | control / allow_player_control / − | capability_disabled, invalid_request | — / — / capability_disabled | capability_disabled | 3 | Podłoże i tolerancja punktu docelowego |
+| `player_turn` L1928 | look_at* | control / allow_player_control / − | capability_disabled, invalid_request | — / — / capability_disabled | capability_disabled | 2 | C2 razem z ruchem, kąt niezależnie od dystansu |
+| `player_walk_to` L1933 | duration_ms, include_ledge_animation, stagnation_ms, target, waypoint, tolerance | control / allow_player_control / − | capability_disabled, combat_started | — / — / capability_disabled | capability_disabled | 4 | Cel poza zasięgiem i anulowanie |
+| `raycast` L1967 | direction*, flags*, start* | read / — / + | invalid_request, world_not_ready | OK / — / — | OK | 2 | Pudło, punkt startu i normalna |
+| `raycast_batch` L1974 | default_flags, probes* | read / — / + | world_not_ready | OK / — / — | OK | 2 | C2 wynik, kolejność trafień i limit partii |
+| `resource_diagnostics` L1916 | names* | read / — / + | invalid_request, invalid_resource_name | OK / — / invalid_resource_name | OK | 3 | C2 odczyt, brak zasobu a brak danych |
+| `save_create` L1828 | confirm_overwrite_slot, name, operation_id, overwrite, slot* | mutation / allow_save_operations / − | game_state_blocked, invalid_request | — / — / invalid_request | invalid_request | 3 | Duplikat ID, potwierdzenie zajętości i nazwa A03/A13 |
+| `save_inspect` L1826 | slot* | read / — / + | invalid_request | OK / — / — | OK | 3 | C2 metadane, uszkodzony lub pusty slot |
+| `save_list` L1824 | offset, limit | read / — / + | invalid_request | OK / — / — | OK | 1 | C2 lista, właściwy profil moda |
+| `save_load` L1830 | confirm_load_slot*, operation_id, slot* | mutation / allow_save_operations / − | ambiguous_menu_item, game_state_blocked | OK / Wczytano bazę podczas startu; potwierdzono gotowość świata / invalid_request | invalid_request | 4 | Generacja, slot i niezależny odcisk A02/A03 |
+| `save_status` L1832 | — | read / — / + | — | OK / — / — | OK | 3 | Wynik wypartego ID i zgodność typu A03 |
+| `scenario_start` L1981 | scenario* | mutation / allow_scenario_start / − | capability_disabled, configured_symbol_missing | — / — / capability_disabled | capability_disabled | 1 | Jawne mapowanie i skutek skryptu |
+| `scenario_status` L2024 | — | read / — / − | capability_disabled, configured_symbol_missing | — / — / capability_disabled | capability_disabled | 1 | Oddziel zgłoszenie od ukończenia |
+| `screenshot` L1939 | — | mutation / — / + | — | OK / Utworzono plik obrazu w testbedzie / — | OK | 2 | C2 odpowiedź, sprawdź nowy obraz i rozmiar |
+| `script_trace` L1909 | action, limit, max_calls, max_duration_ms, record_recent, functions, prefixes, tracepoints | mutation / allow_script_tracing / − | capability_disabled, configured_symbol_missing | OK / — / — | OK | 1 | Start z uprawnieniem, stop i zagnieżdżenie |
+| `surface_grid` L1974 | center*, radius_x*, radius_z*, spacing*, down_range*, include_bbox | read / — / + | world_not_ready | OK / — / — | OK | 2 | C2 odczyt, dziury i maksymalna siatka |
+| `test_setup` L1979 | action*, amount, attribute, confirm_move, confirm_spawn, vob_id, day, element_index, experience_points, experience_points_next_level, guild, hit_chance, hour, instance, learn_points, level, minute, skill, symbol, talent, value, waypoint | mutation / allow_test_setup / − | capability_disabled, confirmation_required | OK / Zmiana i przywrócenie siły potwierdzone odczytem / invalid_request | OK | 10 | C2 zmiana i cofnięcie, odróżnij nieodwracalne |
+| `trade_cancel` L1866 | — | mutation / allow_dialogue_control, allow_world_interactions / − | trade_participants_changed, trade_pending_context_changed | — / — / capability_disabled | capability_disabled | 2 | C2 brak sesji A10, bilans po wycofaniu |
+| `trade_commit` L1864 | — | mutation / allow_dialogue_control, allow_world_interactions / − | trade_participants_changed, trade_pending_transfer_required | — / — / capability_disabled | capability_disabled | 2 | C2 brak sesji A10, bilans po zakupie |
+| `trade_items` L1860 | limit, offset, side | read / — / + | invalid_request | OK / — / — | OK | 3 | Lista bez wymiany a zawartość obu stron A10 |
+| `trade_state` L1858 | — | read / — / + | — | OK / — / — | OK | 5 | Stan przed i po zamknięciu wymiany A10 |
+| `trade_transfer` L1862 | amount, instance_id, name_id, row_index, side | mutation / allow_dialogue_control, allow_world_interactions / − | invalid_request, stale_trade_item | — / — / capability_disabled | capability_disabled | 3 | C2 brak wymiany, nieaktualny wiersz A04/A10 |
+| `trigger_inspect` L1923 | name, vob_id | read / — / + | invalid_request, vob_not_found | — / — / vob_not_found | vob_not_found | 2 | Przekazanie do odbiorcy i skutek CodeMaster |
+| `trigger_search` L1921 | class_contains, limit, name_contains, offset, scan_limit | read / — / + | invalid_request, trigger_search_unavailable | OK / — / — | OK | 3 | C2 odczyt, pominięte klasy i limit |
+| `visual_diagnostics` L1911 | animation_name, budget_ms, center, class_contains, cursor, expected_center_in_viewport, finding_code, limit, max_scanned, mode, name, only_warnings, radius, trace_occlusion, vob_id | read / — / + | invalid_request, vob_not_found | OK / — / invalid_request | OK | 4 | C2 odczyt, projekcja a zasłonięcie |
+| `vob` L1949 | name* | read / — / + | invalid_request, world_not_ready | OK / — / — | OK | 5 | Nieaktualny uchwyt po zmianie sesji A06 |
+| `vob_focus` L1846 | vob_id* | mutation / allow_world_interactions / − | interaction_unavailable, target_too_far | — / — / capability_disabled | capability_disabled | 1 | Zmiana celu między klatkami |
+| `vob_hierarchy` L1882 | children_depth, max_nodes, name* | read / — / + | invalid_request, vob_hierarchy_unavailable | OK / — / invalid_request | OK | 1 | C2 wynik, limit głębokości i zniknięcie rodzica |
+| `vob_interact` L1848 | vob_id* | mutation / allow_world_interactions / − | input_unavailable, interaction_unavailable | — / — / capability_disabled | capability_disabled | 4 | Zajęty MOB, stan po aktywacji |
+| `vob_search` L1880 | center, center_vob, class_contains, limit, name_contains, name_exact, offset, radius, scan_limit, sort_by, visual_contains | read / — / + | invalid_request, vob_not_found | OK / — / — | OK | 4 | Dwa obiekty o tej samej nazwie |
+| `waynet_check` L1901 | component_scan_limit | read / — / + | waynet_unavailable | OK / — / — | OK | 2 | C2 odpowiedź, krawędź zablokowana fizycznie |
+| `waynet_local_graph` L1897 | center*, depth, max_nodes | read / — / + | invalid_request, waynet_unavailable | OK / — / invalid_request | OK | 2 | C2 wynik, graf obcięty limitem |
+| `waynet_nearest` L1899 | position, vob | read / — / + | invalid_request, vob_not_found | OK / — / — | OK | 2 | Inne piętro przy tej samej pozycji XZ |
+| `waynet_route` L1903 | start*, target*, max_nodes | read / — / + | invalid_request, waynet_unavailable | OK / — / waypoint_not_found | OK | 3 | C2 wynik, nie dowodzi przechodniości |
+| `waypoint_inspect` L1895 | name* | read / — / + | invalid_request, waynet_unavailable | OK / — / waypoint_not_found | OK | 4 | C2 odczyt, brak punktu |
+| `waypoint_search` L1893 | limit, name, name_contains, offset | read / — / + | invalid_request, waynet_unavailable | OK / — / — | OK | 2 | Pusty wynik, duplikaty |
+| `weapon_draw` L1796 | target_vob_id, weapon_type | control / allow_combat_control / − | capability_disabled, combat_target_not_focused | — / — / capability_disabled | capability_disabled | 6 | C2 cykl broni, weryfikuj tryb po animacji |
+| `weapon_sheath` L1796 | — | control / allow_combat_control / − | capability_disabled, combat_target_not_focused | — / — / capability_disabled | capability_disabled | 4 | C2 cykl broni, przerwanie animacji |
+
+## Głębokość przeglądu
+
+Prześledzone ścieżki wskazują [analiza modułów](AUDIT-V1.0.0.md) i [rejestr](AUDIT-FINDINGS-V1.0.0.md). Wszystkie pliki i funkcje poniżej bez wskazanego tam lub powyżej dowodu objęto wyłącznie inwentaryzacją. Nie wyprowadzono osobnych gwarancji dla takich ciał funkcji, asercji testowych, akapitów dokumentacji historycznej i wnętrza zależności. Zastosowano ukierunkowany przegląd między modułami bez nowej sesji gry.
 
 ## Pliki
 
