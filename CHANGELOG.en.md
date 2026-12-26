@@ -21,6 +21,7 @@
 - `Test-DevBridgeInstallation.ps1` expects plugin version 1.0.0 by default.
 - Packaging needs a build record, and CI checks versions, links and examples in the documentation.
 - Engine limitation: every loaded save leaves three open handles, also without DevBridge.
+- Known limitation: `vob_focus` sets the focus only for a moment, as in v0.9.5. [Details](docs/V1.0.0-VALIDATION.en.md).
 
 ## v0.9.5 — stable release
 

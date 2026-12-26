@@ -18,6 +18,7 @@
 - `Test-DevBridgeInstallation.ps1` domyślnie oczekuje wersji pluginu 1.0.0.
 - Pakowanie wymaga metryki kompilacji, a CI sprawdza wersje, odnośniki i przykłady w dokumentacji.
 - Ograniczenie silnika: każde wczytanie zapisu zostawia trzy otwarte uchwyty, także bez DevBridge.
+- Znane ograniczenie: `vob_focus` ustawia cel tylko na chwilę, tak jak w v0.9.5. [Szczegóły](docs/V1.0.0-VALIDATION.md).
 
 ## v0.9.5 — wydanie stabilne
 
