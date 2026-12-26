@@ -115,10 +115,10 @@ The default exchange folder is <game-root>\ZenGinDevBridge. A local configuratio
 | diagnostics.jsonl | Append-only error codes with request ID/command when available; no executable or working-directory paths. |
 | client.lock | Created exclusively by the bundled PowerShell client and contains its owner ID. |
 | client-owner.<id>.json | The process, deadline and command of the client that holds the lock. |
-| unconfirmed.<id>.json | A state change without a confirmed outcome; holds back further state changes of the bundled client. |
+| unconfirmed.<id>.json | A state change without a confirmed outcome; holds back further state changes of the bundled client. `rejected_response` gives the reason when a response arrived but does not meet the envelope conditions. |
 | abandoned.<id>.json | The recorded outcome of a request that its client did not see. |
 
-Send one request at a time. The plugin validates the request ID before using it in a cancellation filename. Requests larger than 64 KiB are rejected. The plugin publishes responses by replacing a temporary file atomically. If response publication fails, it retries without rerunning the command.
+Send one request at a time. The plugin validates the request ID before using it in a cancellation filename. Requests larger than 64 KiB are rejected. The plugin publishes responses by replacing a temporary file atomically. It treats a request as finished only after the response has been published and the request has been removed. Until then it repeats only these two steps and never runs the command again, also when it temporarily cannot read `request.json`. It does not remove a request of another client.
 
 `client.lock` coordinates only concurrent runs of the bundled PowerShell client. A client removes the file only if it created it and the file still contains its own ID. The plugin and external protocol clients do not use this lock, so they must serialize their requests themselves. If a client crashes, the next client reclaims its lock by the rules below. Before you remove the file manually, verify that no DevBridge client is active.
 
@@ -131,9 +131,13 @@ If no response to a state-changing command arrives, the client creates `unconfir
 One of two events allows state changes again:
 
 1. **A late response with the same `id` arrives.** The client matches it to the right request, also while it handles the next one.
-2. **You confirm that you checked the state.** Read the game state or load a save in the game menu, then add `-AcknowledgeUnconfirmed <id>` to the next call. A test suite with `-ConfirmBaselineRestore` does this when it restores the baseline save.
+2. **You confirm that you checked the state.** Read the game state, then add `-AcknowledgeUnconfirmed <id>` to the next call.
 
-The outcome is stored in `abandoned.<id>.json`, in the `outcome` field: `response_received`, `unconfirmed`, `late_response_received` or `acknowledged`. A pending `request.json` is never removed or replaced.
+If the state is wrong, restore a save. `-RecoverUnconfirmed <id>` then allows only `menu_open`, `menu_select`, `menu_back` and `save_load`, and the block stays. Name every unconfirmed ID. After you have checked the loaded world, finish the recovery with a read that carries `-AcknowledgeUnconfirmed <id> -BaselineRestored`. A test suite with `-ConfirmBaselineRestore` takes these steps by itself and lifts the block only after it has checked the slot, the world and the baseline fingerprint.
+
+A response confirms the outcome only when `id` and `command` match, `protocol_version` is 1 and `ok` is a boolean. Otherwise the client treats the outcome as unconfirmed.
+
+The outcome is stored in `abandoned.<id>.json`, in the `outcome` field: `response_received`, `unconfirmed`, `late_response_received`, `acknowledged` or `baseline_restored`. A pending `request.json` is never removed or replaced.
 
 ### PowerShell client
 
@@ -172,7 +176,7 @@ Every response contains id, command, protocol_version, plugin_version, and ok. E
       "error": "no world is currently loaded"
     }
 
-The legacy error string is preserved. Clients should branch on error_code.
+The legacy error string is preserved. Clients should branch on error_code. Since version 1.0.0 every response with `ok:false` has both. When the engine refused or did not confirm the operation and there is no more precise code, `error_code` is derived from the status: `operation_rejected`, `operation_failed` or `operation_unconfirmed`.
 
 | Error code | Meaning |
 | --- | --- |
@@ -201,7 +205,7 @@ The legacy error string is preserved. Clients should branch on error_code.
 
 The plugin publishes a response only when it can read a valid JSON object with a safe `id` and `command`. Invalid JSON or missing/non-string `id`/`command` fields are logged as `malformed_request`. An invalid `id`, or an empty `command`, a command longer than 64 UTF-8 bytes, or one containing NUL is logged as `invalid_request_identity`. In either case the request is rejected without a response. An unsupported command name that meets the syntax limits returns `unknown_command`. A file larger than 64 KiB is logged as `request_too_large` and removed.
 
-Exchange-folder or request-file access failures (`exchange_directory_unavailable`, `request_file_unavailable`, `request_open_failed`) and response publication failures (`response_write_failed`, `response_request_mismatch`) can also leave no new response. When publication fails, the plugin retries if it is still handling the same request. Always match the `id` in `response.json` and inspect `diagnostics.jsonl` when something goes wrong; an older response file does not confirm the current request.
+Exchange-folder or request-file access failures (`exchange_directory_unavailable`, `request_file_unavailable`) and response publication failures (`response_write_failed`, `response_request_mismatch`) can also leave no new response. When publication fails, the plugin retries if it is still handling the same request. Always match the `id` in `response.json` and inspect `diagnostics.jsonl` when something goes wrong; an older response file does not confirm the current request.
 
 ### Diagnostic codes in `diagnostics.jsonl`
 
@@ -210,8 +214,7 @@ Every error code returned in `error_code` is also written to diagnostics. The fo
 | Diagnostic code | Meaning |
 | --- | --- |
 | exchange_directory_unavailable | The plugin cannot create or access the exchange folder. |
-| request_file_unavailable | The request file cannot be inspected. |
-| request_open_failed | The request file cannot be opened; the plugin may retry on its next poll. |
+| request_file_unavailable | The request file cannot be inspected or read, for example while another program holds it. The plugin does not remove such a request and tries again. |
 | request_too_large | The request exceeds 64 KiB; the file is removed without a response. |
 | malformed_request | The JSON or envelope lacks valid string `id` and `command` fields; the file is rejected without a response. |
 | invalid_request_identity | `id` is invalid, or `command` is empty, longer than 64 UTF-8 bytes, or contains NUL; the file is rejected without a response. |
@@ -221,6 +224,7 @@ Every error code returned in `error_code` is also written to diagnostics. The fo
 | heartbeat_write_failed | The temporary heartbeat file could not be written. |
 | heartbeat_publish_failed | The heartbeat file could not be published. |
 | heartbeat_error | An unexpected exception occurred while writing the heartbeat. |
+| player_ai_hook_error, npc_damage_hook_error, parade_hook_error | An observation in an engine hook failed. The game goes on, and the active control ends with the reason `controller_error`. |
 | render_hook_processing_error | An unexpected exception escaped per-request handling in the render hook. |
 
 ## Capabilities
@@ -367,7 +371,7 @@ No additional fields and available even when camera control is disabled. The req
 
 Dispatch is available only when enabled and configured locally. The plugin writes the configured integer into the configured Daedalus symbol; it never calls a parser function from the render hook. The integer must be in the range 1–32,767. The scenario name is a local map key and is not built into the public plugin.
 
-The plugin remembers the last dispatched scenario name/ID pair in the current world. Sending that same pair again returns `ok: true` and `already_dispatched: true`, but does not write it to the queue again—even if the mod has already cleared the queue symbol. A new dispatch is allowed after another scenario is successfully queued or after the world changes. This guard prevents accidental duplicates but means that retrying the same scenario in one world needs a planned reset through a different scenario or a world change.
+The plugin remembers the last dispatched scenario name/ID pair in the current world. Sending that same pair again returns `ok: true` and `already_dispatched: true`, but does not write it to the queue again—even if the mod has already cleared the queue symbol. A new dispatch is allowed after another scenario is successfully queued, after the world changes or after a save is loaded, also of the same world. This guard prevents accidental duplicates but means that retrying the same scenario in one world needs a planned reset through a different scenario or a world change.
 
 ### scenario_status — configuration-backed read
 
@@ -541,7 +545,7 @@ The MENUITEM_LEAVE_GAME_YES item in the exit dialog also requires explicit confi
 
 `save_list` returns pages of slots for the active mod (`offset` 0–100, `limit` 1–100), and `save_inspect` reads metadata for a slot (slot 0–99). Availability depends on the engine save manager being initialized; the plugin does not assume that profiles share a `saves` directory.
 
-Set `allow_save_operations:true` in local configuration. `save_create` uses the engine save mechanism and writes only to a slot in the active mod's save manager. An occupied slot requires both `overwrite:true` and `confirm_overwrite_slot` matching its number. `save_load` requires `confirm_load_slot` matching `slot`, the engine's savegame-load menu to be open, and an existing compatible save. The requested slot must have a visible, selectable row; the plugin selects it and activates it through the engine's normal menu handler. If the load menu is not active, open it first with `menu_select` and `menu_open`. `save_create` and `save_load` responses include a top-level `ok` field: it is `true` for `running`, `loading`, and `completed` statuses and `false` for `failed` and `unconfirmed`. Cancellation does not interrupt an ongoing disk write. `operation_id` lets a caller retrieve the same operation's result again; `save_status` exposes the latest status. Neither `loading` nor an engine transition by itself is success: the result is confirmed only when loading ends with an active world and a changed world or player context. If no such change occurs within 120 seconds, the result is `unconfirmed`; the response also includes `transition_observed`.
+Set `allow_save_operations:true` in local configuration. `save_create` uses the engine save mechanism and writes only to a slot in the active mod's save manager. An occupied slot requires both `overwrite:true` and `confirm_overwrite_slot` matching its number. `save_load` requires `confirm_load_slot` matching `slot`, the engine's savegame-load menu to be open, and an existing compatible save. The requested slot must have a visible, selectable row; the plugin selects it and activates it through the engine's normal menu handler. If the load menu is not active, open it first with `menu_select` and `menu_open`. `save_create` and `save_load` responses include a top-level `ok` field: it is `true` for `running`, `loading`, and `completed` statuses and `false` for `failed` and `unconfirmed`. Cancellation does not interrupt an ongoing disk write. `operation_id` lets a caller retrieve the same operation's result again without repeating it; `save_status` exposes the latest status. Using the same `operation_id` for another kind of operation, slot, name or overwrite decision returns `operation_id_conflict` and changes nothing. The plugin remembers the last 64 operations until the game closes. Neither `loading` nor an engine transition by itself is success: the result is confirmed only when loading ends with an active world and a changed world or player context. If no such change occurs within 120 seconds, the result is `unconfirmed`; the response also includes `transition_observed`.
 
     {"command":"save_list","offset":0,"limit":100}
     {"command":"save_inspect","slot":1}
@@ -552,7 +556,7 @@ Set `allow_save_operations:true` in local configuration. `save_create` uses the 
 
 ### Dialogue and world interactions
 
-After teaching ends, top-level NPC topics may appear in `DlgChoice` while the previous `Info` remains set. `dialogue_select` sends the selected topic to the dialogue manager. Check the subsequent state with `game_state` or `dialogue_choices`, as the result may appear on a later frame.
+After teaching ends, top-level NPC topics may appear in `DlgChoice` while the previous `Info` remains set. `dialogue_select` marks the topic in the engine's choice view and confirms it the way the Enter key does. Check the subsequent state with `game_state` or `dialogue_choices`, as the result may appear on a later frame.
 
 `dialogue_state` combines the dialogue manager state with the engine's dialogue views. When `oCInformationManager::Info` does not expose a list, `dialogue_choices` reads the current entries from `DlgChoice`; `dialogue_select` requires a current `choice_id`, optionally with the current `topic`, and rejects stale or unavailable entries as `stale_dialogue_choice`. `dialogue_advance` works only when the engine is not waiting for a choice. It queues one frame of standard `GAME_ACTION` input through `oCAIHuman::DoAI` and immediately returns `status:"submitted"`, `operation_id`, and `result_confirmed:false`. The `dialogue.advance_input_dispatched` event confirms that input passed through an AI frame and was released; it does not by itself prove that the engine advanced the dialogue. The `dialogue.advance_confirmed` event confirms a text, topic, waiting-state, or session change after that frame; `dialogue.advance_unconfirmed` reports input not processed, session/topic/wait-state change before input, world/player change, or no engine progress. Before sending the frame, the code rechecks the session, topic, and waiting states and records the live text; it restores the previous input state afterward. The response retains `engine_handled` for compatibility; this asynchronous path sets it to `false`, which does not report the operation result. `dialogue_history` filters the buffer to `dialogue.*` events; text is read from Gothic's conversation view, ordered by line position, and attached to the session through `dialogue_id`. A speaker name is reported only when the first line matches an NPC name known to the engine; otherwise it remains unavailable. A selected player response is not reported again as an NPC utterance.
 
@@ -560,13 +564,13 @@ After teaching ends, top-level NPC topics may appear in `DlgChoice` while the pr
 
 `npc_interact` checks the NPC's normal availability conditions, focuses it as the target, and uses the `oCAIHuman::DoAI` hook to provide one frame of standard `GAME_ACTION` input. It does not call a Daedalus function or bypass story conditions or the NPC's AI state. A response with `status:"submitted"` only means the input was sent; confirmation is reported separately after an active conversation with that NPC is detected. The input is restored after the AI frame. The command requires both `allow_dialogue_control:true` and `allow_world_interactions:true`.
 
-`vob_focus`, `vob_interact`, and `item_pickup` require a `vob_id` returned by current diagnostics. The handle is scoped to the current world and invalidated when the world changes; a VOb name is not used as the sole identifier. `vob_interact` requires a class derived from `oCMobInter`, a distance of at most 300 world units, and approval from the engine's `CanInteractWith`. It then focuses the target and supplies standard `GAME_ACTION` input for one AI frame through the `oCAIHuman::DoAI` hook, restoring the previous input state afterward. It does not send `EV_USEMOB` directly, call script functions, or force the object's state. An engine refusal from `CanInteractWith` returns `interaction_unavailable` before input is sent. A response with `status:"submitted"` only means the attempt was submitted; a later `world.vob_interaction_confirmed` or `world.vob_interaction_unconfirmed` event reports the result observed in the engine. Confirmation can come from an object-state change, player-to-object binding, or player body-state change. No confirmation within 3 seconds means the engine did not start a detectable interaction. `item_pickup` also uses the normal engine path, and its effect must be confirmed with `inventory_list`.
+`vob_focus`, `vob_interact`, and `item_pickup` require a `vob_id` returned by current diagnostics. The handle becomes invalid when the world changes, a save is loaded, the object leaves the world or the game restarts. It never points to another object afterwards. A VOb name is not used as the sole identifier. `vob_interact` requires a class derived from `oCMobInter`, a distance of at most 300 world units, and approval from the engine's `CanInteractWith`. It then focuses the target and supplies standard `GAME_ACTION` input for one AI frame through the `oCAIHuman::DoAI` hook, restoring the previous input state afterward. It does not send `EV_USEMOB` directly, call script functions, or force the object's state. An engine refusal from `CanInteractWith` returns `interaction_unavailable` before input is sent. A response with `status:"submitted"` only means the attempt was submitted; a later `world.vob_interaction_confirmed` or `world.vob_interaction_unconfirmed` event reports the result observed in the engine. Confirmation can come from an object-state change, player-to-object binding, or player body-state change. No confirmation within 3 seconds means the engine did not start a detectable interaction. `item_pickup` also uses the normal engine path, and its effect must be confirmed with `inventory_list`.
 
 On local x86 Release candidate `94670B13` (SHA-256 `94670B13884712DE48718CE633231F6394C34FE316996F32F3FAF17692645C49`), a slot 10 test sequence confirmed the cycle: `item_drop` reduced the dagger inventory read from 1 to 0, `vob_search` found the dropped `oCItem` `ITMW_1H_VLK_DAGGER` 107.272 units from the player, and `item_pickup` plus the final read restored the count from 0 to 1. The sequence passed 5/5 steps; no save was written. The search returned the intended object but reached its time limit after 17,728 nodes (`scan_time_limited:true`, `scan_truncated:true`), so it does not demonstrate a complete world scan. The candidate is local and unpublished.
 
 During v0.3.0 release testing, a real bed interaction was confirmed through a player body-state change and binding to the object, even though the bed's numeric state did not change. The sleep-time choice view was exposed through the dialogue API as a view associated with `PC_HERO`; current diagnostics do not yet distinguish this object menu from an NPC conversation.
 
-`inventory_list` returns a paged inventory view (`offset` 0–100000, `limit` 1–100). `inventory_use` identifies an item by `instance_id`, optionally with `name_id` to reduce the chance of using the wrong item. It requires `allow_world_interactions:true`; the engine's acceptance or rejection is reported, but the effect must be confirmed by reading state again. `journal_read` pages actual journal entries (`offset` 0–100000, `limit` 1–64; up to 512 topics and 128 entries per topic) and supports `section:"all"`, `"missions"`, or `"notes"`.
+`inventory_list` returns a paged inventory view (`offset` 0–100000, `limit` 1–100). `inventory_use` identifies an item by `instance_id`, optionally with `name_id` to reduce the chance of using the wrong item. It requires `allow_world_interactions:true`; the engine's acceptance or rejection is reported, but the effect must be confirmed by reading state again. The plugin uses potions, food and documents the way the game inventory does: the hero plays the animation, and the item disappears when it ends. The `source` field names the engine path, and `reason` gives the cause of a refusal, for example `item_interaction_active` while the hero is still using the previous item. `journal_read` pages actual journal entries (`offset` 0–100000, `limit` 1–64; up to 512 topics and 128 entries per topic) and supports `section:"all"`, `"missions"`, or `"notes"`.
 
     {"command":"dialogue_choices"}
     {"command":"dialogue_select","choice_id":"<choice_id>","topic":"<topic>"}

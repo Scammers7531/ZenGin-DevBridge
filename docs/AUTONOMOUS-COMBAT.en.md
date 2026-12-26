@@ -39,7 +39,7 @@ A submitted key or a defence animation does not prove an effective defence. The 
 | `interrupted` | A hit by the hero interrupted the opponent's blow before its hit frame. |
 | `unresolved` | The swing ended before its hit frame and the hero did not interrupt it. Usually the foe gave up the blow itself, for example to parry. It does not count as a defence. |
 
-The hero's own blows have the outcomes `hit`, `parried` (the opponent parried), `missed` and `aborted`. A counterattack is counted only when it hits within 1.5 s after a parried or evaded blow of the same opponent.
+The hero's own blows have the outcomes `hit`, `parried` (the opponent parried), `missed` and `aborted`. A counterattack is counted only when it hits and takes health within 1.5 s after a parried or evaded blow of the same opponent.
 
 Events: `combat.autonomous_maneuver` (a started maneuver with its reason), `combat.blow_resolved` (the outcome of a blow) and `combat.player_parry_confirmed` (the hero parried; works in every mode and outside the controller). A full event buffer drops informational entries such as `combat.autonomous_maneuver` first; blow outcomes (`combat.blow_resolved`) and confirmed parries are important entries and stay longer. The counters are in the `tactics` object of `combat_status` and of the final result.
 

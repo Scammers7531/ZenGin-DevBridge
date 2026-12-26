@@ -45,6 +45,8 @@ Odpowiedź zawiera identyfikator wpisu dziennika i odczytane wartości. `restore
 
 `give_item` zwraca `item_addition_unconfirmed`, gdy ponowny odczyt ekwipunku nie potwierdzi żądanej liczby. Odpowiedź zawiera `amount_before`, `amount_after` i `confirmed`. Niepotwierdzony wpis może wymagać ponownego wczytania bazowego zapisu.
 
+Gdy silnik wykona tylko część zmiany, na przykład usunie jeden z dwóch stosów, odpowiedź ma `ok:false`, `state:"uncertain"` i `requires_baseline_restore:true`. Kolejne zmiany zwracają wtedy `setup_state_uncertain`, dopóki nie wczytasz zapisu bazowego. Akcja `status` nadal działa, a `restore` cofa tylko pozostałe, pewne wpisy.
+
 Przy dodawaniu pojedynczego przedmiotu, którego wcześniej nie było w ekwipunku, API może ponowić wstawienie przez obiekt silnika. Pole `insertion_fallback_used` wskazuje użycie tej ścieżki.
 
 ## Profile

@@ -30,4 +30,6 @@ pwsh -NoProfile -File .\scripts\build.ps1 -BuildDirectoryOverride build\g2a-rele
 pwsh -NoProfile -File .\client\powershell\Query-DevBridge.ps1 -GameRoot .\build\testbed -Command ping
 ```
 
+`build.ps1` zapisuje obok DLL metrykę `ZenGinDevBridge.build.json` z rewizją i identyfikatorami źródeł. `tools/Package-Navigation.ps1` pakuje tylko DLL z pasującą metryką z zatwierdzonych źródeł.
+
 Kopię źródłową, toolchain i testbed zachowaj do czasu sprawdzenia lokalnego commita, sum DLL, poprawnej odpowiedzi `ping` i stanu procesów. Przenoś wyłącznie do folderu kwarantanny pliki, których odpowiedniki zostały zweryfikowane. Nie przenoś zasobów używanych przez inne narzędzia.

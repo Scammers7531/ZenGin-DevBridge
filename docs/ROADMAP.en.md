@@ -1,5 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## v1.0.0 stabilization — candidate
+
+The release adds no functions. The [register](V1.0.0-STABILIZATION.en.md) accounts for the findings of
+the independent audit, and the [validation](V1.0.0-VALIDATION.en.md) gives the results. The candidate
+awaits another audit.
+
 ## v0.9.5 autonomous combat — stable release
 
 A hybrid controller fights with melee weapons, fists, a bow, a crossbow and spells. The
@@ -14,9 +20,8 @@ describes the design and limitations. [Validation](V0.9.0-NAVIGATION-VALIDATION.
 gives the results and remaining limitations. Possible next directions are faster
 detour selection at a cramped start, more reliable climbing, ladders and a NavMesh.
 
-Still to be resolved: `inventory_use`, which does not consume the healing potion,
-the growth of the handle count after a world load, a trade test and a more accurate
-measurement of the frame-time impact.
+Potions, trade and the growth of the handle count after a world load were resolved in v1.0.0.
+A more accurate measurement of the frame-time impact remains to be done.
 
 ## v0.8.0 automation — stable release
 

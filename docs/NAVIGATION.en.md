@@ -96,6 +96,12 @@ Cancellation uses the request cancellation marker. The response includes
 positions, a reason, `input_released`, and a `navigation` object containing
 the phase, replan and detour counts, and geometry probe count.
 
+`follow_completed` only means that the following time has passed. The fields of
+the `navigation` object show how well it went: `follow_in_band_ms` gives the time
+during which the distance did not exceed `follow_start_distance`,
+`follow_target_present_at_end` whether the target was there at the end, and
+`follow_distance_at_end` the last distance or `null`.
+
 ## Algorithm and limitations
 
 The WayNet graph is built in batches across successive updates. The Dijkstra planner considers several

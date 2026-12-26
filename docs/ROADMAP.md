@@ -1,5 +1,10 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## Stabilizacja v1.0.0 — kandydat
+
+Wydanie nie dodaje funkcji. [Rejestr](V1.0.0-STABILIZATION.md) rozlicza ustalenia niezależnego audytu,
+a [walidacja](V1.0.0-VALIDATION.md) podaje wyniki. Kandydat czeka na ponowny audyt.
+
 ## Walka autonomiczna v0.9.5 — wydanie stabilne
 
 Kontroler hybrydowy walczy bronią białą, pięściami, łukiem, kuszą i czarami.
@@ -14,9 +19,8 @@ opisują wybór rozwiązania i ograniczenia. [Walidacja](V0.9.0-NAVIGATION-VALID
 podaje wyniki i pozostałe ograniczenia. Możliwe dalsze kierunki to szybszy wybór
 objazdu przy ciasnym starcie, pewniejsze wspinanie, drabiny i NavMesh.
 
-Do wyjaśnienia pozostają `inventory_use`, które nie zużywa mikstury leczniczej,
-przyrost liczby uchwytów po wczytaniu świata, test handlu i dokładniejszy pomiar
-wpływu na płynność.
+Mikstury, handel i przyrost liczby uchwytów po wczytaniu świata wyjaśniono w v1.0.0.
+Do zbadania pozostaje dokładniejszy pomiar wpływu na płynność.
 
 # Backlog i dalsze badania
 

@@ -39,7 +39,7 @@ Wysłany klawisz ani animacja obrony nie są dowodem skutecznej obrony. Kontrole
 | `interrupted` | Trafienie bohatera przerwało cios przeciwnika przed klatką trafienia. |
 | `unresolved` | Zamach skończył się przed klatką trafienia, a bohater go nie przerwał. Najczęściej przeciwnik sam zrezygnował z ciosu, na przykład żeby sparować. Nie liczy się jako obrona. |
 
-Własne ciosy bohatera mają wyniki `hit`, `parried` (sparował przeciwnik), `missed` i `aborted`. Kontratak jest liczony tylko wtedy, gdy trafił w ciągu 1,5 s po sparowanym lub ominiętym ciosie tego samego przeciwnika.
+Własne ciosy bohatera mają wyniki `hit`, `parried` (sparował przeciwnik), `missed` i `aborted`. Kontratak jest liczony tylko wtedy, gdy trafił i odebrał zdrowie w ciągu 1,5 s po sparowanym lub ominiętym ciosie tego samego przeciwnika.
 
 Zdarzenia: `combat.autonomous_maneuver` (rozpoczęty manewr wraz z powodem), `combat.blow_resolved` (wynik ciosu) i `combat.player_parry_confirmed` (bohater sparował; działa w każdym trybie i poza kontrolerem). Pełny bufor zdarzeń usuwa najpierw wpisy informacyjne, takie jak `combat.autonomous_maneuver`; rozstrzygnięcia ciosów (`combat.blow_resolved`) i potwierdzone parowania należą do wpisów ważnych i pozostają dłużej. Liczniki zawiera obiekt `tactics` w `combat_status` i w wyniku końcowym.
 

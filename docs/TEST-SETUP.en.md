@@ -45,6 +45,8 @@ The response includes a ledger ID and observed values. `restore` reverses eligib
 
 `give_item` returns `item_addition_unconfirmed` when the inventory readback does not confirm the requested quantity. The response includes `amount_before`, `amount_after` and `confirmed`. An unconfirmed entry may require reloading the baseline save.
 
+When the engine applies only a part of a change, for example removes one of two stacks, the response has `ok:false`, `state:"uncertain"` and `requires_baseline_restore:true`. Further changes then return `setup_state_uncertain` until you load the baseline save. The `status` action still works, and `restore` reverses only the remaining, certain entries.
+
 For a single item previously absent from the inventory, the API may retry insertion through the engine object. `insertion_fallback_used` indicates that this path was used.
 
 ## Profiles

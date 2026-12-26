@@ -115,10 +115,10 @@ Domyślnym katalogiem wymiany jest `<game-root>\ZenGinDevBridge`. Lokalna konfig
 | diagnostics.jsonl | Dziennik dopisywanych kodów błędów, z `id` i komendą, jeśli są dostępne; bez ścieżek do pliku wykonywalnego ani katalogu roboczego. |
 | client.lock | Blokada tworzona na wyłączność przez dołączonego klienta PowerShell; zawiera identyfikator jej właściciela. |
 | client-owner.<id>.json | Proces, termin i komenda klienta, który trzyma blokadę. |
-| unconfirmed.<id>.json | Zmiana stanu bez potwierdzonego wyniku; wstrzymuje kolejne zmiany stanu dołączonego klienta. |
+| unconfirmed.<id>.json | Zmiana stanu bez potwierdzonego wyniku; wstrzymuje kolejne zmiany stanu dołączonego klienta. `rejected_response` podaje powód, gdy odpowiedź przyszła, ale nie spełnia warunków koperty. |
 | abandoned.<id>.json | Zapisany wynik żądania, którego klient nie doczekał. |
 
-Wysyłaj jedno żądanie naraz. Plugin sprawdza identyfikator żądania przed użyciem go w nazwie pliku anulowania. Żądania większe niż 64 KiB są odrzucane. Plugin publikuje odpowiedzi przez atomową podmianę pliku tymczasowego. Po błędzie zapisu odpowiedzi ponawia jej publikację bez ponownego wykonania komendy.
+Wysyłaj jedno żądanie naraz. Plugin sprawdza identyfikator żądania przed użyciem go w nazwie pliku anulowania. Żądania większe niż 64 KiB są odrzucane. Plugin publikuje odpowiedzi przez atomową podmianę pliku tymczasowego. Zadanie uznaje za zakończone dopiero po opublikowaniu odpowiedzi i usunięciu żądania. Do tego czasu ponawia tylko te dwie czynności, a komendy nie wykonuje drugi raz, także wtedy, gdy przejściowo nie może odczytać `request.json`. Cudzego żądania nie usuwa.
 
 `client.lock` koordynuje wyłącznie równoległe uruchomienia dołączonego klienta PowerShell. Klient usuwa plik tylko wtedy, gdy sam go utworzył i nadal zawiera on jego identyfikator. Plugin ani zewnętrzni klienci protokołu nie używają tej blokady, więc powinni samodzielnie serializować żądania. Jeśli klient zakończy się awaryjnie, następny klient sam odzyskuje jego blokadę według zasad opisanych niżej. Przed ręcznym usunięciem pliku upewnij się, że żaden klient DevBridge nie działa.
 
@@ -131,9 +131,13 @@ Jeśli odpowiedź na komendę zmieniającą stan nie nadejdzie, klient tworzy pl
 Blokadę zmian znosi jedno z dwóch zdarzeń:
 
 1. **Nadejdzie spóźniona odpowiedź z tym samym `id`.** Klient dopasowuje ją do właściwego żądania, także w trakcie obsługi następnego.
-2. **Potwierdzisz sprawdzenie stanu.** Odczytaj stan gry albo wczytaj zapis w menu gry, a potem dodaj do następnego wywołania `-AcknowledgeUnconfirmed <id>`. Zestaw testów z `-ConfirmBaselineRestore` robi to przy przywracaniu zapisu bazowego.
+2. **Potwierdzisz sprawdzenie stanu.** Odczytaj stan gry, a potem dodaj do następnego wywołania `-AcknowledgeUnconfirmed <id>`.
 
-Wynik trafia do `abandoned.<id>.json` w polu `outcome`: `response_received`, `unconfirmed`, `late_response_received` albo `acknowledged`. Oczekujący `request.json` nigdy nie jest usuwany ani zastępowany.
+Jeśli stan jest zły, przywróć zapis. `-RecoverUnconfirmed <id>` dopuszcza wtedy wyłącznie `menu_open`, `menu_select`, `menu_back` i `save_load`, a blokada pozostaje. Podaj wszystkie niepotwierdzone identyfikatory. Po sprawdzeniu wczytanego świata zakończ odzyskiwanie odczytem z `-AcknowledgeUnconfirmed <id> -BaselineRestored`. Zestaw testów z `-ConfirmBaselineRestore` wykonuje te kroki sam i znosi blokadę dopiero po sprawdzeniu slotu, świata i odcisku bazy.
+
+Odpowiedź potwierdza wynik tylko wtedy, gdy zgadzają się `id` i `command`, `protocol_version` ma wartość 1, a `ok` jest wartością logiczną. W innym przypadku klient traktuje wynik jako niepotwierdzony.
+
+Wynik trafia do `abandoned.<id>.json` w polu `outcome`: `response_received`, `unconfirmed`, `late_response_received` `acknowledged` albo `baseline_restored`. Oczekujący `request.json` nigdy nie jest usuwany ani zastępowany.
 
 ### Klient PowerShell
 
@@ -172,7 +176,7 @@ Każda odpowiedź zawiera `id`, `command`, `protocol_version`, `plugin_version` 
       "error": "no world is currently loaded"
     }
 
-Starsze pole tekstowe `error` jest zachowane. Klient powinien podejmować decyzje na podstawie `error_code`.
+Starsze pole tekstowe `error` jest zachowane. Klient powinien podejmować decyzje na podstawie `error_code`. Od wersji 1.0.0 ma je każda odpowiedź z `ok:false`. Gdy silnik odmówił albo nie potwierdził operacji i brak dokładniejszego kodu, `error_code` powstaje ze statusu: `operation_rejected`, `operation_failed` lub `operation_unconfirmed`.
 
 | Kod błędu | Znaczenie |
 | --- | --- |
@@ -201,7 +205,7 @@ Starsze pole tekstowe `error` jest zachowane. Klient powinien podejmować decyzj
 
 Plugin publikuje odpowiedź tylko wtedy, gdy potrafi odczytać poprawny obiekt JSON z bezpiecznym `id` i `command`. Uszkodzony JSON, brak tekstowego `id` lub `command` są odnotowywane jako `malformed_request`. Nieprawidłowy format `id` albo puste `command`, ponad 64 bajty UTF-8 lub zawierające NUL są rejestrowane jako `invalid_request_identity`. W obu przypadkach żądanie jest odrzucane bez odpowiedzi. Nieznana nazwa komendy, która spełnia ograniczenia składni, zwraca `unknown_command`. Plik większy niż 64 KiB jest rejestrowany jako `request_too_large` i usuwany.
 
-Błędy dostępu do katalogu lub plików (`exchange_directory_unavailable`, `request_file_unavailable`, `request_open_failed`) oraz błędy publikacji odpowiedzi (`response_write_failed`, `response_request_mismatch`) również mogą oznaczać brak nowej odpowiedzi. Przy błędzie publikacji plugin ponawia zapis, jeśli nadal obsługuje to samo żądanie. Zawsze sprawdzaj zgodność `id` w `response.json` i w razie problemu analizuj `diagnostics.jsonl`; znajdujący się tam wcześniejszy plik odpowiedzi nie jest potwierdzeniem bieżącego żądania.
+Błędy dostępu do katalogu lub plików (`exchange_directory_unavailable`, `request_file_unavailable`) oraz błędy publikacji odpowiedzi (`response_write_failed`, `response_request_mismatch`) również mogą oznaczać brak nowej odpowiedzi. Przy błędzie publikacji plugin ponawia zapis, jeśli nadal obsługuje to samo żądanie. Zawsze sprawdzaj zgodność `id` w `response.json` i w razie problemu analizuj `diagnostics.jsonl`; znajdujący się tam wcześniejszy plik odpowiedzi nie jest potwierdzeniem bieżącego żądania.
 
 ### Kody diagnostyczne w `diagnostics.jsonl`
 
@@ -210,8 +214,7 @@ Każdy kod błędu zwrócony w `error_code` jest również zapisywany diagnostyc
 | Kod diagnostyczny | Znaczenie |
 | --- | --- |
 | exchange_directory_unavailable | Plugin nie może utworzyć ani uzyskać dostępu do katalogu wymiany. |
-| request_file_unavailable | Nie można sprawdzić pliku żądania. |
-| request_open_failed | Nie można otworzyć pliku żądania; plugin może ponowić próbę przy następnym odpytywaniu. |
+| request_file_unavailable | Nie można sprawdzić lub odczytać pliku żądania, na przykład gdy trzyma go inny program. Plugin nie usuwa takiego żądania i ponawia próbę. |
 | request_too_large | Żądanie przekracza 64 KiB; plik jest usuwany bez odpowiedzi. |
 | malformed_request | JSON lub koperta bez poprawnych tekstowych pól `id` i `command` są nieprawidłowe; plik jest odrzucany bez odpowiedzi. |
 | invalid_request_identity | `id` nie spełnia wzorca albo `command` jest puste, dłuższe niż 64 bajty UTF-8 lub zawiera NUL; plik jest odrzucany bez odpowiedzi. |
@@ -221,6 +224,7 @@ Każdy kod błędu zwrócony w `error_code` jest również zapisywany diagnostyc
 | heartbeat_write_failed | Nie udało się zapisać tymczasowego pliku heartbeat. |
 | heartbeat_publish_failed | Nie udało się opublikować pliku heartbeat. |
 | heartbeat_error | Nieoczekiwany wyjątek podczas tworzenia heartbeat. |
+| player_ai_hook_error, npc_damage_hook_error, parade_hook_error | Błąd obserwacji w hooku silnika. Gra działa dalej, a aktywne sterowanie kończy się powodem `controller_error`. |
 | render_hook_processing_error | Nieoczekiwany wyjątek poza obsługą pojedynczego żądania w hooku renderującym. |
 
 ## Możliwości
@@ -367,7 +371,7 @@ Nie wymaga dodatkowych pól i jest dostępna nawet wtedy, gdy sterowanie kamerą
 
 Wysyłanie scenariusza działa tylko po lokalnym włączeniu i skonfigurowaniu. Plugin zapisuje skonfigurowaną liczbę całkowitą do wskazanego symbolu Daedalusa; nie wywołuje funkcji parsera z hooka renderującego. Wartość musi mieścić się w zakresie 1–32 767. Nazwa scenariusza jest kluczem lokalnego mapowania i nie jest wbudowana w publiczny plugin.
 
-Plugin zapamiętuje ostatnią wysłaną parę nazwy i identyfikatora scenariusza w bieżącym świecie. Ponowne wysłanie tej samej pary zwraca `ok: true` oraz `already_dispatched: true`, ale nie zapisuje jej ponownie do symbolu kolejki — nawet jeśli mod zdążył już wyzerować ten symbol. Ponowienie będzie możliwe po skutecznym wysłaniu innego scenariusza albo po zmianie świata. Ten mechanizm chroni przed przypadkowym powtórzeniem, ale oznacza, że ponowne uruchomienie tego samego scenariusza w tym samym świecie wymaga zaplanowanego resetu poprzez inny scenariusz lub zmianę świata.
+Plugin zapamiętuje ostatnią wysłaną parę nazwy i identyfikatora scenariusza w bieżącym świecie. Ponowne wysłanie tej samej pary zwraca `ok: true` oraz `already_dispatched: true`, ale nie zapisuje jej ponownie do symbolu kolejki — nawet jeśli mod zdążył już wyzerować ten symbol. Ponowienie będzie możliwe po skutecznym wysłaniu innego scenariusza, po zmianie świata albo po wczytaniu zapisu, także tego samego świata. Ten mechanizm chroni przed przypadkowym powtórzeniem, ale oznacza, że ponowne uruchomienie tego samego scenariusza w tym samym świecie wymaga zaplanowanego resetu poprzez inny scenariusz lub zmianę świata.
 
 ### scenario_status — odczyt oparty na konfiguracji
 
@@ -541,7 +545,7 @@ Pozycja MENUITEM_LEAVE_GAME_YES w oknie wyjścia również wymaga dodatkowego po
 
 `save_list` zwraca strony slotów aktywnego moda (`offset` 0–100, `limit` 1–100), a `save_inspect` odczytuje metadane jednego slotu (slot 0–99). Dostępność zależy od inicjalizacji menedżera zapisów silnika; plugin nie zakłada wspólnej ścieżki `saves` dla różnych profili.
 
-Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa mechanizmu zapisu silnika i zapisuje wyłącznie w slocie menedżera bieżącego moda. Zajęty slot wymaga jednocześnie `overwrite:true` i `confirm_overwrite_slot` równemu jego numerowi. `save_load` wymaga `confirm_load_slot` równego `slot`, otwartego menu wczytywania zapisów silnika oraz istniejącego, zgodnego zapisu. Wskazany slot musi mieć widoczny i wybieralny wiersz; plugin wybiera go i aktywuje standardową obsługą menu silnika. Gdy menu wczytywania nie jest aktywne, najpierw otwórz je przez `menu_select` i `menu_open`. Odpowiedzi `save_create` i `save_load` zawierają główne pole `ok`: ma ono wartość `true` dla statusów `running`, `loading` i `completed`, a `false` dla statusów `failed` i `unconfirmed`. Anulowanie żądania nie przerywa trwającego zapisu na dysk. `operation_id` pozwala powtórnie odczytać wynik tej samej operacji; `save_status` udostępnia ostatni status. Stan `loading` ani samo zaobserwowanie przejścia silnika nie są sukcesem: wynik jest potwierdzany dopiero, gdy ładowanie zakończy się aktywnym światem i zmianą kontekstu świata lub bohatera. Brak takiej zmiany po 120 sekundach zwraca `unconfirmed`; odpowiedź zawiera też `transition_observed`.
+Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa mechanizmu zapisu silnika i zapisuje wyłącznie w slocie menedżera bieżącego moda. Zajęty slot wymaga jednocześnie `overwrite:true` i `confirm_overwrite_slot` równemu jego numerowi. `save_load` wymaga `confirm_load_slot` równego `slot`, otwartego menu wczytywania zapisów silnika oraz istniejącego, zgodnego zapisu. Wskazany slot musi mieć widoczny i wybieralny wiersz; plugin wybiera go i aktywuje standardową obsługą menu silnika. Gdy menu wczytywania nie jest aktywne, najpierw otwórz je przez `menu_select` i `menu_open`. Odpowiedzi `save_create` i `save_load` zawierają główne pole `ok`: ma ono wartość `true` dla statusów `running`, `loading` i `completed`, a `false` dla statusów `failed` i `unconfirmed`. Anulowanie żądania nie przerywa trwającego zapisu na dysk. `operation_id` pozwala powtórnie odczytać wynik tej samej operacji bez jej powtarzania; `save_status` udostępnia ostatni status. Użycie tego samego `operation_id` dla innego rodzaju operacji, slotu, nazwy lub zgody na nadpisanie zwraca `operation_id_conflict` i niczego nie zmienia. Plugin pamięta 64 ostatnie operacje do zamknięcia gry. Stan `loading` ani samo zaobserwowanie przejścia silnika nie są sukcesem: wynik jest potwierdzany dopiero, gdy ładowanie zakończy się aktywnym światem i zmianą kontekstu świata lub bohatera. Brak takiej zmiany po 120 sekundach zwraca `unconfirmed`; odpowiedź zawiera też `transition_observed`.
 
     {"command":"save_list","offset":0,"limit":100}
     {"command":"save_inspect","slot":1}
@@ -552,7 +556,7 @@ Wymagana jest konfiguracja `allow_save_operations:true`. `save_create` używa me
 
 ### Dialogi i interakcje ze światem
 
-Po zakończeniu nauki główne tematy NPC mogą być widoczne w `DlgChoice`, mimo że poprzedni `Info` nadal istnieje. `dialogue_select` przekazuje wybór takiego tematu do menedżera dialogu. Sprawdź późniejszy stan przez `game_state` lub `dialogue_choices`, ponieważ wynik może pojawić się w kolejnej klatce.
+Po zakończeniu nauki główne tematy NPC mogą być widoczne w `DlgChoice`, mimo że poprzedni `Info` nadal istnieje. `dialogue_select` zaznacza temat w widoku wyboru silnika i zatwierdza go tak jak klawisz Enter. Sprawdź późniejszy stan przez `game_state` lub `dialogue_choices`, ponieważ wynik może pojawić się w kolejnej klatce.
 
 `dialogue_state` łączy stan menedżera rozmów z widokami dialogu silnika. Gdy `oCInformationManager::Info` nie udostępnia listy, `dialogue_choices` odczytuje bieżące pozycje z widoku `DlgChoice`; `dialogue_select` wymaga aktualnego `choice_id`, opcjonalnie także bieżącego `topic`, i odrzuca nieaktualne lub niedostępne pozycje jako `stale_dialogue_choice`. `dialogue_advance` działa tylko wtedy, gdy silnik nie oczekuje wyboru. Zleca jedną klatkę standardowego wejścia `GAME_ACTION` przez `oCAIHuman::DoAI` i od razu zwraca `status:"submitted"`, `operation_id` oraz `result_confirmed:false`. Zdarzenie `dialogue.advance_input_dispatched` potwierdza, że wejście przeszło przez klatkę AI i zostało zwolnione; samo w sobie nie dowodzi, że silnik przesunął dialog. `dialogue.advance_confirmed` potwierdza zmianę tekstu, tematu, stanu oczekiwania albo zakończenie sesji po tej klatce; `dialogue.advance_unconfirmed` opisuje brak wejścia, zmianę sesji/tematu/stanu przed wejściem, zmianę świata/gracza lub brak postępu silnika. Przed wysłaniem klatki kod ponownie sprawdza sesję, temat i stany oczekiwania oraz zapisuje aktualny tekst, a po niej przywraca poprzedni stan wejścia. Odpowiedź zachowuje pole `engine_handled` dla zgodności; przy tej asynchronicznej ścieżce ma ono wartość `false` i nie oznacza wyniku operacji. `dialogue_history` filtruje bufor do zdarzeń `dialogue.*`; tekst jest odczytywany z widoku rozmowy Gothica, porządkowany według położenia wierszy i dołączany do sesji z identyfikatorem `dialogue_id`. Nazwa mówiącego jest podawana tylko wtedy, gdy pierwszy wiersz odpowiada nazwie NPC znanej silnikowi; w przeciwnym razie pozostaje niedostępna. Wybrana odpowiedź gracza nie jest ponownie raportowana jako wypowiedź NPC.
 
@@ -560,13 +564,13 @@ Po zakończeniu nauki główne tematy NPC mogą być widoczne w `DlgChoice`, mim
 
 `npc_interact` sprawdza zwykłe warunki dostępności NPC, ustawia go jako cel i przez hook `oCAIHuman::DoAI` podaje na jedną klatkę standardowe wejście `GAME_ACTION`. Nie wywołuje funkcji Daedalusa ani nie omija warunków fabularnych i stanu AI NPC. Odpowiedź `status:"submitted"` oznacza jedynie wysłanie wejścia; potwierdzenie pojawia się osobno dopiero po wykryciu aktywnej rozmowy z tym NPC. Wejście zostaje przywrócone po klatce AI. Polecenie wymaga jednocześnie `allow_dialogue_control:true` i `allow_world_interactions:true`.
 
-`vob_focus`, `vob_interact` i `item_pickup` wymagają `vob_id` zwróconego przez bieżącą diagnostykę. Uchwyt jest ograniczony do świata i unieważniany po jego zmianie; nazwa VOba nie jest używana jako jedyny identyfikator. `vob_interact` wymaga obiektu pochodnego od `oCMobInter`, odległości do 300 jednostek oraz zgody `CanInteractWith` silnika. Następnie ustawia cel i przez hook `oCAIHuman::DoAI` podaje standardowe wejście `GAME_ACTION` przez jedną klatkę AI, po czym przywraca poprzedni stan wejścia. Nie wysyła bezpośrednio `EV_USEMOB`, nie wywołuje funkcji skryptowych i nie wymusza stanu obiektu. Odmowa `CanInteractWith` zwraca `interaction_unavailable` przed wysłaniem wejścia. Odpowiedź `status:"submitted"` oznacza tylko próbę; późniejsze `world.vob_interaction_confirmed` albo `world.vob_interaction_unconfirmed` opisuje wynik obserwowany w silniku. Potwierdzenie może wynikać ze zmiany stanu obiektu, powiązania gracza z obiektem albo stanu ciała gracza. Brak potwierdzenia po 3 sekundach oznacza, że silnik nie rozpoczął wykrywalnej interakcji. `item_pickup` także korzysta ze zwykłej ścieżki silnika, a efekt należy potwierdzić przez `inventory_list`.
+`vob_focus`, `vob_interact` i `item_pickup` wymagają `vob_id` zwróconego przez bieżącą diagnostykę. Uchwyt traci ważność po zmianie świata, wczytaniu zapisu, usunięciu obiektu ze świata i ponownym uruchomieniu gry. Nigdy nie wskazuje potem innego obiektu. Nazwa VOba nie jest używana jako jedyny identyfikator. `vob_interact` wymaga obiektu pochodnego od `oCMobInter`, odległości do 300 jednostek oraz zgody `CanInteractWith` silnika. Następnie ustawia cel i przez hook `oCAIHuman::DoAI` podaje standardowe wejście `GAME_ACTION` przez jedną klatkę AI, po czym przywraca poprzedni stan wejścia. Nie wysyła bezpośrednio `EV_USEMOB`, nie wywołuje funkcji skryptowych i nie wymusza stanu obiektu. Odmowa `CanInteractWith` zwraca `interaction_unavailable` przed wysłaniem wejścia. Odpowiedź `status:"submitted"` oznacza tylko próbę; późniejsze `world.vob_interaction_confirmed` albo `world.vob_interaction_unconfirmed` opisuje wynik obserwowany w silniku. Potwierdzenie może wynikać ze zmiany stanu obiektu, powiązania gracza z obiektem albo stanu ciała gracza. Brak potwierdzenia po 3 sekundach oznacza, że silnik nie rozpoczął wykrywalnej interakcji. `item_pickup` także korzysta ze zwykłej ścieżki silnika, a efekt należy potwierdzić przez `inventory_list`.
 
 Na lokalnym kandydacie x86 Release `94670B13` (SHA-256 `94670B13884712DE48718CE633231F6394C34FE316996F32F3FAF17692645C49`) sekwencja slotu testowego 10 potwierdziła cykl: `item_drop` zmniejszył odczytaną liczbę sztyletów 1→0, `vob_search` znalazł upuszczony `oCItem` `ITMW_1H_VLK_DAGGER` 107,272 jednostki od gracza, a `item_pickup` i odczyt końcowy przywróciły liczbę 0→1. Sekwencja PASS 5/5; nie zapisano gry. Wyszukiwanie zwróciło właściwy przedmiot, lecz zakończyło się limitem czasu po 17 728 węzłach (`scan_time_limited:true`, `scan_truncated:true`), więc nie potwierdza pełnego skanu świata. Kandydat jest lokalny i nieopublikowany.
 
 W testach wydania v0.3.0 rzeczywistą interakcję z łóżkiem potwierdzono przez zmianę stanu ciała gracza i powiązanie z obiektem, mimo że liczbowy stan łóżka pozostał bez zmian. Widok wyboru pory snu został udostępniony przez API dialogów jako widok związany z `PC_HERO`; obecna diagnostyka nie odróżnia jeszcze takiego menu obiektu od rozmowy z NPC.
 
-`inventory_list` zwraca stronicowany odczyt przedmiotów (`offset` 0–100000, `limit` 1–100). `inventory_use` wskazuje `instance_id`, a opcjonalnie `name_id`, by ograniczyć ryzyko użycia niewłaściwego przedmiotu. Wymaga `allow_world_interactions:true`; wynik silnika jest raportowany jako przyjęty lub odrzucony, ale efekt należy potwierdzić ponownym odczytem. `journal_read` stronicuje rzeczywiście zapisane wpisy (`offset` 0–100000, `limit` 1–64; do 512 tematów i 128 pozycji na temat) i obsługuje `section:"all"`, `"missions"` lub `"notes"`.
+`inventory_list` zwraca stronicowany odczyt przedmiotów (`offset` 0–100000, `limit` 1–100). `inventory_use` wskazuje `instance_id`, a opcjonalnie `name_id`, by ograniczyć ryzyko użycia niewłaściwego przedmiotu. Wymaga `allow_world_interactions:true`; wynik silnika jest raportowany jako przyjęty lub odrzucony, ale efekt należy potwierdzić ponownym odczytem. Mikstury, żywność i dokumenty plugin używa tak jak ekwipunek gry: bohater odtwarza animację, a przedmiot znika po jej zakończeniu. Pole `source` podaje użytą ścieżkę silnika, a `reason` powód odmowy, na przykład `item_interaction_active`, gdy bohater jeszcze używa poprzedniego przedmiotu. `journal_read` stronicuje rzeczywiście zapisane wpisy (`offset` 0–100000, `limit` 1–64; do 512 tematów i 128 pozycji na temat) i obsługuje `section:"all"`, `"missions"` lub `"notes"`.
 
     {"command":"dialogue_choices"}
     {"command":"dialogue_select","choice_id":"<choice_id>","topic":"<topic>"}

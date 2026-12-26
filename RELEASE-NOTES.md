@@ -1,4 +1,16 @@
-[🇵🇱 Polski](#polski-v090) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v090)
+[🇵🇱 Polski](#polski-v100) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v100)
+
+<a id="polski-v100"></a>
+
+## v1.0.0 — kandydat, nieopublikowany
+
+**Windows x86 · natywna DLL 1.0.0 · protokół 1 · 85 komend**
+
+Wydanie stabilizacyjne po niezależnym audycie. Nie dodaje komend i nie zmienia taktyki walki ani algorytmów nawigacji. Usuwa błędy, przez które zmiana stanu mogła wykonać się dwa razy albo klient mógł uznać nieznany wynik za potwierdzony. Mikstury i żywność działają teraz tak jak w ekwipunku gry, a rozmowa po handlu się nie zatrzymuje.
+
+Dotychczasowe klienty protokołu 1 działają bez zmian. Dwie rzeczy mogą wymagać uwagi: uchwyty `vob_id` tracą ważność także po wczytaniu zapisu i ponownym uruchomieniu gry, a każda odmowa ma teraz `error_code`.
+
+[Rejestr napraw](docs/V1.0.0-STABILIZATION.md) · [Walidacja i ograniczenia](docs/V1.0.0-VALIDATION.md) · [Lista zmian](CHANGELOG.md)
 
 <a id="polski-v095"></a>
 

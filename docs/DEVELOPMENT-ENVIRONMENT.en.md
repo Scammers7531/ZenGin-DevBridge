@@ -30,4 +30,6 @@ pwsh -NoProfile -File .\scripts\build.ps1 -BuildDirectoryOverride build\g2a-rele
 pwsh -NoProfile -File .\client\powershell\Query-DevBridge.ps1 -GameRoot .\build\testbed -Command ping
 ```
 
+`build.ps1` writes the build record `ZenGinDevBridge.build.json` with the revision and source identifiers next to the DLL. `tools/Package-Navigation.ps1` packages only a DLL with a matching record of committed sources.
+
 Keep the source copy, toolchain and testbed until the local commit, DLL hashes, `ping` response and process state have been checked. Move only files whose replacements have been verified into a quarantine folder. Do not move resources used by other tools.

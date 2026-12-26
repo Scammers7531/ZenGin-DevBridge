@@ -1,5 +1,27 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.0.0 — candidate, not published
+
+- A stabilization release after an [independent audit](docs/AUDIT-V1.0.0.en.md). It adds no commands;
+  protocol 1 and the 85 commands remain unchanged. The [register](docs/V1.0.0-STABILIZATION.en.md)
+  accounts for all findings.
+- A temporary error of the exchange files no longer runs a state change again.
+- The client accepts only a response that matches the request. The new parameters `-RecoverUnconfirmed`
+  and `-BaselineRestored` restore a save without lifting the block first.
+  [Rules](docs/API.en.md#unconfirmed-requests).
+- `inventory_use` uses potions, food and documents the way the game inventory does. The `source` field
+  names the path.
+- `dialogue_select` chooses the line in the engine's view, so a conversation also works after a trade.
+- Every response with `ok:false` has an `error_code`. New codes: `operation_rejected`, `operation_failed`,
+  `operation_unconfirmed`, `operation_id_conflict` and `setup_state_uncertain`.
+- `vob_id` handles also become invalid after a loaded save, a removed object and a restart of the game.
+- An error in a combat observation does not close the game; the control ends with `controller_error`.
+- New fields: `follow_in_band_ms`, `follow_target_present_at_end`, `follow_distance_at_end` and
+  `enumeration_ms`.
+- `Test-DevBridgeInstallation.ps1` expects plugin version 1.0.0 by default.
+- Packaging needs a build record, and CI checks versions, links and examples in the documentation.
+- Engine limitation: every loaded save leaves three open handles, also without DevBridge.
+
 ## v0.9.5 — stable release
 
 - Added a third `combat_engage` mode: `tactics:"autonomous"`. The hero alone attacks, parries,

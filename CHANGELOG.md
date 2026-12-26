@@ -1,5 +1,24 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.0.0 — kandydat, nieopublikowany
+
+- Wydanie stabilizacyjne po [niezależnym audycie](docs/AUDIT-V1.0.0.md). Nie dodaje komend; protokół 1
+  i 85 komend pozostają bez zmian. [Rejestr](docs/V1.0.0-STABILIZATION.md) rozlicza wszystkie ustalenia.
+- Przejściowy błąd plików wymiany nie powoduje już ponownego wykonania zmiany stanu.
+- Klient przyjmuje tylko odpowiedź zgodną z żądaniem. Nowe parametry `-RecoverUnconfirmed`
+  i `-BaselineRestored` pozwalają przywrócić zapis bez wcześniejszego znoszenia blokady.
+  [Zasady](docs/API.md#niepotwierdzone-żądania).
+- `inventory_use` używa mikstur, żywności i dokumentów tak jak ekwipunek gry. Pole `source` podaje ścieżkę.
+- `dialogue_select` wybiera kwestię w widoku silnika, dzięki czemu rozmowa działa także po handlu.
+- Każda odpowiedź z `ok:false` ma `error_code`. Nowe kody: `operation_rejected`, `operation_failed`,
+  `operation_unconfirmed`, `operation_id_conflict` i `setup_state_uncertain`.
+- Uchwyty `vob_id` tracą ważność także po wczytaniu zapisu, usunięciu obiektu i ponownym uruchomieniu gry.
+- Błąd obserwacji walki nie zamyka gry; sterowanie kończy się `controller_error`.
+- Nowe pola: `follow_in_band_ms`, `follow_target_present_at_end`, `follow_distance_at_end` i `enumeration_ms`.
+- `Test-DevBridgeInstallation.ps1` domyślnie oczekuje wersji pluginu 1.0.0.
+- Pakowanie wymaga metryki kompilacji, a CI sprawdza wersje, odnośniki i przykłady w dokumentacji.
+- Ograniczenie silnika: każde wczytanie zapisu zostawia trzy otwarte uchwyty, także bez DevBridge.
+
 ## v0.9.5 — wydanie stabilne
 
 - Dodano trzeci tryb `combat_engage`: `tactics:"autonomous"`. Bohater sam atakuje, paruje,

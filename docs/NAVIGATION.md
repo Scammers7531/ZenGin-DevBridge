@@ -98,6 +98,11 @@ korzysta ze znacznika anulowania żądania. Odpowiedź zawiera pozycje, powód,
 `input_released` oraz obiekt `navigation` z fazą, liczbą przeplanowań,
 objazdów i pomiarów geometrii.
 
+`follow_completed` mówi tylko, że minął czas podążania. O skuteczności świadczą
+pola obiektu `navigation`: `follow_in_band_ms` podaje czas, w którym odległość nie
+przekraczała `follow_start_distance`, `follow_target_present_at_end` obecność celu
+na końcu, a `follow_distance_at_end` ostatnią odległość albo `null`.
+
 ## Algorytm i ograniczenia
 
 Graf WayNet jest budowany porcjami w kolejnych aktualizacjach. Planer Dijkstry rozważa kilka możliwych
