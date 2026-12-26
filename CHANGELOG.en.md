@@ -11,7 +11,7 @@
   [Rules](docs/API.en.md#unconfirmed-requests).
 - `inventory_use` uses potions, food and documents the way the game inventory does. The `source` field
   names the path.
-- `dialogue_select` chooses the line in the engine's view, so a conversation also works after a trade.
+- `dialogue_select` chooses the line in the engine's view, so the lines after the chosen answer are no longer cut off and a conversation also works after a trade.
 - Every response with `ok:false` has an `error_code`. New codes: `operation_rejected`, `operation_failed`,
   `operation_unconfirmed`, `operation_id_conflict` and `setup_state_uncertain`.
 - `vob_id` handles also become invalid after a loaded save, a removed object and a restart of the game.

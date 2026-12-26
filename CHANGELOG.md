@@ -9,7 +9,7 @@
   i `-BaselineRestored` pozwalają przywrócić zapis bez wcześniejszego znoszenia blokady.
   [Zasady](docs/API.md#niepotwierdzone-żądania).
 - `inventory_use` używa mikstur, żywności i dokumentów tak jak ekwipunek gry. Pole `source` podaje ścieżkę.
-- `dialogue_select` wybiera kwestię w widoku silnika, dzięki czemu rozmowa działa także po handlu.
+- `dialogue_select` wybiera kwestię w widoku silnika, dzięki czemu nie ucina kwestii po wybranej odpowiedzi, a rozmowa działa także po handlu.
 - Każda odpowiedź z `ok:false` ma `error_code`. Nowe kody: `operation_rejected`, `operation_failed`,
   `operation_unconfirmed`, `operation_id_conflict` i `setup_state_uncertain`.
 - Uchwyty `vob_id` tracą ważność także po wczytaniu zapisu, usunięciu obiektu i ponownym uruchomieniu gry.
