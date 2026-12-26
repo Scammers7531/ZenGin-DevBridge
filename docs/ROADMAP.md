@@ -1,9 +1,9 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## Stabilizacja v1.0.0 — kandydat
+## Stabilizacja v1.0.0 — wydanie stabilne
 
-Wydanie nie dodaje funkcji. [Rejestr](V1.0.0-STABILIZATION.md) rozlicza ustalenia niezależnego audytu,
-a [walidacja](V1.0.0-VALIDATION.md) podaje wyniki. Kandydat czeka na ponowny audyt.
+Pierwsze pełne stabilne wydanie jest opublikowane. [Walidacja](V1.0.0-VALIDATION.md) podaje
+wyniki i przyjęte odstępstwa, a [niezależny audyt](V1.0.0-FINAL-AUDIT.md) koryguje ich interpretację.
 
 ## Walka autonomiczna v0.9.5 — wydanie stabilne
 

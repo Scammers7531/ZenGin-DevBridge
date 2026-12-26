@@ -1,8 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v1.0.0 — kandydat, nieopublikowany
+## v1.0.0 — wydanie stabilne
 
-- Wydanie stabilizacyjne po [niezależnym audycie](docs/AUDIT-V1.0.0.md). Nie dodaje komend; protokół 1
+- Pierwsze pełne stabilne wydanie. Nie dodaje komend; protokół 1
   i 85 komend pozostają bez zmian. [Rejestr](docs/V1.0.0-STABILIZATION.md) rozlicza wszystkie ustalenia.
 - Przejściowy błąd plików wymiany nie powoduje już ponownego wykonania zmiany stanu.
 - Klient przyjmuje tylko odpowiedź zgodną z żądaniem. Nowe parametry `-RecoverUnconfirmed`

@@ -2,15 +2,17 @@
 
 <a id="polski-v100"></a>
 
-## v1.0.0 — kandydat, nieopublikowany
+## v1.0.0 — Stable Release
 
 **Windows x86 · natywna DLL 1.0.0 · protokół 1 · 85 komend**
+
+[Pobierz paczkę](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt)
 
 Wydanie stabilizacyjne po niezależnym audycie. Nie dodaje komend i nie zmienia taktyki walki ani algorytmów nawigacji. Usuwa błędy, przez które zmiana stanu mogła wykonać się dwa razy albo klient mógł uznać nieznany wynik za potwierdzony. Mikstury i żywność działają teraz tak jak w ekwipunku gry, a rozmowa po handlu się nie zatrzymuje.
 
 Dotychczasowe klienty protokołu 1 działają bez zmian. Dwie rzeczy mogą wymagać uwagi: uchwyty `vob_id` tracą ważność także po wczytaniu zapisu i ponownym uruchomieniu gry, a każda odmowa ma teraz `error_code`.
 
-[Rejestr napraw](docs/V1.0.0-STABILIZATION.md) · [Walidacja i ograniczenia](docs/V1.0.0-VALIDATION.md) · [Lista zmian](CHANGELOG.md)
+[Rejestr napraw](docs/V1.0.0-STABILIZATION.md) · [Walidacja i ograniczenia](docs/V1.0.0-VALIDATION.md) · [Niezależny audyt](docs/V1.0.0-FINAL-AUDIT.md) · [Lista zmian](CHANGELOG.md)
 
 <a id="polski-v095"></a>
 

@@ -2,15 +2,17 @@
 
 <a id="english-v100"></a>
 
-## v1.0.0 — candidate, not published
+## v1.0.0 — Stable Release
 
 **Windows x86 · native DLL 1.0.0 · protocol 1 · 85 commands**
+
+[Download package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt)
 
 A stabilization release after an independent audit. It adds no commands and changes neither the combat tactics nor the navigation algorithms. It removes defects through which a state change could run twice or the client could take an unknown outcome for a confirmed one. Potions and food now work as in the game inventory, and a conversation no longer freezes after a trade.
 
 Existing protocol 1 clients work without changes. Two things may need attention: `vob_id` handles also become invalid after a loaded save and a restart of the game, and every refusal now has an `error_code`.
 
-[Register of fixes](docs/V1.0.0-STABILIZATION.en.md) · [Validation and limitations](docs/V1.0.0-VALIDATION.en.md) · [Changelog](CHANGELOG.en.md)
+[Register of fixes](docs/V1.0.0-STABILIZATION.en.md) · [Validation and limitations](docs/V1.0.0-VALIDATION.en.md) · [Independent audit](docs/V1.0.0-FINAL-AUDIT.en.md) · [Changelog](CHANGELOG.en.md)
 
 <a id="english-v095"></a>
 

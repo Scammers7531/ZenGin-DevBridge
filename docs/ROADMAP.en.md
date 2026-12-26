@@ -1,10 +1,9 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v1.0.0 stabilization — candidate
+## v1.0.0 stabilization — stable release
 
-The release adds no functions. The [register](V1.0.0-STABILIZATION.en.md) accounts for the findings of
-the independent audit, and the [validation](V1.0.0-VALIDATION.en.md) gives the results. The candidate
-awaits another audit.
+The first full stable release is published. [Validation](V1.0.0-VALIDATION.en.md) gives the results
+and accepted deviations; the [independent audit](V1.0.0-FINAL-AUDIT.en.md) corrects their interpretation.
 
 ## v0.9.5 autonomous combat — stable release
 

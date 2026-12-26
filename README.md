@@ -2,7 +2,13 @@
 
 # ZenGin DevBridge — sterowanie Gothic II przez AI i automatyczne testowanie modów
 
-**Aktualne stabilne wydanie v0.9.5** dodaje tryb walki `autonomous` obok zachowanych `legacy` i `adaptive`. Walidacja wykazała 100/100 zwycięstw w podstawowej macierzy oraz 18/20 w trudnych próbach. [Raport](docs/V0.9.5-COMBAT-VALIDATION.md) podaje wyniki i ograniczenia.
+## v1.0.0 — wydanie stabilne
+
+Pierwsze pełne stabilne wydanie ZenGin DevBridge obejmuje 85 komend API, protokół 1, zaawansowaną nawigację, autonomiczną walkę i automatyczne testowanie Gothic II.
+
+[Pobierz v1.0.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt) · [Walidacja](docs/V1.0.0-VALIDATION.md) · [Niezależny audyt](docs/V1.0.0-FINAL-AUDIT.md)
+
+Walidacja odnotowuje 174/187 pierwszych prób nawigacji, 200/200 podstawowych walk w serii naprzemiennej i 59/59 walk w sesji stabilności. Pierwsza seria czasu klatki przekroczyła próg (+4,6%), a powtórka osiągnęła +1,3%. Końcowe GO uwzględnia jawnie zaakceptowane odstępstwa. H04 i ograniczenia pomiarów opisuje audyt.
 
 [Katalog, schematy, diagnostyka i przewodnik dla agentów](docs/API-ACCESSIBILITY.md) ułatwiają dostęp do API po stronie klienta.
 
@@ -18,11 +24,11 @@ ZenGin DevBridge to otwartoźródłowy plugin do **Gothic II: Noc Kruka**, dzię
 
 Modder może automatycznie sprawdzić, czy NPC dociera do celu, czy działa przełącznik albo czy skrypt poprawnie zmienia stan świata. Agent AI może odczytać stan bohatera, wyszukać przeciwnika, poruszać się, rozmawiać z postaciami i prowadzić walkę.
 
-**[Pobierz v0.9.5 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/SHA256SUMS-v0.9.5.txt)
+**[Pobierz v1.0.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip)** · [Wszystkie wydania](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Sumy kontrolne](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt)
 
 [Szybki start](#szybki-start) · [Integracja AI](#korzystanie-z-ai) · [API](docs/API.md) · [Współtworzenie](CONTRIBUTING.md)
 
-## v0.9.5 — wydanie stabilne
+## v0.9.5 — wcześniejsze wydanie stabilne
 
 Bohater walczy samodzielnie bronią białą, pięściami, łukiem, kuszą i czarami: `combat_engage` z `tactics:"autonomous"`. W testach wygrał 100 ze 100 walk podstawowych, a v0.9.0 67; w trudnych próbach wygrał 18 z 20. [Przewodnik](docs/AUTONOMOUS-COMBAT.md) · [Walidacja i ograniczenia](docs/V0.9.5-COMBAT-VALIDATION.md)
 
@@ -83,7 +89,7 @@ DevBridge sam nie jest modelem AI ani gotowym autonomicznym graczem. Dostarcza w
 
 **Wymagania:** Windows 10 lub nowszy, Gothic II: Noc Kruka (x86), kompatybilny Union. Zweryfikowana konfiguracja: Gothic II 2.6 (fix) + Union 1.0M. Klient wymaga PowerShell 5.1 lub 7; dodatkowe narzędzia tras, sekwencji i monitoringu wymagają PowerShell 7.
 
-1. Pobierz i rozpakuj [stabilną paczkę v0.9.5](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.9.5/ZenGinDevBridge-0.9.5-win32.zip).
+1. Pobierz i rozpakuj [stabilną paczkę v1.0.0](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip).
 2. Zamknij grę, zachowaj kopię konfiguracji Union i ewentualnej poprzedniej DLL.
 3. Skopiuj `ZenGinDevBridge.dll` do folderu `System\Autorun\` w katalogu Gothica.
 4. Uruchom grę i wczytaj świat. Plugin utworzy katalog wymiany `ZenGinDevBridge\`.
@@ -112,7 +118,7 @@ Zobacz [API i konfigurację](docs/API.md#konfiguracja-lokalna) oraz [pełną dok
 
 ## Stan projektu
 
-**v0.9.5 — aktualne wydanie stabilne:** 85 komend API, protokół 1, natywna DLL v0.9.5. Wyniki i ograniczenia opisują [walidacja walki](docs/V0.9.5-COMBAT-VALIDATION.md) i [walidacja nawigacji](docs/V0.9.0-NAVIGATION-VALIDATION.md).
+**v1.0.0 — aktualne wydanie stabilne:** 85 komend API, protokół 1, natywna DLL v1.0.0. Wyniki i ograniczenia opisują [walidacja](docs/V1.0.0-VALIDATION.md) oraz [niezależny audyt](docs/V1.0.0-FINAL-AUDIT.md).
 
 Wcześniejsze sekwencje i zestawy testów pozwalają automatyzować scenariusze bez aktywnego modelu AI. Obejmują asercje, ograniczone oczekiwanie, przygotowanie obsługiwanych stanów i przywracanie zapisów oraz raporty JSON i Markdown. `test_setup` obsługuje m.in. gildię oraz globalne wartości int, float i string, w tym elementy tablic i tekst Windows-1250. Zobacz [przewodnik automatyzacji](docs/AUTOMATED-TESTING.md). Walka i nawigacja zachowują wcześniejsze funkcje; obrona pozostaje eksperymentalna.
 
@@ -162,7 +168,7 @@ Wymagane: Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, N
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v0.9.5
+git checkout v1.0.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

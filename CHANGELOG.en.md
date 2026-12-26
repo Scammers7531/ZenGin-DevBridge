@@ -1,8 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v1.0.0 — candidate, not published
+## v1.0.0 — stable release
 
-- A stabilization release after an [independent audit](docs/AUDIT-V1.0.0.en.md). It adds no commands;
+- The first full stable release. It adds no commands;
   protocol 1 and the 85 commands remain unchanged. The [register](docs/V1.0.0-STABILIZATION.en.md)
   accounts for all findings.
 - A temporary error of the exchange files no longer runs a state change again.
