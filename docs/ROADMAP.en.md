@@ -1,5 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## v1.1.0 plan — awaiting approval
+
+The [completeness audit](V1.1.0-FUNCTIONAL-AUDIT.en.md) compares the game mechanics with the abilities of v1.0.0.
+The [matrix](V1.1.0-FEATURE-MATRIX.en.md) gives the state of each one, and the [plan](V1.1.0-IMPLEMENTATION-PLAN.en.md) the proposed scope.
+Work on the code waits for the owner's decision.
+
 ## v1.0.0 stabilization — stable release
 
 The first full stable release is published. [Validation](V1.0.0-VALIDATION.en.md) gives the results

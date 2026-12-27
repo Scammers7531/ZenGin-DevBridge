@@ -1,5 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
+## Plan v1.1.0 — do zatwierdzenia
+
+[Audyt kompletności](V1.1.0-FUNCTIONAL-AUDIT.md) porównuje mechaniki gry z możliwościami v1.0.0.
+[Macierz](V1.1.0-FEATURE-MATRIX.md) podaje stan każdej z nich, a [plan](V1.1.0-IMPLEMENTATION-PLAN.md) proponowany zakres.
+Prace nad kodem czekają na decyzję właściciela.
+
 ## Stabilizacja v1.0.0 — wydanie stabilne
 
 Pierwsze pełne stabilne wydanie jest opublikowane. [Walidacja](V1.0.0-VALIDATION.md) podaje
