@@ -1,5 +1,24 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.1.0 — candidate, not released
+
+- Added 12 commands, for a total of 97. Protocol 1 and the existing commands stay compatible.
+  [Description](docs/API.en.md#commands-added-in-v110).
+- Chests, bodies and unconscious characters: `npc_loot`, `container_state`, `container_transfer`, `container_close`.
+- Maps, letters, books, book stands and tablets: `document_state`, `document_close`.
+- `item_inspect` returns item properties, and `game_options` returns game options.
+- New player actions: `lock_pick`, `transform_end`, `combat_finish` and `player_sneak`.
+- The game menu also opens after the death of the hero, so a save can be loaded without a keyboard.
+- `npc_interact` refuses dead and unconscious characters (`target_not_talkable`). It used to report success without an effect.
+- `vob_focus` answers after checking that the engine kept the focus (`focus_not_kept`).
+- Movement with an open window, document or dialogue ends at once with `player_movement_locked`.
+- `inventory_unequip` takes off rings, amulets, belts and runes. `item_drop` accepts `amount`.
+- `weapon_sheath` ends a fist fight, and `weapon_draw` accepts `weapon_type:"fist"`.
+- `player_move`, `player_walk_to` and `player_navigate` accept `sneak:true`.
+- `game_state` returns the time and weather, and `player_state` protection, breath, transformation and walk mode.
+- `npc_inspect` returns attributes, `aivar` values, attitude, daily routine and the full inventory on request.
+- `evaluate_conditions` checks dialogue conditions. It needs the new permission `allow_script_conditions`, which is off by default.
+- `test_setup` also changes other characters and has the actions `set_attitude`, `remove_npc` and `set_weather`.
 ## v1.0.0 — stable release
 
 - The first full stable release. It adds no commands;

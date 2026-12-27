@@ -25,7 +25,8 @@ json weatherJson(zCWorld* world) {
     const bool wet = std::isfinite(weight) && weight > 0.0f;
     const bool snow = sky->GetWeatherType() == zTWEATHER_SNOW;
     return {{"available", true}, {"state", !wet ? "clear" : snow ? "snow" : "rain"}, {"intensity", wet ? weight : 0.0f},
-        {"precipitation_type", snow ? "snow" : "rain"}, {"precipitation_blocked", sky->m_bDontRain != 0}};
+        {"precipitation_type", snow ? "snow" : "rain"}, {"precipitation_blocked", sky->m_bDontRain != 0},
+        {"effects_enabled", zCSkyControler::s_skyEffectsEnabled != 0}};
 }
 
 const char* attitudeName(int attitude) {
@@ -297,6 +298,8 @@ void testSetupWeather(const json& request, zCWorld* world, json& record) {
     const std::string wanted = request.value("weather", std::string{});
     if (wanted != "rain" && wanted != "clear") fail("invalid_request", "weather must be rain or clear");
     if (wanted == "rain" && sky->m_bDontRain) fail("weather_unavailable", "the scripts of this world forbid rain");
+    if (!zCSkyControler::s_skyEffectsEnabled)
+        fail("weather_unavailable", "weather effects are off in the game options (skyEffects=0 in Gothic.ini)");
     record["before"] = weatherJson(world);
     record["undo"] = {{"kind", "weather"}, {"start", sky->rainFX.timeStartRain}, {"stop", sky->rainFX.timeStopRain}};
     // The engine computes the intensity from this part of the day: full after a fifth of the interval.

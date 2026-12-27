@@ -1,5 +1,24 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.1.0 — kandydat, niewydany
+
+- Dodano 12 komend, razem jest ich 97. Protokół 1 i dotychczasowe komendy pozostają zgodne.
+  [Opis](docs/API.md#komendy-dodane-w-v110).
+- Skrzynie, zwłoki i nieprzytomne postacie: `npc_loot`, `container_state`, `container_transfer`, `container_close`.
+- Mapy, listy, książki, pulpity i tablice: `document_state`, `document_close`.
+- Właściwości przedmiotów podaje `item_inspect`, a ustawienia gry `game_options`.
+- Nowe czynności gracza: `lock_pick`, `transform_end`, `combat_finish` i `player_sneak`.
+- Menu gry otwiera się także po śmierci bohatera, więc można wczytać zapis bez klawiatury.
+- `npc_interact` odmawia dla zwłok i nieprzytomnych (`target_not_talkable`). Wcześniej zgłaszał powodzenie bez skutku.
+- `vob_focus` odpowiada po sprawdzeniu, czy silnik utrzymał cel (`focus_not_kept`).
+- Ruch przy otwartym oknie, dokumencie lub rozmowie kończy się od razu błędem `player_movement_locked`.
+- `inventory_unequip` zdejmuje pierścienie, amulety, pasy i runy. `item_drop` przyjmuje `amount`.
+- `weapon_sheath` kończy walkę na pięści, a `weapon_draw` przyjmuje `weapon_type:"fist"`.
+- `player_move`, `player_walk_to` i `player_navigate` przyjmują `sneak:true`.
+- `game_state` podaje czas i pogodę, a `player_state` ochronę, powietrze, przemianę i tryb ruchu.
+- `npc_inspect` podaje na żądanie atrybuty, `aivar`, nastawienie, plan dnia i pełny ekwipunek.
+- Warunki dialogów sprawdza `evaluate_conditions`. Wymaga to nowego, domyślnie wyłączonego uprawnienia `allow_script_conditions`.
+- `test_setup` zmienia także inne postacie i ma akcje `set_attitude`, `remove_npc` oraz `set_weather`.
 ## v1.0.0 — wydanie stabilne
 
 - Pierwsze pełne stabilne wydanie. Nie dodaje komend; protokół 1
