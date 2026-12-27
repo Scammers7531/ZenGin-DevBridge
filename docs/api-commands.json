@@ -1985,7 +1985,8 @@
         "active",
         "available",
         "choices",
-        "topic"
+        "topic",
+        "waiting_for_selection"
       ],
       "observed_error_codes": [],
       "response_types": {
@@ -1997,6 +1998,9 @@
         },
         "topic": {
           "type": "string"
+        },
+        "waiting_for_selection": {
+          "type": "boolean"
         }
       }
     },

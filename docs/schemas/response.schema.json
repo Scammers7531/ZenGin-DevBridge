@@ -1400,6 +1400,9 @@
         },
         "topic": {
           "type": "string"
+        },
+        "waiting_for_selection": {
+          "type": "boolean"
         }
       },
       "required": [

@@ -5213,6 +5213,8 @@ json dialogueChoicesResponse() {
     if (!manager || !dialogueIsActive(manager))
         return {{"ok", true}, {"available", manager != nullptr}, {"active", false}, {"choices", json::array()}};
     return {{"ok", true}, {"available", true}, {"active", true},
+            // While a line is spoken, the engine still holds the previous list.
+            {"waiting_for_selection", manager->IsWaitingForSelection != 0},
             {"topic", dialogueTopicName(manager)}, {"choices", dialogueChoiceRows(manager)}};
 }
 

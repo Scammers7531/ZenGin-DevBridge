@@ -18,6 +18,7 @@
 - `inventory_unequip` takes off rings, amulets, belts and runes. `item_drop` accepts `amount`.
 - `weapon_sheath` ends a fist fight, and `weapon_draw` accepts `weapon_type:"fist"`.
 - `player_move`, `player_walk_to` and `player_navigate` accept `sneak:true`.
+- `dialogue_choices` returns `waiting_for_selection`, which shows whether the list is current.
 - `game_state` returns the time and weather, and `player_state` protection, breath, transformation and walk mode.
 - `npc_inspect` returns attributes, `aivar` values, attitude, daily routine and the full inventory on request.
 - `evaluate_conditions` checks dialogue conditions. It needs the new permission `allow_script_conditions`, which is off by default.

@@ -938,6 +938,11 @@ and returns the new handle of the hero in `player_vob_id`.
 
 With an open window or document the menu does not open, and the response has `game_state_blocked`. Use `container_close` or `document_close` first.
 
+### Talks
+
+`dialogue_choices` returns `waiting_for_selection`. The value `false` means that a line is being spoken and the list is from the previous choice.
+Wait for `true` before `dialogue_select`.
+
 ### Data for mod authors
 
 `game_state` returns `time` (`day`, `hour`, `minute`, `night`) and `weather` (`state`, `intensity`, `precipitation_blocked`).

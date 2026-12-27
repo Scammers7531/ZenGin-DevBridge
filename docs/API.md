@@ -938,6 +938,11 @@ i podaje nowy uchwyt bohatera w `player_vob_id`.
 
 Przy otwartym oknie lub dokumencie menu się nie otworzy i odpowiedź ma `game_state_blocked`. Najpierw użyj `container_close` albo `document_close`.
 
+### Rozmowy
+
+`dialogue_choices` podaje `waiting_for_selection`. Wartość `false` oznacza, że trwa kwestia, a lista pochodzi z poprzedniego wyboru.
+Przed `dialogue_select` zaczekaj na `true`.
+
 ### Dane dla twórców modów
 
 `game_state` podaje `time` (`day`, `hour`, `minute`, `night`) i `weather` (`state`, `intensity`, `precipitation_blocked`).
