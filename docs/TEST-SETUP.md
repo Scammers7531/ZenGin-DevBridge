@@ -49,6 +49,19 @@ Gdy silnik wykona tylko część zmiany, na przykład usunie jeden z dwóch stos
 
 Przy dodawaniu pojedynczego przedmiotu, którego wcześniej nie było w ekwipunku, API może ponowić wstawienie przez obiekt silnika. Pole `insertion_fallback_used` wskazuje użycie tej ścieżki.
 
+## Inne postacie i pogoda (v1.1.0)
+
+`set_attribute`, `set_guild`, `give_item` i `remove_item` przyjmują `vob_id` z `npc_search`. Bez niego zmieniają bohatera. `set_attitude` ustawia nastawienie postaci do bohatera, a `remove_npc` usuwa ją ze świata. Usunięcie wymaga `confirm_remove:true`, unieważnia uchwyt i nie ma cofnięcia. `restore` cofa pozostałe zmiany także u innych postaci.
+
+`set_weather` z wartością `rain` lub `clear` zmienia pogodę. Skutek pojawia się stopniowo i podaje go `game_state.weather`. Gdy opcja `skyEffects` w `Gothic.ini` ma wartość 0, akcja zwraca `weather_unavailable`. `set_talent` zna także `foreign_language` i `wisp_detector`.
+
+```json
+{"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10,"vob_id":"<NPC_VOB_ID>"}
+{"command":"test_setup","action":"set_attitude","attitude":"angry","vob_id":"<NPC_VOB_ID>"}
+{"command":"test_setup","action":"remove_npc","vob_id":"<NPC_VOB_ID>","confirm_remove":true}
+{"command":"test_setup","action":"set_weather","weather":"rain"}
+```
+
 ## Profile
 
 Profile beginner, intermediate, advanced, archer, mage i utility znajdują się w `tests/profiles/test-setup-profiles.json`. To wartości przykładowe do testów. Skrypt wymaga pustego dziennika i jawnego `-AllowMutations`. Po zastosowaniu odczytuje `player_state`. W przypadku błędu próbuje cofnąć wpisy. Profil nie dobiera wyposażenia ani nie uczy przez dialog.

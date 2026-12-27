@@ -6729,7 +6729,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
             {"sneak", oCNpcTalent::NPC_TAL_SNEAK}, {"picklock", oCNpcTalent::NPC_TAL_PICKLOCK},
             {"smith", oCNpcTalent::NPC_TAL_SMITH}, {"alchemy", oCNpcTalent::NPC_TAL_ALCHEMY},
             {"mage", oCNpcTalent::NPC_TAL_MAGE},
-            {"pickpocket", oCNpcTalent::NPC_TAL_PICKPOCKET}, {"runes", oCNpcTalent::NPC_TAL_RUNES},
+            {"pickpocket", kTalentPickpocket}, {"runes", oCNpcTalent::NPC_TAL_RUNES},
             {"acrobat", oCNpcTalent::NPC_TAL_ACROBAT}, {"firemaster", oCNpcTalent::NPC_TAL_FIREMASTER},
             {"regenerate", oCNpcTalent::NPC_TAL_REGENERATE}, {"take_animal_trophy", oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY},
             {"foreign_language", kTalentForeignLanguage}, {"wisp_detector", kTalentWispDetector}

@@ -12,6 +12,10 @@ Walidacja odnotowuje 174/187 pierwszych prób nawigacji, 200/200 podstawowych wa
 
 [Katalog, schematy, diagnostyka i przewodnik dla agentów](docs/API-ACCESSIBILITY.md) ułatwiają dostęp do API po stronie klienta.
 
+## v1.1.0 — kandydat, jeszcze niewydany
+
+Gałąź rozwojowa uzupełnia braki, przez które agent potrzebował klawiatury. Bohater przeszukuje zwłoki i skrzynie, czyta i zamyka listy, używa wytrychów, wraca z przemiany, dobija nieprzytomnych, skrada się i wczytuje zapis po śmierci. Twórcy modów odczytują czas, pogodę, plan dnia, pełny ekwipunek i nastawienie NPC oraz warunki dialogów. API ma 97 komend, a protokół 1 pozostaje zgodny. [Komendy](docs/API.md#komendy-dodane-w-v110) · [Macierz mechanik](docs/V1.1.0-FEATURE-MATRIX.md)
+
 **Steruj bohaterem Gothic II za pomocą agenta AI, automatyzuj rozgrywkę i testuj modyfikacje.**
 
 *Gothic 2 AI game control and automated mod testing.*

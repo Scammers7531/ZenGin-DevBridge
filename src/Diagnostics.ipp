@@ -2392,6 +2392,8 @@ json npcSearch(const json& request, zCWorld* world) {
 }
 
 // Night of the Raven uses the places the SDK calls A and B (NPC_TALENT_FOREIGNLANGUAGE, NPC_TALENT_WISPDETECTOR).
+// Number 6 is the unused talent of Gothic I. The scripts of Gothic II teach and check number 12.
+constexpr int kTalentPickpocket = 12;
 constexpr int kTalentForeignLanguage = oCNpcTalent::NPC_TAL_A;
 constexpr int kTalentWispDetector = oCNpcTalent::NPC_TAL_B;
 
@@ -2412,7 +2414,7 @@ json talentsJson(oCNpc* player) {
     static const TalentName talentNames[] = {
         {oCNpcTalent::NPC_TAL_1H, "one_handed"}, {oCNpcTalent::NPC_TAL_2H, "two_handed"},
         {oCNpcTalent::NPC_TAL_BOW, "bow"}, {oCNpcTalent::NPC_TAL_CROSSBOW, "crossbow"},
-        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {oCNpcTalent::NPC_TAL_PICKPOCKET, "pickpocket"},
+        {oCNpcTalent::NPC_TAL_PICKLOCK, "picklock"}, {kTalentPickpocket, "pickpocket"},
         {oCNpcTalent::NPC_TAL_MAGE, "mage"}, {oCNpcTalent::NPC_TAL_SNEAK, "sneak"},
         {oCNpcTalent::NPC_TAL_REGENERATE, "regenerate"}, {oCNpcTalent::NPC_TAL_FIREMASTER, "firemaster"},
         {oCNpcTalent::NPC_TAL_ACROBAT, "acrobat"}, {oCNpcTalent::NPC_TAL_SMITH, "smith"},

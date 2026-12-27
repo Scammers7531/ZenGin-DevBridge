@@ -2,13 +2,13 @@
 
 # Dostęp do API — przewodnik dla agentów i integratorów
 
-Dystrybucja v0.9.5 zawiera natywny plugin v0.9.5, protokół 1 i 85 komend. Narzędzia dostępu do API, dodane w v0.8.5, działają po stronie klienta. Wersję pluginu odczytuje się z odpowiedzi, niezależnie od wersji dystrybucji.
+Dystrybucja v1.1.0 zawiera natywny plugin v1.1.0, protokół 1 i 97 komend. Narzędzia dostępu do API, dodane w v0.8.5, działają po stronie klienta. Wersję pluginu odczytuje się z odpowiedzi, niezależnie od wersji dystrybucji.
 
 ## Pierwsze połączenie
 
 Uruchom Gothic II: Noc Kruka z pluginem w System/Autorun. W PowerShell 7 podaj katalog właściwej instalacji. Diagnostyka domyślnie odczytuje pliki i procesy. -Probe wysyła dodatkowo ping, jeżeli nie ma konfliktu IPC.
 
-Dystrybucja 0.9.5 zawiera DLL 0.9.5. Diagnostyka domyślnie oczekuje wersji pluginu 0.9.5, a inną podaje się w -ExpectedPluginVersion. Parametr -ExpectedDllSha256 pozwala sprawdzić tożsamość pliku, a -RequiredPermission wskazuje uprawnienia potrzebne do planowanej operacji. Ostrzeżenie o blokadzie może wskazywać aktywnego lub nieczynnego właściciela. Narzędzie niczego nie usuwa.
+Dystrybucja 1.1.0 zawiera DLL 1.1.0. Diagnostyka domyślnie oczekuje wersji pluginu 1.1.0, a inną podaje się w -ExpectedPluginVersion. Parametr -ExpectedDllSha256 pozwala sprawdzić tożsamość pliku, a -RequiredPermission wskazuje uprawnienia potrzebne do planowanej operacji. Ostrzeżenie o blokadzie może wskazywać aktywnego lub nieczynnego właściciela. Narzędzie niczego nie usuwa.
 
 ~~~powershell
 $game = 'D:\GothicII'
@@ -31,6 +31,26 @@ W ping sprawdź protocol_version, plugin_version, world_ready oraz capabilities.
 Przykład [ping-request.json](../client/examples/ping-request.json) pokazuje kopertę. Przy bezpośrednim IPC zastąp id unikalnym identyfikatorem i przestrzegaj zasad blokady opisanych w [API](API.md). Do zwykłej integracji użyj klienta PowerShell, który obsługuje blokadę i limit czasu.
 
 Wysyłaj jedno żądanie naraz. Preferuj Query-DevBridge.ps1, który obsługuje blokadę, identyfikatory, limit czasu i anulowanie. Po odpowiedzi sprawdź ok, a przy błędzie error_code i error. Przy operacji asynchronicznej sprawdź stan kontrolera lub niezależny skutek. Po utracie odpowiedzi mutacji nie ponawiaj automatycznie. Sprawdź stan gry i zaległe żądanie. Po zmianie świata odrzuć stare uchwyty i wyszukaj obiekty ponownie.
+
+## Zasady dla agenta
+
+1. Przed ruchem i interakcją odczytaj `game_state.control_blockers` oraz `player_state.interface`. Otwarte okno zamyka `container_close`, dokument `document_close`, menu `menu_back`, a rozmowę wybór ostatniej opcji przez `dialogue_select`.
+2. Rozróżniaj przyjęcie polecenia od skutku. `status:"submitted"` wymaga osobnego odczytu, a `result_confirmed:true` oznacza zaobserwowany skutek. Po `operation_unconfirmed` najpierw odczytaj stan.
+3. Do zwłok i nieprzytomnych służy `npc_loot`, a do rozmów `npc_interact`. Przed przeszukaniem schowaj broń przez `weapon_sheath`.
+4. Zawartość skrzyni znasz dopiero po jej otwarciu. Zamknięty zamek otwiera klucz z ekwipunku albo kolejne ruchy `lock_pick`. Zapamiętuj poprawne ruchy, bo błędny zeruje postęp.
+5. Po śmierci otwórz menu przez `menu_open` i wczytaj zapis. Wszystkie uchwyty `vob_id` tracą wtedy ważność.
+6. Zwykłe granie nie wymaga `allow_test_setup` ani `allow_script_conditions`. To uprawnienia dla testów i twórców modów.
+
+| Uprawnienie | Do czego służy |
+| --- | --- |
+| `allow_player_control` | Ruch, nawigacja i skradanie |
+| `allow_world_interactions` | Przedmioty, skrzynie, zwłoki, dokumenty, wytrychy, handel i powrót z przemiany |
+| `allow_combat_control` | Walka i dobijanie |
+| `allow_dialogue_control` | Wybór opcji rozmowy; rozpoczęcie rozmowy wymaga też `allow_world_interactions` |
+| `allow_menu_control`, `allow_save_operations` | Menu gry, zapis i wczytanie |
+| `allow_test_setup` | Przygotowanie warunków testu |
+| `allow_script_conditions` | Sprawdzanie warunków dialogów, czyli uruchamianie skryptów moda |
+| `allow_script_tracing` | Śledzenie wywołań skryptów |
 
 ## Integracja i testy
 
@@ -66,4 +86,4 @@ Kontrola porównuje trasy, capabilities, uprawnienia, obserwowane parametry i po
 
 Opcjonalny adapter MCP mógłby pomóc klientom obsługującym wyłącznie narzędzia MCP. W tej wersji pozostaje poza zakresem. Klienci terminalowi mogą korzystać z istniejącego klienta, a dodatkowy serwer stdio wymagałby utrzymania mapowania uprawnień, czasu życia i niejednoznacznych mutacji. Nie dodano zależności MCP do DLL ani dystrybucji. [Specyfikacja MCP](https://modelcontextprotocol.io/specification/) i [licencje projektu MCP](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE) pozostają źródłami dla ewentualnego przyszłego adaptera.
 
-Z gałęzi development/v0.9.0-cloud wykorzystano pomysł porównywania rejestrów, a z development/v1.0.0-completion-cloud podejście do statycznej analizy parametrów. Historyczny katalog 81 komend, założenia planu docs/V0.9.0-CLOUD-PLAN.md i heurystyczne schematy nie odpowiadają aktualnemu API wprost. Kontrolę dostosowano do 85 tras, aktualnych zabezpieczeń i klientów. Nie scalono gałęzi historycznych.
+Z gałęzi development/v0.9.0-cloud wykorzystano pomysł porównywania rejestrów, a z development/v1.0.0-completion-cloud podejście do statycznej analizy parametrów. Historyczny katalog 81 komend, założenia planu docs/V0.9.0-CLOUD-PLAN.md i heurystyczne schematy nie odpowiadają aktualnemu API wprost. Kontrolę dostosowano do aktualnych tras, aktualnych zabezpieczeń i klientów. Nie scalono gałęzi historycznych.

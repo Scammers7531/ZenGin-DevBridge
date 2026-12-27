@@ -49,6 +49,19 @@ When the engine applies only a part of a change, for example removes one of two 
 
 For a single item previously absent from the inventory, the API may retry insertion through the engine object. `insertion_fallback_used` indicates that this path was used.
 
+## Other characters and weather (v1.1.0)
+
+`set_attribute`, `set_guild`, `give_item` and `remove_item` accept a `vob_id` from `npc_search`. Without it they change the hero. `set_attitude` sets the attitude of a character towards the hero, and `remove_npc` removes it from the world. Removal requires `confirm_remove:true`, invalidates the handle and cannot be undone. `restore` also undoes the other changes of other characters.
+
+`set_weather` with `rain` or `clear` changes the weather. The effect appears gradually and `game_state.weather` reports it. When the `skyEffects` option in `Gothic.ini` is 0, the action returns `weather_unavailable`. `set_talent` also knows `foreign_language` and `wisp_detector`.
+
+```json
+{"command":"test_setup","action":"give_item","instance":"ITMI_GOLD","amount":10,"vob_id":"<NPC_VOB_ID>"}
+{"command":"test_setup","action":"set_attitude","attitude":"angry","vob_id":"<NPC_VOB_ID>"}
+{"command":"test_setup","action":"remove_npc","vob_id":"<NPC_VOB_ID>","confirm_remove":true}
+{"command":"test_setup","action":"set_weather","weather":"rain"}
+```
+
 ## Profiles
 
 The beginner, intermediate, advanced, archer, mage and utility profiles are in `tests/profiles/test-setup-profiles.json`. These are example test values. The script requires an empty ledger and explicit `-AllowMutations`. It reads `player_state` after applying the profile and attempts to undo entries on failure. Profiles do not select equipment or teach through dialogue.

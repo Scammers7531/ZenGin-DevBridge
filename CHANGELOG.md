@@ -18,6 +18,7 @@
 - `game_state` podaje czas i pogodę, a `player_state` ochronę, powietrze, przemianę i tryb ruchu.
 - `npc_inspect` podaje na żądanie atrybuty, `aivar`, nastawienie, plan dnia i pełny ekwipunek.
 - Warunki dialogów sprawdza `evaluate_conditions`. Wymaga to nowego, domyślnie wyłączonego uprawnienia `allow_script_conditions`.
+- Poprawiono umiejętność `pickpocket`: `player_state` i `set_talent` używały numeru z Gothica I, więc kradzież kieszonkowa nie była dostępna w rozmowach.
 - `test_setup` zmienia także inne postacie i ma akcje `set_attitude`, `remove_npc` oraz `set_weather`.
 ## v1.0.0 — wydanie stabilne
 

@@ -2,13 +2,13 @@
 
 # API access — guide for agents and integrators
 
-The v0.9.5 distribution contains the native v0.9.5 plugin, protocol 1 and 85 commands. The API access tools, added in v0.8.5, run on the client side. Read the plugin version from the response independently of the distribution version.
+The v1.1.0 distribution contains the native v1.1.0 plugin, protocol 1 and 97 commands. The API access tools, added in v0.8.5, run on the client side. Read the plugin version from the response independently of the distribution version.
 
 ## First connection
 
 Start Gothic II: Night of the Raven with the plugin in System/Autorun. In PowerShell 7, specify the correct installation root. Diagnostics read files and processes by default. -Probe also sends ping when there is no IPC conflict.
 
-Distribution 0.9.5 contains the 0.9.5 DLL. Diagnostics expect plugin version 0.9.5 by default, and -ExpectedPluginVersion sets another one. -ExpectedDllSha256 checks file identity, and -RequiredPermission identifies permissions needed for a planned operation. A lock warning may identify a running or stale owner. The tool removes nothing.
+Distribution 1.1.0 contains the 1.1.0 DLL. Diagnostics expect plugin version 1.1.0 by default, and -ExpectedPluginVersion sets another one. -ExpectedDllSha256 checks file identity, and -RequiredPermission identifies permissions needed for a planned operation. A lock warning may identify a running or stale owner. The tool removes nothing.
 
 ~~~powershell
 $game = 'D:\GothicII'
@@ -31,6 +31,26 @@ The [JSON catalog](api-commands.json) contains names, categories, parameters, pe
 [ping-request.json](../client/examples/ping-request.json) shows the envelope. For direct IPC, replace id with a unique identifier and follow the locking rules in the [API](API.en.md). For ordinary integration, use the PowerShell client for locking and timeouts.
 
 Send one request at a time. Prefer Query-DevBridge.ps1, which handles locks, IDs, timeouts and cancellation. Check ok in the response and error_code and error on failure. For asynchronous operations, check controller status or an independent effect. After losing a mutation response, do not automatically retry. Inspect the game state and pending request. After a world change, discard old handles and search for objects again.
+
+## Rules for an agent
+
+1. Before moving or interacting, read `game_state.control_blockers` and `player_state.interface`. `container_close` closes an open window, `document_close` a document, `menu_back` a menu, and choosing the last option with `dialogue_select` ends a talk.
+2. Tell acceptance from effect. `status:"submitted"` needs a separate read, and `result_confirmed:true` means an observed effect. After `operation_unconfirmed`, read the state first.
+3. Use `npc_loot` for dead and unconscious characters, and `npc_interact` for talks. Sheathe the weapon with `weapon_sheath` before a search.
+4. The contents of a chest are known only after it was opened. A key in the inventory or successive `lock_pick` movements open a closed lock. Remember the correct movements, because a wrong one resets the progress.
+5. After death, open the menu with `menu_open` and load a save. All `vob_id` handles then become invalid.
+6. Ordinary play needs neither `allow_test_setup` nor `allow_script_conditions`. They are permissions for tests and mod authors.
+
+| Permission | Purpose |
+| --- | --- |
+| `allow_player_control` | Movement, navigation and sneaking |
+| `allow_world_interactions` | Items, chests, bodies, documents, lockpicks, trade and the return from a transformation |
+| `allow_combat_control` | Fighting and finishing off |
+| `allow_dialogue_control` | Choosing talk options; starting a talk also needs `allow_world_interactions` |
+| `allow_menu_control`, `allow_save_operations` | Game menu, saving and loading |
+| `allow_test_setup` | Preparation of test conditions |
+| `allow_script_conditions` | Checking dialogue conditions, which runs scripts of the mod |
+| `allow_script_tracing` | Tracing script calls |
 
 ## Integration and tests
 

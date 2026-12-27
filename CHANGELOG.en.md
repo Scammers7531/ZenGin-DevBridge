@@ -18,6 +18,7 @@
 - `game_state` returns the time and weather, and `player_state` protection, breath, transformation and walk mode.
 - `npc_inspect` returns attributes, `aivar` values, attitude, daily routine and the full inventory on request.
 - `evaluate_conditions` checks dialogue conditions. It needs the new permission `allow_script_conditions`, which is off by default.
+- Fixed the `pickpocket` talent: `player_state` and `set_talent` used the number from Gothic I, so pickpocketing was not offered in talks.
 - `test_setup` also changes other characters and has the actions `set_attitude`, `remove_npc` and `set_weather`.
 ## v1.0.0 — stable release
 

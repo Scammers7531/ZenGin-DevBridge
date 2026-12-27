@@ -12,6 +12,10 @@ Validation records 174/187 first navigation attempts, 200/200 basic fights in th
 
 The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) simplify client-side API access.
 
+## v1.1.0 — candidate, not released yet
+
+The development branch closes the gaps for which an agent needed a keyboard. The hero searches bodies and chests, reads and closes letters, uses lockpicks, returns from a transformation, finishes off unconscious characters, sneaks, and loads a save after death. Mod authors read the time, weather, daily routine, full inventory and attitude of NPCs, and dialogue conditions. The API has 97 commands, and protocol 1 stays compatible. [Commands](docs/API.en.md#commands-added-in-v110) · [Mechanics matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)
+
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
 Version v0.8.0 extended automated testing with report comparison, statistics, checkpoints and replay. The [guide](docs/ADVANCED-TESTING.en.md) describes requirements and limitations.
