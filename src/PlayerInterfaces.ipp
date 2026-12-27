@@ -962,12 +962,41 @@ void vobFocusConfirmed(const json& request, zCWorld* world) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// An interaction whose response can wait until the engine started it
+
+bool vobInteract(const json& request, zCWorld* world, json& result) {
+    if (request.contains("wait_for_result") && !request["wait_for_result"].is_boolean())
+        fail("invalid_request", "wait_for_result must be a boolean");
+    const json submitted = vobInteractResponse(request, world);
+    if (!request.value("wait_for_result", false)) {
+        result = submitted;
+        return true;
+    }
+    const std::string id = requestState.id;
+    beginConfirmation(4000, [submitted, id](json& answer) {
+        answer = submitted;
+        if (lastVobInteraction.id != id) return false;
+        answer["result_confirmed"] = lastVobInteraction.started;
+        answer["result_requires_observation"] = false;
+        answer["status"] = lastVobInteraction.started ? "started" : "not_started";
+        if (!lastVobInteraction.started) {
+            answer["ok"] = false;
+            answer["error_code"] = "interaction_not_started";
+            answer["error"] = "the engine did not start the interaction; stand in front of the object, facing it";
+            answer["reason"] = lastVobInteraction.reason;
+        }
+        return true;
+    });
+    return false;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Dispatch
 
 bool isPlayerInterfaceCommand(const std::string& command) {
     static const std::unordered_set<std::string> commands = {
         "item_inspect", "container_state", "container_transfer", "container_close", "npc_loot",
-        "document_state", "document_close", "transform_end", "combat_finish", "player_sneak", "lock_pick", "vob_focus"};
+        "document_state", "document_close", "transform_end", "combat_finish", "player_sneak", "lock_pick", "vob_focus", "vob_interact"};
     return commands.contains(command);
 }
 
@@ -977,6 +1006,7 @@ bool playerInterfaceCommand(const std::string& command, const json& request, zCW
     else if (command == "container_state") result = containerStateResponse();
     else if (command == "container_transfer") result = containerTransferResponse(request);
     else if (command == "document_state") result = documentStateResponse();
+    else if (command == "vob_interact") return vobInteract(request, world, result);
     else {
         if (command == "container_close") containerClose();
         else if (command == "npc_loot") npcLoot(request, world);

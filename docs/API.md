@@ -894,6 +894,12 @@ Noszony pancerz i wyposażona broń zostają przy zwłokach zgodnie z zasadami s
 
 `npc_interact` służy wyłącznie do rozmowy. Dla zwłok i nieprzytomnych zwraca `target_not_talkable`.
 
+### Interakcje z obiektami
+
+`vob_interact` nadal odpowiada od razu wartością `status:"submitted"`. Z `wait_for_result:true` czeka, aż silnik rozpocznie interakcję,
+i zwraca `status:"started"` albo błąd `interaction_not_started`. Obiekt z `use_with_item` potrzebuje przedmiotu z ekwipunku.
+Silnik przenosi go do ręki już przy sprawdzaniu, czy interakcja jest możliwa, także przy `include_interaction_position`.
+
 ### Dokumenty
 
 Mapy, listy, książki i tablice otwiera `inventory_use`, a pulpit z księgą `vob_interact`. `document_state` podaje `open`
@@ -975,6 +981,7 @@ uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
 | sneak_unavailable | Silnik nie pozwala się teraz skradać. |
 | lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | Warunki użycia wytrycha nie są spełnione. |
 | item_equipped / insufficient_items / inventory_full | Przedmiot jest założony, jest go za mało albo bohater go nie uniesie. |
+| interaction_not_started | Silnik nie rozpoczął interakcji; stań przed obiektem, twarzą do niego. |
 | focus_not_kept | Silnik wybrał inny cel niż wskazany w `vob_focus`. |
 | player_movement_locked | Otwarte okno, dokument lub rozmowa blokuje ruch. |
 | operation_unconfirmed | Czynność wysłano, ale jej skutku nie zaobserwowano w czasie. |

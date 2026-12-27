@@ -4467,6 +4467,10 @@ void processPendingDialogueAdvance() {
     }
 }
 
+// The outcome of the last interaction, for a request that waits for it.
+struct VobInteractionOutcome { std::string id; bool started = false; std::string reason; };
+VobInteractionOutcome lastVobInteraction;
+
 void processPendingVobInteraction() {
     if (!pendingVobInteraction.active) return;
 
@@ -4519,12 +4523,15 @@ void processPendingVobInteraction() {
                 {"in_use_vob_changed", target->inUseVob != pendingVobInteraction.initialInUseVob},
                 {"npcs_current_before", pendingVobInteraction.initialNpcCount},
                 {"npcs_current_after", npcCount}});
+            lastVobInteraction = {pendingVobInteraction.interactionId, true, {}};
             pendingVobInteraction = PendingVobInteraction{};
             return;
         }
     }
 
     if (!sameContext || now >= pendingVobInteraction.resultDeadlineMs) {
+        lastVobInteraction = {pendingVobInteraction.interactionId, false, !sameContext ? "world_or_player_changed" :
+            pendingVobInteraction.inputInjected ? "engine_did_not_start_interaction" : "player_ai_did_not_process_input"};
         appendRuntimeEvent("world.vob_interaction_unconfirmed", {
             {"interaction_id", pendingVobInteraction.interactionId},
             {"vob_id", pendingVobInteraction.targetVobId},

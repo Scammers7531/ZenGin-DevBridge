@@ -10,6 +10,7 @@
 - Nowe czynności gracza: `lock_pick`, `transform_end`, `combat_finish` i `player_sneak`.
 - Menu gry otwiera się także po śmierci bohatera, więc można wczytać zapis bez klawiatury.
 - `npc_interact` odmawia dla zwłok i nieprzytomnych (`target_not_talkable`). Wcześniej zgłaszał powodzenie bez skutku.
+- `vob_interact` z `wait_for_result:true` odpowiada dopiero po rozpoczęciu interakcji.
 - `vob_focus` odpowiada po sprawdzeniu, czy silnik utrzymał cel (`focus_not_kept`).
 - Ruch przy otwartym oknie, dokumencie lub rozmowie kończy się od razu błędem `player_movement_locked`.
 - `inventory_unequip` zdejmuje pierścienie, amulety, pasy i runy. `item_drop` przyjmuje `amount`.

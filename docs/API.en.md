@@ -894,6 +894,12 @@ Worn armor and equipped weapons stay on the body under the rules of the engine. 
 
 `npc_interact` is only for talking. For dead and unconscious characters it returns `target_not_talkable`.
 
+### Interactions with objects
+
+`vob_interact` still answers at once with `status:"submitted"`. With `wait_for_result:true` it waits until the engine starts the interaction
+and returns `status:"started"` or the error `interaction_not_started`. An object with `use_with_item` needs an item from the inventory.
+The engine moves it into the hand as soon as it checks whether the interaction is possible, also with `include_interaction_position`.
+
 ### Documents
 
 `inventory_use` opens maps, letters, books and tablets, and `vob_interact` opens a book stand. `document_state` returns `open`
@@ -975,6 +981,7 @@ permission `allow_script_conditions`. The other fields are plain reads.
 | sneak_unavailable | The engine does not allow sneaking now. |
 | lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | The conditions for using a lockpick are not met. |
 | item_equipped / insufficient_items / inventory_full | The item is equipped, there are too few, or the hero cannot carry it. |
+| interaction_not_started | The engine did not start the interaction; stand in front of the object, facing it. |
 | focus_not_kept | The engine selected another focus than the one named in `vob_focus`. |
 | player_movement_locked | An open window, document or dialogue blocks movement. |
 | operation_unconfirmed | The action was submitted, but its effect was not observed in time. |

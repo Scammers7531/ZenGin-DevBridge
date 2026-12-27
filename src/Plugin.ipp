@@ -1838,8 +1838,6 @@ void processRequest() {
                 result = npcInteractResponse(request, world);
             } else if (isPlayerInterfaceCommand(command)) {
                 if (!playerInterfaceCommand(command, request, world, result)) return;
-            } else if (command == "vob_interact") {
-                result = vobInteractResponse(request, world);
             } else if (command == "item_pickup") {
                 result = itemPickupResponse(request, world);
             } else if (command == "inventory_list") {

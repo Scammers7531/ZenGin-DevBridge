@@ -9161,6 +9161,11 @@
         "vob_id": {
           "type": "string",
           "description": "World-scoped object handle."
+        },
+        "wait_for_result": {
+          "type": "boolean",
+          "default": false,
+          "description": "Answer only after the engine started the interaction, or refused to."
         }
       },
       "example_request": {
@@ -9179,6 +9184,7 @@
       "typical_errors": [
         "capability_disabled",
         "input_unavailable",
+        "interaction_not_started",
         "interaction_unavailable",
         "invalid_request",
         "invalid_target",
@@ -9208,6 +9214,7 @@
       "observed_error_codes": [
         "input_unavailable",
         "interaction_unavailable",
+        "invalid_request",
         "invalid_target",
         "operation_busy",
         "target_too_far",

@@ -5089,6 +5089,11 @@
         "vob_id": {
           "type": "string",
           "description": "World-scoped object handle."
+        },
+        "wait_for_result": {
+          "type": "boolean",
+          "default": false,
+          "description": "Answer only after the engine started the interaction, or refused to."
         }
       },
       "required": [

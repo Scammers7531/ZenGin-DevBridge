@@ -45,7 +45,7 @@ export function inspectNative(root = '.') {
   // observed, so the call is written here in the form that the scans below follow.
   const interfaceCommands = new Set();
   const table = functions.get('playerInterfaceCommand') || '';
-  for (const m of table.matchAll(/command == "([a-z_]+)"\)\s*(?:result = )?(\w+)\(/g)) {
+  for (const m of table.matchAll(/command == "([a-z_]+)"\)\s*(?:result = |return )?(\w+)\(/g)) {
     interfaceCommands.add(m[1]);
     dispatch.set(m[1], 'result = '+m[2]+'(request);');
   }

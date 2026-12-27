@@ -10,6 +10,7 @@
 - New player actions: `lock_pick`, `transform_end`, `combat_finish` and `player_sneak`.
 - The game menu also opens after the death of the hero, so a save can be loaded without a keyboard.
 - `npc_interact` refuses dead and unconscious characters (`target_not_talkable`). It used to report success without an effect.
+- `vob_interact` with `wait_for_result:true` answers only after the interaction started.
 - `vob_focus` answers after checking that the engine kept the focus (`focus_not_kept`).
 - Movement with an open window, document or dialogue ends at once with `player_movement_locked`.
 - `inventory_unequip` takes off rings, amulets, belts and runes. `item_drop` accepts `amount`.
