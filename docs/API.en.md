@@ -936,6 +936,8 @@ and returns the new handle of the hero in `player_vob_id`.
 `menu_open` with `open_main_menu:true` and `confirm_open_main_menu:true` also works after the death of the hero. The normal path follows:
 `menu_select`, `menu_open` and `save_load`.
 
+With an open window or document the menu does not open, and the response has `game_state_blocked`. Use `container_close` or `document_close` first.
+
 ### Data for mod authors
 
 `game_state` returns `time` (`day`, `hour`, `minute`, `night`) and `weather` (`state`, `intensity`, `precipitation_blocked`).

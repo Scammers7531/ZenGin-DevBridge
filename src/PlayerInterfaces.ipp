@@ -733,6 +733,15 @@ oCSpell* activeTransformation(oCNpc* player) {
     return nullptr;
 }
 
+// The Escape key of a player closes the window or document first. A menu above it would never open,
+// and a document would stay on the screen after a load.
+void requireNoOpenWindow(oCNpc* player) {
+    if (activeContainer(player).container)
+        fail("game_state_blocked", "a chest, body or inventory window is open; close it with container_close first");
+    if (!openDocuments().empty())
+        fail("game_state_blocked", "a document is open; close it with document_close first");
+}
+
 void transformEnd() {
     requireWorldInteractions();
     requireNoPlayerOperation();

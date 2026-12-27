@@ -9,6 +9,7 @@
 - `item_inspect` returns item properties, and `game_options` returns game options.
 - New player actions: `lock_pick`, `transform_end`, `combat_finish` and `player_sneak`.
 - The game menu also opens after the death of the hero, so a save can be loaded without a keyboard.
+- `menu_open` refuses to open the game menu over an open chest, body or document, and names what to close.
 - `npc_interact` refuses dead and unconscious characters (`target_not_talkable`). It used to report success without an effect.
 - `vob_interact` and `npc_interact` refuse while a weapon, fists or a spell is ready (`weapon_drawn`), because the action key attacks then.
 - `vob_interact` with `wait_for_result:true` answers only after the interaction started.

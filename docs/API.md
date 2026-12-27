@@ -936,6 +936,8 @@ i podaje nowy uchwyt bohatera w `player_vob_id`.
 `menu_open` z `open_main_menu:true` i `confirm_open_main_menu:true` działa także po śmierci bohatera. Dalej prowadzi zwykła ścieżka:
 `menu_select`, `menu_open` i `save_load`.
 
+Przy otwartym oknie lub dokumencie menu się nie otworzy i odpowiedź ma `game_state_blocked`. Najpierw użyj `container_close` albo `document_close`.
+
 ### Dane dla twórców modów
 
 `game_state` podaje `time` (`day`, `hour`, `minute`, `night`) i `weather` (`state`, `intensity`, `precipitation_blocked`).

@@ -9,6 +9,7 @@
 - Właściwości przedmiotów podaje `item_inspect`, a ustawienia gry `game_options`.
 - Nowe czynności gracza: `lock_pick`, `transform_end`, `combat_finish` i `player_sneak`.
 - Menu gry otwiera się także po śmierci bohatera, więc można wczytać zapis bez klawiatury.
+- `menu_open` odmawia otwarcia menu gry nad otwartą skrzynią, zwłokami lub dokumentem i wskazuje, co zamknąć.
 - `npc_interact` odmawia dla zwłok i nieprzytomnych (`target_not_talkable`). Wcześniej zgłaszał powodzenie bez skutku.
 - `vob_interact` i `npc_interact` odmawiają z gotową bronią, pięściami lub czarem (`weapon_drawn`), bo klawisz akcji służy wtedy do ataku.
 - `vob_interact` z `wait_for_result:true` odpowiada dopiero po rozpoczęciu interakcji.

@@ -4756,6 +4756,8 @@ json menuSelectResponse(const json& request) {
             {"selected_index", index}, {"selected", selected}};
 }
 
+void requireNoOpenWindow(oCNpc* player);
+
 json menuOpenResponse(const json& request) {
     requireMenuControl();
     zCMenu* menu = activeMenu();
@@ -4769,6 +4771,7 @@ json menuOpenResponse(const json& request) {
         if (menu || !gameMan || !gameMan->IsGameRunning() || !world || !ogame || ogame->inLoadSaveGame ||
             !oCNpc::player || oCNpc::player->IsUnconscious())
             fail("menu_unavailable", "main menu can only be opened in an active, stable game");
+        if (!oCNpc::player->IsDead()) requireNoOpenWindow(oCNpc::player);
         if (pendingMainMenuWorld) fail("operation_in_progress", "main menu opening is already pending");
         pendingMainMenuWorld = world;
         return {{"ok", true}, {"status", "submitted"}, {"result_confirmed", false},
