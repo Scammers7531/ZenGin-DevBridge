@@ -1969,9 +1969,9 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
         oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
         if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
         if (!equippedWeapon && npcWeaponModeIsDrawn(player->GetWeaponMode())) equippedWeapon = npcHeldWeapon(player);
-        // Fists are a fighting stance without an item. After a fist fight only this command ends it.
-        const bool fists = drawTargetMode == NPC_WEAPON_FIST ||
-            (command == "weapon_sheath" && player->GetWeaponMode() == NPC_WEAPON_FIST);
+        // Fists and a ready spell are stances without a weapon. Only this command ends them.
+        const bool fists = drawTargetMode == NPC_WEAPON_FIST || (command == "weapon_sheath" &&
+            (player->GetWeaponMode() == NPC_WEAPON_FIST || player->GetWeaponMode() == NPC_WEAPON_MAG));
         if (!equippedWeapon && !fists) fail("weapon_unavailable", "player has no equipped weapon for this action");
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         if (!animationController) fail("input_unavailable", "player animation controller is unavailable");
@@ -5383,6 +5383,8 @@ json dialogueAdvanceResponse() {
             {"result_confirmed", false}, {"advance_route", "player_human_ai"}};
 }
 
+void requireSheathedWeapon(oCNpc* player);
+
 json npcInteractResponse(const json& request, zCWorld* world) {
     requireDialogueControl();
     requireWorldInteractions();
@@ -5403,6 +5405,7 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     if (!target->CanBeTalkedTo() || !target->CanTalk() || !playerNpc->FreeLineOfSight(target))
         fail("interaction_unavailable", "engine reports that this NPC cannot currently be talked to");
     if (distance > 300.0f) fail("target_too_far", "NPC is outside the normal interaction distance");
+    requireSheathedWeapon(playerNpc);
     if (!zinput) fail("input_unavailable", "game input system is unavailable");
 
     PendingNpcInteraction interaction;
@@ -5444,6 +5447,12 @@ json vobFocusResponse(const json& request, zCWorld* world) {
             {"distance", distance}, {"focused", focused}, {"result_confirmed", focused}};
 }
 
+// With a weapon, fists or a spell ready, the action key attacks instead of using or talking.
+void requireSheathedWeapon(oCNpc* player) {
+    if (player->GetWeaponMode() != NPC_WEAPON_NONE)
+        fail("weapon_drawn", "sheathe the weapon first; the engine uses the action key for fighting now");
+}
+
 json vobInteractResponse(const json& request, zCWorld* world) {
     requireWorldInteractions();
     oCNpc* playerNpc = nullptr;
@@ -5456,6 +5465,7 @@ json vobInteractResponse(const json& request, zCWorld* world) {
     const float distance = playerNpc->GetDistanceToVob(*mob);
     if (!std::isfinite(distance)) fail("interaction_unavailable", "mob distance is unavailable");
     if (distance > 300.0f) fail("target_too_far", "interactive mob is outside normal interaction range");
+    requireSheathedWeapon(playerNpc);
     if (!mob->CanInteractWith(playerNpc)) fail("interaction_unavailable", "engine rejected interaction with this mob");
     if (pendingVobInteraction.active || pendingNpcInteraction.active || pendingDialogueAdvance.active ||
         pendingPlayerControl.active || pendingMonitor.active)

@@ -5067,6 +5067,7 @@
         "target_too_far",
         "timeout",
         "unknown_command",
+        "weapon_drawn",
         "world_changed"
       ],
       "required": [
@@ -5159,6 +5160,7 @@
         "target_too_far",
         "timeout",
         "unknown_command",
+        "weapon_drawn",
         "world_changed"
       ],
       "required": [
@@ -9193,6 +9195,7 @@
         "target_too_far",
         "timeout",
         "unknown_command",
+        "weapon_drawn",
         "world_changed"
       ],
       "required": [

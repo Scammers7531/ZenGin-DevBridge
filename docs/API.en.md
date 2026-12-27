@@ -975,7 +975,7 @@ permission `allow_script_conditions`. The other fields are plain reads.
 | stale_container / stale_container_item | Another window is open, or the item is no longer in it. |
 | container_transfer_unconfirmed / container_transfer_rejected | The amounts afterwards do not match the request, or the engine refused. |
 | target_not_talkable / target_not_lootable | The character is dead or unconscious for a talk, or alive for a search. |
-| weapon_drawn / player_busy | Sheathe the weapon first, or wait until the hero stands. |
+| weapon_drawn / player_busy | Put the weapon, fists or spell away with `weapon_sheath` first, or wait until the hero stands. |
 | target_not_unconscious / target_already_dead / melee_weapon_required | The conditions for finishing off are not met. |
 | not_transformed | The hero is not transformed. |
 | sneak_unavailable | The engine does not allow sneaking now. |

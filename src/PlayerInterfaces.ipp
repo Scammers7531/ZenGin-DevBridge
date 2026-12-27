@@ -107,8 +107,7 @@ void requirePresentPlayer(oCNpc*& player, zCWorld*& world) {
 
 // The engine allows interactions only from its standing animation without a drawn weapon.
 void requireStandingPlayer(oCNpc* player) {
-    if (player->GetWeaponMode() != NPC_WEAPON_NONE)
-        fail("weapon_drawn", "sheathe the weapon first; the engine uses the action key for fighting now");
+    requireSheathedWeapon(player);
     oCAniCtrl_Human* controller = player->GetAnictrl();
     if (!controller || !controller->IsStanding())
         fail("player_busy", "the hero is not standing still");

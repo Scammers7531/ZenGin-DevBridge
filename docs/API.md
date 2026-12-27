@@ -975,7 +975,7 @@ uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
 | stale_container / stale_container_item | Otwarte jest inne okno albo przedmiotu już w nim nie ma. |
 | container_transfer_unconfirmed / container_transfer_rejected | Ilości po operacji nie zgadzają się z żądaniem albo silnik odmówił. |
 | target_not_talkable / target_not_lootable | Postać jest martwa lub nieprzytomna przy rozmowie albo żywa przy przeszukiwaniu. |
-| weapon_drawn / player_busy | Najpierw schowaj broń albo zaczekaj, aż bohater stanie. |
+| weapon_drawn / player_busy | Najpierw schowaj broń, pięści lub czar przez `weapon_sheath` albo zaczekaj, aż bohater stanie. |
 | target_not_unconscious / target_already_dead / melee_weapon_required | Warunki dobicia nie są spełnione. |
 | not_transformed | Bohater nie jest przemieniony. |
 | sneak_unavailable | Silnik nie pozwala się teraz skradać. |
