@@ -1,8 +1,8 @@
 {
   "catalog_version": 1,
   "protocol_version": 1,
-  "native_version": "1.0.0",
-  "notes": "Catalog annotations describe the native v1.0.0 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
+  "native_version": "1.1.0",
+  "notes": "Catalog annotations describe the native v1.1.0 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
   "commands": [
     {
       "name": "audio_diagnostics",
@@ -38,7 +38,7 @@
         "id": "example-1",
         "command": "audio_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -87,7 +87,7 @@
         "id": "example-1",
         "command": "camera_get",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -195,7 +195,7 @@
         "id": "example-1",
         "command": "camera_restore",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -286,7 +286,7 @@
         "id": "example-1",
         "command": "camera_set",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -372,7 +372,7 @@
         "id": "example-1",
         "command": "combat_attack",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -486,7 +486,7 @@
         "id": "example-1",
         "command": "combat_block",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -589,7 +589,7 @@
         "id": "example-1",
         "command": "combat_cancel",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -676,7 +676,7 @@
         "id": "example-1",
         "command": "combat_dodge",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -892,7 +892,7 @@
         "id": "example-1",
         "command": "combat_engage",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1066,6 +1066,106 @@
       }
     },
     {
+      "name": "combat_finish",
+      "category": "combat",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Finish off an unconscious character.",
+      "description_pl": "Dobij nieprzytomną postać.",
+      "permissions": [
+        "allow_combat_control"
+      ],
+      "configuration_condition": null,
+      "game_state": "The hero must hold a melee weapon next to an unconscious character.",
+      "side_effects": [
+        "Kills the character through the finishing attack of the engine; witnesses react."
+      ],
+      "experimental": false,
+      "limitations": "The engine finishes only with a melee weapon.",
+      "parameters": {
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "combat_finish",
+        "protocol_version": 1,
+        "vob_id": "example-handle"
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "combat_finish",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "completed",
+        "target_dead": true
+      },
+      "typical_errors": [
+        "animation_unavailable",
+        "capability_disabled",
+        "event_manager_unavailable",
+        "input_unavailable",
+        "invalid_request",
+        "invalid_target",
+        "melee_weapon_required",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "stale_vob_id",
+        "target_already_dead",
+        "target_not_unconscious",
+        "target_too_far",
+        "timeout",
+        "unknown_command",
+        "world_changed"
+      ],
+      "required": [
+        "vob_id"
+      ],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "result_confirmed",
+        "status",
+        "target_available",
+        "target_dead",
+        "target_vob_id"
+      ],
+      "observed_error_codes": [
+        "animation_unavailable",
+        "capability_disabled",
+        "event_manager_unavailable",
+        "input_unavailable",
+        "invalid_request",
+        "invalid_target",
+        "melee_weapon_required",
+        "stale_vob_id",
+        "target_already_dead",
+        "target_not_unconscious",
+        "target_too_far",
+        "world_changed"
+      ],
+      "response_types": {
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_available": {
+          "type": "boolean"
+        },
+        "target_dead": {
+          "type": "boolean"
+        },
+        "target_vob_id": {
+          "type": "string"
+        }
+      }
+    },
+    {
       "name": "combat_state",
       "category": "combat",
       "access": "read",
@@ -1093,7 +1193,7 @@
         "id": "example-1",
         "command": "combat_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1199,7 +1299,7 @@
         "id": "example-1",
         "command": "combat_status",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1231,6 +1331,245 @@
         },
         "performance": {
           "type": "object"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "name": "container_close",
+      "category": "inventory",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Close the open chest, body or inventory window.",
+      "description_pl": "Zamknij otwartą skrzynię, zwłoki lub okno ekwipunku.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "A window must be open.",
+      "side_effects": [
+        "Closes the window; the hero steps back from a chest."
+      ],
+      "experimental": false,
+      "limitations": "The response follows when the hero can be controlled again.",
+      "parameters": {},
+      "example_request": {
+        "id": "example-1",
+        "command": "container_close",
+        "protocol_version": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "container_close",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "closed",
+        "open": false
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "container_not_open",
+        "invalid_request",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [],
+      "observed_error_codes": [
+        "container_not_open"
+      ],
+      "response_types": {}
+    },
+    {
+      "name": "container_state",
+      "category": "inventory",
+      "access": "read",
+      "capability_group": "read_only",
+      "description": "Read the open chest, body or inventory window.",
+      "description_pl": "Odczytaj otwartą skrzynię, zwłoki lub okno ekwipunku.",
+      "permissions": [],
+      "configuration_condition": null,
+      "game_state": "Requires a loaded world. open is false when no window is open.",
+      "side_effects": [],
+      "experimental": false,
+      "limitations": "container_id is valid only while the same window stays open.",
+      "parameters": {},
+      "example_request": {
+        "id": "example-1",
+        "command": "container_state",
+        "protocol_version": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "container_state",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "open": true,
+        "kind": "chest",
+        "container_id": "c1"
+      },
+      "typical_errors": [
+        "invalid_request",
+        "player_unavailable",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "control_available",
+        "items"
+      ],
+      "observed_error_codes": [
+        "player_unavailable"
+      ],
+      "response_types": {
+        "items": {
+          "type": "array"
+        }
+      }
+    },
+    {
+      "name": "container_transfer",
+      "category": "inventory",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Take items from, or put items into, the open chest or body.",
+      "description_pl": "Wyjmij przedmioty z otwartej skrzyni lub zwłok albo włóż je do środka.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "A chest or a body must be open.",
+      "side_effects": [
+        "Moves items between the hero and the open container."
+      ],
+      "experimental": false,
+      "limitations": "all:true takes everything and accepts neither put, instance_id, nor amount. An emptied body closes its window, as in the game.",
+      "parameters": {
+        "direction": {
+          "type": "string",
+          "enum": [
+            "take",
+            "put"
+          ],
+          "default": "take"
+        },
+        "instance_id": {
+          "type": "integer",
+          "description": "Item instance number returned by container_state or inventory_list."
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 32767
+        },
+        "all": {
+          "type": "boolean",
+          "default": false
+        },
+        "container_id": {
+          "type": "string",
+          "description": "Optional identifier from container_state that must still be current."
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "container_transfer",
+        "protocol_version": 1,
+        "direction": "take",
+        "instance_id": 6709,
+        "amount": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "container_transfer",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "completed",
+        "result_confirmed": true
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "container_not_open",
+        "container_transfer_rejected",
+        "container_transfer_unconfirmed",
+        "insufficient_items",
+        "invalid_request",
+        "inventory_item_not_found",
+        "item_equipped",
+        "protocol_version_unsupported",
+        "stale_container",
+        "stale_container_item",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "constraints": {
+        "anyOf": [
+          {
+            "required": [
+              "instance_id"
+            ]
+          },
+          {
+            "properties": {
+              "all": {
+                "const": true
+              }
+            },
+            "required": [
+              "all"
+            ]
+          }
+        ]
+      },
+      "response_fields_observed": [
+        "container_id",
+        "direction",
+        "moved",
+        "open",
+        "result_confirmed",
+        "status"
+      ],
+      "observed_error_codes": [
+        "container_not_open",
+        "container_transfer_rejected",
+        "insufficient_items",
+        "invalid_request",
+        "stale_container",
+        "stale_container_item"
+      ],
+      "response_types": {
+        "container_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "moved": {
+          "type": "array"
+        },
+        "result_confirmed": {
+          "type": "boolean"
         },
         "status": {
           "type": "string"
@@ -1278,7 +1617,7 @@
         "id": "example-1",
         "command": "daedalus_read",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1386,7 +1725,7 @@
         "id": "example-1",
         "command": "daedalus_search",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1480,7 +1819,7 @@
         "id": "example-1",
         "command": "damage_history",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1543,7 +1882,7 @@
         "id": "example-1",
         "command": "dialogue_advance",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1630,7 +1969,7 @@
         "id": "example-1",
         "command": "dialogue_choices",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1700,7 +2039,7 @@
         "id": "example-1",
         "command": "dialogue_history",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1751,7 +2090,7 @@
         "id": "example-1",
         "command": "dialogue_select",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1830,7 +2169,7 @@
         "id": "example-1",
         "command": "dialogue_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -1959,6 +2298,126 @@
       }
     },
     {
+      "name": "document_close",
+      "category": "inventory",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Close the open map, letter, book or book stand.",
+      "description_pl": "Zamknij otwartą mapę, list, książkę lub pulpit z księgą.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "A document must be open.",
+      "side_effects": [
+        "Closes the document; the hero steps back from a book stand."
+      ],
+      "experimental": false,
+      "limitations": "The response follows when the hero can be controlled again.",
+      "parameters": {},
+      "example_request": {
+        "id": "example-1",
+        "command": "document_close",
+        "protocol_version": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "document_close",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "closed",
+        "open": false
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "document_not_open",
+        "invalid_request",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "control_available",
+        "left_book_stand",
+        "open",
+        "player_in_interaction",
+        "result_confirmed",
+        "status"
+      ],
+      "observed_error_codes": [
+        "document_not_open"
+      ],
+      "response_types": {
+        "open": {
+          "type": "boolean"
+        },
+        "player_in_interaction": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "name": "document_state",
+      "category": "inventory",
+      "access": "read",
+      "capability_group": "read_only",
+      "description": "Read the open map, letter, book or stone tablet.",
+      "description_pl": "Odczytaj otwartą mapę, list, książkę lub kamienną tablicę.",
+      "permissions": [],
+      "configuration_condition": null,
+      "game_state": "Requires a loaded world. open is false when nothing is open.",
+      "side_effects": [],
+      "experimental": false,
+      "limitations": "The text is returned as the game shows it. A map has a level name and no text.",
+      "parameters": {},
+      "example_request": {
+        "id": "example-1",
+        "command": "document_state",
+        "protocol_version": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "document_state",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "open": true
+      },
+      "typical_errors": [
+        "invalid_request",
+        "player_unavailable",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "control_available",
+        "player_in_interaction"
+      ],
+      "observed_error_codes": [
+        "player_unavailable"
+      ],
+      "response_types": {
+        "player_in_interaction": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
       "name": "events_read",
       "category": "events",
       "access": "read",
@@ -1997,7 +2456,7 @@
         "id": "example-1",
         "command": "events_read",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2076,7 +2535,7 @@
         "id": "example-1",
         "command": "events_start",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2149,7 +2608,7 @@
         "id": "example-1",
         "command": "events_stop",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2188,6 +2647,106 @@
       }
     },
     {
+      "name": "game_options",
+      "category": "state",
+      "access": "read",
+      "capability_group": "read_only",
+      "description": "Read game options from memory.",
+      "description_pl": "Odczytaj ustawienia gry z pamięci.",
+      "permissions": [],
+      "configuration_condition": null,
+      "game_state": "Available in the menu and in a loaded world.",
+      "side_effects": [],
+      "experimental": false,
+      "limitations": "Without section, only section names are returned. Values are the texts of the option table and can differ from the file until the game saves them.",
+      "parameters": {
+        "file": {
+          "type": "string",
+          "enum": [
+            "gothic",
+            "mod"
+          ],
+          "default": "gothic"
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "game_options",
+        "protocol_version": 1,
+        "section": "GAME"
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "game_options",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "section": "GAME",
+        "values": {}
+      },
+      "typical_errors": [
+        "invalid_request",
+        "option_section_not_found",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "available",
+        "file",
+        "missing_keys",
+        "reason",
+        "section",
+        "sections",
+        "values"
+      ],
+      "observed_error_codes": [
+        "invalid_request",
+        "option_section_not_found"
+      ],
+      "response_types": {
+        "available": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string"
+        },
+        "missing_keys": {
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array"
+        },
+        "values": {
+          "type": "object"
+        }
+      }
+    },
+    {
       "name": "game_state",
       "category": "state",
       "access": "read",
@@ -2210,7 +2769,7 @@
         "id": "example-1",
         "command": "game_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2241,6 +2800,8 @@
         "player_unconscious",
         "save_load_active",
         "states",
+        "time",
+        "weather",
         "window_active",
         "world_name",
         "world_ready",
@@ -2344,7 +2905,7 @@
         "id": "example-1",
         "command": "inventory_equip",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2352,6 +2913,7 @@
         "capability_disabled",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
@@ -2382,6 +2944,7 @@
         "ambiguous_inventory_item",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
@@ -2453,7 +3016,7 @@
         "id": "example-1",
         "command": "inventory_list",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2534,7 +3097,7 @@
         "id": "example-1",
         "command": "inventory_unequip",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2542,6 +3105,7 @@
         "capability_disabled",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
@@ -2571,6 +3135,7 @@
         "ambiguous_inventory_item",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
@@ -2645,12 +3210,13 @@
         "id": "example-1",
         "command": "inventory_use",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
         "ambiguous_spell",
         "capability_disabled",
+        "event_manager_unavailable",
         "invalid_request",
         "inventory_item_not_found",
         "inventory_limit_exceeded",
@@ -2737,6 +3303,13 @@
         "name_id": {
           "type": "string",
           "default": ""
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 32767,
+          "description": "Number of items to drop from the stack. Without this field the whole stack is dropped."
         }
       },
       "example_request": {
@@ -2749,7 +3322,7 @@
         "id": "example-1",
         "command": "item_drop",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2757,10 +3330,13 @@
         "capability_disabled",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
         "inventory_scan_limit",
+        "item_drop_unconfirmed",
+        "item_equipped",
         "protocol_version_unsupported",
         "timeout",
         "unknown_command"
@@ -2786,6 +3362,7 @@
         "ambiguous_inventory_item",
         "event_manager_unavailable",
         "game_state_blocked",
+        "insufficient_items",
         "invalid_request",
         "inventory_item_not_equipped",
         "inventory_item_not_found",
@@ -2815,6 +3392,111 @@
           "type": "boolean"
         },
         "status": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "name": "item_inspect",
+      "category": "inventory",
+      "access": "read",
+      "capability_group": "read_only",
+      "description": "Read the properties of an item.",
+      "description_pl": "Odczytaj właściwości przedmiotu.",
+      "permissions": [],
+      "configuration_condition": null,
+      "game_state": "Requires a loaded world.",
+      "side_effects": [],
+      "experimental": false,
+      "limitations": "A script definition is read by creating and removing a temporary item. Descriptions are the texts of the running game.",
+      "parameters": {
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        },
+        "instance_id": {
+          "type": "integer",
+          "description": "Item instance number of an inventory item."
+        },
+        "instance": {
+          "type": "string",
+          "description": "Daedalus instance name; works for items nobody carries."
+        },
+        "name_id": {
+          "type": "string",
+          "default": "",
+          "description": "Selects one of several equal instances in the inventory."
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "item_inspect",
+        "protocol_version": 1,
+        "instance": "ITMW_1H_MIL_SWORD"
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "item_inspect",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "instance": "ITMW_1H_MIL_SWORD",
+        "category_name": "melee_weapon",
+        "value": 50
+      },
+      "typical_errors": [
+        "invalid_request",
+        "invalid_target",
+        "inventory_item_not_found",
+        "item_creation_failed",
+        "protocol_version_unsupported",
+        "stale_vob_id",
+        "timeout",
+        "unknown_command",
+        "world_not_ready"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "constraints": {
+        "anyOf": [
+          {
+            "required": [
+              "vob_id"
+            ]
+          },
+          {
+            "required": [
+              "instance_id"
+            ]
+          },
+          {
+            "required": [
+              "instance"
+            ]
+          }
+        ]
+      },
+      "response_fields_observed": [
+        "equipped",
+        "position",
+        "source",
+        "spell_slot",
+        "vob_id"
+      ],
+      "observed_error_codes": [
+        "invalid_request",
+        "invalid_target",
+        "inventory_item_not_found",
+        "item_creation_failed",
+        "stale_vob_id",
+        "world_not_ready"
+      ],
+      "response_types": {
+        "position": {
+          "type": "array"
+        },
+        "source": {
           "type": "string"
         }
       }
@@ -2852,7 +3534,7 @@
         "id": "example-1",
         "command": "item_pickup",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -2951,7 +3633,7 @@
         "id": "example-1",
         "command": "journal_read",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3000,6 +3682,91 @@
       }
     },
     {
+      "name": "lock_pick",
+      "category": "world",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Make one lockpick movement.",
+      "description_pl": "Wykonaj jeden ruch wytrychem.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "The hero must hold the lock after vob_interact, know the skill and carry a lockpick.",
+      "side_effects": [
+        "A wrong movement resets the progress and can break the lockpick, as in the game."
+      ],
+      "experimental": false,
+      "limitations": "The combination is not returned. The game window must be in the foreground.",
+      "parameters": {
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "default": ""
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "lock_pick",
+        "protocol_version": 1,
+        "vob_id": "example-handle",
+        "direction": "left"
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "lock_pick",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "outcome": "correct",
+        "unlocked": false
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "input_unavailable",
+        "invalid_request",
+        "lock_already_open",
+        "lock_not_engaged",
+        "lock_requires_key",
+        "lockpick_required",
+        "object_not_lockable",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "skill_required",
+        "stale_vob_id",
+        "timeout",
+        "unknown_command",
+        "world_changed"
+      ],
+      "required": [
+        "vob_id",
+        "direction"
+      ],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [],
+      "observed_error_codes": [
+        "input_unavailable",
+        "invalid_request",
+        "lock_already_open",
+        "lock_not_engaged",
+        "lock_requires_key",
+        "lockpick_required",
+        "object_not_lockable",
+        "skill_required",
+        "stale_vob_id",
+        "world_changed"
+      ],
+      "response_types": {}
+    },
+    {
       "name": "lock_state",
       "category": "world",
       "access": "read",
@@ -3036,7 +3803,7 @@
         "id": "example-1",
         "command": "lock_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3197,7 +3964,7 @@
         "id": "example-1",
         "command": "menu_back",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3269,7 +4036,7 @@
         "id": "example-1",
         "command": "menu_list",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3353,7 +4120,7 @@
         "id": "example-1",
         "command": "menu_open",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3453,7 +4220,7 @@
         "id": "example-1",
         "command": "menu_select",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3522,7 +4289,7 @@
         "id": "example-1",
         "command": "menu_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3600,7 +4367,7 @@
         "id": "example-1",
         "command": "mob_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -3869,7 +4636,7 @@
         "id": "example-1",
         "command": "monitor",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4033,7 +4800,7 @@
         "id": "example-1",
         "command": "mover_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4140,7 +4907,7 @@
       "description": "Inspect an NPC and available diagnostics.",
       "description_pl": "Sprawdź NPC i dostępne dane diagnostyczne.",
       "permissions": [],
-      "configuration_condition": null,
+      "configuration_condition": "evaluate_conditions runs scripts of the mod and requires allow_script_conditions; everything else is a plain read.",
       "game_state": "NPC inspection and interaction require a loaded world and a current target.",
       "side_effects": [],
       "experimental": false,
@@ -4169,6 +4936,32 @@
         "vob_id": {
           "type": "string",
           "description": "World-scoped object handle."
+        },
+        "include_details": {
+          "type": "boolean",
+          "default": false,
+          "description": "Attributes, protection, level, talents, AI variables and attitude."
+        },
+        "include_routine": {
+          "type": "boolean",
+          "default": false,
+          "description": "Daily routine of the character."
+        },
+        "include_full_inventory": {
+          "type": "boolean",
+          "default": false,
+          "description": "Complete inventory, packed and unpacked, without unpacking it."
+        },
+        "full_inventory_limit": {
+          "type": "integer",
+          "default": 128,
+          "minimum": 1,
+          "maximum": 512
+        },
+        "evaluate_conditions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Runs the condition functions of the dialogue entries. Requires allow_script_conditions and include_dialogue_infos:true."
         }
       },
       "example_request": {
@@ -4181,10 +4974,11 @@
         "id": "example-1",
         "command": "npc_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
+        "capability_disabled",
         "invalid_request",
         "object_not_npc",
         "protocol_version_unsupported",
@@ -4197,7 +4991,10 @@
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
-        "dialogue_infos"
+        "daily_routine",
+        "details",
+        "dialogue_infos",
+        "full_inventory"
       ],
       "constraints": {
         "anyOf": [
@@ -4255,7 +5052,7 @@
         "id": "example-1",
         "command": "npc_interact",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4266,6 +5063,7 @@
         "invalid_target",
         "operation_busy",
         "protocol_version_unsupported",
+        "target_not_talkable",
         "target_too_far",
         "timeout",
         "unknown_command",
@@ -4290,6 +5088,7 @@
         "interaction_unavailable",
         "invalid_target",
         "operation_busy",
+        "target_not_talkable",
         "target_too_far",
         "world_changed"
       ],
@@ -4302,6 +5101,87 @@
         },
         "input": {
           "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "name": "npc_loot",
+      "category": "npc",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Open the belongings of a dead or unconscious character.",
+      "description_pl": "Otwórz rzeczy martwej lub nieprzytomnej postaci.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "The hero must stand next to the body with a sheathed weapon.",
+      "side_effects": [
+        "Opens the window of the body; animal trophies follow the rules of the scripts."
+      ],
+      "experimental": false,
+      "limitations": "Worn armor and equipped weapons stay on the body, as in the game. An empty body opens no window.",
+      "parameters": {
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "npc_loot",
+        "protocol_version": 1,
+        "vob_id": "example-handle"
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "npc_loot",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "opened"
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "invalid_request",
+        "invalid_target",
+        "operation_unconfirmed",
+        "player_busy",
+        "protocol_version_unsupported",
+        "stale_vob_id",
+        "target_not_lootable",
+        "target_too_far",
+        "timeout",
+        "unknown_command",
+        "world_changed"
+      ],
+      "required": [
+        "vob_id"
+      ],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "distance",
+        "result_confirmed",
+        "status"
+      ],
+      "observed_error_codes": [
+        "invalid_request",
+        "invalid_target",
+        "stale_vob_id",
+        "target_not_lootable",
+        "target_too_far",
+        "world_changed"
+      ],
+      "response_types": {
+        "distance": {
+          "type": "number"
         },
         "result_confirmed": {
           "type": "boolean"
@@ -4385,7 +5265,7 @@
         "id": "example-1",
         "command": "npc_search",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true,
         "results": [],
         "matches_scanned": 0
@@ -4465,7 +5345,7 @@
         "id": "example-1",
         "command": "ping",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true,
         "plugin": "ZenGinDevBridge",
         "world_ready": true,
@@ -4522,7 +5402,7 @@
         "id": "example-1",
         "command": "player_collision",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4615,6 +5495,10 @@
           "default": 2500,
           "minimum": 500,
           "maximum": 10000
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "example_request": {
@@ -4627,7 +5511,7 @@
         "id": "example-1",
         "command": "player_move",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4638,8 +5522,10 @@
         "invalid_request",
         "movement_unavailable",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
         "protocol_version_unsupported",
+        "sneak_unavailable",
         "spell_not_ready",
         "stale_vob",
         "timeout",
@@ -4662,7 +5548,9 @@
         "invalid_request",
         "movement_unavailable",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
+        "sneak_unavailable",
         "spell_not_ready",
         "stale_vob",
         "waypoint_not_found",
@@ -4735,6 +5623,10 @@
           "default": 450,
           "maximum": 1200,
           "description": "When following, must exceed tolerance by at least 20."
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "example_request": {
@@ -4747,15 +5639,17 @@
         "id": "example-1",
         "command": "player_navigate",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
         "capability_disabled",
         "invalid_request",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
         "protocol_version_unsupported",
+        "sneak_unavailable",
         "stale_vob",
         "timeout",
         "unknown_command",
@@ -4791,6 +5685,7 @@
         "capability_disabled",
         "invalid_request",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
         "stale_vob",
         "waynet_limit",
@@ -4799,6 +5694,83 @@
         "world_not_ready"
       ],
       "response_types": {}
+    },
+    {
+      "name": "player_sneak",
+      "category": "player",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "Start or end lasting sneaking.",
+      "description_pl": "Włącz lub wyłącz trwałe skradanie.",
+      "permissions": [
+        "allow_player_control"
+      ],
+      "configuration_condition": null,
+      "game_state": "The hero must stand on the ground and know how to sneak.",
+      "side_effects": [
+        "Changes the walk mode; later movement and navigation keep it."
+      ],
+      "experimental": false,
+      "limitations": "Water, a fight or a script can end sneaking. Read interface.walk_mode in player_state.",
+      "parameters": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "example_request": {
+        "id": "example-1",
+        "command": "player_sneak",
+        "protocol_version": 1,
+        "enabled": true
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "player_sneak",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "completed",
+        "sneaking": true
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "input_unavailable",
+        "invalid_request",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "sneak_unavailable",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [
+        "enabled"
+      ],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "requested",
+        "result_confirmed",
+        "sneaking",
+        "status",
+        "walk_mode"
+      ],
+      "observed_error_codes": [
+        "capability_disabled",
+        "input_unavailable",
+        "invalid_request",
+        "sneak_unavailable"
+      ],
+      "response_types": {
+        "requested": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      }
     },
     {
       "name": "player_state",
@@ -4827,7 +5799,7 @@
         "id": "example-1",
         "command": "player_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -4844,10 +5816,12 @@
         "body_state",
         "collision_support",
         "ground_probe",
+        "interface",
         "ledge_probe",
         "movement",
         "player",
-        "progression"
+        "progression",
+        "protection"
       ],
       "observed_error_codes": [
         "invalid_request",
@@ -4930,7 +5904,7 @@
         "id": "example-1",
         "command": "player_teleport",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5043,7 +6017,7 @@
         "id": "example-1",
         "command": "player_turn",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5135,6 +6109,10 @@
           "default": 100,
           "minimum": 20,
           "maximum": 1000
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "example_request": {
@@ -5147,7 +6125,7 @@
         "id": "example-1",
         "command": "player_walk_to",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5158,8 +6136,10 @@
         "invalid_request",
         "movement_unavailable",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
         "protocol_version_unsupported",
+        "sneak_unavailable",
         "spell_not_ready",
         "stale_vob",
         "timeout",
@@ -5193,7 +6173,9 @@
         "invalid_request",
         "movement_unavailable",
         "operation_busy",
+        "player_movement_locked",
         "player_unavailable",
+        "sneak_unavailable",
         "spell_not_ready",
         "stale_vob",
         "waypoint_not_found",
@@ -5262,7 +6244,7 @@
         "id": "example-1",
         "command": "raycast",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5415,7 +6397,7 @@
         "id": "example-1",
         "command": "raycast_batch",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5477,7 +6459,7 @@
         "id": "example-1",
         "command": "resource_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5572,7 +6554,7 @@
         "id": "example-1",
         "command": "save_create",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5632,7 +6614,7 @@
         "id": "example-1",
         "command": "save_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5706,7 +6688,7 @@
         "id": "example-1",
         "command": "save_list",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5794,7 +6776,7 @@
         "id": "example-1",
         "command": "save_load",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5858,7 +6840,7 @@
         "id": "example-1",
         "command": "save_status",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -5932,7 +6914,7 @@
         "id": "example-1",
         "command": "scenario_start",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6019,7 +7001,7 @@
         "id": "example-1",
         "command": "scenario_status",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6085,7 +7067,7 @@
         "id": "example-1",
         "command": "screenshot",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6184,7 +7166,7 @@
         "id": "example-1",
         "command": "script_trace",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6333,7 +7315,7 @@
         "id": "example-1",
         "command": "surface_grid",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6392,6 +7374,9 @@
             "set_daedalus_int",
             "set_daedalus_float",
             "set_daedalus_string",
+            "set_attitude",
+            "remove_npc",
+            "set_weather",
             "restore"
           ],
           "description": "Selects the operation within this command."
@@ -6424,7 +7409,7 @@
         },
         "vob_id": {
           "type": "string",
-          "description": "World-scoped handle of the NPC to move."
+          "description": "World-scoped handle of a character. Required by move_npc, set_attitude and remove_npc; optional for set_attribute, set_guild, give_item and remove_item, which otherwise change the hero."
         },
         "day": {
           "type": "integer",
@@ -6512,7 +7497,9 @@
             "acrobat",
             "firemaster",
             "regenerate",
-            "take_animal_trophy"
+            "take_animal_trophy",
+            "foreign_language",
+            "wisp_detector"
           ],
           "default": ""
         },
@@ -6527,6 +7514,28 @@
         "waypoint": {
           "type": "string",
           "default": ""
+        },
+        "attitude": {
+          "type": "string",
+          "enum": [
+            "hostile",
+            "angry",
+            "neutral",
+            "friendly"
+          ],
+          "default": ""
+        },
+        "confirm_remove": {
+          "type": "boolean",
+          "default": false
+        },
+        "weather": {
+          "type": "string",
+          "enum": [
+            "rain",
+            "clear"
+          ],
+          "default": ""
         }
       },
       "example_request": {
@@ -6539,7 +7548,7 @@
         "id": "example-1",
         "command": "test_setup",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6551,9 +7560,11 @@
         "invalid_request",
         "invalid_target",
         "item_removal_unconfirmed",
+        "operation_busy",
         "player_unavailable",
         "protocol_version_unsupported",
         "setup_ledger_full",
+        "setup_state_uncertain",
         "spawn_unavailable",
         "spawn_unconfirmed",
         "symbol_write_unconfirmed",
@@ -6561,6 +7572,7 @@
         "timer_unavailable",
         "unknown_command",
         "waypoint_not_found",
+        "weather_unavailable",
         "world_not_ready"
       ],
       "required": [
@@ -6756,6 +7768,28 @@
               "maximum": 1000000
             }
           }
+        },
+        "set_attitude": {
+          "required": [
+            "vob_id",
+            "attitude"
+          ]
+        },
+        "remove_npc": {
+          "required": [
+            "confirm_remove",
+            "vob_id"
+          ],
+          "properties": {
+            "confirm_remove": {
+              "const": true
+            }
+          }
+        },
+        "set_weather": {
+          "required": [
+            "weather"
+          ]
         }
       },
       "observed_error_codes": [
@@ -6820,7 +7854,7 @@
         "id": "example-1",
         "command": "trade_cancel",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -6908,7 +7942,7 @@
         "id": "example-1",
         "command": "trade_commit",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7047,7 +8081,7 @@
         "id": "example-1",
         "command": "trade_items",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7088,7 +8122,7 @@
         "id": "example-1",
         "command": "trade_state",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7234,7 +8268,7 @@
         "id": "example-1",
         "command": "trade_transfer",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7346,6 +8380,84 @@
       }
     },
     {
+      "name": "transform_end",
+      "category": "player",
+      "access": "mutation",
+      "capability_group": "mutating",
+      "description": "End a transformation into an animal.",
+      "description_pl": "Zakończ przemianę w zwierzę.",
+      "permissions": [
+        "allow_world_interactions"
+      ],
+      "configuration_condition": null,
+      "game_state": "The hero must be transformed by a spell.",
+      "side_effects": [
+        "The hero returns to the human form."
+      ],
+      "experimental": false,
+      "limitations": "The handle of the hero changes; use player_vob_id from the response.",
+      "parameters": {},
+      "example_request": {
+        "id": "example-1",
+        "command": "transform_end",
+        "protocol_version": 1
+      },
+      "example_response": {
+        "id": "example-1",
+        "command": "transform_end",
+        "protocol_version": 1,
+        "plugin_version": "1.1.0",
+        "ok": true,
+        "status": "completed",
+        "transformed": false
+      },
+      "typical_errors": [
+        "capability_disabled",
+        "invalid_request",
+        "not_transformed",
+        "operation_unconfirmed",
+        "protocol_version_unsupported",
+        "timeout",
+        "unknown_command"
+      ],
+      "required": [],
+      "response_example_kind": "envelope excerpt",
+      "example_request_kind": "illustrative; names and handles must be resolved in the current world",
+      "response_fields_observed": [
+        "control_available",
+        "health",
+        "instance_after",
+        "instance_before",
+        "player_vob_id",
+        "result_confirmed",
+        "status",
+        "transformed"
+      ],
+      "observed_error_codes": [
+        "not_transformed"
+      ],
+      "response_types": {
+        "health": {
+          "type": "object"
+        },
+        "instance_after": {
+          "type": "string"
+        },
+        "instance_before": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "transformed": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
       "name": "trigger_inspect",
       "category": "world",
       "access": "read",
@@ -7378,7 +8490,7 @@
         "id": "example-1",
         "command": "trigger_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7467,7 +8579,7 @@
         "id": "example-1",
         "command": "trigger_search",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7626,7 +8738,7 @@
         "id": "example-1",
         "command": "visual_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7789,7 +8901,7 @@
         "id": "example-1",
         "command": "vob",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -7865,7 +8977,7 @@
         "May change the game or controller state."
       ],
       "experimental": false,
-      "limitations": "Native validation and current engine state determine acceptance; a successful submission may not confirm the effect.",
+      "limitations": "The response follows after 250 ms and reports whether the engine kept the focus.",
       "parameters": {
         "vob_id": {
           "type": "string",
@@ -7882,11 +8994,12 @@
         "id": "example-1",
         "command": "vob_focus",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
         "capability_disabled",
+        "focus_not_kept",
         "interaction_unavailable",
         "invalid_request",
         "protocol_version_unsupported",
@@ -7901,6 +9014,7 @@
       "response_example_kind": "envelope excerpt",
       "example_request_kind": "illustrative; names and handles must be resolved in the current world",
       "response_fields_observed": [
+        "current_focus",
         "distance",
         "focused",
         "name",
@@ -7913,6 +9027,12 @@
         "world_changed"
       ],
       "response_types": {
+        "current_focus": {
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "distance": {
           "type": "number"
         },
@@ -7968,7 +9088,7 @@
         "id": "example-1",
         "command": "vob_hierarchy",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8053,7 +9173,7 @@
         "id": "example-1",
         "command": "vob_interact",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8193,7 +9313,7 @@
         "id": "example-1",
         "command": "vob_search",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8295,7 +9415,7 @@
         "id": "example-1",
         "command": "waynet_check",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8390,7 +9510,7 @@
         "id": "example-1",
         "command": "waynet_local_graph",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8484,7 +9604,7 @@
         "id": "example-1",
         "command": "waynet_nearest",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8570,7 +9690,7 @@
         "id": "example-1",
         "command": "waynet_route",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8648,7 +9768,7 @@
         "id": "example-1",
         "command": "waypoint_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8719,7 +9839,7 @@
         "id": "example-1",
         "command": "waypoint_search",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8787,7 +9907,8 @@
           "type": "string",
           "enum": [
             "bow",
-            "crossbow"
+            "crossbow",
+            "fist"
           ]
         }
       },
@@ -8800,7 +9921,7 @@
         "id": "example-1",
         "command": "weapon_draw",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [
@@ -8900,7 +10021,7 @@
         "id": "example-1",
         "command": "weapon_sheath",
         "protocol_version": 1,
-        "plugin_version": "1.0.0",
+        "plugin_version": "1.1.0",
         "ok": true
       },
       "typical_errors": [

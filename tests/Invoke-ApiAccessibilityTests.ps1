@@ -5,7 +5,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $catalog = Get-Content -LiteralPath (Join-Path $root 'docs/api-commands.json') -Raw | ConvertFrom-Json
 $requests = Get-Content -LiteralPath (Join-Path $root 'docs/schemas/request.schema.json') -Raw | ConvertFrom-Json
 $responses = Get-Content -LiteralPath (Join-Path $root 'docs/schemas/response.schema.json') -Raw | ConvertFrom-Json
-if ($catalog.commands.Count -ne 85 -or $requests.oneOf.Count -ne 85 -or $responses.oneOf.Count -ne 86) {
+if ($catalog.commands.Count -ne 97 -or $requests.oneOf.Count -ne 97 -or $responses.oneOf.Count -ne 98) {
     throw 'Catalog and schema command counts differ.'
 }
 for ($i=0; $i -lt $catalog.commands.Count; $i++) {
@@ -56,7 +56,7 @@ foreach ($bad in @('{"allow_block":true}','{"tactics":"legacy","combo_max_steps"
 }
 # An engine refusal as the plugin sends it (src/ipc/OperationResults.cpp), and incomplete ones.
 $use = $responses.oneOf | Where-Object { $_.properties.command.const -eq 'inventory_use' } | ConvertTo-Json -Depth 40 -Compress
-$refusal = @{ id='x'; command='inventory_use'; protocol_version=1; plugin_version='1.0.0'; ok=$false; status='rejected'
+$refusal = @{ id='x'; command='inventory_use'; protocol_version=1; plugin_version='1.1.0'; ok=$false; status='rejected'
     engine_accepted=$false; result_confirmed=$false; reason='engine_can_use_rejected'; error_code='operation_rejected'; error='the operation did not succeed' }
 if (-not (Test-Json -Json (ConvertTo-Json $refusal -Compress) -Schema $use -ErrorAction SilentlyContinue)) { throw 'An engine refusal was rejected.' }
 foreach ($field in 'error_code','error','protocol_version','ok','id','command','plugin_version') {
@@ -111,4 +111,4 @@ if (Test-Json -Json '{"id":"x","command":"ping","protocol_version":1,"plugin_ver
 if (-not (Test-Json -Json '{"id":"x","command":"unknown","protocol_version":1,"plugin_version":"0.8.0","ok":false,"error_code":"unknown_command","error":"unknown command"}' -Schema ($responses|ConvertTo-Json -Depth 100 -Compress) -ErrorAction SilentlyContinue)) {
     throw 'Unknown-command error envelope was rejected.'
 }
-Write-Output "PASS: 85 request and response examples, $requiredChecks missing, null and wrong required fields, mode conditions and refusals."
+Write-Output "PASS: 97 request and response examples, $requiredChecks missing, null and wrong required fields, mode conditions and refusals."

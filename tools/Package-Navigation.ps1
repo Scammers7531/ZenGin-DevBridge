@@ -76,7 +76,7 @@ try{
         }
         Write-ZipEntry $archive $name $bytes;$hashes[$name]=Get-BytesHash $bytes
     }
-    $manifest=[ordered]@{version=$Version;plugin_version=$Version;protocol_version=1;architecture='x86';api_commands=85;
+    $manifest=[ordered]@{version=$Version;plugin_version=$Version;protocol_version=1;architecture='x86';api_commands=97;
         source_revision=$revision;native_source_revision=$record.source_revision;dll_sha256=$hashes['ZenGinDevBridge.dll'];build=$record;files=$hashes} | ConvertTo-Json -Depth 10
     Write-ZipEntry $archive 'manifest.json' ([Text.UTF8Encoding]::new($false).GetBytes($manifest+[Environment]::NewLine))
 }finally{if($archive){$archive.Dispose()};$base.Dispose()}

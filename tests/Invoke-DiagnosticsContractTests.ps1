@@ -6,7 +6,7 @@ $trace = Get-Content -LiteralPath (Join-Path $root 'src/ScriptDiagnostics.ipp') 
 $client = Get-Content -LiteralPath (Join-Path $root 'client/powershell/Query-DevBridge.ps1') -Raw
 $set = [regex]::Match($client, 'ValidateSet\(([^\r\n]+)\)').Groups[1].Value
 $commands = @([regex]::Matches($set, "'([a-z_]+)'") | ForEach-Object { $_.Groups[1].Value })
-if ($commands.Count -ne 85 -or @($commands | Select-Object -Unique).Count -ne 85) { throw 'Expected 85 unique client commands.' }
+if ($commands.Count -ne 97 -or @($commands | Select-Object -Unique).Count -ne 97) { throw 'Expected 97 unique client commands.' }
 foreach ($command in @('script_trace','visual_diagnostics','audio_diagnostics','resource_diagnostics')) {
     if ($plugin -notmatch ('command == "' + $command + '"')) { throw "Missing route: $command" }
 }
@@ -18,4 +18,4 @@ if ($trace -notmatch 'max_duration_ms' -or $trace -notmatch 'max_calls' -or $tra
 if ($diagnostics -notmatch '(?s)json codeMasterTriggeredSlaves\(.*?flags\.orderRelevant\s*\?.*?:\s*MAX_SLAVES') {
     throw 'Unordered CodeMaster slots must be inspected independently of the ordered counter.'
 }
-Write-Output 'PASS: 85 unique client commands, diagnostic routes, defaults and bounds (source contracts only).'
+Write-Output 'PASS: 97 unique client commands, diagnostic routes, defaults and bounds (source contracts only).'

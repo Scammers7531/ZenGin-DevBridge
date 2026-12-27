@@ -1958,23 +1958,27 @@ json combatActionResponse(const json& request, const std::string& command, zCWor
                 fail("invalid_request", "weapon_type is only supported as a string for weapon_draw");
             const std::string type = request["weapon_type"].get<std::string>();
             oCItem* ranged = player->GetEquippedRangedWeapon();
-            if (type == "bow") drawTargetMode = NPC_WEAPON_BOW;
+            if (type == "fist") drawTargetMode = NPC_WEAPON_FIST;
+            else if (type == "bow") drawTargetMode = NPC_WEAPON_BOW;
             else if (type == "crossbow") drawTargetMode = NPC_WEAPON_CBOW;
-            else fail("invalid_request", "weapon_type must be bow or crossbow");
+            else fail("invalid_request", "weapon_type must be bow, crossbow, or fist");
             const int flag = type == "bow" ? ITM_FLAG_BOW : ITM_FLAG_CROSSBOW;
-            if (!ranged || !ranged->HasFlag(flag))
+            if (type != "fist" && (!ranged || !ranged->HasFlag(flag)))
                 fail("weapon_unavailable", "the requested ranged weapon is not equipped");
         }
         oCItem* equippedWeapon = player->GetEquippedMeleeWeapon();
         if (!equippedWeapon) equippedWeapon = player->GetEquippedRangedWeapon();
         if (!equippedWeapon && npcWeaponModeIsDrawn(player->GetWeaponMode())) equippedWeapon = npcHeldWeapon(player);
-        if (!equippedWeapon) fail("weapon_unavailable", "player has no equipped weapon for this action");
+        // Fists are a fighting stance without an item. After a fist fight only this command ends it.
+        const bool fists = drawTargetMode == NPC_WEAPON_FIST ||
+            (command == "weapon_sheath" && player->GetWeaponMode() == NPC_WEAPON_FIST);
+        if (!equippedWeapon && !fists) fail("weapon_unavailable", "player has no equipped weapon for this action");
         oCAniCtrl_Human* animationController = player->GetAnictrl();
         if (!animationController) fail("input_unavailable", "player animation controller is unavailable");
         const int weaponMode = player->GetWeaponMode();
-        if (command == "weapon_draw" && npcWeaponModeIsDrawn(weaponMode))
+        if (command == "weapon_draw" && (npcWeaponModeIsDrawn(weaponMode) || (fists && weaponMode == NPC_WEAPON_FIST)))
             fail("weapon_action_unavailable", "a weapon is drawn or its draw animation is already in progress");
-        if (command == "weapon_sheath" && !npcWeaponModeIsDrawn(weaponMode))
+        if (command == "weapon_sheath" && !fists && !npcWeaponModeIsDrawn(weaponMode))
             fail("weapon_action_unavailable", "player weapon animation mode is not the normal drawn-weapon stance");
         zCEventManager* eventManager = player->GetEM();
         if (!eventManager) fail("event_manager_unavailable", "player event manager is unavailable");
@@ -4558,6 +4562,9 @@ bool restoreKeyboardFocus() {
     SetFocus(hWndApp);
     return gameHasKeyboardFocus();
 }
+json gameTimeJson();
+json weatherJson(zCWorld* world);
+
 json gameStateResponse(zCWorld* world) {
     const bool running = gameMan && gameMan->IsGameRunning() != 0;
     oCNpc* playerNpc = oCNpc::player;
@@ -4633,7 +4640,9 @@ json gameStateResponse(zCWorld* world) {
             {"menu_id", menuId}, {"menu_kind", menuKind},
             {"normal_control_likely_available", likelyControl},
             {"normal_control_state", likelyControl ? "likely_available" : "blocked_or_unavailable"},
-            {"control_blockers", std::move(blocked)}, {"states", std::move(states)}};
+            {"control_blockers", std::move(blocked)}, {"states", std::move(states)},
+            {"time", running && world ? gameTimeJson() : json(nullptr)},
+            {"weather", running && world ? weatherJson(world) : json(nullptr)}};
 }
 
 json menuStateResponse() {
@@ -4749,8 +4758,9 @@ json menuOpenResponse(const json& request) {
             !request["confirm_open_main_menu"].get<bool>())
             fail("menu_action_confirmation_required", "opening the main menu requires explicit confirmation");
         zCWorld* world = currentWorld();
+        // A dead hero needs the menu most: loading a save is the only way on.
         if (menu || !gameMan || !gameMan->IsGameRunning() || !world || !ogame || ogame->inLoadSaveGame ||
-            !oCNpc::player || oCNpc::player->IsDead() || oCNpc::player->IsUnconscious())
+            !oCNpc::player || oCNpc::player->IsUnconscious())
             fail("menu_unavailable", "main menu can only be opened in an active, stable game");
         if (pendingMainMenuWorld) fail("operation_in_progress", "main menu opening is already pending");
         pendingMainMenuWorld = world;
@@ -5379,6 +5389,8 @@ json npcInteractResponse(const json& request, zCWorld* world) {
     zCVob* targetVob = requireVobHandle(request, world);
     if (!classIsOrDerives(targetVob, oCNpc::classDef)) fail("invalid_target", "vob_id does not identify an NPC");
     oCNpc* target = static_cast<oCNpc*>(targetVob);
+    if (target->IsDead() || target->IsUnconscious())
+        fail("target_not_talkable", "a dead or unconscious character cannot talk; use npc_loot to search the body");
     const float distance = playerNpc->GetDistanceToVob(*target);
     if (!std::isfinite(distance)) fail("interaction_unavailable", "NPC distance is unavailable");
     if (!target->CanBeTalkedTo() || !target->CanTalk() || !playerNpc->FreeLineOfSight(target))
@@ -5501,6 +5513,9 @@ json itemPickupResponse(const json& request, zCWorld* world) {
             {"result_requires_observation", true}};
 }
 
+json itemRow(oCItem* item, oCNpc* owner);
+int itemSpellSlot(oCNpc* owner, oCItem* item);
+
 json inventoryListResponse(const json& request) {
     oCNpc* playerNpc = oCNpc::player;
     if (!playerNpc) return {{"ok", true}, {"available", false}, {"items", json::array()},
@@ -5513,13 +5528,9 @@ json inventoryListResponse(const json& request) {
     for (int count = 0; node && count < 4096; ++count, node = node->next) {
         oCItem* item = node->data;
         if (!item) continue;
-        const zSTRING display = item->GetName(0);
-        all.push_back({{"instance_id", item->instanz},
-                       {"instance", transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8)},
-                       {"name_id", transcode(item->nameID.ToChar(), 1250, CP_UTF8)},
-                       {"name", transcode(display.ToChar(), 1250, CP_UTF8)},
-                       {"amount", item->amount}, {"value", item->GetValue()},
-                       {"category", playerNpc->inventory2.GetCategory(item)}});
+        json row = itemRow(item, playerNpc);
+        row["category"] = playerNpc->inventory2.GetCategory(item);
+        all.push_back(std::move(row));
     }
     const int total = static_cast<int>(all.size());
     if (offset > total) fail("invalid_request", "inventory offset exceeds the item count");
@@ -5610,6 +5621,35 @@ json inventoryUseResponse(const json& request) {
     return result;
 }
 
+// The engine drops a whole inventory entry and finds it by instance, so the rest of the stack
+// leaves the inventory for the moment of the drop and returns to it afterwards.
+json dropPartOfStack(oCNpc* player, oCItem* item, int amount, const std::string& instance, const std::string& name) {
+    if (item->HasFlag(ITM_FLAG_ACTIVE)) fail("item_equipped", "take the item off before dropping it");
+    const int instanceId = item->instanz;
+    const int before = item->amount;
+    oCItem* rest = player->RemoveFromInv(item, before - amount);
+    if (!rest || rest == item) fail("item_drop_rejected", "the engine did not split the stack");
+    const bool dropped = player->DoDropVob(item) != 0;
+    player->PutInInv(rest);
+    int after = 0;
+    zCListSort<oCItem>* node = &player->inventory2.inventory;
+    for (int count = 0; node && count < 4096; ++count, node = node->next)
+        if (node->data && node->data->instanz == instanceId) after += node->data->amount;
+    const bool confirmed = dropped && after == before - amount;
+    appendRuntimeEvent("player.item_drop_submitted", {{"instance_id", instanceId}, {"name_id", name},
+        {"amount_before", before}, {"amount", amount}, {"amount_after", after},
+        {"source", "oCNpc::DoDropVob"}, {"result_confirmed", confirmed}});
+    json result = {{"ok", confirmed}, {"status", confirmed ? "completed" : "unconfirmed"}, {"engine_accepted", dropped},
+        {"result_confirmed", confirmed}, {"instance_id", instanceId}, {"instance", instance}, {"name_id", name},
+        {"amount", amount}, {"amount_before", before}, {"amount_after", after}, {"result_requires_observation", !confirmed},
+        {"world_matched", true}};
+    if (!confirmed) {
+        result["error_code"] = "item_drop_unconfirmed";
+        result["error"] = "the inventory amount after the drop does not match the request";
+    }
+    return result;
+}
+
 json inventoryActionResponse(const json& request, const std::string& command) {
     requireWorldInteractions();
     oCNpc* player = nullptr;
@@ -5653,6 +5693,12 @@ json inventoryActionResponse(const json& request, const std::string& command) {
     const std::string instance = transcode(item->GetInstanceName().ToChar(), 1250, CP_UTF8);
     const std::string name = transcode(item->nameID.ToChar(), 1250, CP_UTF8);
     bool resultConfirmed = false;
+    if (request.contains("amount") && command != "item_drop") fail("invalid_request", "amount is supported only by item_drop");
+    if (command == "item_drop" && request.contains("amount")) {
+        const int amount = boundedRequestInt(request, "amount", 1, 1, 32767);
+        if (amount > amountBefore) fail("insufficient_items", "the stack is smaller than amount");
+        if (amount < amountBefore) return dropPartOfStack(player, item, amount, instance, name);
+    }
     if (command == "inventory_equip") {
         if (!player->CanUse(item))
             return {{"ok", false}, {"status", "rejected"}, {"reason", "engine_can_use_rejected"},
@@ -5664,12 +5710,16 @@ json inventoryActionResponse(const json& request, const std::string& command) {
             {"instance_id", instanceId}, {"name_id", name}, {"amount_before", amountBefore},
             {"source", "oCMsgManipulate"}, {"result_confirmed", false}});
     } else if (command == "inventory_unequip") {
+        // Rings, amulets and belts carry only the active flag; runes and scrolls a place in the spell book.
         const bool equipped = player->GetEquippedMeleeWeapon() == item ||
             player->GetEquippedRangedWeapon() == item || player->GetEquippedArmor() == item ||
-            player->GetRightHand() == item || player->GetLeftHand() == item;
-        if (!equipped) fail("inventory_item_not_equipped", "the requested item is not present in the engine's known equipment slots");
+            player->GetRightHand() == item || player->GetLeftHand() == item ||
+            item->HasFlag(ITM_FLAG_ACTIVE) || itemSpellSlot(player, item) >= 0;
+        if (!equipped) fail("inventory_item_not_equipped", "the requested item is not equipped");
         player->UnequipItem(item);
-        resultConfirmed = player->GetEquippedMeleeWeapon() != item &&
+        if (itemSpellSlot(player, item) >= 0) player->GetSpellBook()->DeRegister(item);
+        resultConfirmed = !item->HasFlag(ITM_FLAG_ACTIVE) && itemSpellSlot(player, item) < 0 &&
+            player->GetEquippedMeleeWeapon() != item &&
             player->GetEquippedRangedWeapon() != item && player->GetEquippedArmor() != item &&
             player->GetRightHand() != item && player->GetLeftHand() != item;
         appendRuntimeEvent("player.equipment_change_submitted", {{"action", "unequip"},
@@ -6438,7 +6488,14 @@ zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const st
     return testSetupAllowedSymbol(settings, name, elementIndex, zPAR_TYPE_INT);
 }
 
-json testSetupRestore(oCNpc* player) {
+oCNpc* testSetupUndoSubject(const json& undo, oCNpc* player);
+oCNpc* testSetupSubject(const json& request, zCWorld* world, oCNpc* player);
+void testSetupAttitude(const json& request, oCNpc* npc, oCNpc* player, json& record);
+void testSetupRemoveNpc(const json& request, oCNpc* npc, oCNpc* player, json& record);
+void testSetupWeather(const json& request, zCWorld* world, json& record);
+zCSkyControler_Outdoor* outdoorSky(zCWorld* world);
+
+json testSetupRestore(oCNpc* hero) {
     json restored = json::array(), irreversible = json::array(), stale = json::array();
     for (auto it = testSetupLedger.rbegin(); it != testSetupLedger.rend(); ++it) {
         json& row = *it;
@@ -6457,7 +6514,19 @@ json testSetupRestore(oCNpc* player) {
         const std::string kind = undo.value("kind", std::string{});
         bool ok = false;
         try {
-        if (kind == "time") {
+        oCNpc* const player = testSetupUndoSubject(undo, hero);
+        if (!player) fail("target_unavailable", "the changed character no longer exists");
+        if (kind == "attitude") {
+            player->SetAttitude(undo.at("attitude").get<int>());
+            player->SetTmpAttitude(undo.at("temporary").get<int>());
+            ok = player->attitude == undo.at("attitude").get<int>() && player->tmp_attitude == undo.at("temporary").get<int>();
+        } else if (kind == "weather") {
+            if (zCSkyControler_Outdoor* sky = outdoorSky(currentWorld())) {
+                sky->rainFX.timeStartRain = undo.at("start").get<float>();
+                sky->rainFX.timeStopRain = undo.at("stop").get<float>();
+                ok = true;
+            }
+        } else if (kind == "time") {
             oCWorldTimer* timer = ogame ? ogame->GetWorldTimer() : nullptr;
             if (timer) {
                 timer->SetDay(undo.value("day", 0));
@@ -6563,6 +6632,8 @@ json testSetupRestore(oCNpc* player) {
 }
 
 json testSetupResponse(const json& request, zCWorld* world) {
+    static const std::unordered_set<std::string> characterActions = {
+        "set_attribute", "set_guild", "give_item", "remove_item", "set_attitude", "remove_npc"};
     const BridgeSettings& settings = bridgeSettings();
     if (!request.contains("action") || !request["action"].is_string())
         fail("invalid_request", "test_setup requires a supported action; use status to inspect the setup ledger");
@@ -6591,6 +6662,14 @@ json testSetupResponse(const json& request, zCWorld* world) {
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player || player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is unavailable, dead, or unconscious");
     json record = {{"setup_id", nextTestSetupId}, {"action", action}, {"applied_at_unix_ms", unixTimeMs()}};
+    // The changes of one character apply to the hero, or to the character named by vob_id.
+    oCNpc* const hero = player;
+    if (characterActions.contains(action)) player = testSetupSubject(request, world, hero);
+    const bool otherCharacter = player != hero;
+    if (otherCharacter) {
+        record["vob_id"] = request["vob_id"];
+        record["instance"] = transcode(player->GetInstanceName().ToChar(), 1250, CP_UTF8);
+    }
     if (action == "set_time") {
         if (!request.contains("hour") || !request.contains("minute"))
             fail("invalid_request", "set_time requires hour (0-23) and minute (0-59); day is optional");
@@ -6626,7 +6705,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["attribute"] = name;
         record["before"] = before;
         record["after"] = player->GetAttribute(attributeId);
-        record["target"] = "player";
+        record["target"] = otherCharacter ? "npc" : "player";
         record["confirmed"] = player->GetAttribute(attributeId) == value;
         record["undo"] = {{"kind", "attribute"}, {"attribute_id", attributeId}, {"value", before}};
     } else if (action == "set_progression") {
@@ -6652,7 +6731,8 @@ json testSetupResponse(const json& request, zCWorld* world) {
             {"mage", oCNpcTalent::NPC_TAL_MAGE},
             {"pickpocket", oCNpcTalent::NPC_TAL_PICKPOCKET}, {"runes", oCNpcTalent::NPC_TAL_RUNES},
             {"acrobat", oCNpcTalent::NPC_TAL_ACROBAT}, {"firemaster", oCNpcTalent::NPC_TAL_FIREMASTER},
-            {"regenerate", oCNpcTalent::NPC_TAL_REGENERATE}, {"take_animal_trophy", oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY}
+            {"regenerate", oCNpcTalent::NPC_TAL_REGENERATE}, {"take_animal_trophy", oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY},
+            {"foreign_language", kTalentForeignLanguage}, {"wisp_detector", kTalentWispDetector}
         };
         const std::string name = request.value("talent", std::string{});
         int id = -1;
@@ -6690,6 +6770,12 @@ json testSetupResponse(const json& request, zCWorld* world) {
         player->SetTrueGuild(guild);
         record["after"] = {{"guild", player->GetGuild()}, {"true_guild", player->GetTrueGuild()}};
         record["confirmed"] = player->GetGuild() == guild && player->GetTrueGuild() == guild;
+    } else if (action == "set_attitude") {
+        testSetupAttitude(request, player, hero, record);
+    } else if (action == "remove_npc") {
+        testSetupRemoveNpc(request, player, hero, record);
+    } else if (action == "set_weather") {
+        testSetupWeather(request, world, record);
     } else if (action == "spawn_npc") {
         if (!request.value("confirm_spawn", false))
             fail("confirmation_required", "spawn_npc requires confirm_spawn:true; reload the test world to undo");
@@ -6765,7 +6851,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["amount_after"] = after;
         record["confirmed"] = after >= before && after - before == amount;
         record["item_name"] = itemName;
-        record["target"] = "player";
+        record["target"] = otherCharacter ? "npc" : "player";
         if (after > before)
             record["undo"] = {{"kind", "give_item"}, {"instance", instance}, {"amount", after - before}, {"expected_current", after}};
         if (!record["confirmed"].get<bool>())
@@ -6795,7 +6881,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["amount_removed"] = amount;
         record["amount_before"] = before;
         record["amount_after"] = after;
-        record["target"] = "player";
+        record["target"] = otherCharacter ? "npc" : "player";
         record["undo"] = {{"kind", "remove_item"}, {"instance", instance}, {"amount", amount}, {"expected_current", after}};
         record["note"] = "restore creates a new item of the same instance, not the original object";
     } else if (action == "set_daedalus_float" || action == "set_daedalus_string") {
@@ -6863,6 +6949,7 @@ json testSetupResponse(const json& request, zCWorld* world) {
     } else {
         fail("invalid_request", "unsupported test_setup action");
     }
+    if (otherCharacter && record.contains("undo")) record["undo"]["vob_id"] = request["vob_id"];
     record["world_generation"] = vobHandleRegistry.worldGeneration;
     testSetupLedger.push_back(record);
     ++nextTestSetupId;

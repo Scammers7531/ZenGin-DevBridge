@@ -23,7 +23,8 @@ $script:ReadOnlyCommands = @(
     'waynet_local_graph','waynet_check','waynet_route','daedalus_search','daedalus_read','mover_inspect','trigger_search',
     'trigger_inspect','mob_inspect','lock_state','trade_state','trade_items','game_state','menu_state','menu_list','save_list',
     'save_inspect','save_status','dialogue_state','dialogue_choices','dialogue_history','inventory_list','journal_read',
-    'events_read','combat_state','damage_history','combat_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
+    'events_read','combat_state','damage_history','combat_status','visual_diagnostics','audio_diagnostics','resource_diagnostics',
+    'item_inspect','container_state','document_state','game_options'
 )
 
 # The longest time a parent process waits for a client with this request timeout.

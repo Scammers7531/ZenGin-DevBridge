@@ -27,6 +27,7 @@ const sharedOnly = {
   player_move:['target','waypoint','tolerance'],
   player_walk_to:['direction','keys','native_jump','expect_body_state','expect_mana_decrease',
     'ladder_pause_after_ms','ladder_pause_ms','ladder_reverse_after_ms','ladder_vob_id'],
+  inventory_equip:['amount'], inventory_unequip:['amount'],
   raycast_batch:['center','radius_x','radius_z','spacing','down_range','include_bbox'],
   surface_grid:['probes','default_flags']
 };
@@ -36,7 +37,8 @@ const sharedOnly = {
 const conditionallyRequired = {
   monitor:['symbols','target','names'], player_move:['keys','expect_body_state','ladder_vob_id'],
   player_walk_to:['direction','keys','expect_body_state','ladder_vob_id'],
-  test_setup:['hour','minute','value','guild','talent','skill']
+  test_setup:['hour','minute','value','guild','talent','skill'],
+  item_inspect:['vob_id'], container_transfer:['instance_id']
 };
 // Overloaded helpers that read no request parameters.
 const knownOverloads = new Set([]);

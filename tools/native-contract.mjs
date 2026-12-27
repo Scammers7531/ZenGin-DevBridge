@@ -4,7 +4,7 @@ import fs from 'node:fs';
 export function inspectNative(root = '.') {
   const files = ['src/Plugin.ipp','src/Diagnostics.ipp','src/Lifecycle.ipp',
     'src/VisualDiagnostics.ipp','src/AudiovisualDiagnostics.ipp','src/NavigationRuntime.ipp','src/ScriptDiagnostics.ipp',
-    'src/AutonomousCombatRuntime.ipp'];
+    'src/AutonomousCombatRuntime.ipp','src/PlayerInterfaces.ipp','src/ModdingDiagnostics.ipp'];
   const sources = files.map(f => fs.readFileSync(root + '/' + f, 'utf8').replace(/\r/g, ''));
   const plugin = sources[0];
   const functions = new Map();
@@ -25,7 +25,8 @@ export function inspectNative(root = '.') {
     allowMenuControl:'allow_menu_control',allowSaveOperations:'allow_save_operations',
     allowDialogueControl:'allow_dialogue_control',allowWorldInteractions:'allow_world_interactions',
     allowCombatControl:'allow_combat_control',allowTestSetup:'allow_test_setup',
-    allowScriptTracing:'allow_script_tracing',allowScenarioStart:'allow_scenario_start'
+    allowScriptTracing:'allow_script_tracing',allowScenarioStart:'allow_scenario_start',
+    allowScriptConditions:'allow_script_conditions'
   };
   const capabilities = new Map();
   for (const m of cap.matchAll(/\{"([a-z_]+)",\s*([^}]+)\}/g)) {
@@ -40,6 +41,15 @@ export function inspectNative(root = '.') {
     const body = plugin.slice(condition.index+condition[0].length, branches[i+1]?.index ?? condition.index+condition[0].length+500);
     for (const name of names) dispatch.set(name, body);
   }
+  // Commands of PlayerInterfaces.ipp have one handler each. Most answer after their effect was
+  // observed, so the call is written here in the form that the scans below follow.
+  const interfaceCommands = new Set();
+  const table = functions.get('playerInterfaceCommand') || '';
+  for (const m of table.matchAll(/command == "([a-z_]+)"\)\s*(?:result = )?(\w+)\(/g)) {
+    interfaceCommands.add(m[1]);
+    dispatch.set(m[1], 'result = '+m[2]+'(request);');
+  }
+  functions.delete('playerInterfaceCommand');
   function parameters(body, depth, seen) {
     const result = {};
     const add = (name, value={}) => { result[name] = {...value, ...result[name]}; };
@@ -85,7 +95,11 @@ export function inspectNative(root = '.') {
       if(functions.has(m[1])) parts.push(functions.get(m[1]));
     for (const m of body.matchAll(/\bresult\s*=\s*([A-Za-z_]\w*)\s*\(/g))
       if(functions.has(m[1])) parts.push(functions.get(m[1]));
-    return parts;
+    if (interfaceCommands.has(name))
+      for (const part of parts.slice(1))
+        for (const m of part.matchAll(/\b([A-Za-z_]\w*)\(request\b/g))
+          if (functions.has(m[1]) && !parts.includes(functions.get(m[1]))) parts.push(functions.get(m[1]));
+    return [...new Set(parts)];
   }
   function responseFields(name) {
     const parts=handlerParts(name);

@@ -603,6 +603,43 @@
           }
         },
         "command": {
+          "const": "combat_finish"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
           "const": "combat_state"
         },
         "protocol_version": {
@@ -657,6 +694,149 @@
         "command"
       ],
       "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "container_close"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "container_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "container_transfer"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "take",
+            "put"
+          ],
+          "default": "take"
+        },
+        "instance_id": {
+          "type": "integer",
+          "description": "Item instance number returned by container_state or inventory_list."
+        },
+        "name_id": {
+          "type": "string",
+          "default": ""
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 32767
+        },
+        "all": {
+          "type": "boolean",
+          "default": false
+        },
+        "container_id": {
+          "type": "string",
+          "description": "Optional identifier from container_state that must still be current."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "instance_id"
+          ]
+        },
+        {
+          "properties": {
+            "all": {
+              "const": true
+            }
+          },
+          "required": [
+            "all"
+          ]
+        }
+      ]
     },
     {
       "type": "object",
@@ -1013,6 +1193,70 @@
           }
         },
         "command": {
+          "const": "document_close"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "document_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
           "const": "events_read"
         },
         "protocol_version": {
@@ -1109,6 +1353,61 @@
         "expires_at_unix_ms": {
           "type": "integer",
           "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "game_options"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "file": {
+          "type": "string",
+          "enum": [
+            "gothic",
+            "mod"
+          ],
+          "default": "gothic"
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "minItems": 1,
+          "maxItems": 64
         }
       },
       "required": [
@@ -1354,6 +1653,13 @@
         "name_id": {
           "type": "string",
           "default": ""
+        },
+        "amount": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 32767,
+          "description": "Number of items to drop from the stack. Without this field the whole stack is dropped."
         }
       },
       "required": [
@@ -1362,6 +1668,72 @@
         "instance_id"
       ],
       "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "item_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        },
+        "instance_id": {
+          "type": "integer",
+          "description": "Item instance number of an inventory item."
+        },
+        "instance": {
+          "type": "string",
+          "description": "Daedalus instance name; works for items nobody carries."
+        },
+        "name_id": {
+          "type": "string",
+          "default": "",
+          "description": "Selects one of several equal instances in the inventory."
+        }
+      },
+      "required": [
+        "id",
+        "command"
+      ],
+      "additionalProperties": true,
+      "anyOf": [
+        {
+          "required": [
+            "vob_id"
+          ]
+        },
+        {
+          "required": [
+            "instance_id"
+          ]
+        },
+        {
+          "required": [
+            "instance"
+          ]
+        }
+      ]
     },
     {
       "type": "object",
@@ -1447,6 +1819,52 @@
       "required": [
         "id",
         "command"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "lock_pick"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "default": ""
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id",
+        "direction"
       ],
       "additionalProperties": true
     },
@@ -2046,6 +2464,32 @@
         "vob_id": {
           "type": "string",
           "description": "World-scoped object handle."
+        },
+        "include_details": {
+          "type": "boolean",
+          "default": false,
+          "description": "Attributes, protection, level, talents, AI variables and attitude."
+        },
+        "include_routine": {
+          "type": "boolean",
+          "default": false,
+          "description": "Daily routine of the character."
+        },
+        "include_full_inventory": {
+          "type": "boolean",
+          "default": false,
+          "description": "Complete inventory, packed and unpacked, without unpacking it."
+        },
+        "full_inventory_limit": {
+          "type": "integer",
+          "default": 128,
+          "minimum": 1,
+          "maximum": 512
+        },
+        "evaluate_conditions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Runs the condition functions of the dialogue entries. Requires allow_script_conditions and include_dialogue_infos:true."
         }
       },
       "required": [
@@ -2083,6 +2527,43 @@
         },
         "command": {
           "const": "npc_interact"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vob_id": {
+          "type": "string",
+          "description": "World-scoped object handle."
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "vob_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "npc_loot"
         },
         "protocol_version": {
           "const": 1
@@ -2326,6 +2807,10 @@
           "default": 2500,
           "minimum": 500,
           "maximum": 10000
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "required": [
@@ -2407,6 +2892,10 @@
           "default": 450,
           "maximum": 1200,
           "description": "When following, must exceed tolerance by at least 20."
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "required": [
@@ -2431,6 +2920,42 @@
           ]
         }
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "player_sneak"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "enabled"
+      ],
+      "additionalProperties": true
     },
     {
       "type": "object",
@@ -2637,6 +3162,10 @@
           "default": 100,
           "minimum": 20,
           "maximum": 1000
+        },
+        "sneak": {
+          "type": "boolean",
+          "description": "Sneak only during this operation."
         }
       },
       "required": [
@@ -3360,6 +3889,9 @@
             "set_daedalus_int",
             "set_daedalus_float",
             "set_daedalus_string",
+            "set_attitude",
+            "remove_npc",
+            "set_weather",
             "restore"
           ],
           "description": "Selects the operation within this command."
@@ -3392,7 +3924,7 @@
         },
         "vob_id": {
           "type": "string",
-          "description": "World-scoped handle of the NPC to move."
+          "description": "World-scoped handle of a character. Required by move_npc, set_attitude and remove_npc; optional for set_attribute, set_guild, give_item and remove_item, which otherwise change the hero."
         },
         "day": {
           "type": "integer",
@@ -3480,7 +4012,9 @@
             "acrobat",
             "firemaster",
             "regenerate",
-            "take_animal_trophy"
+            "take_animal_trophy",
+            "foreign_language",
+            "wisp_detector"
           ],
           "default": ""
         },
@@ -3494,6 +4028,28 @@
         },
         "waypoint": {
           "type": "string",
+          "default": ""
+        },
+        "attitude": {
+          "type": "string",
+          "enum": [
+            "hostile",
+            "angry",
+            "neutral",
+            "friendly"
+          ],
+          "default": ""
+        },
+        "confirm_remove": {
+          "type": "boolean",
+          "default": false
+        },
+        "weather": {
+          "type": "string",
+          "enum": [
+            "rain",
+            "clear"
+          ],
           "default": ""
         }
       },
@@ -3826,6 +4382,64 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_attitude"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "vob_id",
+              "attitude"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "remove_npc"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "confirm_remove",
+              "vob_id"
+            ],
+            "properties": {
+              "confirm_remove": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "set_weather"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "then": {
+            "required": [
+              "weather"
+            ]
+          }
         }
       ]
     },
@@ -4036,6 +4650,38 @@
         "side",
         "row_index",
         "instance_id"
+      ],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "not": {
+            "enum": [
+              ".",
+              ".."
+            ]
+          }
+        },
+        "command": {
+          "const": "transform_end"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "expires_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "command"
       ],
       "additionalProperties": true
     },
@@ -4860,7 +5506,8 @@
           "type": "string",
           "enum": [
             "bow",
-            "crossbow"
+            "crossbow",
+            "fist"
           ]
         }
       },

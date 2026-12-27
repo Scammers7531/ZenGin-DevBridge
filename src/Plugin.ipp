@@ -418,6 +418,7 @@ struct BridgeSettings {
     bool allowCombatControl = false;
     bool allowTestSetup = false;
     bool allowScriptTracing = false;
+    bool allowScriptConditions = false;
     std::vector<std::string> testSetupSymbols;
     std::filesystem::path gameRoot;
     std::filesystem::path exchangeDir;
@@ -531,6 +532,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowCombatControl = config.value("allow_combat_control", false);
         settings.allowTestSetup = config.value("allow_test_setup", false);
         settings.allowScriptTracing = config.value("allow_script_tracing", false);
+        settings.allowScriptConditions = config.value("allow_script_conditions", false);
         if (config.contains("test_setup_symbols")) {
             const auto& symbols = config["test_setup_symbols"];
             if (!symbols.is_array() || symbols.size() > 32)
@@ -584,6 +586,7 @@ BridgeSettings readBridgeSettingsFromDisk() {
         settings.allowCombatControl = false;
         settings.allowTestSetup = false;
         settings.allowScriptTracing = false;
+        settings.allowScriptConditions = false;
         settings.configError = error.what();
     }
     return settings;
@@ -1377,7 +1380,8 @@ json bridgeCapabilities() {
         {"scenario_status", settings.configValid && !settings.statusSymbols.empty()},
         {"combat_state", true}, {"damage_history", true}, {"combat_status", true},
         {"trade_state", true}, {"trade_items", true}, {"mob_inspect", true}, {"lock_state", true},
-        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}, {"audio_diagnostics", true}, {"resource_diagnostics", true}
+        {"trigger_search", true}, {"trigger_inspect", true}, {"visual_diagnostics", true}, {"audio_diagnostics", true}, {"resource_diagnostics", true},
+        {"item_inspect", true}, {"container_state", true}, {"document_state", true}, {"game_options", true}
     };
     json mutating = {
         {"camera_set", settings.configValid && settings.allowCameraControl},
@@ -1402,6 +1406,14 @@ json bridgeCapabilities() {
         {"vob_focus", settings.configValid && settings.allowWorldInteractions},
         {"vob_interact", settings.configValid && settings.allowWorldInteractions},
         {"item_pickup", settings.configValid && settings.allowWorldInteractions},
+        {"npc_loot", settings.configValid && settings.allowWorldInteractions},
+        {"container_transfer", settings.configValid && settings.allowWorldInteractions},
+        {"container_close", settings.configValid && settings.allowWorldInteractions},
+        {"document_close", settings.configValid && settings.allowWorldInteractions},
+        {"transform_end", settings.configValid && settings.allowWorldInteractions},
+        {"lock_pick", settings.configValid && settings.allowWorldInteractions},
+        {"player_sneak", settings.configValid && settings.allowPlayerControl},
+        {"combat_finish", settings.configValid && settings.allowCombatControl},
         {"inventory_use", settings.configValid && settings.allowWorldInteractions},
         {"inventory_equip", settings.configValid && settings.allowWorldInteractions},
         {"inventory_unequip", settings.configValid && settings.allowWorldInteractions},
@@ -1429,6 +1441,7 @@ json bridgeCapabilities() {
                    {"world_interactions_enabled", settings.configValid && settings.allowWorldInteractions},
                    {"combat_control_enabled", settings.configValid && settings.allowCombatControl},
                    {"script_tracing_enabled", settings.configValid && settings.allowScriptTracing},
+                   {"script_conditions_enabled", settings.configValid && settings.allowScriptConditions},
                    {"scenario_dispatch_enabled", settings.configValid && settings.allowScenarioStart &&
                        !settings.scenarioRequestSymbol.empty() && !settings.scenarios.empty()}};
     if (!settings.configValid) result["config_error"] = settings.configError;
@@ -1448,6 +1461,8 @@ void stopScriptTrace(const char* reason);
 // Menu opening is deferred until the request pump has returned.
 zCWorld* pendingMainMenuWorld = nullptr;
 #include "Lifecycle.ipp"
+#include "PlayerInterfaces.ipp"
+#include "ModdingDiagnostics.ipp"
 #include "AutonomousCombatRuntime.ipp"
 
 // Called whenever handles of the old world become invalid. A new world can reuse the address of
@@ -1465,6 +1480,7 @@ void detachOperationsFromWorld() {
     if (pendingCombatDodgeObservation.active) pendingCombatDodgeObservation.world = replaced;
     if (pendingCombatController.active) pendingCombatController.world = replaced;
     if (pendingMonitor.active) pendingMonitor.world = replaced;
+    if (pendingConfirmation.active) pendingConfirmation.world = replaced;
     pendingTradeTransfer = PendingTradeTransfer{};
     pendingMainMenuWorld = nullptr;
     humanCombatTraceBaseline = HumanCombatTraceBaseline{};
@@ -1741,7 +1757,8 @@ void processRequest() {
                 "waynet_local_graph", "waynet_check", "waynet_route", "daedalus_search", "daedalus_read",
                 "mover_inspect", "trigger_search", "trigger_inspect", "mob_inspect", "lock_state", "trade_state", "trade_items",
                 "raycast", "raycast_batch", "surface_grid", "camera_get", "monitor", "screenshot",
-                "visual_diagnostics", "audio_diagnostics", "resource_diagnostics"
+                "visual_diagnostics", "audio_diagnostics", "resource_diagnostics",
+                "item_inspect", "container_state", "document_state", "game_options"
             };
             if (!combatSafeCommands.contains(command))
                 fail("operation_busy", "combat action or controller is active; only read-only diagnostics and combat_cancel are accepted");
@@ -1819,8 +1836,8 @@ void processRequest() {
                 result = dialogueHistoryResponse(request);
             } else if (command == "npc_interact") {
                 result = npcInteractResponse(request, world);
-            } else if (command == "vob_focus") {
-                result = vobFocusResponse(request, world);
+            } else if (isPlayerInterfaceCommand(command)) {
+                if (!playerInterfaceCommand(command, request, world, result)) return;
             } else if (command == "vob_interact") {
                 result = vobInteractResponse(request, world);
             } else if (command == "item_pickup") {
@@ -1886,6 +1903,8 @@ void processRequest() {
                 result = scriptTraceResponse(request);
             } else if (command == "visual_diagnostics") {
                 result = visualDiagnostics(request, world);
+            } else if (command == "game_options") {
+                result = gameOptionsResponse(request);
             } else if (command == "audio_diagnostics") {
                 if (!world) fail("world_not_ready", "no world is currently loaded");
                 result = audioDiagnostics(request);
@@ -2197,6 +2216,12 @@ void pumpBridgeRuntime() {
         runStage("scan_processing_error", [] { processPendingScan(); });
     } else if (pendingPlayerControl.active) {
         runStage("player_control_processing_error", [] { processPendingPlayerControl(); });
+    } else if (pendingConfirmation.active) {
+        if (!runStage("confirmation_processing_error", [] { processPendingConfirmation(); }))
+            runStage("confirmation_processing_error", [] {
+                finishConfirmation({{"ok", false}, {"error_code", "internal_error"}, {"result_confirmed", false},
+                    {"action_submitted", true}, {"error", "the effect could not be read"}});
+            });
     } else if (pendingMonitor.active) {
         runStage("monitor_processing_error", [] { processPendingMonitor(); });
     } else {
@@ -2328,7 +2353,7 @@ void __fastcall BridgeRenderBlit(oCGame* self, void* vtable) {
         zCWorld* expectedWorld = pendingMainMenuWorld;
         pendingMainMenuWorld = nullptr;
         if (gameMan && gameMan->IsGameRunning() && currentWorld() == expectedWorld &&
-            oCNpc::player && !oCNpc::player->IsDead() && !oCNpc::player->IsUnconscious() &&
+            oCNpc::player && !oCNpc::player->IsUnconscious() &&
             !activeMenu() && ogame && !ogame->inLoadSaveGame) {
             int mode = 1;
             if (gameMan->MenuEnabled(mode)) gameMan->Menu(mode);

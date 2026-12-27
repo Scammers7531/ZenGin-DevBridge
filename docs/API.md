@@ -848,6 +848,138 @@ Aby anulować, utwórz `cancel-sequence.flag` z innego procesu; runner i klient 
 Pozostałe błędy wejścia, uprawnień, blokad sterowania i zajętych operacji opisują sekcje powyżej i tabela błędów v0.3.0.
 
 
+## Komendy dodane w v1.1.0
+
+Wersja 1.1.0 dodaje 12 komend, razem jest ich 97. Protokół 1, dotychczasowe komendy, pola żądań i odpowiedzi pozostają bez zmian.
+Nowe komendy zmieniające stan odpowiadają dopiero po zaobserwowaniu skutku: `result_confirmed:true` oznacza, że skutek nastąpił.
+Gdy skutku nie widać w wyznaczonym czasie, odpowiedź ma `ok:false`, `error_code:"operation_unconfirmed"`
+i `action_submitted:true`. Odczytaj wtedy stan i nie powtarzaj czynności bez sprawdzenia.
+
+Zwykłe czynności gracza wymagają `allow_world_interactions`, `allow_player_control` lub `allow_combat_control`.
+Przygotowanie testów to osobne uprawnienie `allow_test_setup`, a wykonanie warunków dialogów `allow_script_conditions`.
+
+| Komenda | Rodzaj | Uprawnienie | Działanie |
+| --- | --- | --- | --- |
+| `item_inspect` | odczyt | — | Właściwości przedmiotu |
+| `container_state` | odczyt | — | Zawartość otwartej skrzyni, zwłok lub okna ekwipunku |
+| `container_transfer` | czynność gracza | `allow_world_interactions` | Wyjęcie lub włożenie przedmiotów |
+| `container_close` | czynność gracza | `allow_world_interactions` | Zamknięcie skrzyni, zwłok lub okna ekwipunku |
+| `npc_loot` | czynność gracza | `allow_world_interactions` | Przeszukanie martwej lub nieprzytomnej postaci |
+| `document_state` | odczyt | — | Treść otwartej mapy, listu, książki lub tablicy |
+| `document_close` | czynność gracza | `allow_world_interactions` | Zamknięcie dokumentu i odejście od pulpitu |
+| `transform_end` | czynność gracza | `allow_world_interactions` | Powrót z przemiany w zwierzę |
+| `lock_pick` | czynność gracza | `allow_world_interactions` | Jeden ruch wytrychem |
+| `player_sneak` | czynność gracza | `allow_player_control` | Trwałe skradanie |
+| `combat_finish` | czynność gracza | `allow_combat_control` | Dobicie nieprzytomnej postaci |
+| `game_options` | odczyt | — | Ustawienia gry z pamięci silnika |
+
+### Skrzynie i zwłoki
+
+Skrzynię otwiera `vob_interact`, a zwłoki lub nieprzytomną postać `npc_loot`. Bohater musi stać obok, ze schowaną bronią.
+Otwarte okno blokuje ruch: `player_move`, `player_walk_to` i `player_navigate` zwracają wtedy `player_movement_locked`.
+
+```json
+{"id":"loot-1","command":"npc_loot","protocol_version":1,"vob_id":"w1-v2"}
+{"id":"loot-2","command":"container_state","protocol_version":1}
+{"id":"loot-3","command":"container_transfer","protocol_version":1,"direction":"take","instance_id":6709,"amount":2}
+{"id":"loot-4","command":"container_transfer","protocol_version":1,"all":true}
+{"id":"loot-5","command":"container_close","protocol_version":1}
+```
+
+`container_state` podaje `open`, `kind` (`chest`, `corpse`, `unconscious`, `inventory` lub `steal`), `container_id`,
+`owner_vob_id`, `empty` i `items`. `container_id` przekazany do `container_transfer` chroni przed użyciem innego okna (`stale_container`).
+`container_transfer` podaje dla każdego przedmiotu ilości przed i po, osobno u bohatera i w pojemniku.
+`all:true` zabiera wszystko. Opróżnione zwłoki zamykają okno same, tak jak w grze. Puste zwłoki zwracają `status:"empty"` i nie otwierają okna.
+Noszony pancerz i wyposażona broń zostają przy zwłokach zgodnie z zasadami silnika. Trofea zwierząt zależą od umiejętności bohatera i skryptów.
+
+`npc_interact` służy wyłącznie do rozmowy. Dla zwłok i nieprzytomnych zwraca `target_not_talkable`.
+
+### Dokumenty
+
+Mapy, listy, książki i tablice otwiera `inventory_use`, a pulpit z księgą `vob_interact`. `document_state` podaje `open`
+i `documents` z polami `kind` (`map` lub `text`), `level` mapy, `page_count` oraz `pages` z tekstem widocznym w grze.
+`document_close` zamyka dokument, a przy pulpicie bohater odstępuje od niego.
+
+### Przedmioty
+
+`item_inspect` przyjmuje `vob_id` przedmiotu w świecie, `instance_id` przedmiotu z ekwipunku lub `instance`, czyli nazwę ze skryptu.
+Zwraca kategorię, wartość, obrażenia i ochronę według typów, wymagania, zmiany atrybutów, opis z gry, czar oraz funkcje skryptu.
+`inventory_list` podaje dodatkowo `equipped`, `spell_slot` i `category_name`. `inventory_unequip` zdejmuje także pierścienie,
+amulety, pasy i runy. `item_drop` przyjmuje opcjonalne `amount`; bez niego upuszcza cały stos.
+
+### Wytrychy
+
+Bohater musi znać umiejętność, mieć `ITKE_LOCKPICK` i trzymać zamek po `vob_interact`. `lock_pick` z `direction` równym `left` lub `right`
+wykonuje jeden ruch przez zwykłe wejście gry. `outcome` ma wartość `correct`, `wrong` lub `unlocked`. Błędny ruch zeruje postęp,
+a wytrych może się złamać (`lockpick_broken`). Kombinacja zamka nie jest ujawniana.
+
+### Skradanie, dobijanie i przemiana
+
+`player_sneak` z `enabled:true` włącza skradanie, które utrzymuje się w kolejnych ruchach i nawigacji aż do `enabled:false`.
+`player_move`, `player_walk_to` i `player_navigate` przyjmują też `sneak:true`: skradanie trwa wtedy tylko przez tę operację,
+a `sneak_kept` podaje, czy silnik utrzymał je przez cały czas. Bez umiejętności silnik odmawia (`sneak_unavailable`).
+
+`combat_finish` wymaga dobytej broni białej i nieprzytomnej postaci obok bohatera. `weapon_draw` przyjmuje `weapon_type:"fist"`,
+a `weapon_sheath` kończy także walkę na pięści.
+
+Rzucenie zwoju przemiany przez `player_move` kończy się wynikiem `player_transformed`. `transform_end` przywraca postać człowieka
+i podaje nowy uchwyt bohatera w `player_vob_id`.
+
+### Śmierć bohatera
+
+`menu_open` z `open_main_menu:true` i `confirm_open_main_menu:true` działa także po śmierci bohatera. Dalej prowadzi zwykła ścieżka:
+`menu_select`, `menu_open` i `save_load`.
+
+### Dane dla twórców modów
+
+`game_state` podaje `time` (`day`, `hour`, `minute`, `night`) i `weather` (`state`, `intensity`, `precipitation_blocked`).
+`player_state` podaje `protection` i `interface`: przemianę, tryb ruchu, zapas powietrza, otwarte okno, dokument i dostępność sterowania.
+
+`npc_inspect` przyjmuje dodatkowe pola logiczne:
+
+| Pole | Dodaje |
+| --- | --- |
+| `include_details` | Atrybuty, ochronę, poziom, umiejętności, zmienne `aivar` z nazwami i nastawienie do bohatera |
+| `include_routine` | Plan dnia: godziny, funkcję, punkt i bieżący wpis |
+| `include_full_inventory` | Cały ekwipunek bez jego rozpakowywania; limit w `full_inventory_limit` |
+| `evaluate_conditions` | Wynik warunku każdego wpisu dialogu i `offered_now`; wymaga `include_dialogue_infos:true` |
+
+`evaluate_conditions` uruchamia funkcje warunków ze skryptów moda. Warunek może zmienić stan gry, dlatego wymaga osobnego
+uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
+
+`game_options` bez `section` zwraca nazwy sekcji, a z `section` i opcjonalnym `keys` ich wartości. `file` wybiera `gothic` albo `mod`.
+
+### Rozszerzenia test_setup
+
+`set_attribute`, `set_guild`, `give_item` i `remove_item` przyjmują opcjonalny `vob_id` innej postaci. Nowe akcje:
+
+| Akcja | Pola | Uwagi |
+| --- | --- | --- |
+| `set_attitude` | `vob_id`, `attitude`: `hostile`, `angry`, `neutral` lub `friendly` | Skrypty postaci mogą zmienić nastawienie ponownie |
+| `remove_npc` | `vob_id`, `confirm_remove:true` | Cofnięcie wymaga ponownego wczytania świata |
+| `set_weather` | `weather`: `rain` lub `clear` | Niebo zmienia się stopniowo; skutek podaje `game_state.weather` |
+
+`set_talent` zna także `foreign_language` i `wisp_detector`. `restore` cofa zmiany również u innych postaci.
+
+### Błędy dodane w v1.1.0
+
+| Kod błędu | Znaczenie |
+| --- | --- |
+| container_not_open / document_not_open | Nie ma otwartego okna albo dokumentu. |
+| stale_container / stale_container_item | Otwarte jest inne okno albo przedmiotu już w nim nie ma. |
+| container_transfer_unconfirmed / container_transfer_rejected | Ilości po operacji nie zgadzają się z żądaniem albo silnik odmówił. |
+| target_not_talkable / target_not_lootable | Postać jest martwa lub nieprzytomna przy rozmowie albo żywa przy przeszukiwaniu. |
+| weapon_drawn / player_busy | Najpierw schowaj broń albo zaczekaj, aż bohater stanie. |
+| target_not_unconscious / target_already_dead / melee_weapon_required | Warunki dobicia nie są spełnione. |
+| not_transformed | Bohater nie jest przemieniony. |
+| sneak_unavailable | Silnik nie pozwala się teraz skradać. |
+| lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | Warunki użycia wytrycha nie są spełnione. |
+| item_equipped / insufficient_items / inventory_full | Przedmiot jest założony, jest go za mało albo bohater go nie uniesie. |
+| focus_not_kept | Silnik wybrał inny cel niż wskazany w `vob_focus`. |
+| player_movement_locked | Otwarte okno, dokument lub rozmowa blokuje ruch. |
+| operation_unconfirmed | Czynność wysłano, ale jej skutku nie zaobserwowano w czasie. |
+| option_section_not_found / weather_unavailable | Brak sekcji ustawień albo świat nie ma pogody. |
+
 ## Konfiguracja lokalna
 
 Mapowanie scenario_dispatch.request_symbol musi wskazywać zapisywalną, skalarną globalną zmienną int. Każdy element status_symbols musi być skalarnym globalnym int; stała jest dopuszczalna dla odczytu statusu, lecz nie dla kolejki. Zmienne klasowe, tablice i typy inne niż int są odrzucane przed GetValue lub SetValue kodem configured_symbol_type_mismatch. Stała kolejka zwraca configured_symbol_not_writable. daedalus_read może odczytać stałe, ale nie odczytuje wartości zmiennych klasowych bez kontekstu instancji.

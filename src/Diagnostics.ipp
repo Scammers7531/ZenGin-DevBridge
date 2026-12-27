@@ -41,7 +41,12 @@ json bodyStateJson(int rawId) {
 constexpr int kWaitForAttackDodgeAiFrames = 12;
 constexpr int kWaitForAttackBlockMaxAiFrames = 480;
 
+bool heroIsSneaking(oCNpc* player);
+
 struct PendingPlayerControl {
+    bool sneakRequested = false;
+    bool sneakStarted = false;   // this operation switched the walk mode and has to switch it back
+    bool sneakKept = true;
     bool nativeJump = false;
     bool nativeJumpSubmitted = false;
     int nativeJumpLedgeKind = 0;
@@ -111,8 +116,16 @@ struct PendingPlayerControl {
     zVEC3 settleLastPosition;
     zVEC3 originalHeading = zVEC3(0.0f, 0.0f, 1.0f);
     zVEC3 movementHeading = zVEC3(0.0f, 0.0f, 1.0f);
+    // lock_pick
+    std::string lockVobId;
+    int lockProgressBefore = 0;
+    int lockLength = 0;
+    int lockpicksBefore = 0;
 };
 PendingPlayerControl pendingPlayerControl;
+void finishLockPick(const PendingPlayerControl& finished, bool inputAccepted, const std::string& reason);
+oCSpell* activeTransformation(oCNpc* player);
+const char* walkModeName(int mode);
 // Longer than a brief focus change, shorter than the shortest default stall limit.
 constexpr std::uint64_t kInputRejectedLimitMs = 1000;
 constexpr unsigned kInputRejectedMinFrames = 10;
@@ -2122,6 +2135,14 @@ bool npcHasHostileCombatTarget(oCNpc* npc) {
     return npc && npc->enemy && npc->IsHostile(npc->enemy) != 0;
 }
 
+json npcDetailsJson(oCNpc* npc, oCNpc* player);
+json npcFullInventoryJson(oCNpc* npc, int limit);
+json npcRoutineJson(oCNpc* npc);
+json playerInterfaceState(oCNpc* player);
+json damageTable(const int* values);
+void evaluateDialogueConditions(oCNpc* npc, oCNpc* player, json& infos);
+void requireScriptConditions();
+
 json inspectNpc(oCNpc* npc, zCWorld* world, int inventoryLimit = 8) {
     if (!npc) fail("npc_not_found", "NPC was not found");
     const zVEC3 position = vobPosition(npc);
@@ -2235,7 +2256,7 @@ json dialogueInfosJson(oCNpc* npc, int limit) {
         ++total;
         if (info->told) ++told;
         if (static_cast<int>(rows.size()) >= limit) continue;
-        rows.push_back({{"name", transcode(info->name.ToChar(), 1250, CP_UTF8)}, {"nr", info->pd.nr},
+        rows.push_back({{"name", transcode(info->name.ToChar(), 1250, CP_UTF8)}, {"nr", info->pd.nr}, {"instance_id", info->instance},
             {"important", info->pd.important != 0}, {"permanent", info->pd.permanent != 0},
             {"trade", info->pd.trade != 0}, {"told", info->told != 0},
             {"description", transcode(info->pd.description.ToChar(), 1250, CP_UTF8)},
@@ -2265,6 +2286,22 @@ json npcInspect(const json& request, zCWorld* world) {
     if (request.value("include_dialogue_infos", false))
         result["dialogue_infos"] = dialogueInfosJson(static_cast<oCNpc*>(vob),
             boundedRequestInt(request, "dialogue_info_limit", 64, 1, 256));
+    const auto flag = [&request](const char* key) {
+        if (!request.contains(key)) return false;
+        if (!request[key].is_boolean()) fail("invalid_request", std::string(key) + " must be a boolean");
+        return request[key].get<bool>();
+    };
+    auto* npc = static_cast<oCNpc*>(vob);
+    oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : nullptr;
+    if (flag("evaluate_conditions")) {
+        requireScriptConditions();
+        if (!result.contains("dialogue_infos")) fail("invalid_request", "evaluate_conditions requires include_dialogue_infos:true");
+        evaluateDialogueConditions(npc, player, result["dialogue_infos"]);
+    }
+    if (flag("include_details")) result["details"] = npcDetailsJson(npc, player);
+    if (flag("include_routine")) result["daily_routine"] = npcRoutineJson(npc);
+    if (flag("include_full_inventory"))
+        result["full_inventory"] = npcFullInventoryJson(npc, boundedRequestInt(request, "full_inventory_limit", 128, 1, 512));
     return result;
 }
 
@@ -2354,6 +2391,10 @@ json npcSearch(const json& request, zCWorld* world) {
         {"offset", offset}, {"limit", limit}};
 }
 
+// Night of the Raven uses the places the SDK calls A and B (NPC_TALENT_FOREIGNLANGUAGE, NPC_TALENT_WISPDETECTOR).
+constexpr int kTalentForeignLanguage = oCNpcTalent::NPC_TAL_A;
+constexpr int kTalentWispDetector = oCNpcTalent::NPC_TAL_B;
+
 // ZenGin keeps percentage hit chances separately from the talent skill/value fields.
 int talentHitChanceIndex(int talent) {
     switch (talent) {
@@ -2366,7 +2407,7 @@ int talentHitChanceIndex(int talent) {
 }
 
 // Read-only progression, magic and ranged-combat diagnostics for the player (v0.5.0).
-json playerProgressionJson(oCNpc* player) {
+json talentsJson(oCNpc* player) {
     struct TalentName { int id; const char* name; };
     static const TalentName talentNames[] = {
         {oCNpcTalent::NPC_TAL_1H, "one_handed"}, {oCNpcTalent::NPC_TAL_2H, "two_handed"},
@@ -2377,6 +2418,7 @@ json playerProgressionJson(oCNpc* player) {
         {oCNpcTalent::NPC_TAL_ACROBAT, "acrobat"}, {oCNpcTalent::NPC_TAL_SMITH, "smith"},
         {oCNpcTalent::NPC_TAL_RUNES, "runes"}, {oCNpcTalent::NPC_TAL_ALCHEMY, "alchemy"},
         {oCNpcTalent::NPC_TAL_TAKEANIMALTROPHY, "take_animal_trophy"},
+        {kTalentForeignLanguage, "foreign_language"}, {kTalentWispDetector, "wisp_detector"},
     };
     json talents = json::array();
     for (const TalentName& talent : talentNames) {
@@ -2386,6 +2428,11 @@ json playerProgressionJson(oCNpc* player) {
         if (index >= 0) row["hit_chance"] = player->GetHitChance(index);
         talents.push_back(std::move(row));
     }
+    return talents;
+}
+
+json playerProgressionJson(oCNpc* player) {
+    json talents = talentsJson(player);
     json magic = {{"mana", player->GetAttribute(NPC_ATR_MANA)}, {"mana_max", player->GetAttribute(NPC_ATR_MANAMAX)},
         {"active_spell_nr", player->GetActiveSpellNr()}, {"active_spell_category", player->GetActiveSpellCategory()},
         {"active_spell_level", player->GetActiveSpellLevel()},
@@ -2489,6 +2536,8 @@ json playerState(const json& request, zCWorld* world) {
     result["player"] = true;
     result["body_state"] = bodyStateJson(player->GetBodyState());
     result["progression"] = playerProgressionJson(player);
+    result["protection"] = damageTable(player->protection);
+    result["interface"] = playerInterfaceState(player);
     if (request.contains("include_ledge_probe")) {
         if (!request["include_ledge_probe"].is_boolean())
             fail("invalid_request", "include_ledge_probe must be a boolean");
@@ -2611,6 +2660,12 @@ json inputDiagnostics(unsigned short key) {
             {"bound_controls", boundControls}, {"pressed_controls", pressedControls}};
 }
 
+// A transformation spell replaces the player object while the movement that cast it still runs.
+bool heroWasTransformed(oCNpc* current) {
+    return pendingPlayerControl.expectManaDecrease && current && current != pendingPlayerControl.player &&
+        !current->IsDead() && activeTransformation(current);
+}
+
 void completePlayerControl(bool success, const std::string& reason, bool positionSettled,
                            std::uint64_t settlementMs) {
     // A spell may take effect after input is restored, during position settlement.
@@ -2631,7 +2686,14 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
         player->SetHeadingAtWorld(finished.originalHeading);
         orientationRestored = true;
     }
+    if (finished.sneakStarted && world == finished.world && player && player == finished.player &&
+        !player->IsDead() && heroIsSneaking(player)) player->human_ai->PC_Sneak(1);
     pendingPlayerControl = PendingPlayerControl{};
+    if (finished.command == "lock_pick") {
+        finishLockPick(finished, success, reason);
+        return;
+    }
+    const bool transformed = reason == "player_transformed";
     const zVEC3 finalPosition = player ? vobPosition(player) : finished.startPosition;
     const float moved = distanceBetween(finalPosition, finished.startPosition);
     std::string finalReason = reason;
@@ -2645,25 +2707,30 @@ void completePlayerControl(bool success, const std::string& reason, bool positio
             finalReason = positionSettled ? "target_overshot" : "movement_unsettled";
         }
     }
-    if (success && !finished.expectedBodyState.empty() && !finished.modifierEffectObserved) {
+    if (success && !transformed && !finished.expectedBodyState.empty() && !finished.modifierEffectObserved) {
         success = false;
         finalReason = "expected_body_state_not_observed";
     }
-    if (success && finished.expectManaDecrease && !finished.manaDecreaseObserved) {
+    if (success && !transformed && finished.expectManaDecrease && !finished.manaDecreaseObserved) {
         success = false;
         finalReason = "mana_decrease_not_observed";
     }
     json response = {{"ok", success}, {"reason", finalReason}, {"start_position", vec(finished.startPosition)},
-        {"end_position", vec(finalPosition)}, {"distance_moved", moved},
+        {"end_position", vec(finalPosition)}, {"distance_moved", moved}, {"position_changed", moved >= 1.0f},
         {"elapsed_ms", unixTimeMs() - finished.startMs}, {"input_released", true},
         {"position_settled", positionSettled}, {"settlement_ms", settlementMs},
         {"control_ai_frames", finished.controlAiFrames}, {"input_state_frames", finished.inputStateFrames},
         {"direction", finished.direction},
         {"movement_method", finished.walkTo ? "forward_to_target" :
             finished.headingBasedStrafe ? "lateral_heading_forward" : "engine_direction_input"},
-        {"movement_modifier", finished.walkTo ? json("GAME_SLOW") : json(nullptr)},
+        {"movement_modifier", finished.walkTo && finished.secondaryInputKey == GAME_SLOW ? json("GAME_SLOW") : json(nullptr)},
         {"orientation_restored", orientationRestored},
-        {"world_matched", world == finished.world}, {"player_available", player != nullptr}};
+        {"world_matched", world == finished.world}, {"player_available", player != nullptr},
+        {"movement_blocked", player && player->IsMovLock() != 0}, {"player_transformed", transformed}};
+    if (finished.sneakRequested) {
+        response["sneak_kept"] = finished.sneakKept;
+        response["sneaking_after"] = heroIsSneaking(player);
+    }
     if (!finished.expectedBodyState.empty()) {
         json observedStates = json::array();
         for (const int bodyState : finished.observedBodyStates)
@@ -2744,6 +2811,10 @@ void finishPlayerControl(bool success, const std::string& reason) {
         completePlayerControl(false, "world_changed", false, 0);
         return;
     }
+    if (heroWasTransformed(player)) {
+        completePlayerControl(true, "player_transformed", false, 0);
+        return;
+    }
     if (!player || player != pendingPlayerControl.player || player->IsDead() || player->IsUnconscious()) {
         completePlayerControl(false, "player_unavailable", false, 0);
         return;
@@ -2773,6 +2844,10 @@ void processPlayerControlSettlement() {
     oCNpc* player = ogame ? ogame->GetSelfPlayerVob() : oCNpc::player;
     if (!world || world != pendingPlayerControl.world) {
         completePlayerControl(false, "world_changed", false, unixTimeMs() - pendingPlayerControl.settleStartedMs);
+        return;
+    }
+    if (heroWasTransformed(player)) {
+        completePlayerControl(true, "player_transformed", false, unixTimeMs() - pendingPlayerControl.settleStartedMs);
         return;
     }
     if (!player || player != pendingPlayerControl.player || player->IsDead() || player->IsUnconscious()) {
@@ -2866,6 +2941,10 @@ void processPlayerControlSettlement() {
     completePlayerControl(success, finalReason, positionSettled, now - pendingPlayerControl.settleStartedMs);
 }
 
+bool heroIsSneaking(oCNpc* player) {
+    return player && player->human_ai && player->human_ai->walkmode == ANI_WALKMODE_SNEAK;
+}
+
 void beginPlayerControl(const json& request, const std::string& id, const char* command,
                         zCWorld* world, bool walkTo) {
     const BridgeSettings& settings = bridgeSettings();
@@ -2877,6 +2956,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player) fail("player_unavailable", "player NPC is unavailable");
     if (player->IsDead() || player->IsUnconscious()) fail("player_unavailable", "player is dead or unconscious");
+    if (player->IsMovLock())
+        fail("player_movement_locked", "an open window, document or dialogue holds the hero; close it first (see container_state and document_state)");
     if (walkTo && npcHasHostileCombatTarget(player))
         fail("combat_started", "player walk-to is unavailable while a hostile target is active");
     if (!zinput) fail("input_unavailable", "game input system is unavailable");
@@ -2884,6 +2965,10 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     PendingPlayerControl operation;
     operation.active = true;
     operation.walkTo = walkTo;
+    if (request.contains("sneak")) {
+        if (!request["sneak"].is_boolean()) fail("invalid_request", "sneak must be a boolean");
+        operation.sneakRequested = request["sneak"].get<bool>();
+    }
     if (request.contains("include_ledge_animation")) {
         if (!request["include_ledge_animation"].is_boolean())
             fail("invalid_request", "include_ledge_animation must be a boolean");
@@ -2926,7 +3011,8 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
             player->SetHeadingAtWorld(unitHeading);
         }
         operation.inputKey = GAME_UP;
-        operation.secondaryInputKey = GAME_SLOW;
+        // The slow key would end a lasting sneak mode.
+        operation.secondaryInputKey = operation.sneakRequested || heroIsSneaking(player) ? 0 : GAME_SLOW;
     } else {
         if (!request.contains("direction") || !request["direction"].is_string())
             fail("invalid_request", "player_move requires direction: forward, backward, strafe_left, strafe_right, jump_forward, or sneak_forward");
@@ -3083,6 +3169,13 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
     if ((request.contains("ladder_pause_after_ms") || request.contains("ladder_pause_ms")) &&
         operation.ladderVobId.empty())
         fail("invalid_request", "ladder pause requires a ladder handle");
+    if (operation.sneakRequested && !heroIsSneaking(player)) {
+        if (!player->human_ai || !player->human_ai->CanToggleWalkModeTo(ANI_WALKMODE_SNEAK))
+            fail("sneak_unavailable", "the engine does not let the hero sneak now; the skill, water or the ground may prevent it");
+        player->human_ai->PC_Sneak(1);
+        if (!heroIsSneaking(player)) fail("sneak_unavailable", "the engine did not start sneaking");
+        operation.sneakStarted = true;
+    }
     operation.savedInputState = operation.inputKey && zinput->GetState(operation.inputKey) > 0.0f ? 1 : 0;
     operation.savedSecondaryInputState = operation.secondaryInputKey &&
         zinput->GetState(operation.secondaryInputKey) > 0.0f ? 1 : 0;
@@ -3110,9 +3203,10 @@ void processPendingPlayerControl() {
             return;
         }
         if (!player || player != pendingPlayerControl.player || player->IsDead() || player->IsUnconscious()) {
-            finishPlayerControl(false, "player_unavailable");
+            finishPlayerControl(false, "player_unavailable");   // or player_transformed
             return;
         }
+        if (pendingPlayerControl.sneakRequested && !heroIsSneaking(player)) pendingPlayerControl.sneakKept = false;
         if (!pendingPlayerControl.ladderVobId.empty() &&
             vobHandleRegistry.byId.find(pendingPlayerControl.ladderVobId) == vobHandleRegistry.byId.end()) {
             finishPlayerControl(false, "stale_vob");

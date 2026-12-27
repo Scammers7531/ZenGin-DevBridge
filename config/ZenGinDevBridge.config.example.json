@@ -11,5 +11,6 @@
   "allow_combat_control": false,
   "allow_test_setup": false,
   "allow_script_tracing": false,
+  "allow_script_conditions": false,
   "test_setup_symbols": []
 }

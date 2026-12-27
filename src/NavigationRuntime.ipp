@@ -861,7 +861,7 @@ bool stepNavigationLedge(zCWorld* world, oCNpc* player, const zVEC3& position, s
         n.steer = zVEC3(position.n[0] + n.ledgeInward.n[0]*300.0f, position.n[1],
             position.n[2] + n.ledgeInward.n[2]*300.0f);
         control.targetPosition = n.steer;
-        control.inputKey = GAME_UP; control.secondaryInputKey = GAME_SLOW;
+        control.inputKey = GAME_UP; control.secondaryInputKey = heroIsSneaking(control.player) ? 0 : GAME_SLOW;
         return true;
     }
     case Phase::Ready: {
@@ -915,6 +915,8 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
     oCNpc* player = ogame->GetSelfPlayerVob();
     if (!player || player->IsDead() || player->IsUnconscious())
         fail("player_unavailable", "player is unavailable");
+    if (player->IsMovLock())
+        fail("player_movement_locked", "an open window, document or dialogue holds the hero; close it first (see container_state and document_state)");
     const int targets = static_cast<int>(request.contains("target")) +
         static_cast<int>(request.contains("waypoint")) + static_cast<int>(request.contains("vob_id"));
     if (targets != 1) fail("invalid_request", "provide exactly one of target, waypoint, or vob_id");
@@ -1000,6 +1002,7 @@ void beginNavigationControl(const json& request, const std::string& id, zCWorld*
         }
     } else state.graphReady = true;
     json control = {{"target", vec(state.goal)}, {"duration_ms", 30000}, {"tolerance", tolerance}};
+    if (request.contains("sneak")) control["sneak"] = request["sneak"];
     beginPlayerControl(control, id, "player_navigate", world, true);
     restorePlayerInput();
     pendingPlayerControl.inputKey = pendingPlayerControl.secondaryInputKey = 0;
@@ -1359,5 +1362,6 @@ void processNavigationControl() {
     n.steer = steering;
     control.targetPosition = steering;
     control.inputKey = GAME_UP;
-    control.secondaryInputKey = GAME_SLOW;
+    // The slow key would end a lasting sneak mode.
+    control.secondaryInputKey = heroIsSneaking(control.player) ? 0 : GAME_SLOW;
 }

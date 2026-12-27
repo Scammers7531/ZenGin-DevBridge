@@ -31,7 +31,9 @@ $script:SupportedCommands = @(
     'dialogue_history','npc_interact','vob_focus','vob_interact','item_pickup','inventory_list',
     'inventory_use','inventory_equip','inventory_unequip','item_drop','journal_read','events_start','events_read','events_stop',
     'combat_state','damage_history','weapon_draw','weapon_sheath','combat_attack','combat_block',
-    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','audio_diagnostics','resource_diagnostics','script_trace'
+    'combat_dodge','combat_engage','combat_status','combat_cancel','test_setup','visual_diagnostics','audio_diagnostics','resource_diagnostics','script_trace',
+    'item_inspect','container_state','container_transfer','container_close','npc_loot','document_state','document_close',
+    'transform_end','combat_finish','player_sneak','lock_pick','game_options'
 )
 $script:MutatingCommands = @($script:SupportedCommands | Where-Object { $_ -notin $script:ReadOnlyCommands })
 function Test-StepMutates($Step) {
@@ -42,7 +44,7 @@ function Test-StepMutates($Step) {
 }
 $script:WaitForCommands = @(
     'ping','game_state','menu_state','player_state','player_collision','npc_search','npc_inspect',
-    'inventory_list','combat_state','combat_status','damage_history','events_read','dialogue_state',
+    'inventory_list','container_state','document_state','combat_state','combat_status','damage_history','events_read','dialogue_state',
     'dialogue_choices','trade_state','trade_items','mover_inspect','trigger_search','trigger_inspect','mob_inspect',
     'lock_state','save_status','visual_diagnostics','audio_diagnostics','resource_diagnostics'
 )

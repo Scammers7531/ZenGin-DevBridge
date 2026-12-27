@@ -848,6 +848,138 @@ To cancel, create `cancel-sequence.flag` from another process; the runner and cl
 Other input, permission, control-blocker, and busy-operation errors are described above and in the v0.3.0 error table.
 
 
+## Commands added in v1.1.0
+
+Version 1.1.0 adds 12 commands, for a total of 97. Protocol 1 and the existing commands, request fields and response fields are unchanged.
+New state-changing commands answer only after their effect was observed: `result_confirmed:true` means that it happened.
+When the effect is not visible within the time limit, the response has `ok:false`, `error_code:"operation_unconfirmed"`
+and `action_submitted:true`. Read the state then, and do not repeat the action without checking.
+
+Ordinary player actions need `allow_world_interactions`, `allow_player_control` or `allow_combat_control`.
+Test preparation has the separate permission `allow_test_setup`, and running dialogue conditions has `allow_script_conditions`.
+
+| Command | Kind | Permission | Effect |
+| --- | --- | --- | --- |
+| `item_inspect` | read | — | Properties of an item |
+| `container_state` | read | — | Contents of the open chest, body or inventory window |
+| `container_transfer` | player action | `allow_world_interactions` | Takes items out or puts them in |
+| `container_close` | player action | `allow_world_interactions` | Closes the chest, body or inventory window |
+| `npc_loot` | player action | `allow_world_interactions` | Searches a dead or unconscious character |
+| `document_state` | read | — | Text of the open map, letter, book or tablet |
+| `document_close` | player action | `allow_world_interactions` | Closes the document and leaves a book stand |
+| `transform_end` | player action | `allow_world_interactions` | Returns from an animal transformation |
+| `lock_pick` | player action | `allow_world_interactions` | One lockpick movement |
+| `player_sneak` | player action | `allow_player_control` | Lasting sneaking |
+| `combat_finish` | player action | `allow_combat_control` | Finishes off an unconscious character |
+| `game_options` | read | — | Game options from the memory of the engine |
+
+### Chests and bodies
+
+`vob_interact` opens a chest, and `npc_loot` opens a dead or unconscious character. The hero must stand next to it with a sheathed weapon.
+An open window blocks movement: `player_move`, `player_walk_to` and `player_navigate` then return `player_movement_locked`.
+
+```json
+{"id":"loot-1","command":"npc_loot","protocol_version":1,"vob_id":"w1-v2"}
+{"id":"loot-2","command":"container_state","protocol_version":1}
+{"id":"loot-3","command":"container_transfer","protocol_version":1,"direction":"take","instance_id":6709,"amount":2}
+{"id":"loot-4","command":"container_transfer","protocol_version":1,"all":true}
+{"id":"loot-5","command":"container_close","protocol_version":1}
+```
+
+`container_state` returns `open`, `kind` (`chest`, `corpse`, `unconscious`, `inventory` or `steal`), `container_id`,
+`owner_vob_id`, `empty` and `items`. A `container_id` passed to `container_transfer` prevents the use of another window (`stale_container`).
+`container_transfer` returns the amounts before and after for every item, separately for the hero and the container.
+`all:true` takes everything. An emptied body closes its window by itself, as in the game. An empty body returns `status:"empty"` and opens no window.
+Worn armor and equipped weapons stay on the body under the rules of the engine. Animal trophies depend on the skills of the hero and the scripts.
+
+`npc_interact` is only for talking. For dead and unconscious characters it returns `target_not_talkable`.
+
+### Documents
+
+`inventory_use` opens maps, letters, books and tablets, and `vob_interact` opens a book stand. `document_state` returns `open`
+and `documents` with `kind` (`map` or `text`), the `level` of a map, `page_count` and `pages` with the text shown in the game.
+`document_close` closes the document, and at a book stand the hero steps back from it.
+
+### Items
+
+`item_inspect` accepts the `vob_id` of an item in the world, the `instance_id` of an inventory item, or `instance`, the name in the scripts.
+It returns the category, value, damage and protection by type, requirements, attribute changes, the description of the game, the spell and the script functions.
+`inventory_list` also returns `equipped`, `spell_slot` and `category_name`. `inventory_unequip` also takes off rings,
+amulets, belts and runes. `item_drop` accepts an optional `amount`; without it the whole stack is dropped.
+
+### Lockpicks
+
+The hero must know the skill, carry `ITKE_LOCKPICK` and hold the lock after `vob_interact`. `lock_pick` with `direction` equal to `left` or `right`
+makes one movement through the normal input of the game. `outcome` is `correct`, `wrong` or `unlocked`. A wrong movement resets the progress,
+and the lockpick can break (`lockpick_broken`). The combination of the lock is not revealed.
+
+### Sneaking, finishing off and transformation
+
+`player_sneak` with `enabled:true` starts sneaking that lasts through later movement and navigation until `enabled:false`.
+`player_move`, `player_walk_to` and `player_navigate` also accept `sneak:true`: sneaking then lasts only for that operation,
+and `sneak_kept` tells whether the engine kept it the whole time. Without the skill the engine refuses (`sneak_unavailable`).
+
+`combat_finish` needs a drawn melee weapon and an unconscious character next to the hero. `weapon_draw` accepts `weapon_type:"fist"`,
+and `weapon_sheath` also ends a fist fight.
+
+Casting a transformation scroll with `player_move` ends with the reason `player_transformed`. `transform_end` restores the human form
+and returns the new handle of the hero in `player_vob_id`.
+
+### Death of the hero
+
+`menu_open` with `open_main_menu:true` and `confirm_open_main_menu:true` also works after the death of the hero. The normal path follows:
+`menu_select`, `menu_open` and `save_load`.
+
+### Data for mod authors
+
+`game_state` returns `time` (`day`, `hour`, `minute`, `night`) and `weather` (`state`, `intensity`, `precipitation_blocked`).
+`player_state` returns `protection` and `interface`: the transformation, walk mode, breath, open window, document and availability of control.
+
+`npc_inspect` accepts additional boolean fields:
+
+| Field | Adds |
+| --- | --- |
+| `include_details` | Attributes, protection, level, talents, `aivar` variables with names, and the attitude towards the hero |
+| `include_routine` | The daily routine: hours, function, waypoint and the current entry |
+| `include_full_inventory` | The whole inventory without unpacking it; limited by `full_inventory_limit` |
+| `evaluate_conditions` | The condition result of every dialogue entry and `offered_now`; requires `include_dialogue_infos:true` |
+
+`evaluate_conditions` runs condition functions from the scripts of the mod. A condition can change the game state, so it needs the separate
+permission `allow_script_conditions`. The other fields are plain reads.
+
+`game_options` without `section` returns the section names, and with `section` and optional `keys` their values. `file` selects `gothic` or `mod`.
+
+### Extensions of test_setup
+
+`set_attribute`, `set_guild`, `give_item` and `remove_item` accept an optional `vob_id` of another character. New actions:
+
+| Action | Fields | Notes |
+| --- | --- | --- |
+| `set_attitude` | `vob_id`, `attitude`: `hostile`, `angry`, `neutral` or `friendly` | Scripts of the character may change the attitude again |
+| `remove_npc` | `vob_id`, `confirm_remove:true` | Undoing it requires loading the world again |
+| `set_weather` | `weather`: `rain` or `clear` | The sky changes gradually; `game_state.weather` shows the effect |
+
+`set_talent` also knows `foreign_language` and `wisp_detector`. `restore` also undoes changes of other characters.
+
+### Errors added in v1.1.0
+
+| Error code | Meaning |
+| --- | --- |
+| container_not_open / document_not_open | No window or document is open. |
+| stale_container / stale_container_item | Another window is open, or the item is no longer in it. |
+| container_transfer_unconfirmed / container_transfer_rejected | The amounts afterwards do not match the request, or the engine refused. |
+| target_not_talkable / target_not_lootable | The character is dead or unconscious for a talk, or alive for a search. |
+| weapon_drawn / player_busy | Sheathe the weapon first, or wait until the hero stands. |
+| target_not_unconscious / target_already_dead / melee_weapon_required | The conditions for finishing off are not met. |
+| not_transformed | The hero is not transformed. |
+| sneak_unavailable | The engine does not allow sneaking now. |
+| lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | The conditions for using a lockpick are not met. |
+| item_equipped / insufficient_items / inventory_full | The item is equipped, there are too few, or the hero cannot carry it. |
+| focus_not_kept | The engine selected another focus than the one named in `vob_focus`. |
+| player_movement_locked | An open window, document or dialogue blocks movement. |
+| operation_unconfirmed | The action was submitted, but its effect was not observed in time. |
+| option_section_not_found / weather_unavailable | The option section is missing, or the world has no weather. |
+
 ## Local configuration
 
 scenario_dispatch.request_symbol must map to a writable scalar global int variable. Each status_symbols entry must be a scalar global int; a constant is allowed for read-only status, but not for the queue. Class variables, arrays, and non-int types are rejected before GetValue or SetValue with configured_symbol_type_mismatch. A constant queue returns configured_symbol_not_writable. daedalus_read can read constants but cannot read class-variable values without an instance context.

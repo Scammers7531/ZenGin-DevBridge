@@ -684,6 +684,72 @@
           "type": "string"
         },
         "command": {
+          "const": "combat_finish"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "target_available": {
+          "type": "boolean"
+        },
+        "target_dead": {
+          "type": "boolean"
+        },
+        "target_vob_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "combat_state"
         },
         "protocol_version": {
@@ -806,6 +872,179 @@
         },
         "performance": {
           "type": "object"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "container_close"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "container_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "control_available": {},
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "container_transfer"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "container_id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string"
+        },
+        "moved": {
+          "type": "array"
+        },
+        "open": {},
+        "result_confirmed": {
+          "type": "boolean"
         },
         "status": {
           "type": "string"
@@ -1452,6 +1691,126 @@
           "type": "string"
         },
         "command": {
+          "const": "document_close"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "control_available": {},
+        "left_book_stand": {},
+        "open": {
+          "type": "boolean"
+        },
+        "player_in_interaction": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "document_state"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "control_available": {},
+        "player_in_interaction": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "events_read"
         },
         "protocol_version": {
@@ -1660,6 +2019,78 @@
           "type": "string"
         },
         "command": {
+          "const": "game_options"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "file": {
+          "type": "string"
+        },
+        "missing_keys": {
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "game_state"
         },
         "protocol_version": {
@@ -1725,6 +2156,8 @@
           "type": "boolean"
         },
         "states": {},
+        "time": {},
+        "weather": {},
         "window_active": {},
         "world_name": {
           "type": [
@@ -2157,6 +2590,66 @@
           "type": "string"
         },
         "command": {
+          "const": "item_inspect"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "equipped": {},
+        "position": {
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "spell_slot": {},
+        "vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "item_pickup"
         },
         "protocol_version": {
@@ -2264,6 +2757,57 @@
         },
         "total": {
           "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "lock_pick"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
         }
       },
       "required": [
@@ -3086,7 +3630,10 @@
         "error": {
           "type": "string"
         },
-        "dialogue_infos": {}
+        "daily_routine": {},
+        "details": {},
+        "dialogue_infos": {},
+        "full_inventory": {}
       },
       "required": [
         "id",
@@ -3155,6 +3702,66 @@
         },
         "target_name": {},
         "target_vob_id": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
+          "const": "npc_loot"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "number"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
       },
       "required": [
         "id",
@@ -3588,6 +4195,68 @@
           "type": "string"
         },
         "command": {
+          "const": "player_sneak"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "requested": {
+          "type": "boolean"
+        },
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "sneaking": {},
+        "status": {
+          "type": "string"
+        },
+        "walk_mode": {}
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "player_state"
         },
         "protocol_version": {
@@ -3614,6 +4283,7 @@
         "ground_probe": {
           "type": "object"
         },
+        "interface": {},
         "ledge_probe": {
           "type": "object"
         },
@@ -3627,6 +4297,7 @@
             "object"
           ]
         },
+        "protection": {},
         "position": {
           "type": "array",
           "items": {
@@ -5207,6 +5878,77 @@
           "type": "string"
         },
         "command": {
+          "const": "transform_end"
+        },
+        "protocol_version": {
+          "const": 1
+        },
+        "plugin_version": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "control_available": {},
+        "health": {
+          "type": "object"
+        },
+        "instance_after": {
+          "type": "string"
+        },
+        "instance_before": {
+          "type": "string"
+        },
+        "player_vob_id": {},
+        "result_confirmed": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "transformed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "command",
+        "protocol_version",
+        "plugin_version",
+        "ok"
+      ],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ok": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "error_code",
+              "error"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "command": {
           "const": "trigger_inspect"
         },
         "protocol_version": {
@@ -5538,6 +6280,12 @@
         },
         "error": {
           "type": "string"
+        },
+        "current_focus": {
+          "type": [
+            "null",
+            "object"
+          ]
         },
         "distance": {
           "type": "number"
@@ -6374,8 +7122,12 @@
               "combat_cancel",
               "combat_dodge",
               "combat_engage",
+              "combat_finish",
               "combat_state",
               "combat_status",
+              "container_close",
+              "container_state",
+              "container_transfer",
               "daedalus_read",
               "daedalus_search",
               "damage_history",
@@ -6384,17 +7136,22 @@
               "dialogue_history",
               "dialogue_select",
               "dialogue_state",
+              "document_close",
+              "document_state",
               "events_read",
               "events_start",
               "events_stop",
+              "game_options",
               "game_state",
               "inventory_equip",
               "inventory_list",
               "inventory_unequip",
               "inventory_use",
               "item_drop",
+              "item_inspect",
               "item_pickup",
               "journal_read",
+              "lock_pick",
               "lock_state",
               "menu_back",
               "menu_list",
@@ -6406,11 +7163,13 @@
               "mover_inspect",
               "npc_inspect",
               "npc_interact",
+              "npc_loot",
               "npc_search",
               "ping",
               "player_collision",
               "player_move",
               "player_navigate",
+              "player_sneak",
               "player_state",
               "player_teleport",
               "player_turn",
@@ -6434,6 +7193,7 @@
               "trade_items",
               "trade_state",
               "trade_transfer",
+              "transform_end",
               "trigger_inspect",
               "trigger_search",
               "visual_diagnostics",

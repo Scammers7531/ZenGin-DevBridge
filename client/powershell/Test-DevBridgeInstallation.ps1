@@ -2,10 +2,10 @@
 param(
     [Parameter(Mandatory)][string]$GameRoot,
     [switch]$Probe,
-    [string]$ExpectedPluginVersion = '1.0.0',
+    [string]$ExpectedPluginVersion = '1.1.0',
     [ValidateSet('allow_camera_control','allow_scenario_start','allow_player_control','allow_menu_control',
         'allow_save_operations','allow_dialogue_control','allow_world_interactions','allow_combat_control',
-        'allow_test_setup','allow_script_tracing')][string[]]$RequiredPermission = @(),
+        'allow_test_setup','allow_script_tracing','allow_script_conditions')][string[]]$RequiredPermission = @(),
     [ValidatePattern('^$|^[0-9A-Fa-f]{64}$')][string]$ExpectedDllSha256
 )
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ if (Test-Path -LiteralPath $configPath -PathType Leaf) {
         }
         foreach ($key in @('allow_camera_control','allow_scenario_start','allow_player_control','allow_menu_control',
             'allow_save_operations','allow_dialogue_control','allow_world_interactions','allow_combat_control',
-            'allow_test_setup','allow_script_tracing')) {
+            'allow_test_setup','allow_script_tracing','allow_script_conditions')) {
             if ($settings.PSObject.Properties.Name -contains $key -and $settings.$key -isnot [bool]) {
                 throw "$key must be a boolean."
             }
@@ -130,5 +130,5 @@ if ($validConfig) {
         } catch { Add-Check 'ping' 'FAIL' $_.Exception.Message 'Check the plugin, game state and IPC files; do not retry an uncertain mutation.' }
     } elseif ($Probe) { Add-Check 'ping' 'SKIPPED' 'Probe prerequisites were not met.' 'Resolve the process, configuration or IPC checks first.' }
 }
-@{distribution_version='1.0.0';expected_plugin_version=$ExpectedPluginVersion;protocol_version=1;game_root=$root;checks=@($checks);ok=(@($checks | Where-Object status -eq 'FAIL').Count -eq 0)} |
+@{distribution_version='1.1.0';expected_plugin_version=$ExpectedPluginVersion;protocol_version=1;game_root=$root;checks=@($checks);ok=(@($checks | Where-Object status -eq 'FAIL').Count -eq 0)} |
     ConvertTo-Json -Depth 15
