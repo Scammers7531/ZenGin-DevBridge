@@ -259,6 +259,63 @@ oCNpc* testSetupUndoSubject(const json& undo, oCNpc* player) {
     return vob && classIsOrDerives(vob, oCNpc::classDef) ? static_cast<oCNpc*>(vob) : nullptr;
 }
 
+int chestItemAmount(oCMobContainer* chest, const std::string& instance) {
+    int amount = 0;
+    zCListSort<oCItem>* node = &chest->containList;
+    for (int count = 0; node && count < 4096; ++count, node = node->next)
+        if (node->data && _stricmp(node->data->GetInstanceName().ToChar(), instance.c_str()) == 0)
+            amount += std::max(1, node->data->amount);
+    return amount;
+}
+
+oCMobContainer* testSetupChest(const json& holder) {
+    if (!holder.contains("vob_id") || !holder["vob_id"].is_string()) return nullptr;
+    zCVob* vob = resolveTrackedVobHandle(holder["vob_id"].get<std::string>(), currentWorld());
+    return vob && classIsOrDerives(vob, oCMobContainer::classDef) ? static_cast<oCMobContainer*>(vob) : nullptr;
+}
+
+// Prepares a chest without opening it: the engine creates the contents as it does when it loads a world.
+void testSetupFillChest(const json& request, oCMobContainer* chest, json& record) {
+    if (chest->items && chest->items->IsOpen()) fail("operation_busy", "close the chest before changing its contents");
+    const std::string instance = request.value("instance", std::string{});
+    testSetupItemSymbol(instance);
+    const int amount = boundedRequestInt(request, "amount", 1, 1, 1000);
+    const int before = chestItemAmount(chest, instance);
+    const std::string contents = instance + ":" + std::to_string(amount);
+    chest->CreateContents(zSTRING(contents.c_str()));
+    const int after = chestItemAmount(chest, instance);
+    record["vob_id"] = request["vob_id"];
+    record["instance"] = instance;
+    record["target"] = "chest";
+    record["amount_requested"] = amount;
+    record["amount_before"] = before;
+    record["amount_after"] = after;
+    record["confirmed"] = after - before == amount;
+    if (after > before) record["undo"] = {{"kind", "chest_item"}, {"instance", instance}, {"amount", after - before},
+        {"expected_current", after}, {"vob_id", request["vob_id"]}};
+}
+
+bool testSetupEmptyChest(const json& undo) {
+    oCMobContainer* chest = testSetupChest(undo);
+    if (!chest || (chest->items && chest->items->IsOpen())) return false;
+    const std::string instance = undo.at("instance").get<std::string>();
+    int left = undo.at("amount").get<int>();
+    if (chestItemAmount(chest, instance) != undo.at("expected_current").get<int>()) return false;
+    for (int guard = 0; left > 0 && guard < 1000; ++guard) {
+        oCItem* item = nullptr;
+        zCListSort<oCItem>* node = &chest->containList;
+        for (int count = 0; node && count < 4096 && !item; ++count, node = node->next)
+            if (node->data && _stricmp(node->data->GetInstanceName().ToChar(), instance.c_str()) == 0) item = node->data;
+        if (!item) break;
+        const int part = std::min(left, std::max(1, item->amount));
+        oCItem* taken = chest->Remove(item, part);
+        if (!taken) break;
+        taken->Release();
+        left -= part;
+    }
+    return chestItemAmount(chest, instance) == undo.at("expected_current").get<int>() - undo.at("amount").get<int>();
+}
+
 void testSetupAttitude(const json& request, oCNpc* npc, oCNpc* player, json& record) {
     if (npc == player) fail("invalid_target", "set_attitude requires the vob_id of another character");
     const int attitude = attitudeFromName(request.value("attitude", std::string{}));

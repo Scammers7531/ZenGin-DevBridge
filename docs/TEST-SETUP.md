@@ -53,6 +53,8 @@ Przy dodawaniu pojedynczego przedmiotu, którego wcześniej nie było w ekwipunk
 
 `set_attribute`, `set_guild`, `give_item` i `remove_item` przyjmują `vob_id` z `npc_search`. Bez niego zmieniają bohatera. `set_attitude` ustawia nastawienie postaci do bohatera, a `remove_npc` usuwa ją ze świata. Usunięcie wymaga `confirm_remove:true`, unieważnia uchwyt i nie ma cofnięcia. `restore` cofa pozostałe zmiany także u innych postaci.
 
+`give_item` z `vob_id` skrzyni z `vob_search` przygotowuje jej zawartość. Zamek pozostaje zamknięty, a `restore` wyjmuje dodane przedmioty.
+
 `set_weather` z wartością `rain` lub `clear` zmienia pogodę. Skutek pojawia się stopniowo i podaje go `game_state.weather`. Gdy opcja `skyEffects` w `Gothic.ini` ma wartość 0, akcja zwraca `weather_unavailable`. `set_talent` zna także `foreign_language` i `wisp_detector`.
 
 ```json

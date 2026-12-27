@@ -53,6 +53,8 @@ For a single item previously absent from the inventory, the API may retry insert
 
 `set_attribute`, `set_guild`, `give_item` and `remove_item` accept a `vob_id` from `npc_search`. Without it they change the hero. `set_attitude` sets the attitude of a character towards the hero, and `remove_npc` removes it from the world. Removal requires `confirm_remove:true`, invalidates the handle and cannot be undone. `restore` also undoes the other changes of other characters.
 
+`give_item` with the `vob_id` of a chest from `vob_search` prepares its contents. The lock stays closed, and `restore` takes the added items out.
+
 `set_weather` with `rain` or `clear` changes the weather. The effect appears gradually and `game_state.weather` reports it. When the `skyEffects` option in `Gothic.ini` is 0, the action returns `weather_unavailable`. `set_talent` also knows `foreign_language` and `wisp_detector`.
 
 ```json

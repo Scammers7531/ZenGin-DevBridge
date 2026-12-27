@@ -964,7 +964,8 @@ permission `allow_script_conditions`. The other fields are plain reads.
 
 ### Extensions of test_setup
 
-`set_attribute`, `set_guild`, `give_item` and `remove_item` accept an optional `vob_id` of another character. New actions:
+`set_attribute`, `set_guild`, `give_item` and `remove_item` accept an optional `vob_id` of another character.
+`give_item` also accepts the `vob_id` of a chest and puts the item in without opening it, even when it is locked. New actions:
 
 | Action | Fields | Notes |
 | --- | --- | --- |

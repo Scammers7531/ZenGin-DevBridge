@@ -6510,6 +6510,9 @@ zCPar_Symbol* testSetupAllowedIntSymbol(const BridgeSettings& settings, const st
     return testSetupAllowedSymbol(settings, name, elementIndex, zPAR_TYPE_INT);
 }
 
+oCMobContainer* testSetupChest(const json& holder);
+void testSetupFillChest(const json& request, oCMobContainer* chest, json& record);
+bool testSetupEmptyChest(const json& undo);
 oCNpc* testSetupUndoSubject(const json& undo, oCNpc* player);
 oCNpc* testSetupSubject(const json& request, zCWorld* world, oCNpc* player);
 void testSetupAttitude(const json& request, oCNpc* npc, oCNpc* player, json& record);
@@ -6536,9 +6539,11 @@ json testSetupRestore(oCNpc* hero) {
         const std::string kind = undo.value("kind", std::string{});
         bool ok = false;
         try {
-        oCNpc* const player = testSetupUndoSubject(undo, hero);
-        if (!player) fail("target_unavailable", "the changed character no longer exists");
-        if (kind == "attitude") {
+        oCNpc* const player = kind == "chest_item" ? hero : testSetupUndoSubject(undo, hero);
+        if (kind == "chest_item") {
+            ok = testSetupEmptyChest(undo);
+        } else if (!player) fail("target_unavailable", "the changed character no longer exists");
+        else if (kind == "attitude") {
             player->SetAttitude(undo.at("attitude").get<int>());
             player->SetTmpAttitude(undo.at("temporary").get<int>());
             ok = player->attitude == undo.at("attitude").get<int>() && player->tmp_attitude == undo.at("temporary").get<int>();
@@ -6686,7 +6691,8 @@ json testSetupResponse(const json& request, zCWorld* world) {
     json record = {{"setup_id", nextTestSetupId}, {"action", action}, {"applied_at_unix_ms", unixTimeMs()}};
     // The changes of one character apply to the hero, or to the character named by vob_id.
     oCNpc* const hero = player;
-    if (characterActions.contains(action)) player = testSetupSubject(request, world, hero);
+    oCMobContainer* const chest = action == "give_item" ? testSetupChest(request) : nullptr;
+    if (characterActions.contains(action) && !chest) player = testSetupSubject(request, world, hero);
     const bool otherCharacter = player != hero;
     if (otherCharacter) {
         record["vob_id"] = request["vob_id"];
@@ -6848,6 +6854,8 @@ json testSetupResponse(const json& request, zCWorld* world) {
         record["from"] = vec(vobPosition(npc));
         record["confirmed"] = false;
         record["note"] = "Movement was submitted; verify the NPC position. Reload the test world to undo";
+    } else if (chest) {
+        testSetupFillChest(request, chest, record);
     } else if (action == "give_item") {
         const std::string instance = request.value("instance", std::string{});
         testSetupItemSymbol(instance);

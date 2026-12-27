@@ -3924,7 +3924,7 @@
         },
         "vob_id": {
           "type": "string",
-          "description": "World-scoped handle of a character. Required by move_npc, set_attitude and remove_npc; optional for set_attribute, set_guild, give_item and remove_item, which otherwise change the hero."
+          "description": "World-scoped handle of a character. Required by move_npc, set_attitude and remove_npc; optional for set_attribute, set_guild, give_item and remove_item, which otherwise change the hero. give_item also accepts a chest."
         },
         "day": {
           "type": "integer",

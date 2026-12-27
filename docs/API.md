@@ -964,7 +964,8 @@ uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
 
 ### Rozszerzenia test_setup
 
-`set_attribute`, `set_guild`, `give_item` i `remove_item` przyjmują opcjonalny `vob_id` innej postaci. Nowe akcje:
+`set_attribute`, `set_guild`, `give_item` i `remove_item` przyjmują opcjonalny `vob_id` innej postaci.
+`give_item` przyjmuje też `vob_id` skrzyni i wkłada przedmiot bez jej otwierania, także do zamkniętej. Nowe akcje:
 
 | Akcja | Pola | Uwagi |
 | --- | --- | --- |
