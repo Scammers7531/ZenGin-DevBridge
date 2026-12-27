@@ -16,6 +16,7 @@
 - `vob_focus` answers after checking that the engine kept the focus (`focus_not_kept`).
 - Movement with an open window, document or dialogue ends at once with `player_movement_locked`.
 - `inventory_unequip` takes off rings, amulets, belts and runes. `item_drop` accepts `amount`.
+- `inventory_equip` no longer takes off an item that is already equipped. It returns `already_equipped`.
 - `weapon_sheath` ends a fist fight, and `weapon_draw` accepts `weapon_type:"fist"`.
 - `player_move`, `player_walk_to` and `player_navigate` accept `sneak:true`.
 - `dialogue_choices` returns `waiting_for_selection`, which shows whether the list is current.

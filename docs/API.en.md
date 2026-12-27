@@ -911,7 +911,7 @@ and `documents` with `kind` (`map` or `text`), the `level` of a map, `page_count
 `item_inspect` accepts the `vob_id` of an item in the world, the `instance_id` of an inventory item, or `instance`, the name in the scripts.
 It returns the category, value, damage and protection by type, requirements, attribute changes, the description of the game, the spell and the script functions.
 `inventory_list` also returns `equipped`, `spell_slot` and `category_name`. `inventory_unequip` also takes off rings,
-amulets, belts and runes. `item_drop` accepts an optional `amount`; without it the whole stack is dropped.
+amulets, belts and runes. For an equipped item, `inventory_equip` returns `status:"already_equipped"` and changes nothing. `item_drop` accepts an optional `amount`; without it the whole stack is dropped.
 
 ### Lockpicks
 

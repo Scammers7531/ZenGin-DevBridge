@@ -16,6 +16,7 @@
 - `vob_focus` odpowiada po sprawdzeniu, czy silnik utrzymał cel (`focus_not_kept`).
 - Ruch przy otwartym oknie, dokumencie lub rozmowie kończy się od razu błędem `player_movement_locked`.
 - `inventory_unequip` zdejmuje pierścienie, amulety, pasy i runy. `item_drop` przyjmuje `amount`.
+- `inventory_equip` nie zdejmuje już przedmiotu, który jest założony. Zwraca `already_equipped`.
 - `weapon_sheath` kończy walkę na pięści, a `weapon_draw` przyjmuje `weapon_type:"fist"`.
 - `player_move`, `player_walk_to` i `player_navigate` przyjmują `sneak:true`.
 - `dialogue_choices` podaje `waiting_for_selection`, więc widać, czy lista jest już aktualna.

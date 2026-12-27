@@ -5726,6 +5726,10 @@ json inventoryActionResponse(const json& request, const std::string& command) {
             return {{"ok", false}, {"status", "rejected"}, {"reason", "engine_can_use_rejected"},
                 {"engine_accepted", false}, {"result_confirmed", true}, {"instance_id", instanceId},
                 {"name_id", name}, {"amount_before", amountBefore}};
+        // The engine message toggles: sent for an equipped item, it would take the item off.
+        if (item->HasFlag(ITM_FLAG_ACTIVE) || itemSpellSlot(player, item) >= 0)
+            return {{"ok", true}, {"status", "already_equipped"}, {"engine_accepted", true}, {"result_confirmed", true},
+                {"instance_id", instanceId}, {"instance", instance}, {"name_id", name}, {"amount_before", amountBefore}};
         auto* message = zNEW(oCMsgManipulate(oCMsgManipulate::EV_EQUIPITEM, static_cast<zCVob*>(item)));
         eventManager->OnMessage(message, player);
         appendRuntimeEvent("player.equipment_change_submitted", {{"action", "equip"},

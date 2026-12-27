@@ -911,7 +911,7 @@ i `documents` z polami `kind` (`map` lub `text`), `level` mapy, `page_count` ora
 `item_inspect` przyjmuje `vob_id` przedmiotu w świecie, `instance_id` przedmiotu z ekwipunku lub `instance`, czyli nazwę ze skryptu.
 Zwraca kategorię, wartość, obrażenia i ochronę według typów, wymagania, zmiany atrybutów, opis z gry, czar oraz funkcje skryptu.
 `inventory_list` podaje dodatkowo `equipped`, `spell_slot` i `category_name`. `inventory_unequip` zdejmuje także pierścienie,
-amulety, pasy i runy. `item_drop` przyjmuje opcjonalne `amount`; bez niego upuszcza cały stos.
+amulety, pasy i runy. `inventory_equip` dla założonego przedmiotu zwraca `status:"already_equipped"` i niczego nie zmienia. `item_drop` przyjmuje opcjonalne `amount`; bez niego upuszcza cały stos.
 
 ### Wytrychy
 
