@@ -1,6 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v1.1.0 — candidate, not released
+## v1.1.0 — stable release
+
+[Download Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Validation report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md) · [Feature matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)
 
 - Added 12 commands, for a total of 97. Protocol 1 and the existing commands stay compatible.
   [Description](docs/API.en.md#commands-added-in-v110).

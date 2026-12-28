@@ -2,7 +2,7 @@
 
 <a id="polski-v110"></a>
 
-## v1.1.0 — kandydat, niewydany
+## v1.1.0 — wydanie stabilne
 
 **Windows x86 · natywna DLL 1.1.0 · protokół 1 · 97 komend**
 
@@ -11,6 +11,8 @@ Agent może przejść podstawowe czynności gracza bez klawiatury. Bohater przes
 Dotychczasowe klienty protokołu 1 działają bez zmian. Uwagi wymagają nowe odmowy: `npc_interact` dla zwłok, interakcje z gotową bronią, ruch przy otwartym oknie i menu gry nad otwartą skrzynią lub listem. `inventory_equip` nie zdejmuje już założonego przedmiotu.
 
 Nowe uprawnienie `allow_script_conditions` jest domyślnie wyłączone. Pozwala sprawdzać warunki dialogów, a to uruchamia skrypty moda.
+
+[Pobierz paczkę Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt)
 
 [Komendy](docs/API.md#komendy-dodane-w-v110) · [Raport testów](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz mechanik](docs/V1.1.0-FEATURE-MATRIX.md) · [Lista zmian](CHANGELOG.md)
 

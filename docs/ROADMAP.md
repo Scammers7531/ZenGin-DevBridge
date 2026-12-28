@@ -1,11 +1,13 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v1.1.0 — kandydat
+## v1.1.0 — wydanie stabilne
+
+[Pobierz Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt)
 
 [Audyt kompletności](V1.1.0-FUNCTIONAL-AUDIT.md) porównuje mechaniki gry z możliwościami v1.0.0.
 [Macierz](V1.1.0-FEATURE-MATRIX.md) podaje stan każdej z nich, a [plan](V1.1.0-IMPLEMENTATION-PLAN.md) proponowany zakres.
 Zatwierdzony zakres P1 i P2 jest wykonany; wyniki podaje [raport](V1.1.0-IMPLEMENTATION-REPORT.md).
-Pozycje P3 i P4 z planu, w tym zmiana ustawień i pomijanie filmów, pozostają na później.
+Właściciel zaakceptował odnotowane odstępstwa i ograniczenia. Pozycje P3 i P4 z planu, w tym zmiana ustawień i pomijanie filmów, pozostają poza tym wydaniem.
 
 ## Stabilizacja v1.0.0 — wydanie stabilne
 

@@ -1,6 +1,8 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v1.1.0 — kandydat, niewydany
+## v1.1.0 — wydanie stabilne
+
+[Pobierz Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Raport walidacji](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz funkcji](docs/V1.1.0-FEATURE-MATRIX.md)
 
 - Dodano 12 komend, razem jest ich 97. Protokół 1 i dotychczasowe komendy pozostają zgodne.
   [Opis](docs/API.md#komendy-dodane-w-v110).

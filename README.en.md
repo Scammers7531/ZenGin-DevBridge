@@ -2,19 +2,17 @@
 
 # ZenGin DevBridge — Gothic 2 AI game control and automated mod testing
 
-## v1.0.0 — stable release
+## v1.1.0 — stable release
 
-The first full stable ZenGin DevBridge release includes 85 API commands, protocol 1, advanced navigation, autonomous combat and automated Gothic II testing.
+The first functionally complete release provides 97 API commands and retains protocol 1. It adds support for bodies, chests, documents, lockpicks, transformations, sneaking and loading a save after death, along with extended NPC data, dialogue conditions, time and weather. [Download Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Commands](docs/API.en.md#commands-added-in-v110) · [Matrix](docs/V1.1.0-FEATURE-MATRIX.en.md) · [Test report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md)
 
-[Download v1.0.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt) · [Validation](docs/V1.0.0-VALIDATION.en.md) · [Independent audit](docs/V1.0.0-FINAL-AUDIT.en.md)
-
-Validation records 174/187 first navigation attempts, 200/200 basic fights in the alternating series and 59/59 fights in the stability session. The first frame-time series exceeded the threshold (+4.6%); the repeat measured +1.3%. Final GO explicitly accepts documented deviations. H04 and measurement limitations are covered in the audit.
+Validation covered integration scenarios, regressions and sessions longer than an hour. The report retains accepted limitations, including unconfirmed underwater breath depletion and fire lizard search variants, variable witness reactions, and unavailable video files. Results remain attributed to their respective DLL builds.
 
 The [catalog, schemas, diagnostics and agent guide](docs/API-ACCESSIBILITY.en.md) simplify client-side API access.
 
-## v1.1.0 — candidate, not released yet
+## v1.0.0 — previous stable release
 
-The development branch closes the gaps for which an agent needed a keyboard. The hero searches bodies and chests, reads and closes letters, uses lockpicks, returns from a transformation, finishes off unconscious characters, sneaks, and loads a save after death. Mod authors read the time, weather, daily routine, full inventory and attitude of NPCs, and dialogue conditions. The API has 97 commands, and protocol 1 stays compatible. [Commands](docs/API.en.md#commands-added-in-v110) · [Mechanics matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)
+The first full stable release provided 85 API commands, protocol 1, advanced navigation, autonomous combat and automated Gothic II testing. Original validation results and accepted deviations remain in the [report](docs/V1.0.0-VALIDATION.en.md) and [independent audit](docs/V1.0.0-FINAL-AUDIT.en.md).
 
 **Control the Gothic II hero with an AI agent, automate gameplay and test mods.**
 
@@ -26,7 +24,7 @@ ZenGin DevBridge is an open-source plugin for **Gothic II: Night of the Raven** 
 
 Modders can automatically check whether an NPC reaches its destination, a switch works, or a script changes the world state correctly. An AI agent can read the player's state, find an opponent, move, talk to NPCs and fight.
 
-**[Download v1.0.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/SHA256SUMS-v1.0.0.txt)
+**[Download v1.1.0 — Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip)** · [All releases](https://github.com/Scammers7531/ZenGin-DevBridge/releases) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt)
 
 [Quick start](#quick-start) · [AI integration](#using-ai) · [API](docs/API.en.md) · [Source and contribution](CONTRIBUTING.en.md)
 
@@ -91,7 +89,7 @@ DevBridge is not an AI model or a ready-made autonomous player. It provides the 
 
 **Requirements:** Windows 10 or later, Gothic II: Night of the Raven (x86), compatible Union. Verified setup: Gothic II 2.6 (fix) + Union 1.0M. The client requires PowerShell 5.1 or 7; route, sequence and monitoring helpers require PowerShell 7.
 
-1. Download and extract the [stable v1.0.0 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.0.0/ZenGinDevBridge-1.0.0-win32.zip).
+1. Download and extract the [stable v1.1.0 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip).
 2. Close the game and back up your Union configuration and any existing DLL.
 3. Copy `ZenGinDevBridge.dll` to `System\Autorun\` in the Gothic installation.
 4. Start the game and load a world. The plugin will create the `ZenGinDevBridge\` exchange directory.
@@ -120,7 +118,7 @@ See the [API and configuration](docs/API.en.md#local-configuration) and [full co
 
 ## Project status
 
-**v1.0.0 — current stable release:** 85 API commands, protocol 1, native DLL v1.0.0. Results and limitations are documented in the [validation](docs/V1.0.0-VALIDATION.en.md) and [independent audit](docs/V1.0.0-FINAL-AUDIT.en.md).
+**v1.1.0 — current stable release:** 97 API commands, protocol 1, native DLL v1.1.0. Results and accepted limitations are documented in the [report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md), [matrix](docs/V1.1.0-FEATURE-MATRIX.en.md) and [audit](docs/V1.1.0-FUNCTIONAL-AUDIT.en.md).
 
 Existing sequences and test suites automate scenarios without an active AI model. They include assertions, bounded waiting, supported state preparation and save restoration, plus JSON and Markdown reports. `test_setup` supports guilds and global int, float and string values, including array elements and Windows-1250 text. See the [automation guide](docs/AUTOMATED-TESTING.en.md). Earlier combat and navigation features remain; defense is experimental.
 
@@ -170,7 +168,7 @@ Requires Visual Studio 2022 C++ Build Tools x86, Windows 10 SDK, CMake 3.24+, Ni
 ```powershell
 git clone --recurse-submodules https://github.com/Scammers7531/ZenGin-DevBridge.git
 cd ZenGin-DevBridge
-git checkout v1.0.0
+git checkout v1.1.0
 git submodule update --init --recursive
 .\scripts\build.ps1 `
   -ToolchainRoot 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools' `

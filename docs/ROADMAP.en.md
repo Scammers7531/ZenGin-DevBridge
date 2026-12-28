@@ -1,11 +1,13 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v1.1.0 — candidate
+## v1.1.0 — stable release
+
+[Download Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt)
 
 The [completeness audit](V1.1.0-FUNCTIONAL-AUDIT.en.md) compares the game mechanics with the abilities of v1.0.0.
 The [matrix](V1.1.0-FEATURE-MATRIX.en.md) gives the state of each one, and the [plan](V1.1.0-IMPLEMENTATION-PLAN.en.md) the proposed scope.
 The approved P1 and P2 scope is done; the [report](V1.1.0-IMPLEMENTATION-REPORT.en.md) gives the results.
-The P3 and P4 items of the plan, including changing options and skipping films, stay for later.
+The owner accepted the documented deviations and limitations. The plan's P3 and P4 items, including changing options and skipping films, remain outside this release.
 
 ## v1.0.0 stabilization — stable release
 
