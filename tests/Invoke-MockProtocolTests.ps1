@@ -151,10 +151,14 @@ try {
         'trade_items', 'trade_transfer', 'trade_commit', 'trade_cancel',
         'inventory_equip', 'inventory_unequip', 'item_drop', 'combat_state', 'damage_history',
         'weapon_draw', 'weapon_sheath', 'combat_attack', 'combat_block', 'combat_dodge',
-        'combat_engage', 'combat_status', 'combat_cancel', 'test_setup'
+        'combat_engage', 'combat_status', 'combat_cancel', 'test_setup',
+        'item_inspect', 'container_state', 'container_transfer', 'container_close', 'npc_loot',
+        'document_state', 'document_close', 'transform_end', 'combat_finish', 'player_sneak',
+        'lock_pick', 'game_options'
     )
     $testedCommandNames = @($legacyCommands + $newCommands + 'ping' | Sort-Object -Unique)
-    $pluginSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw
+    $pluginSource = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Plugin.ipp') -Raw) +
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\PlayerInterfaces.ipp') -Raw)
     $lifecycleSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Lifecycle.ipp') -Raw
     $clientSource = Get-Content -LiteralPath $ClientScript -Raw
     foreach ($command in @($legacyCommands + $newCommands)) {
@@ -210,7 +214,7 @@ try {
     if ($lifecycleSource -notmatch 'void storeSaveOperation\(json& operation\)') {
         throw 'Save operation storage must update the response object returned to the caller.'
     }
-    $saveLoadBody = [regex]::Match($lifecycleSource, 'json saveLoadResponse\(const json& request\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson saveListResponse')
+    $saveLoadBody = [regex]::Match($lifecycleSource, 'json saveLoadResponse\(const json& request\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $saveLoadBody.Success -or
         $saveLoadBody.Groups['body'].Value -notmatch 'active engine savegame-load menu' -or
         $saveLoadBody.Groups['body'].Value -notmatch 'GetMenuItemSlotNr\(item\)' -or
@@ -220,7 +224,7 @@ try {
         $saveLoadBody.Groups['body'].Value -match 'Read_Savegame\(') {
         throw 'save_load must activate the confirmed slot through the active savegame-load menu, not bypass the menu.'
     }
-    $saveStatusBody = [regex]::Match($lifecycleSource, 'json saveStatusResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson dialogueStateResponse')
+    $saveStatusBody = [regex]::Match($lifecycleSource, 'json saveStatusResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $saveStatusBody.Success -or
         $saveStatusBody.Groups['body'].Value -notmatch 'activeMenu\(\) == gameMan->menu_save_savegame' -or
         $saveStatusBody.Groups['body'].Value -notmatch 'activeMenu\(\) == gameMan->menu_load_savegame') {
@@ -232,7 +236,7 @@ try {
             'itemPickupResponse' { 'inventoryListResponse' }
         }
         $interactionBody = [regex]::Match($lifecycleSource,
-            "json $functionName\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson $nextFunction\(")
+            "json $functionName\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n")
         $eventManagerOwner = 'playerNpc'
         if (-not $interactionBody.Success -or
             $interactionBody.Groups['body'].Value -notmatch "$eventManagerOwner->GetEM\(\)" -or
@@ -242,7 +246,7 @@ try {
         }
     }
     $npcInteractionBody = [regex]::Match($lifecycleSource,
-        'json npcInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobFocusResponse\(')
+        'json npcInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $npcInteractionBody.Success -or
         $npcInteractionBody.Groups['body'].Value -notmatch 'target->CanBeTalkedTo\(\)' -or
         $npcInteractionBody.Groups['body'].Value -notmatch 'target->CanTalk\(\)' -or
@@ -251,7 +255,7 @@ try {
         throw 'npc_interact must preserve engine availability checks and submit normal player GAME_ACTION input.'
     }
     $vobInteractionBody = [regex]::Match($lifecycleSource,
-        'json vobInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson itemPickupResponse\(')
+        'json vobInteractResponse\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $vobInteractionBody.Success -or
         $vobInteractionBody.Groups['body'].Value -notmatch 'CanInteractWith\(playerNpc\)' -or
         $vobInteractionBody.Groups['body'].Value -notmatch 'pendingVobInteraction = interaction' -or
@@ -260,10 +264,10 @@ try {
         throw 'vob_interact must use the normal player GAME_ACTION path and must not send EV_USEMOB directly.'
     }
     $dialogueAdvanceBody = [regex]::Match($lifecycleSource,
-        'json dialogueAdvanceResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson npcInteractResponse\(')
+        'json dialogueAdvanceResponse\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     $diagnosticsSource = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw
     $playerAiHook = [regex]::Match($diagnosticsSource,
-        'void __fastcall BridgePlayerHumanDoAI\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\nvoid __fastcall BridgeNpcOnDamage\(')
+        'void processPlayerAiFrame\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $dialogueAdvanceBody.Success -or
         $dialogueAdvanceBody.Groups['body'].Value -notmatch 'pendingDialogueAdvance = advance' -or
         $dialogueAdvanceBody.Groups['body'].Value -notmatch '"GAME_ACTION"' -or
@@ -277,7 +281,7 @@ try {
         throw 'dialogue_advance must queue one session-validated GAME_ACTION frame through the player AI hook and report its dispatch separately from the result.'
     }
     $lifecycleEventsBody = [regex]::Match($lifecycleSource,
-        'void sampleLifecycleEvents\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\nvoid processPendingNpcInteraction\(')
+        'void sampleLifecycleEvents\(\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $lifecycleEventsBody.Success -or
         $lifecycleEventsBody.Groups['body'].Value -notmatch 'runtimeEvents\.rbegin\(\)' -or
         $lifecycleEventsBody.Groups['body'].Value -notmatch 'dialogue\.choice_selected' -or
@@ -288,7 +292,7 @@ try {
         throw 'Player response text must be filtered from utterance history by matching a recent dialogue.choice_selected event.'
     }
     $vobSearchBody = [regex]::Match((Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\src\Diagnostics.ipp') -Raw),
-        'json vobSearch\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n\r?\njson vobHierarchy\(')
+        'json vobSearch\([^\r\n]*\) \{(?<body>[\s\S]*?)\r?\n\}\r?\n')
     if (-not $vobSearchBody.Success -or
         $vobSearchBody.Groups['body'].Value -notmatch 'if \(!nameExact\.empty\(\) \|\| !nameContains\.empty\(\)\)' -or
         $vobSearchBody.Groups['body'].Value -notmatch 'visual_contains' -or
