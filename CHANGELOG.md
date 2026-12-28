@@ -20,6 +20,7 @@
 - `weapon_sheath` kończy walkę na pięści, a `weapon_draw` przyjmuje `weapon_type:"fist"`.
 - `player_move`, `player_walk_to` i `player_navigate` przyjmują `sneak:true`.
 - `dialogue_choices` podaje `waiting_for_selection`, więc widać, czy lista jest już aktualna.
+- Poprawiono `dialogue_choices`: lista kończyła się na szóstej opcji, także w v1.0.0. Brakowało dalszych opcji, a czasem tej, która kończy rozmowę.
 - `game_state` podaje czas i pogodę, a `player_state` ochronę, powietrze, przemianę i tryb ruchu.
 - `npc_inspect` podaje na żądanie atrybuty, `aivar`, nastawienie, plan dnia i pełny ekwipunek.
 - Warunki dialogów sprawdza `evaluate_conditions`. Wymaga to nowego, domyślnie wyłączonego uprawnienia `allow_script_conditions`.

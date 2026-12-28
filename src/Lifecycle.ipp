@@ -275,6 +275,10 @@ std::string dialogueDescription(oCInformationManager* manager) {
     return transcode(manager->Info->pd.description.ToChar(), 1250, CP_UTF8);
 }
 
+// The game scrolls a long list. INF_ANSWER_MAX (6) is not its limit: with that limit the entries below
+// the sixth one were missing, often with the one that ends the talk.
+constexpr int kMaximumDialogueChoices = 64;
+
 json dialogueChoiceRows(oCInformationManager* manager) {
     json rows = json::array();
     if (!dialogueIsActive(manager)) return rows;
@@ -283,7 +287,7 @@ json dialogueChoiceRows(oCInformationManager* manager) {
         oCInfo* info = manager->Info;
         zCList<oCInfoChoice>* node = &info->listChoices;
         int index = 0;
-        while (node && index < INF_ANSWER_MAX) {
+        while (node && index < kMaximumDialogueChoices) {
             if (node->data) {
                 const std::string topic = dialogueTopicName(manager);
                 const std::string text = transcode(node->data->Text.ToChar(), 1250, CP_UTF8);
@@ -305,7 +309,7 @@ json dialogueChoiceRows(oCInformationManager* manager) {
     zCViewDialogChoice* view = manager->DlgChoice;
     if (!view || !view->IsActive()) return rows;
     const int lineCount = std::clamp(view->ListTextLines.numInArray, 0, 64);
-    const int choiceCount = std::clamp(view->Choices, 0, INF_ANSWER_MAX);
+    const int choiceCount = std::clamp(view->Choices, 0, kMaximumDialogueChoices);
     int firstLine = std::clamp(view->LineStart, 0, lineCount);
     if (firstLine + choiceCount > lineCount && choiceCount <= lineCount)
         firstLine = lineCount - choiceCount;
@@ -5180,7 +5184,7 @@ json dialogueStateResponse() {
             result["status_view_text"] = dialogueViewLines(manager->DlgStatus);
         }
         if (choiceViewActive) {
-            result["view_choice_count"] = std::clamp(manager->DlgChoice->Choices, 0, INF_ANSWER_MAX);
+            result["view_choice_count"] = std::clamp(manager->DlgChoice->Choices, 0, kMaximumDialogueChoices);
             result["view_selected_index"] = manager->DlgChoice->ChoiceSelected;
             result["view_line_start"] = manager->DlgChoice->LineStart;
             result["view_line_count"] = std::clamp(manager->DlgChoice->ListTextLines.numInArray, 0, 64);

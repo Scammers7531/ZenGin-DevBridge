@@ -20,6 +20,7 @@
 - `weapon_sheath` ends a fist fight, and `weapon_draw` accepts `weapon_type:"fist"`.
 - `player_move`, `player_walk_to` and `player_navigate` accept `sneak:true`.
 - `dialogue_choices` returns `waiting_for_selection`, which shows whether the list is current.
+- Fixed `dialogue_choices`: the list ended at the sixth option, also in v1.0.0. The further options were missing, and sometimes the one that ends the talk.
 - `game_state` returns the time and weather, and `player_state` protection, breath, transformation and walk mode.
 - `npc_inspect` returns attributes, `aivar` values, attitude, daily routine and the full inventory on request.
 - `evaluate_conditions` checks dialogue conditions. It needs the new permission `allow_script_conditions`, which is off by default.

@@ -893,11 +893,15 @@ Otwarte okno blokuje ruch: `player_move`, `player_walk_to` i `player_navigate` z
 Noszony pancerz i wyposażona broń zostają przy zwłokach zgodnie z zasadami silnika. Trofea zwierząt zależą od umiejętności bohatera i skryptów.
 
 `npc_interact` służy wyłącznie do rozmowy. Dla zwłok i nieprzytomnych zwraca `target_not_talkable`.
+Dojście do postaci kończy się 150 jednostek przed nią, a `tolerance` dodaje się do tej odległości. Rozmowa sięga 300 jednostek, dlatego przed nią używaj `tolerance` do 100.
+`navigation.interaction_ready:false` po dojściu oznacza, że postaci nie można teraz zagadnąć, na przykład dlatego, że zasłania ją pulpit. Podejdź wtedy z innej strony.
 
 ### Interakcje z obiektami
 
 `vob_interact` nadal odpowiada od razu wartością `status:"submitted"`. Z `wait_for_result:true` czeka, aż silnik rozpocznie interakcję,
-i zwraca `status:"started"` albo błąd `interaction_not_started`. Obiekt z `use_with_item` potrzebuje przedmiotu z ekwipunku.
+i zwraca `status:"started"` albo błąd `interaction_not_started`. Przed interakcją dojdź do obiektu przez `player_navigate` z jego `vob_id`
+i sprawdź wynik. `interaction_ready` oznacza, że bohater stoi we właściwym miejscu. Po `movement_unsettled` lub `interaction_unavailable`
+bohater nadal wyhamowuje albo stoi źle: powtórz dojście, a dopiero potem interakcję. W takim miejscu silnik odmawia też po naciśnięciu klawisza. Obiekt z `use_with_item` potrzebuje przedmiotu z ekwipunku.
 Silnik przenosi go do ręki już przy sprawdzaniu, czy interakcja jest możliwa, także przy `include_interaction_position`.
 
 ### Dokumenty
@@ -923,7 +927,7 @@ a wytrych może się złamać (`lockpick_broken`). Kombinacja zamka nie jest uja
 
 `player_sneak` z `enabled:true` włącza skradanie, które utrzymuje się w kolejnych ruchach i nawigacji aż do `enabled:false`.
 `player_move`, `player_walk_to` i `player_navigate` przyjmują też `sneak:true`: skradanie trwa wtedy tylko przez tę operację,
-a `sneak_kept` podaje, czy silnik utrzymał je przez cały czas. Bez umiejętności silnik odmawia (`sneak_unavailable`). Odmowa bywa też chwilowa, na przykład na nierównym podłożu; powtórz wtedy komendę po pół sekundy.
+a `sneak_kept` podaje, czy silnik utrzymał je przez cały czas. Bez umiejętności silnik odmawia (`sneak_unavailable`). Odmowa bywa też chwilowa: silnik włącza skradanie tylko stojącemu lub biegnącemu bohaterowi, gdy nie trwa inna animacja, na przykład chowanie listu. Klawisz skradania działa tak samo. Powtórz wtedy komendę po pół sekundy.
 
 `combat_finish` wymaga dobytej broni białej i nieprzytomnej postaci obok bohatera. `weapon_draw` przyjmuje `weapon_type:"fist"`,
 a `weapon_sheath` kończy także walkę na pięści.
@@ -940,7 +944,7 @@ Przy otwartym oknie lub dokumencie menu się nie otworzy i odpowiedź ma `game_s
 
 ### Rozmowy
 
-`dialogue_choices` podaje `waiting_for_selection`. Wartość `false` oznacza, że trwa kwestia, a lista pochodzi z poprzedniego wyboru.
+`dialogue_choices` podaje wszystkie opcje rozmowy, do 64, także te poniżej widocznej części listy, i pole `waiting_for_selection`. Wartość `false` oznacza, że trwa kwestia, a lista pochodzi z poprzedniego wyboru.
 Przed `dialogue_select` zaczekaj na `true`.
 
 ### Dane dla twórców modów

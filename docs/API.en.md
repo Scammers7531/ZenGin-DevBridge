@@ -893,11 +893,15 @@ An open window blocks movement: `player_move`, `player_walk_to` and `player_navi
 Worn armor and equipped weapons stay on the body under the rules of the engine. Animal trophies depend on the skills of the hero and the scripts.
 
 `npc_interact` is only for talking. For dead and unconscious characters it returns `target_not_talkable`.
+Walking to a character ends 150 units in front of them, and `tolerance` is added to that distance. A talk reaches 300 units, so use a `tolerance` of up to 100 before it.
+After the walk, `navigation.interaction_ready:false` means that the character cannot be addressed now, for example because a book stand is in the way. Approach from another side then.
 
 ### Interactions with objects
 
 `vob_interact` still answers at once with `status:"submitted"`. With `wait_for_result:true` it waits until the engine starts the interaction
-and returns `status:"started"` or the error `interaction_not_started`. An object with `use_with_item` needs an item from the inventory.
+and returns `status:"started"` or the error `interaction_not_started`. Before the interaction, walk to the object with `player_navigate` and its `vob_id`,
+and check the result. `interaction_ready` means that the hero stands in the right place. After `movement_unsettled` or `interaction_unavailable`
+the hero is still slowing down or stands in the wrong place: repeat the approach first, and only then the interaction. In such a place the engine also refuses a key press. An object with `use_with_item` needs an item from the inventory.
 The engine moves it into the hand as soon as it checks whether the interaction is possible, also with `include_interaction_position`.
 
 ### Documents
@@ -923,7 +927,7 @@ and the lockpick can break (`lockpick_broken`). The combination of the lock is n
 
 `player_sneak` with `enabled:true` starts sneaking that lasts through later movement and navigation until `enabled:false`.
 `player_move`, `player_walk_to` and `player_navigate` also accept `sneak:true`: sneaking then lasts only for that operation,
-and `sneak_kept` tells whether the engine kept it the whole time. Without the skill the engine refuses (`sneak_unavailable`). The refusal can also be momentary, for example on uneven ground; repeat the command after half a second.
+and `sneak_kept` tells whether the engine kept it the whole time. Without the skill the engine refuses (`sneak_unavailable`). The refusal can also be momentary: the engine starts sneaking only for a standing or running hero while no other animation is playing, for example putting a letter away. The sneak key works the same way. Repeat the command after half a second.
 
 `combat_finish` needs a drawn melee weapon and an unconscious character next to the hero. `weapon_draw` accepts `weapon_type:"fist"`,
 and `weapon_sheath` also ends a fist fight.
@@ -940,7 +944,7 @@ With an open window or document the menu does not open, and the response has `ga
 
 ### Talks
 
-`dialogue_choices` returns `waiting_for_selection`. The value `false` means that a line is being spoken and the list is from the previous choice.
+`dialogue_choices` returns all options of the talk, up to 64, also those below the visible part of the list, and the field `waiting_for_selection`. The value `false` means that a line is being spoken and the list is from the previous choice.
 Wait for `true` before `dialogue_select`.
 
 ### Data for mod authors
