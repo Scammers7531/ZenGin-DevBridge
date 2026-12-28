@@ -1,4 +1,18 @@
-[🇵🇱 Polski](#polski-v100) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v100)
+[🇵🇱 Polski](#polski-v110) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v110)
+
+<a id="polski-v110"></a>
+
+## v1.1.0 — kandydat, niewydany
+
+**Windows x86 · natywna DLL 1.1.0 · protokół 1 · 97 komend**
+
+Agent może przejść podstawowe czynności gracza bez klawiatury. Bohater przeszukuje zwłoki i skrzynie, czyta i zamyka listy, mapy i księgi, używa wytrychów, wraca z przemiany w zwierzę, dobija nieprzytomnych, skrada się i wczytuje zapis po śmierci. Twórcy modów odczytują czas, pogodę, plan dnia, pełny ekwipunek i nastawienie NPC, właściwości przedmiotów, ustawienia gry oraz warunki dialogów.
+
+Dotychczasowe klienty protokołu 1 działają bez zmian. Uwagi wymagają nowe odmowy: `npc_interact` dla zwłok, interakcje z gotową bronią, ruch przy otwartym oknie i menu gry nad otwartą skrzynią lub listem. `inventory_equip` nie zdejmuje już założonego przedmiotu.
+
+Nowe uprawnienie `allow_script_conditions` jest domyślnie wyłączone. Pozwala sprawdzać warunki dialogów, a to uruchamia skrypty moda.
+
+[Komendy](docs/API.md#komendy-dodane-w-v110) · [Raport testów](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz mechanik](docs/V1.1.0-FEATURE-MATRIX.md) · [Lista zmian](CHANGELOG.md)
 
 <a id="polski-v100"></a>
 

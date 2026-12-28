@@ -1,4 +1,18 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v100) | [🇬🇧 English](#english-v100)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v110) | [🇬🇧 English](#english-v110)
+
+<a id="english-v110"></a>
+
+## v1.1.0 — candidate, not released
+
+**Windows x86 · native DLL 1.1.0 · protocol 1 · 97 commands**
+
+An agent can perform the basic actions of a player without a keyboard. The hero searches bodies and chests, reads and closes letters, maps and books, uses lockpicks, returns from an animal transformation, finishes off unconscious characters, sneaks, and loads a save after death. Mod authors read the time, weather, daily routine, full inventory and attitude of NPCs, item properties, game options and dialogue conditions.
+
+Existing protocol 1 clients work unchanged. The new refusals need attention: `npc_interact` for bodies, interactions with a ready weapon, movement with an open window, and the game menu over an open chest or letter. `inventory_equip` no longer takes off an equipped item.
+
+The new permission `allow_script_conditions` is off by default. It allows checking dialogue conditions, which runs scripts of the mod.
+
+[Commands](docs/API.en.md#commands-added-in-v110) · [Test report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md) · [Mechanics matrix](docs/V1.1.0-FEATURE-MATRIX.en.md) · [Changelog](CHANGELOG.en.md)
 
 <a id="english-v100"></a>
 

@@ -25,6 +25,7 @@
 - Warunki dialogów sprawdza `evaluate_conditions`. Wymaga to nowego, domyślnie wyłączonego uprawnienia `allow_script_conditions`.
 - Poprawiono umiejętność `pickpocket`: `player_state` i `set_talent` używały numeru z Gothica I, więc kradzież kieszonkowa nie była dostępna w rozmowach.
 - `test_setup` zmienia także inne postacie, wkłada przedmioty do skrzyń i ma akcje `set_attitude`, `remove_npc` oraz `set_weather`.
+
 ## v1.0.0 — wydanie stabilne
 
 - Pierwsze pełne stabilne wydanie. Nie dodaje komend; protokół 1

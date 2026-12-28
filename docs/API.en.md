@@ -923,7 +923,7 @@ and the lockpick can break (`lockpick_broken`). The combination of the lock is n
 
 `player_sneak` with `enabled:true` starts sneaking that lasts through later movement and navigation until `enabled:false`.
 `player_move`, `player_walk_to` and `player_navigate` also accept `sneak:true`: sneaking then lasts only for that operation,
-and `sneak_kept` tells whether the engine kept it the whole time. Without the skill the engine refuses (`sneak_unavailable`).
+and `sneak_kept` tells whether the engine kept it the whole time. Without the skill the engine refuses (`sneak_unavailable`). The refusal can also be momentary, for example on uneven ground; repeat the command after half a second.
 
 `combat_finish` needs a drawn melee weapon and an unconscious character next to the hero. `weapon_draw` accepts `weapon_type:"fist"`,
 and `weapon_sheath` also ends a fist fight.
@@ -989,7 +989,7 @@ permission `allow_script_conditions`. The other fields are plain reads.
 | sneak_unavailable | The engine does not allow sneaking now. |
 | lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | The conditions for using a lockpick are not met. |
 | item_equipped / insufficient_items / inventory_full | The item is equipped, there are too few, or the hero cannot carry it. |
-| interaction_not_started | The engine did not start the interaction; stand in front of the object, facing it. |
+| interaction_not_started | The engine did not start the interaction; approach again, stand in front of the object, facing it, and repeat. |
 | focus_not_kept | The engine selected another focus than the one named in `vob_focus`. |
 | player_movement_locked | An open window, document or dialogue blocks movement. |
 | operation_unconfirmed | The action was submitted, but its effect was not observed in time. |

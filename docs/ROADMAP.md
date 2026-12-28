@@ -1,10 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## Plan v1.1.0 — do zatwierdzenia
+## v1.1.0 — kandydat
 
 [Audyt kompletności](V1.1.0-FUNCTIONAL-AUDIT.md) porównuje mechaniki gry z możliwościami v1.0.0.
 [Macierz](V1.1.0-FEATURE-MATRIX.md) podaje stan każdej z nich, a [plan](V1.1.0-IMPLEMENTATION-PLAN.md) proponowany zakres.
-Prace nad kodem czekają na decyzję właściciela.
+Zatwierdzony zakres P1 i P2 jest wykonany; wyniki podaje [raport](V1.1.0-IMPLEMENTATION-REPORT.md).
+Pozycje P3 i P4 z planu, w tym zmiana ustawień i pomijanie filmów, pozostają na później.
 
 ## Stabilizacja v1.0.0 — wydanie stabilne
 

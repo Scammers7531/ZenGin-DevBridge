@@ -923,7 +923,7 @@ a wytrych może się złamać (`lockpick_broken`). Kombinacja zamka nie jest uja
 
 `player_sneak` z `enabled:true` włącza skradanie, które utrzymuje się w kolejnych ruchach i nawigacji aż do `enabled:false`.
 `player_move`, `player_walk_to` i `player_navigate` przyjmują też `sneak:true`: skradanie trwa wtedy tylko przez tę operację,
-a `sneak_kept` podaje, czy silnik utrzymał je przez cały czas. Bez umiejętności silnik odmawia (`sneak_unavailable`).
+a `sneak_kept` podaje, czy silnik utrzymał je przez cały czas. Bez umiejętności silnik odmawia (`sneak_unavailable`). Odmowa bywa też chwilowa, na przykład na nierównym podłożu; powtórz wtedy komendę po pół sekundy.
 
 `combat_finish` wymaga dobytej broni białej i nieprzytomnej postaci obok bohatera. `weapon_draw` przyjmuje `weapon_type:"fist"`,
 a `weapon_sheath` kończy także walkę na pięści.
@@ -989,7 +989,7 @@ uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
 | sneak_unavailable | Silnik nie pozwala się teraz skradać. |
 | lock_not_engaged / lock_requires_key / lock_already_open / lockpick_required / skill_required | Warunki użycia wytrycha nie są spełnione. |
 | item_equipped / insufficient_items / inventory_full | Przedmiot jest założony, jest go za mało albo bohater go nie uniesie. |
-| interaction_not_started | Silnik nie rozpoczął interakcji; stań przed obiektem, twarzą do niego. |
+| interaction_not_started | Silnik nie rozpoczął interakcji; podejdź ponownie, stań przed obiektem, twarzą do niego, i powtórz. |
 | focus_not_kept | Silnik wybrał inny cel niż wskazany w `vob_focus`. |
 | player_movement_locked | Otwarte okno, dokument lub rozmowa blokuje ruch. |
 | operation_unconfirmed | Czynność wysłano, ale jej skutku nie zaobserwowano w czasie. |

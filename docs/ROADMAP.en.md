@@ -1,10 +1,11 @@
 [🇵🇱 Polski](ROADMAP.md) | [🇬🇧 English](ROADMAP.en.md)
 
-## v1.1.0 plan — awaiting approval
+## v1.1.0 — candidate
 
 The [completeness audit](V1.1.0-FUNCTIONAL-AUDIT.en.md) compares the game mechanics with the abilities of v1.0.0.
 The [matrix](V1.1.0-FEATURE-MATRIX.en.md) gives the state of each one, and the [plan](V1.1.0-IMPLEMENTATION-PLAN.en.md) the proposed scope.
-Work on the code waits for the owner's decision.
+The approved P1 and P2 scope is done; the [report](V1.1.0-IMPLEMENTATION-REPORT.en.md) gives the results.
+The P3 and P4 items of the plan, including changing options and skipping films, stay for later.
 
 ## v1.0.0 stabilization — stable release
 
