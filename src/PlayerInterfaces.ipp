@@ -838,7 +838,7 @@ void playerSneak(const json& request) {
     if (enable && !sneaking) {
         requireStandingPlayer(player);
         if (!ai->CanToggleWalkModeTo(ANI_WALKMODE_SNEAK))
-            fail("sneak_unavailable", "the engine does not let the hero sneak now; the skill, water or the ground may prevent it");
+            fail("sneak_unavailable", "the engine does not let the hero sneak now; the skill, water, the ground or an animation still in progress may prevent it");
     }
     checkRequestControl(requestState.id, requestState.deadlineMs);
     if (enable != sneaking) ai->PC_Sneak(1);

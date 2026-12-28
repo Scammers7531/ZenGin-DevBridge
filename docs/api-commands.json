@@ -2662,7 +2662,7 @@
       "game_state": "Available in the menu and in a loaded world.",
       "side_effects": [],
       "experimental": false,
-      "limitations": "Without section, only section names are returned. Values are the texts of the option table and can differ from the file until the game saves them.",
+      "limitations": "Without section, only section names are returned. Values are the texts of the option table and can differ from the file until the game saves them. Blank lines, comments and repeated names are left out.",
       "parameters": {
         "file": {
           "type": "string",

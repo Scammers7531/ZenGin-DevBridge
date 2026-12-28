@@ -960,7 +960,7 @@ Wait for `true` before `dialogue_select`.
 `evaluate_conditions` runs condition functions from the scripts of the mod. A condition can change the game state, so it needs the separate
 permission `allow_script_conditions`. The other fields are plain reads.
 
-`game_options` without `section` returns the section names, and with `section` and optional `keys` their values. `file` selects `gothic` or `mod`.
+`game_options` without `section` returns the section names, and with `section` and optional `keys` their values. `file` selects `gothic` or `mod`. Blank lines and comments of the option file are left out, and of names that differ only in case the first one is kept.
 
 ### Extensions of test_setup
 

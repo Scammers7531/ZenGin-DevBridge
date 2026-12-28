@@ -213,9 +213,14 @@ json gameOptionsResponse(const json& request) {
         bool found = false;
         for (int i = 0; i < std::clamp(section->entryList.numInArray, 0, 512); ++i) {
             zCOptionEntry* entry = section->entryList.parray[i];
-            if (!entry || (filter && _stricmp(entry->varName.ToChar(), filter->c_str()) != 0)) continue;
-            values[transcode(entry->varName.ToChar(), 1250, CP_UTF8)] = transcode(entry->varValue.ToChar(), 1250, CP_UTF8);
+            // Blank lines and comments are kept as entries without a name; PowerShell cannot read an empty JSON key.
+            if (!entry || !*entry->varName.ToChar() || (filter && _stricmp(entry->varName.ToChar(), filter->c_str()) != 0)) continue;
             found = true;
+            // The first entry counts; PowerShell cannot read two keys that differ only in case either.
+            const std::string name = transcode(entry->varName.ToChar(), 1250, CP_UTF8);
+            bool repeated = false;
+            for (const auto& item : values.items()) if (_stricmp(item.key().c_str(), name.c_str()) == 0) repeated = true;
+            if (!repeated) values[name] = transcode(entry->varValue.ToChar(), 1250, CP_UTF8);
         }
         return found;
     };

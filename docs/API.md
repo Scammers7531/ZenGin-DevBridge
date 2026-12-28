@@ -960,7 +960,7 @@ Przed `dialogue_select` zaczekaj na `true`.
 `evaluate_conditions` uruchamia funkcje warunków ze skryptów moda. Warunek może zmienić stan gry, dlatego wymaga osobnego
 uprawnienia `allow_script_conditions`. Pozostałe pola to zwykły odczyt.
 
-`game_options` bez `section` zwraca nazwy sekcji, a z `section` i opcjonalnym `keys` ich wartości. `file` wybiera `gothic` albo `mod`.
+`game_options` bez `section` zwraca nazwy sekcji, a z `section` i opcjonalnym `keys` ich wartości. `file` wybiera `gothic` albo `mod`. Puste wiersze i komentarze pliku ustawień są pomijane, a z nazw różniących się tylko wielkością liter zostaje pierwsza.
 
 ### Rozszerzenia test_setup
 

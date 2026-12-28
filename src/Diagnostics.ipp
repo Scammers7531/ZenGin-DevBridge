@@ -3173,7 +3173,7 @@ void beginPlayerControl(const json& request, const std::string& id, const char* 
         fail("invalid_request", "ladder pause requires a ladder handle");
     if (operation.sneakRequested && !heroIsSneaking(player)) {
         if (!player->human_ai || !player->human_ai->CanToggleWalkModeTo(ANI_WALKMODE_SNEAK))
-            fail("sneak_unavailable", "the engine does not let the hero sneak now; the skill, water or the ground may prevent it");
+            fail("sneak_unavailable", "the engine does not let the hero sneak now; the skill, water, the ground or an animation still in progress may prevent it");
         player->human_ai->PC_Sneak(1);
         if (!heroIsSneaking(player)) fail("sneak_unavailable", "the engine did not start sneaking");
         operation.sneakStarted = true;
