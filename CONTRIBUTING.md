@@ -8,4 +8,6 @@ Pracuj na własnym forku/gałęzi; proponuj małe, spójne zmiany przez pull req
 
 ## Paczki
 
+Do sprawdzenia pakowania użyj [Package-Navigation.ps1](tools/Package-Navigation.ps1) z bieżącą rewizją, bazowym ZIP-em i istniejącą DLL oraz jej rekordem kompilacji. Parametry wymagają jawnych wersji i sum. Stare skrypty są dostępne w [archiwum pakowania](tools/archive/packaging/README.md).
+
 W przyszłych ZIP-ach sprawdzaj każdy względny link Markdown względem zawartości archiwum. Dołącz wskazany plik albo zamień link w kopii pakowanej na adres GitHub przypięty do odpowiedniej rewizji źródłowej; następnie zweryfikuj manifest i sumy ZIP. Nie zmieniaj opublikowanych archiwów.

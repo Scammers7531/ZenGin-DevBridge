@@ -42,7 +42,7 @@ Użyć Invoke-TradeRuntimeTests po potwierdzeniu opcji wymiany i aktywnych uczes
 
 Najpierw odtworzyć zliczenia 169/187 i 170/187, 130/180 i 134/180. Następnie testy przenośne RoutePlanner, LocalPlanner, LocalAvoidance, Follow i nadzorcy. Mierzyć odstęp wzdłuż trajektorii i reakcję na utknięcie. W grze zachować bazowe trasy, ruchome przeszkody, drzwi z kluczem i bez, cel poza siecią, schody, krawędź, wodę, nieosiągalny cel, anulowanie, śmierć i zmianę celu tuż przed końcem podążania. Zapisać start, koniec, tolerancję, rzeczywiste przemieszczenie, powód i zwolnienie wejścia. Dla follow osobno czas w paśmie odległości i obecność NPC.
 
-Po zmianie wpływającej na sterowanie zastosować zamrożone 187 przypadków i progi opisane w [walidacji](V0.9.0-NAVIGATION-VALIDATION.md), bez dobierania korzystniejszych powtórek. Przy zmianach tylko klienta wykonać powyższą regresję reprezentatywną, bez deklaracji wyniku całej macierzy.
+Po zmianie wpływającej na sterowanie zastosować zamrożone 187 przypadków i progi opisane w [walidacji](../v0.9.0/V0.9.0-NAVIGATION-VALIDATION.md), bez dobierania korzystniejszych powtórek. Przy zmianach tylko klienta wykonać powyższą regresję reprezentatywną, bez deklaracji wyniku całej macierzy.
 
 ## T08 · A08 A24 · Walka i przerwania
 

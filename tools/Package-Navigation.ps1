@@ -36,6 +36,23 @@ if($problem){throw "Cannot package this DLL: $problem"}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Get-BytesHash([byte[]]$Bytes){[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))}
 function Read-ZipEntry($Entry){$stream=$Entry.Open();$memory=[IO.MemoryStream]::new();try{$stream.CopyTo($memory);return ,$memory.ToArray()}finally{$memory.Dispose();$stream.Dispose()}}
+# Older base archives list historical Markdown files directly under docs/.
+# Package them at their current paths so links between archived reports remain relative.
+$archiveDocsRoot=Join-Path $root 'docs/archive'
+$archivedDocs=if(Test-Path -LiteralPath $archiveDocsRoot -PathType Container){
+    Get-ChildItem -LiteralPath $archiveDocsRoot -Recurse -File -Filter '*.md'
+}
+function Resolve-PackageSource([string]$Name){
+    if($Name -match '(^/|\\|(^|/)\.\.(/|$)|:)'){throw "Invalid entry $Name"}
+    if(Test-Path -LiteralPath (Join-Path $root $Name) -PathType Leaf){return $Name}
+    if($Name -match '^docs/([^/]+\.md)$'){
+        $leaf=$Matches[1]
+        $matchesFound=@($archivedDocs | Where-Object Name -eq $leaf)
+        if($matchesFound.Count -eq 1){return [IO.Path]::GetRelativePath($root,$matchesFound[0].FullName).Replace('\','/')}
+        if($matchesFound.Count -gt 1){throw "Ambiguous archived document $Name"}
+    }
+    throw "Missing source $Name"
+}
 # Links to repository files that are not packaged become absolute; a link to nowhere stops the packaging.
 function Resolve-PackageLinks([string]$Name,[string]$Text,[string[]]$Packaged,[string]$Revision){
     $folder=Split-Path -Parent $Name
@@ -47,7 +64,8 @@ function Resolve-PackageLinks([string]$Name,[string]$Text,[string[]]$Packaged,[s
         $relative=[IO.Path]::GetRelativePath($root,$full).Replace('\','/')
         if($relative -in $Packaged){return $match.Value}
         if($relative.StartsWith('..') -or !(Test-Path -LiteralPath $full)){throw "Broken link in ${Name}: $target"}
-        "](https://github.com/Scammers7531/ZenGin-DevBridge/blob/$Revision/$relative$($match.Groups[2].Value))"
+        $view=if(Test-Path -LiteralPath $full -PathType Container){'tree'}else{'blob'}
+        "](https://github.com/Scammers7531/ZenGin-DevBridge/$view/$Revision/$relative$($match.Groups[2].Value))"
     })
 }
 function Write-ZipEntry($Archive,[string]$Name,[byte[]]$Bytes){
@@ -61,7 +79,9 @@ $archive=$null;$hashes=[ordered]@{}
 try{
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $output))
     $archive=[IO.Compression.ZipFile]::Open($output,[IO.Compression.ZipArchiveMode]::Create)
-    $packaged=@($base.Entries|ForEach-Object FullName|Where-Object {$_ -ne 'manifest.json'})+$extra
+    $packaged=@(foreach($name in (@($base.Entries | ForEach-Object FullName | Where-Object {$_ -ne 'manifest.json'})+$extra)){
+        if($name -eq 'ZenGinDevBridge.dll'){$name}else{Resolve-PackageSource $name}
+    })
     foreach($name in $packaged){
         if($name -match '(^/|\\|(^|/)\.\.(/|$)|:)' -or $hashes.Contains($name)){throw "Invalid or duplicate entry $name"}
         if($name -eq 'ZenGinDevBridge.dll'){$bytes=$binary}

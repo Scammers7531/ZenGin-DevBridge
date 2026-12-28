@@ -54,9 +54,9 @@ resume movement after an unstable stop, within the attempt limit.
 
 Protocol version: **1**. This is a local, single-request-at-a-time file protocol. The plugin polls from the Gothic render hook; it does not open a network port.
 
-Release v0.5.0 has 80 commands and protocol 1. The 79 v0.4.5 names are retained. Routing and selected contracts were checked in-game; full behavioral equivalence of every operation remains partially verified. See the [matrix](V0.5.0-TEST-COVERAGE.en.md).
+Release v0.5.0 has 80 commands and protocol 1. The 79 v0.4.5 names are retained. Routing and selected contracts were checked in-game; full behavioral equivalence of every operation remains partially verified. See the [matrix](archive/v0.5.0/V0.5.0-TEST-COVERAGE.en.md).
 
-Historically, release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](TESTBED-STATUS.en.md).
+Historically, release v0.4.0 retains the 57 v0.3.0 commands and adds 22, for 79 total. The matrix documents separate runtime evidence for 51 commands; mock routing 79/79 does not mean every command was semantically tested in Gothic. Results and limitations are assigned to specific builds in the [testbed report](archive/testbed/TESTBED-STATUS.en.md).
 
 ## v0.5.0 test setup
 
@@ -638,7 +638,7 @@ This example rule file ignores capture time, sets position tolerances, and check
 
 ## Commands added in v0.4.0
 
-The released x86 Release DLL `897E0102` has SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`. It retains the 57 v0.3.0 commands and the 22 additions below, for 79 names total; protocol remains version 1. The testbed matrix records runtime evidence for 51 commands. Mock routing 79/79 is separate automated evidence and does not mean every command was fully exercised in runtime. See the [testbed report](TESTBED-STATUS.en.md) for build-specific results and limitations.
+The released x86 Release DLL `897E0102` has SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`. It retains the 57 v0.3.0 commands and the 22 additions below, for 79 names total; protocol remains version 1. The testbed matrix records runtime evidence for 51 commands. Mock routing 79/79 is separate automated evidence and does not mean every command was fully exercised in runtime. See the [testbed report](archive/testbed/TESTBED-STATUS.en.md) for build-specific results and limitations.
 
 ### Combat and damage
 Recent v0.4.5 adaptive trials add bounded group-target discovery: while the controller is active, the AI hook registers up to 16 hostile NPCs that the engine updates within 1,800 world units. Additional candidates are filtered by life state and hostility; registration alone does not mean an NPC is already attacking. The controller resets its deadlock detector when it changes targets. When an approach loses progress, it may submit 12 frames of forward-plus-side input once at each escalation level. This is an experimental direction correction, not pathfinding or a guarantee of navigating around obstacles.

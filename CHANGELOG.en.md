@@ -32,7 +32,7 @@
 ## v1.0.0 — stable release
 
 - The first full stable release. It adds no commands;
-  protocol 1 and the 85 commands remain unchanged. The [register](docs/V1.0.0-STABILIZATION.en.md)
+  protocol 1 and the 85 commands remain unchanged. The [register](docs/archive/v1.0.0/V1.0.0-STABILIZATION.en.md)
   accounts for all findings.
 - A temporary error of the exchange files no longer runs a state change again.
 - The client accepts only a response that matches the request. The new parameters `-RecoverUnconfirmed`
@@ -50,7 +50,7 @@
 - `Test-DevBridgeInstallation.ps1` expects plugin version 1.0.0 by default.
 - Packaging needs a build record, and CI checks versions, links and examples in the documentation.
 - Engine limitation: every loaded save leaves three open handles, also without DevBridge.
-- Known limitation: `vob_focus` sets the focus only for a moment, as in v0.9.5. [Details](docs/V1.0.0-VALIDATION.en.md).
+- Known limitation: `vob_focus` sets the focus only for a moment, as in v0.9.5. [Details](docs/archive/v1.0.0/V1.0.0-VALIDATION.en.md).
 
 ## v0.9.5 — stable release
 
@@ -70,7 +70,7 @@
   response or the new `-AcknowledgeUnconfirmed` parameter resolves it.
   [Rules](docs/API.en.md#unconfirmed-requests).
 - `Test-DevBridgeInstallation.ps1` expects plugin version 0.9.5 by default.
-- [Validation](docs/V0.9.5-COMBAT-VALIDATION.en.md): 100 wins in 100 basic fights,
+- [Validation](docs/archive/v0.9.5/V0.9.5-COMBAT-VALIDATION.en.md): 100 wins in 100 basic fights,
   against 67 for v0.9.0. The damage taken per fight fell by 85%.
 - Limitations: the game window must be in the foreground, and `menu_open` does not open the menu
   during a fight, the same as in v0.9.0.
@@ -95,27 +95,27 @@
   and the engine confirms that the edge can be reached (`ledges_climbed`).
 - Route tracking follows the shortcuts taken by steering. A correct walk on winding
   stairs no longer ends with `route_deviation`.
-- [Validation](docs/V0.9.0-NAVIGATION-VALIDATION.en.md): the version met every adopted
+- [Validation](docs/archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.en.md): the version met every adopted
   threshold of the frozen 187-case matrix and passed 178 cases, while v0.8.5 passed 138.
 - Trade, which was not tested, and a frame-time impact below 2% remain unconfirmed.
 - Known problems: `inventory_use` does not consume the healing potion, the same as in v0.8.5,
   and the handle count grows by three on every world load for an unknown reason.
 - `Test-DevBridgeInstallation.ps1` expects plugin version 0.9.0 by default.
-- The [audit](docs/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
-- [Research and limitations](docs/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
+- The [audit](docs/archive/v0.9.0/V0.9.0-AUDIT.en.md) describes the causes of the previous candidate results.
+- [Research and limitations](docs/archive/v0.9.0/V0.9.0-NAVIGATION-RESEARCH.en.md) describe the work.
 
 ## v0.8.5 — stable release
 
 - Added the 85-command catalog, generated JSON schemas and CI consistency checks.
 - Added installation diagnostics, an agent guide and a Python read-only example.
 - Retained the native v0.8.0 DLL and protocol 1. An MCP adapter remains outside scope. [Guide](docs/API-ACCESSIBILITY.en.md).
-- Extended validation called 85 commands in Gothic II. 53 returned a successful response and 45 had controlled rejections, with some overlap. Effects were confirmed in selected scenarios only. The [matrix](docs/V0.8.5-API-MATRIX.en.md) and [report](docs/V0.8.5-EXTENDED-VALIDATION.en.md) describe evidence and limitations.
+- Extended validation called 85 commands in Gothic II. 53 returned a successful response and 45 had controlled rejections, with some overlap. Effects were confirmed in selected scenarios only. The [matrix](docs/archive/v0.8.5/V0.8.5-API-MATRIX.en.md) and [report](docs/archive/v0.8.5/V0.8.5-EXTENDED-VALIDATION.en.md) describe evidence and limitations.
 - 118 response field occurrences remain without a strict type. The new-user test passed.
 
 ## v0.8.0 — stable release
 
 - Corrected suite failure detection, ambiguous mutations and interrupted IPC clients. Replay checks artifact consistency and the confirmed baseline.
-- [Extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md) describes the session comparison, results and limitations.
+- [Extended validation](docs/archive/v0.8.0/V0.8.0-EXTENDED-VALIDATION.en.md) describes the session comparison, results and limitations.
 
 - Added sequence and suite report comparison, separation of regressions and infrastructure issues, and aggregation with median and percentiles.
 - Extended checkpoints with state and in-flight operation checks. Replay restores a verified baseline before executing the scenario.
@@ -133,20 +133,20 @@
 ## v0.6.5 — stable release
 
 - Corrected classification of mismatched expected errors and rejected invalid types for the expected error code.
-- Extended B9 validation covered 10 restoration cycles, an autonomous eight-scenario suite and a roughly 23-minute session. [Results and limitations](docs/V0.6.5-EXTENDED-VALIDATION.en.md) include intentional FAIL and ERROR outcomes.
+- Extended B9 validation covered 10 restoration cycles, an autonomous eight-scenario suite and a roughly 23-minute session. [Results and limitations](docs/archive/v0.6.5/V0.6.5-EXTENDED-VALIDATION.en.md) include intentional FAIL and ERROR outcomes.
 - Made JSON type comparisons strict in assertions. The client validates references before execution, restricts cleanup after errors and checks the baseline state after loading. Menu opening uses the game-local mechanism.
 
 - Extended sequences with phases, assertions, waiting, repetition and cleanup. Added suites with explicit baseline save restoration.
 - Extended test_setup with guild and controlled writes to global float and string variables. Retained 83 commands and protocol 1.
-- The [automation guide](docs/AUTOMATED-TESTING.en.md), [validation matrix](docs/V0.6.5-VALIDATION.en.md) and [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) describe the format, evidence and limitations.
+- The [automation guide](docs/AUTOMATED-TESTING.en.md), [validation matrix](docs/archive/v0.6.5/V0.6.5-VALIDATION.en.md) and [extended validation](docs/archive/v0.6.5/V0.6.5-EXTENDED-VALIDATION.en.md) describe the format, evidence and limitations.
 
 ## v0.6.0 — stable release
 
-- Corrected the additional confirmation requirement for the leave-game menu item and unordered CodeMaster slot readout. [Extended validation](docs/V0.6.0-EXTENDED-VALIDATION.en.md) describes the evidence and limitations.
+- Corrected the additional confirmation requirement for the leave-game menu item and unordered CodeMaster slot readout. [Extended validation](docs/archive/v0.6.0/V0.6.0-EXTENDED-VALIDATION.en.md) describes the evidence and limitations.
 
 - Added bounded, filtered `script_trace` and read/scan `visual_diagnostics`.
 - Extended `npc_inspect` with dialogue metadata and `monitor` with nonblocking variable, NPC state and journal observation.
-- Retained protocol 1 and the previous 81 commands. The API now has 83 commands. See the [validation report](docs/V0.6.0-VALIDATION.en.md).
+- Retained protocol 1 and the previous 81 commands. The API now has 83 commands. See the [validation report](docs/archive/v0.6.0/V0.6.0-VALIDATION.en.md).
 
 ## v0.5.5 — stable release
 
@@ -173,11 +173,11 @@
 - Added bows, crossbows, runes, scrolls, teacher lessons, smithing, alchemy and locks.
 - Expanded world interactions and diagnostics. Added default-off test_setup and six profiles.
 - Retained protocol 1 and the 79 previous command names. The API has 80 commands.
-- Validation recorded 157 PASS, 2 PARTIAL and 0 FAIL. The [matrix](docs/V0.5.0-TEST-COVERAGE.en.md) describes F51 and F59 limitations. B6 DLL SHA-256 is CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
+- Validation recorded 157 PASS, 2 PARTIAL and 0 FAIL. The [matrix](docs/archive/v0.5.0/V0.5.0-TEST-COVERAGE.en.md) describes F51 and F59 limitations. B6 DLL SHA-256 is CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
 
 - Preserved `name` precedence in `npc_inspect` and improved whole-stack removal in `test_setup`. Casting-state sampling now surrounds the AI call; `BS_CASTING` remains partially verified.
 
-- Earlier validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
+- Earlier validated x86 build `8E401AB7C301AA739BB876AA379F82FA8A31F10AD1A942475C2F1F75D0F7BFCE` in isolated Gothic II. The [coverage matrix](docs/archive/v0.5.0/V0.5.0-TEST-COVERAGE.en.md) records results and limitations.
 - Clarified the pull-up, successive-shot and spell-casting criteria using observed engine states.
 - Included both language versions of the coverage matrix in the local package.
 
@@ -222,11 +222,11 @@
 - Added alternative insertion for a single item when readback finds no new entry.
 - Added the default-off test_setup command for preparing attributes, talents, items and NPCs, plus six test profiles.
 - Added body-state and character-progression reads and experimental movement directions with observed-state checks.
-- Protocol 1 and existing commands are preserved. See the [integration plan](docs/V0.5.0-INTEGRATION.en.md) for scope and limitations.
+- Protocol 1 and existing commands are preserved. See the [integration plan](docs/archive/v0.5.0/V0.5.0-INTEGRATION.en.md) for scope and limitations.
 
 ## v0.4.5
 
-- Released the package with DLL FC889DF9. Controlled trials defeated groups of two and three mortal bandits. Results against the strong opponent were mixed. See the [testbed report](docs/TESTBED-STATUS.en.md).
+- Released the package with DLL FC889DF9. Controlled trials defeated groups of two and three mortal bandits. Results against the strong opponent were mixed. See the [testbed report](docs/archive/testbed/TESTBED-STATUS.en.md).
 - Removed the redundant 900 ms lockout after adaptive dodge's 12-frame input. The controller resumes tactical evaluation after 150 ms; the existing animation-state check still prevents another attack while a combat move is active. This follows the natural Wolf fight trace, where reevaluation occurred about 900 ms after dodge dispatch. Compilation, tests, and runtime validation of this change are in progress; this does not prove that dodge effectiveness improved.
 - Added an adaptive fallback diagonal-backward dodge when an opponent begins an attack outside the observed guard range while `CanParade` is closed. Regression tests: lifecycle 34/34 and `CombatTactics` 96/96; x86 DLL `C44000C4A2EEAF87C13FC31191311205C1AC2E81B3E4F1C9A186CAC15A6149A7`. In Gothic, this build naturally approached and defeated a Goblin (20→0 HP; 8 attempts, 3 controller-confirmed hits, 8,087 ms of combat; hero 35→35 HP during combat after losing 5 HP during approach). In two staged trials at the same WayNet point, it defeated the Wolf (20→0; 6 and 9 attempts, 3 controller-confirmed hits each, 15,737 and 24,185 ms; hero remained at 30/30 during each controller run). The first trace recorded `attack_outside_guard_range` and a dodge dispatch; neither trial confirmed a block or parry. The absence of damage does not prove that the dodge itself prevented a hit. A natural Wolf trial ended with `no_progress` after 18,246 ms, one hit (20→15 HP), and the hero's death after the controller ended. The parent `22BD…` and r5 controls were not strictly paired because the hero lost different amounts of HP before combat; no superiority over r5 has been established. Across the two staged trials, average frame intervals were 8.44–9.78 ms, maxima 23.86 and 26.73 ms, with no intervals above 33 ms; this is not a comparative benchmark. The testbed was restored, saves remained unchanged, ping succeeded, and the agent-launched process was closed.
 - Aligned threat eligibility in adaptive defense, counterattacks, and retreat during weapon draw with the threat pool: an NPC whose `enemy == player` can trigger adaptive behavior even when `IsHostile(player)` returns `false`. The existing legacy criteria are unchanged. The regression script passed 33/33; x86 DLL `22BD223FEE4E50DCE009D2E0F8FD0C9BAB82CE084152837D04DF8C95083A87C7` loaded in isolated Gothic. A controlled sword-militia trial observed this exact relation mismatch in 14 samples; adaptive submitted `EV_DEFEND` and remained in defense across 16 attack frames. The militia still dealt 39 HP, `CanParade` remained false, and no parry occurred. This confirms threat eligibility and execution of the defense path, not an effective block. The save, baseline DLL, and testbed configuration were restored.
@@ -409,7 +409,7 @@ The source version declaration has been corrected to `0.4.5`. The earlier DLL fr
 
 The release retains the 57 v0.3.0 commands, adds 22 (79 total), and keeps protocol 1. Runtime on the exact `897E0102` DLL confirmed, among other cases, combat defeat, trade and cancelled-transaction rollback, inventory, drop/pickup, physical routes, a touchplate and mover, sampled NPC diagnostics, event filtering/overflow, and watcher behavior during loading. The matrix records separate runtime evidence for 51 commands; mock routing 79/79 does not prove that every command works in Gothic.
 
-Parrying and dodging remain experimental. Navigation, AI, trigger, performance, and other engine-behavior limits are described in the [release notes](RELEASE-NOTES.en.md), [testbed report](docs/TESTBED-STATUS.en.md), and [roadmap](docs/ROADMAP.en.md). The technical entries below preserve their respective pre-publication checkpoints.
+Parrying and dodging remain experimental. Navigation, AI, trigger, performance, and other engine-behavior limits are described in the [release notes](RELEASE-NOTES.en.md), [testbed report](docs/archive/testbed/TESTBED-STATUS.en.md), and [roadmap](docs/ROADMAP.en.md). The technical entries below preserve their respective pre-publication checkpoints.
 
 - The sequence runner now accepts an external cancellation signal through `-CancelFile`. Cancellation sends the marker to the active request, keeps any received response in the report, and skips remaining steps. It reports `CANCELLED` for an acknowledged in-flight cancellation or an API request that does not respond; automated validation covers both the protocol client and the runner with a mock.
 
@@ -569,7 +569,7 @@ The entries below preserve their pre-publication status. “Local candidate” a
 - `npc_interact` at 191.8 units established a participant link, but `dialogue_state` remained inactive while Xardas was in `ZS_READ_BOOKSTAND`. The loaded agent-owned `savegame5` had no nearby NPC with an available conversation: the scan found 11 NPCs, including animals and hostile creatures, while Xardas was 4,452 units away. A nearby `vob_interact` returned `interaction_unavailable` from the engine. `journal_read` returned one active quest entry.
 - `inventory_use` was tested on a picked-up `ITPL_MUSHROOM_01`: the first request with a mismatched `name_id` was rejected, while the request with only `instance_id` was accepted by the engine (`engine_accepted:true`). A later `inventory_list` confirmed that the sole item was removed; that state was not saved. On final DLL 0A74, a separate save was created in the empty `savegame6` slot, `player_move forward` moved 261.793 units (61 AI frames / 1,010 ms, `input_released:true`), the save was loaded through the main menu, and the snapshots were compared: `matched`, 125 matches, 0 differences, 0 unavailable fields, and 12 satisfied expectations. All 30 files in saves `savegame1`–`savegame5`, including the user's save, remained unchanged.
 - In one paired set of warmed main-menu samples (30 s each after a 30 s warmup), the Gothic process used 2.203 s CPU without the DLL and 2.375 s with 0A74 (7.34% vs 7.92% of one logical core). Final private bytes were 218,456,064 without the DLL and 223,866,880 with it. This covers the whole game process and does not isolate plugin cost or active monitoring; plugin lateral movement remains unconfirmed.
-- At the time build 0A74 was tested, the release had not yet been published. See the [testbed report](docs/TESTBED-STATUS.en.md) for test scope and limitations.
+- At the time build 0A74 was tested, the release had not yet been published. See the [testbed report](docs/archive/testbed/TESTBED-STATUS.en.md) for test scope and limitations.
 
 ## 0.2.0 — 2026-11-27 (pre-release)
 

@@ -42,7 +42,7 @@ Use Invoke-TradeRuntimeTests after confirming a trade choice and active particip
 
 First reproduce counts of 169/187 and 170/187, 130/180 and 134/180. Then run portable RoutePlanner, LocalPlanner, LocalAvoidance, Follow and supervisor checks. Measure path clearance and response to stalls. In game retain basic paths, moving obstacles, doors with and without a key, off-network target, stairs, ledge, water, unreachable goal, cancel, death and target change just before follow ends. Record start, end, tolerance, real displacement, reason and input release. For follow record time within range and NPC presence separately.
 
-After control changes use the frozen 187 cases and thresholds in [validation](V0.9.0-NAVIGATION-VALIDATION.en.md), without choosing favorable retries. For client-only changes run the representative regression above without claiming full matrix results.
+After control changes use the frozen 187 cases and thresholds in [validation](../v0.9.0/V0.9.0-NAVIGATION-VALIDATION.en.md), without choosing favorable retries. For client-only changes run the representative regression above without claiming full matrix results.
 
 ## T08 · A08 A24 · Combat and interruption
 

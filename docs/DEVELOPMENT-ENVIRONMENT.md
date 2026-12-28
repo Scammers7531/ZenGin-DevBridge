@@ -1,19 +1,21 @@
-🇵🇱 Polski | [🇬🇧 English](DEVELOPMENT-ENVIRONMENT.en.md)
+[🇵🇱 Polski](DEVELOPMENT-ENVIRONMENT.md) | [🇬🇧 English](DEVELOPMENT-ENVIRONMENT.en.md)
 
 # Lokalne środowisko rozwoju
 
 ## Zasada pracy
 
-Używaj jednej aktywnej kopii repozytorium i wykonuj kompilację oraz testy względem jej własnego katalogu `build`. Dla obecnego stanowiska aktywnym checkoutem jest `<project-root>`. Nie rozwijaj projektu w dodatkowej kopii na pulpicie. Ścieżki toolchainu specyficzne dla komputera zapisuj wyłącznie w ignorowanym przez Git pliku `build/toolchain/local-toolchain.json`.
+Używaj jednej aktywnej kopii repozytorium i wykonuj kompilację oraz testy względem jej własnego katalogu `build`. Ścieżki toolchainu specyficzne dla komputera zapisuj w ignorowanym przez Git pliku `build/toolchain/local-toolchain.json`.
 
 ## Kompilacja i testy runtime
+
+Potrzebujesz Git, Visual Studio 2022 C++ Build Tools x86, Windows SDK, CMake 3.24 lub nowszego, Ninja i PowerShell 7. Po sklonowaniu wykonaj `git submodule update --init --recursive`. Wybierz `git checkout v1.1.0`, jeśli budujesz źródła wydania stabilnego.
 
 Skrypt kompilacji sam odczytuje lokalny toolchain, CMake i Ninja. Przed kompilacją i testami sprawdza wolne miejsce. Runtime testy zapisujące lub zmieniające stan bohatera tworzą przed rozpoczęciem zweryfikowany checkpoint katalogu zapisów. Pierwszy checkpoint jest bazowy; identyczne zestawy są pomijane, a różniące się są zachowywane jako unikalne. Unikalne checkpointy nie są automatycznie usuwane.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\build.ps1
-pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 0.4.5
-pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 0.4.5
+pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
+pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
 ```
 
 Checkpointy trafiają do `build/testbed/_devbridge_backups/rotation`. Próg wolnego miejsca wynosi domyślnie 2 GiB i można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB`. Zapis prywatnej ścieżki toolchainu, buildy, testbed i wyniki lokalne nie trafiają do commita.

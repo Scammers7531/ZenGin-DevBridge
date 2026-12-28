@@ -55,7 +55,7 @@ Audyt kodu i analiza działania silnika wskazały konkretne przyczyny:
 
 ## Wyniki
 
-W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a tryb `adaptive` z v0.9.0 67. Otrzymywał przy tym o 85% mniej obrażeń. Z 20 walk celowo nierównych wygrał 18. Kontroler zajmuje średnio około 0,05 ms na klatkę na procesorze i5-6300U. [Walidacja](V0.9.5-COMBAT-VALIDATION.md) opisuje metodę, wyniki poszczególnych scenariuszy i ograniczenia.
+W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a tryb `adaptive` z v0.9.0 67. Otrzymywał przy tym o 85% mniej obrażeń. Z 20 walk celowo nierównych wygrał 18. Kontroler zajmuje średnio około 0,05 ms na klatkę na procesorze i5-6300U. [Walidacja](archive/v0.9.5/V0.9.5-COMBAT-VALIDATION.md) opisuje metodę, wyniki poszczególnych scenariuszy i ograniczenia.
 
 Tryb nie gwarantuje wygranej. Najsłabiej wypada walka z trzema zębaczami naraz (3 z 5), a mag bywa raniony, gdy przeciwnik podejdzie blisko.
 

@@ -69,9 +69,12 @@ function check() {
     problems.push(...polish.problems, ...english.problems);
     if (polish.stable !== english.stable) problems.push(`README files name different stable versions: ${polish.stable} and ${english.stable}`);
 
-    const documents = ['', 'docs', 'client', 'client/examples'].filter(folder => existsSync(join(root, folder)))
-        .flatMap(folder => readdirSync(join(root, folder)).filter(file => file.endsWith('.md'))
-            .map(file => join(folder, file).replaceAll('\\', '/')));
+    const markdown = (folder, recursive = false) => readdirSync(join(root, folder), {
+        recursive, withFileTypes: true
+    }).filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+        .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
+    const documents = [...markdown(''), ...markdown('docs', true), ...markdown('client', true),
+        ...markdown('tools/archive', true)];
     let pairs = 0;
     for (const path of documents) {
         const text = read(path);

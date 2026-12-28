@@ -11,7 +11,7 @@ waypoint and the player.
 The client also sends cancellation after the plugin has read the request file.
 If no response arrives, the outcome remains unconfirmed.
 
-The hybrid design and limitations are described in the [research report](V0.9.0-NAVIGATION-RESEARCH.en.md).
+The hybrid design and limitations are described in the [research report](archive/v0.9.0/V0.9.0-NAVIGATION-RESEARCH.en.md).
 The controller predicts short movements of active NPCs. `navigation.obstacle_samples`
 and `navigation.avoidance_steps` count samples and avoidance updates.
 `navigation.observed_traversal_states` contains sampled jump, climb, swim and dive
@@ -57,7 +57,7 @@ correction does not apply to following or interactive targets.
 The initial-overlap escape requires actual overlap. For other obstacles each
 candidate direction must preserve clearance along the predicted trajectory.
 
-See the [v0.9.0 validation report](V0.9.0-NAVIGATION-VALIDATION.en.md) for results and limitations.
+See the [v0.9.0 validation report](archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.en.md) for results and limitations.
 
 The `player_navigate` command moves the player using ordinary input. It requires
 `allow_player_control:true` in the local configuration. The protocol remains version 1.
@@ -176,4 +176,4 @@ the corridor and do not prove traversability of the entire route.
 The optional `last_geometry_failure` navigation result contains `reason`,
 `from` and `to` for the last recorded rejected segment. An absent field means
 no rejection was recorded. Results and limitations are in the
-[validation report](V0.9.0-NAVIGATION-VALIDATION.en.md).
+[validation report](archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.en.md).

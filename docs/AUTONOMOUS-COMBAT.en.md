@@ -55,7 +55,7 @@ An audit of the code and an analysis of the engine's behaviour found concrete ca
 
 ## Results
 
-In the frozen matrix the hero won 100 of 100 basic fights, and the `adaptive` mode of v0.9.0 won 67. It also took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The controller takes about 0.05 ms per frame on average on an i5-6300U processor. The [validation](V0.9.5-COMBAT-VALIDATION.en.md) describes the method, the results of single scenarios and the limitations.
+In the frozen matrix the hero won 100 of 100 basic fights, and the `adaptive` mode of v0.9.0 won 67. It also took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The controller takes about 0.05 ms per frame on average on an i5-6300U processor. The [validation](archive/v0.9.5/V0.9.5-COMBAT-VALIDATION.en.md) describes the method, the results of single scenarios and the limitations.
 
 The mode does not guarantee a win. The weakest result is the fight against three snappers at once (3 of 5), and a caster can be wounded when the opponent comes close.
 

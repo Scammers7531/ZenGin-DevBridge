@@ -8,4 +8,6 @@ Work in your own fork/branch; propose focused changes via pull requests. Preserv
 
 ## Packages
 
+To verify packaging, run [Package-Navigation.ps1](tools/Package-Navigation.ps1) from the current revision with a base ZIP, an existing DLL and its build record. The parameters require explicit versions and checksums. Earlier scripts are available in the [packaging archive](tools/archive/packaging/README.en.md).
+
 For future release ZIPs, verify every relative Markdown link against the archive inventory. Include the linked file or change the packaged copy to a GitHub URL pinned to the corresponding source revision; verify the manifest and ZIP checksums after that. Do not change already published archives.

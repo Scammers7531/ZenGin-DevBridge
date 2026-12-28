@@ -11,7 +11,7 @@ trafień podłoża w pobliżu waypointu i przy bohaterze.
 Klient wysyła żądanie anulowania także po odczytaniu pliku żądania przez
 plugin. Brak odpowiedzi pozostawia wynik niepotwierdzony.
 
-Projekt hybrydowy i ograniczenia opisuje [raport badań](V0.9.0-NAVIGATION-RESEARCH.md).
+Projekt hybrydowy i ograniczenia opisuje [raport badań](archive/v0.9.0/V0.9.0-NAVIGATION-RESEARCH.md).
 Kontroler przewiduje krótki ruch aktywnych NPC. Pola `navigation.obstacle_samples`
 i `navigation.avoidance_steps` liczą próbki i aktualizacje obejścia.
 `navigation.observed_traversal_states` zawiera próbkowane stany skoku,
@@ -59,7 +59,7 @@ Obejście początkowego nakładania się brył wymaga rzeczywistego nakładania.
 Dla pozostałych przeszkód każdy rozważany kierunek musi zachować odstęp
 w przewidywanej trajektorii.
 
-Wyniki wersji v0.9.0 i ograniczenia opisuje [raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
+Wyniki wersji v0.9.0 i ograniczenia opisuje [raport walidacji](archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.md).
 
 Komenda `player_navigate` wykonuje ruch za pomocą zwykłego wejścia bohatera. Wymaga
 `allow_player_control:true` w lokalnej konfiguracji. Protokół pozostaje w wersji 1.
@@ -174,4 +174,4 @@ Raycasty są przybliżeniem korytarza i nie dowodzą przechodniości całej tras
 W wyniku nawigacji opcjonalne `last_geometry_failure` zawiera `reason`,
 `from` i `to` ostatniego zapisanego odrzuconego odcinka. Brak pola oznacza
 brak zapisanego odrzucenia. Wyniki i ograniczenia podaje
-[raport walidacji](V0.9.0-NAVIGATION-VALIDATION.md).
+[raport walidacji](archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.md).

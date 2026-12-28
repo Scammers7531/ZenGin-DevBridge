@@ -54,9 +54,9 @@ zatrzymaniu podejście do obiektu może ponowić ruch w granicach limitu prób.
 
 Wersja protokołu: **1**. Jest to lokalny protokół plikowy obsługujący jedno żądanie naraz. Plugin odczytuje żądania w ramach hooka renderującego Gothica; nie otwiera portu sieciowego.
 
-Wydanie v0.5.0 obejmuje 80 komend i protokół 1. Zachowano 79 nazw z v0.4.5. Zgodność routingu i wybranych kontraktów sprawdzono w grze, a pełna równoważność zachowania wszystkich operacji pozostaje częściowo potwierdzona. Szczegóły zawiera [macierz](V0.5.0-TEST-COVERAGE.md).
+Wydanie v0.5.0 obejmuje 80 komend i protokół 1. Zachowano 79 nazw z v0.4.5. Zgodność routingu i wybranych kontraktów sprawdzono w grze, a pełna równoważność zachowania wszystkich operacji pozostaje częściowo potwierdzona. Szczegóły zawiera [macierz](archive/v0.5.0/V0.5.0-TEST-COVERAGE.md).
 
-Historycznie wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](TESTBED-STATUS.md).
+Historycznie wydanie v0.4.0 zachowuje 57 komend v0.3.0 i dodaje 22, łącznie 79. Macierz dokumentuje osobne dowody runtime dla 51 komend; routing mock 79/79 nie oznacza semantycznego przetestowania wszystkich komend w Gothicu. Ograniczenia i wyniki przypisane do konkretnych kompilacji opisuje [raport testbedu](archive/testbed/TESTBED-STATUS.md).
 
 ## Konfiguracja testowa v0.5.0
 
@@ -638,7 +638,7 @@ Przykładowy plik reguł pozwala pominąć czas wykonania, ustawić tolerancje p
 
 ## Komendy dodane w v0.4.0
 
-Wydana DLL x86 Release `897E0102` ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`. Zachowuje 57 komend v0.3.0 i dodaje 22 poniższe, łącznie 79 nazw; protokół pozostaje w wersji 1. Macierz testbedu odnotowuje runtime dla 51 komend. Routing mock 79/79 jest oddzielnym dowodem automatycznym i nie oznacza pełnego runtime wszystkich poleceń. Szczegóły oraz ograniczenia przypisane do buildów znajdują się w [raporcie testbedu](TESTBED-STATUS.md).
+Wydana DLL x86 Release `897E0102` ma SHA-256 `897E0102C77477AE26E33D5A4086BAFDF3857879DE7DA5C63AFE9B3793387770`. Zachowuje 57 komend v0.3.0 i dodaje 22 poniższe, łącznie 79 nazw; protokół pozostaje w wersji 1. Macierz testbedu odnotowuje runtime dla 51 komend. Routing mock 79/79 jest oddzielnym dowodem automatycznym i nie oznacza pełnego runtime wszystkich poleceń. Szczegóły oraz ograniczenia przypisane do buildów znajdują się w [raporcie testbedu](archive/testbed/TESTBED-STATUS.md).
 
 ### Walka i obrażenia
 Nowsze próby v0.4.5 rozszerzają adaptive o ograniczone wykrywanie celów grupowych: podczas aktywnego kontrolera hook AI rejestruje w puli do 16 wrogich NPC, które silnik aktualizuje w odległości do 1800 jednostek. Dodatkowe cele są filtrowane po życiu i wrogości; sama rejestracja nie oznacza, że NPC już atakuje. Po zmianie celu kontroler resetuje detektor zakleszczenia. Gdy podejście traci postęp, może raz na każdy poziom eskalacji wykonać 12 klatek wejścia do przodu z ruchem bocznym. To eksperymentalna korekta kierunku, nie pathfinding ani gwarancja przejścia wokół przeszkody.

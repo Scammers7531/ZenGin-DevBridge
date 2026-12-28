@@ -28,7 +28,7 @@ A stabilization release after an independent audit. It adds no commands and chan
 
 Existing protocol 1 clients work without changes. Two things may need attention: `vob_id` handles also become invalid after a loaded save and a restart of the game, and every refusal now has an `error_code`.
 
-[Register of fixes](docs/V1.0.0-STABILIZATION.en.md) · [Validation and limitations](docs/V1.0.0-VALIDATION.en.md) · [Independent audit](docs/V1.0.0-FINAL-AUDIT.en.md) · [Changelog](CHANGELOG.en.md)
+[Register of fixes](docs/archive/v1.0.0/V1.0.0-STABILIZATION.en.md) · [Validation and limitations](docs/archive/v1.0.0/V1.0.0-VALIDATION.en.md) · [Independent audit](docs/archive/v1.0.0/V1.0.0-FINAL-AUDIT.en.md) · [Changelog](CHANGELOG.en.md)
 
 <a id="english-v095"></a>
 
@@ -38,7 +38,7 @@ Existing protocol 1 clients work without changes. Two things may need attention:
 
 The hero can fight alone: `combat_engage` with `tactics:"autonomous"` attacks, parries, jumps back and counterattacks, and also shoots a bow and a crossbow and casts spells. The game engine resolves all hits. It requires `allow_combat_control:true` and the game window in the foreground. The existing modes are unchanged.
 
-In the frozen matrix the hero won 100 of 100 basic fights, against 67 with v0.9.0, and took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The version completed a 70-minute stability test. [Validation and limitations](docs/V0.9.5-COMBAT-VALIDATION.en.md) · [Guide](docs/AUTONOMOUS-COMBAT.en.md)
+In the frozen matrix the hero won 100 of 100 basic fights, against 67 with v0.9.0, and took 85% less damage. It won 18 of 20 fights that are uneven on purpose. The version completed a 70-minute stability test. [Validation and limitations](docs/archive/v0.9.5/V0.9.5-COMBAT-VALIDATION.en.md) · [Guide](docs/AUTONOMOUS-COMBAT.en.md)
 
 A win is not guaranteed. The tests ran on one computer, in the NEWWORLD world, and of the spells only the firebolt and the icebolt were checked. Trade was not tested.
 
@@ -54,7 +54,7 @@ DLL SHA-256 `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
 
 Autonomous navigation combines the WayNet with local search. It goes around moving characters, opens doors for which the hero has a key, and safely refuses unreachable goals. It requires `allow_player_control:true`, and opening doors also requires `allow_world_interactions`. Ledge climbing is experimental.
 
-The version passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. It completed a 66-minute stability session. Ladders, jumps across gaps and moving platforms remain out of scope. [Validation and limitations](docs/V0.9.0-NAVIGATION-VALIDATION.en.md) · [Guide](docs/NAVIGATION.en.md)
+The version passed 178 of 187 cases in the frozen matrix, and v0.8.5 passed 138. It completed a 66-minute stability session. Ladders, jumps across gaps and moving platforms remain out of scope. [Validation and limitations](docs/archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.en.md) · [Guide](docs/NAVIGATION.en.md)
 
 Trade was not tested in this version, and its code has not changed since v0.8.5. A frame-time impact below 2% has no formal confirmation. The tests ran on one computer, in the NEWWORLD world.
 
@@ -74,14 +74,14 @@ The 85-command catalog, JSON schemas, CI contract checks and installation diagno
 
 Gothic II received calls to 85 commands. 53 returned a successful response and 45 had controlled rejections, with some overlap. Not all effects and variants were confirmed. The new-user test passed. P2 includes 118 open response field occurrences and unconfirmed variants. The MCP adapter remains outside scope as P3.
 
-[Report](docs/V0.8.5-EXTENDED-VALIDATION.en.md) · [Matrix](docs/V0.8.5-API-MATRIX.en.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
+[Report](docs/archive/v0.8.5/V0.8.5-EXTENDED-VALIDATION.en.md) · [Matrix](docs/archive/v0.8.5/V0.8.5-API-MATRIX.en.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
 
 DLL SHA-256 `B6EAED634E0B3DF07DFB5E8752F6E9169AA7B17349DA65ACBC72051F15E2BE42` · ZIP `81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD`.
 
 <a id="english-v080"></a>
 ## v0.8.0 — stable release
 
-Report comparison, run aggregation, checkpoints and replay with baseline restoration have been extended. The tools use 85 API commands and protocol 1. Checkpoints resume verified reads only. Replay cannot guarantee identical AI behavior or full world state. [Guide](docs/ADVANCED-TESTING.en.md) · [Validation](docs/V0.8.0-VALIDATION.en.md) · [Extended validation](docs/V0.8.0-EXTENDED-VALIDATION.en.md)
+Report comparison, run aggregation, checkpoints and replay with baseline restoration have been extended. The tools use 85 API commands and protocol 1. Checkpoints resume verified reads only. Replay cannot guarantee identical AI behavior or full world state. [Guide](docs/ADVANCED-TESTING.en.md) · [Validation](docs/archive/v0.8.0/V0.8.0-VALIDATION.en.md) · [Extended validation](docs/archive/v0.8.0/V0.8.0-EXTENDED-VALIDATION.en.md)
 
 Validation covered two sessions of 31 trials each, with 30 PASS and one intentional FAIL per session. P2/P3 limitations remain, including variable IPC latency and partial runtime evidence for separate entries of the same item instance.
 
@@ -96,7 +96,7 @@ Independent save-slot baseline fingerprints were corrected. Ambiguous item drops
 
 The previous 83 commands are retained. Six linked visual and dialogue runs and about 20 minutes of measurements were confirmed in game. The long phase averaged 16.6357 ms per frame, with no material frame-pacing regression in the measured conditions. Sampling can miss brief events. Full visibility, audibility and recovery from an arbitrary hang remain unconfirmed. A single cause for all historical window shrinking cases was not established.
 
-[Guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) · [Validation](docs/V0.7.0-EXTENDED-VALIDATION.en.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
+[Guide](docs/VISUAL-AUDIO-DIAGNOSTICS.en.md) · [Validation](docs/archive/v0.7.0/V0.7.0-EXTENDED-VALIDATION.en.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
 
 DLL SHA-256 `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` · ZIP `E34B3C5FA17D2F96AF8DC84B8175B7EDCD0D1D5CEFF1C28D3F44D937C9BBE8B8`.
 
@@ -107,7 +107,7 @@ DLL SHA-256 `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` �
 
 - Repeatable sequences and test suites with assertions, bounded waiting, cancellation and baseline save restoration.
 - Extended guild setup and writable global Daedalus values. State-changing operations require explicit consent.
-- The [extended validation](docs/V0.6.5-EXTENDED-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
+- The [extended validation](docs/archive/v0.6.5/V0.6.5-EXTENDED-VALIDATION.en.md) separates game results from automated tests. Restoring individual values does not guarantee restoration of the entire story.
 
 [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/SHA256SUMS-v0.6.5.txt)
 
@@ -125,7 +125,7 @@ B9 DLL SHA-256 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D
 - Events include observed state and variable changes and CodeMaster, trigger and mover callbacks. Unordered CodeMaster slot readout, exit confirmation and handle management were corrected.
 - Earlier combat and navigation features are retained. State-changing operations require permissions that are disabled by default.
 
-The [extended validation report](docs/V0.6.0-EXTENDED-VALIDATION.en.md) distinguishes evidence from each DLL. Gothic II confirmed two CodeMaster inputs, the target list and both movers. The full farm scenario effect was not confirmed. Sampling can miss short states, dialogue inspection does not execute conditions, and API comparisons cover selected runtime behaviors.
+The [extended validation report](docs/archive/v0.6.0/V0.6.0-EXTENDED-VALIDATION.en.md) distinguishes evidence from each DLL. Gothic II confirmed two CodeMaster inputs, the target list and both movers. The full farm scenario effect was not confirmed. Sampling can miss short states, dialogue inspection does not execute conditions, and API comparisons cover selected runtime behaviors.
 
 [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
 
@@ -140,7 +140,7 @@ The `player_navigate` command supports WayNet routes, local obstacle avoidance,
 following and object approaches. Protocol 1 retains the previous 80 commands
 and adds one, for 81 in total. Player control is disabled by default.
 
-The [validation report](docs/V0.5.5-NAVIGATION-VALIDATION.en.md) records 20 PASS
+The [validation report](docs/archive/v0.5.5/V0.5.5-NAVIGATION-VALIDATION.en.md) records 20 PASS
 and 1 PARTIAL. Two of three switch approaches completed the interaction.
 The third safely released input. The controller cannot find every route.
 See the [navigation guide](docs/NAVIGATION.en.md) for details.
@@ -170,7 +170,7 @@ The x86 DLL has SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5E
 
 The matrix covers 159 requirements, including 157 PASS, 2 PARTIAL and 0 FAIL. Evidence comes from B5 and focused B6 trials. Spell effects and mana use were confirmed, but BS_CASTING was not captured. 78 v0.4.5 and B6 requests were compared, including rejections and validation. Full equivalence of all behaviors remains unconfirmed. Short benchmarks showed similar frame times, slightly higher B6 IPC handling cost and variable client latency.
 
-[Matrix](docs/V0.5.0-TEST-COVERAGE.en.md) · [Validation](docs/V0.5.0-RUNTIME-VALIDATION.en.md) · [Installation](README.en.md#quick-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
+[Matrix](docs/archive/v0.5.0/V0.5.0-TEST-COVERAGE.en.md) · [Validation](docs/archive/v0.5.0/V0.5.0-RUNTIME-VALIDATION.en.md) · [Installation](README.en.md#quick-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Checksums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
 
 SHA-256 of B6 DLL CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
 
@@ -199,7 +199,7 @@ The DLL identified below was tested in isolated Gothic II. Controlled groups of 
 
 A strong mortal NPC produced mixed results. With a 300 HP, 60 strength hero, one trial won and another ended with `no_progress`. Two further attempts were blocked by game state. Reliable success against strong NPCs has not been established.
 
-Blocking, parrying and dodging remain experimental. Reliable behavior has not been established. Navigation depends on geometry and WayNet, and native strafing remains unconfirmed. No `weapon_not_ready` was observed in recorded decisions. See the [testbed report](docs/TESTBED-STATUS.en.md) for details.
+Blocking, parrying and dodging remain experimental. Reliable behavior has not been established. Navigation depends on geometry and WayNet, and native strafing remains unconfirmed. No `weapon_not_ready` was observed in recorded decisions. See the [testbed report](docs/archive/testbed/TESTBED-STATUS.en.md) for details.
 ## Release build
 
 x86 Release DLL SHA-256 `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Installation and configuration are described in [README.en.md](README.en.md). Remaining work is listed in the [roadmap](docs/ROADMAP.en.md).

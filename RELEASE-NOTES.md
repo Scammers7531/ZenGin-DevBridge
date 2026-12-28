@@ -28,7 +28,7 @@ Wydanie stabilizacyjne po niezależnym audycie. Nie dodaje komend i nie zmienia 
 
 Dotychczasowe klienty protokołu 1 działają bez zmian. Dwie rzeczy mogą wymagać uwagi: uchwyty `vob_id` tracą ważność także po wczytaniu zapisu i ponownym uruchomieniu gry, a każda odmowa ma teraz `error_code`.
 
-[Rejestr napraw](docs/V1.0.0-STABILIZATION.md) · [Walidacja i ograniczenia](docs/V1.0.0-VALIDATION.md) · [Niezależny audyt](docs/V1.0.0-FINAL-AUDIT.md) · [Lista zmian](CHANGELOG.md)
+[Rejestr napraw](docs/archive/v1.0.0/V1.0.0-STABILIZATION.md) · [Walidacja i ograniczenia](docs/archive/v1.0.0/V1.0.0-VALIDATION.md) · [Niezależny audyt](docs/archive/v1.0.0/V1.0.0-FINAL-AUDIT.md) · [Lista zmian](CHANGELOG.md)
 
 <a id="polski-v095"></a>
 
@@ -38,7 +38,7 @@ Dotychczasowe klienty protokołu 1 działają bez zmian. Dwie rzeczy mogą wymag
 
 Bohater potrafi walczyć samodzielnie: `combat_engage` z `tactics:"autonomous"` atakuje, paruje, odskakuje i kontratakuje, a do tego strzela z łuku i kuszy oraz rzuca czary. Wszystkie trafienia rozlicza silnik gry. Wymaga `allow_combat_control:true` i okna gry na pierwszym planie. Dotychczasowe tryby pozostają bez zmian.
 
-W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a w v0.9.0 67, i otrzymywał o 85% mniej obrażeń. Z 20 walk celowo nierównych wygrał 18. Wersja przeszła 70-minutowy test stabilności. [Walidacja i ograniczenia](docs/V0.9.5-COMBAT-VALIDATION.md) · [Przewodnik](docs/AUTONOMOUS-COMBAT.md)
+W zamrożonej macierzy bohater wygrał 100 ze 100 walk podstawowych, a w v0.9.0 67, i otrzymywał o 85% mniej obrażeń. Z 20 walk celowo nierównych wygrał 18. Wersja przeszła 70-minutowy test stabilności. [Walidacja i ograniczenia](docs/archive/v0.9.5/V0.9.5-COMBAT-VALIDATION.md) · [Przewodnik](docs/AUTONOMOUS-COMBAT.md)
 
 Wygrana nie jest gwarantowana. Testy wykonano na jednym komputerze, w świecie NEWWORLD, a z czarów sprawdzono ognistą i lodową strzałę. Handlu nie przetestowano.
 
@@ -54,7 +54,7 @@ SHA-256 DLL `2D9B68A25F7DF890DE50505412C6C390F11FB7945CD902B3B98BDC537DC63D4F`.
 
 Nawigacja autonomiczna łączy WayNet z lokalnym wyszukiwaniem. Omija ruchome postacie, otwiera drzwi, do których bohater ma klucz, i bezpiecznie odrzuca cele nieosiągalne. Wymaga `allow_player_control:true`, a otwieranie drzwi także `allow_world_interactions`. Wspinanie na krawędzie jest eksperymentalne.
 
-Wersja zaliczyła 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszła 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
+Wersja zaliczyła 178 z 187 przypadków zamrożonej macierzy, a v0.8.5 138. Przeszła 66-minutową sesję stabilności. Drabiny, skoki przez przepaście i ruchome platformy pozostają poza zakresem. [Walidacja i ograniczenia](docs/archive/v0.9.0/V0.9.0-NAVIGATION-VALIDATION.md) · [Przewodnik](docs/NAVIGATION.md)
 
 Handel nie został przetestowany w tej wersji, a jego kod nie zmienił się od v0.8.5. Wpływ na płynność poniżej 2% nie ma formalnego potwierdzenia. Testy wykonano na jednym komputerze, w świecie NEWWORLD.
 
@@ -74,14 +74,14 @@ Katalog 85 komend, schematy JSON, kontrola kontraktów w CI i diagnostyka instal
 
 W Gothic II wywołano 85 komend. 53 zwróciły poprawną odpowiedź, 45 miało kontrolowane odrzucenia, częściowo w tych samych komendach. Nie potwierdzono wszystkich skutków i wariantów. Test nowego użytkownika przeszedł. P2 obejmuje 118 otwartych wystąpień pól odpowiedzi i niepotwierdzone warianty. Adapter MCP pozostaje poza zakresem P3.
 
-[Raport](docs/V0.8.5-EXTENDED-VALIDATION.md) · [Macierz](docs/V0.8.5-API-MATRIX.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
+[Raport](docs/archive/v0.8.5/V0.8.5-EXTENDED-VALIDATION.md) · [Macierz](docs/archive/v0.8.5/V0.8.5-API-MATRIX.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/ZenGinDevBridge-0.8.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.8.5/SHA256SUMS-v0.8.5.txt)
 
 SHA-256 DLL `B6EAED634E0B3DF07DFB5E8752F6E9169AA7B17349DA65ACBC72051F15E2BE42` · ZIP `81C4438DD39821399A83D4A014B86B51747A3415058D199D16A04762C29D68BD`.
 
 <a id="polski-v080"></a>
 ## v0.8.0 — wydanie stabilne
 
-Rozszerzono porównywanie raportów, agregację prób, checkpointy i replay z przywracaniem zapisu bazowego. Narzędzia korzystają z 85 komend API i protokołu 1. Checkpointy wznawiają wyłącznie zweryfikowane odczyty. Replay nie gwarantuje identycznego przebiegu AI ani pełnego stanu świata. [Przewodnik](docs/ADVANCED-TESTING.md) · [Walidacja](docs/V0.8.0-VALIDATION.md) · [Rozszerzona walidacja](docs/V0.8.0-EXTENDED-VALIDATION.md)
+Rozszerzono porównywanie raportów, agregację prób, checkpointy i replay z przywracaniem zapisu bazowego. Narzędzia korzystają z 85 komend API i protokołu 1. Checkpointy wznawiają wyłącznie zweryfikowane odczyty. Replay nie gwarantuje identycznego przebiegu AI ani pełnego stanu świata. [Przewodnik](docs/ADVANCED-TESTING.md) · [Walidacja](docs/archive/v0.8.0/V0.8.0-VALIDATION.md) · [Rozszerzona walidacja](docs/archive/v0.8.0/V0.8.0-EXTENDED-VALIDATION.md)
 
 Walidacja objęła dwie sesje po 31 prób, każda z 30 PASS i jednym zamierzonym FAIL. Pozostały ograniczenia P2/P3, w tym zmienność opóźnień IPC i częściowy dowód runtime dla osobnych wpisów tej samej instancji przedmiotu.
 
@@ -96,7 +96,7 @@ Poprawiono niezależne odciski bazowe slotów zapisów. Zabezpieczono niejednozn
 
 Zachowano wcześniejsze 83 komendy. W grze potwierdzono sześć powiązanych przebiegów wizualnych i dialogowych oraz około 20 minut pomiarów. W długiej fazie średni czas klatki wyniósł 16,6357 ms, bez istotnej regresji płynności w zmierzonych warunkach. Próbkowanie może pomijać krótkie zdarzenia. Pełna widoczność, słyszalność i odzyskanie gry po dowolnym zawieszeniu pozostają niepotwierdzone. Nie ustalono jednej przyczyny wszystkich historycznych przypadków zmniejszenia okna.
 
-[Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) · [Walidacja](docs/V0.7.0-EXTENDED-VALIDATION.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
+[Przewodnik](docs/VISUAL-AUDIO-DIAGNOSTICS.md) · [Walidacja](docs/archive/v0.7.0/V0.7.0-EXTENDED-VALIDATION.md) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/ZenGinDevBridge-0.7.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.7.0/SHA256SUMS-v0.7.0.txt)
 
 SHA-256 DLL `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` · ZIP `E34B3C5FA17D2F96AF8DC84B8175B7EDCD0D1D5CEFF1C28D3F44D937C9BBE8B8`.
 
@@ -107,7 +107,7 @@ SHA-256 DLL `40A14896D5B67314096A58848BA0CEA2A6DCD002C9B1EA46D6020BF285DC591C` �
 
 - Powtarzalne sekwencje i zestawy testów z asercjami, ograniczonym oczekiwaniem, anulowaniem i odtwarzaniem zapisu bazowego.
 - Rozszerzone przygotowanie gildii i zapisywalnych globalnych wartości Daedalusa. Operacje zmieniające stan wymagają jawnej zgody.
-- [Rozszerzona walidacja](docs/V0.6.5-EXTENDED-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
+- [Rozszerzona walidacja](docs/archive/v0.6.5/V0.6.5-EXTENDED-VALIDATION.md) rozdziela wyniki z gry od testów automatycznych. Odtwarzanie pojedynczych wartości nie gwarantuje odtworzenia całej fabuły.
 
 [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/ZenGinDevBridge-0.6.5-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.5/SHA256SUMS-v0.6.5.txt)
 
@@ -125,7 +125,7 @@ SHA-256 DLL B9 `8DC0BA8DFDC41AC3EF7354D2F74157A08A1226F2598728CED1DA7DEEB8C1148D
 - Zdarzenia obejmują zmiany obserwowanych stanów i zmiennych oraz callbacki CodeMaster, triggerów i moverów. Poprawiono odczyt slotów CodeMaster bez wymaganej kolejności, potwierdzenie wyjścia i obsługę uchwytów.
 - Zachowano wcześniejsze funkcje walki i nawigacji. Operacje zmieniające stan wymagają odpowiednich uprawnień, domyślnie wyłączonych.
 
-[Rozszerzona walidacja](docs/V0.6.0-EXTENDED-VALIDATION.md) rozróżnia wyniki poszczególnych DLL. W Gothic II potwierdzono dwa wejścia CodeMastera, wywołanie listy i ruch obu moverów. Pełnego efektu scenariusza farmy nie potwierdzono. Próbki mogą pomijać krótkie stany, inspekcja dialogów nie wykonuje warunków, a porównanie API obejmuje wybrane zachowania runtime.
+[Rozszerzona walidacja](docs/archive/v0.6.0/V0.6.0-EXTENDED-VALIDATION.md) rozróżnia wyniki poszczególnych DLL. W Gothic II potwierdzono dwa wejścia CodeMastera, wywołanie listy i ruch obu moverów. Pełnego efektu scenariusza farmy nie potwierdzono. Próbki mogą pomijać krótkie stany, inspekcja dialogów nie wykonuje warunków, a porównanie API obejmuje wybrane zachowania runtime.
 
 [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/ZenGinDevBridge-0.6.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.6.0/SHA256SUMS-v0.6.0.txt)
 
@@ -140,7 +140,7 @@ Nawigacja `player_navigate` obsługuje trasy WayNet, lokalne omijanie przeszkód
 podążanie i podejście do obiektów. Protokół 1 zachowuje 80 wcześniejszych
 komend i dodaje jedną, łącznie 81. Sterowanie jest domyślnie wyłączone.
 
-[Walidacja](docs/V0.5.5-NAVIGATION-VALIDATION.md) obejmuje 20 PASS i 1 PARTIAL.
+[Walidacja](docs/archive/v0.5.5/V0.5.5-NAVIGATION-VALIDATION.md) obejmuje 20 PASS i 1 PARTIAL.
 Dwa z trzech podejść do przełącznika zakończyły się interakcją. Trzecie
 bezpiecznie zwolniło wejście. Nie każda droga zostanie odnaleziona.
 Szczegóły opisuje [przewodnik nawigacji](docs/NAVIGATION.md).
@@ -170,7 +170,7 @@ DLL x86 ma SHA-256 `AC764E066859B41EBBDBA48E8551F4FB2BB7B69367DC9E881048D5EA5D25
 
 Macierz obejmuje 159 wymagań, w tym 157 PASS, 2 PARTIAL i 0 FAIL. Dowody pochodzą z B5 i ukierunkowanych prób B6. Efekty magii i zużycie many potwierdzono, ale nie uchwycono BS_CASTING. Porównano 78 żądań v0.4.5 i B6, w tym odmowy i walidację. Pełnej równoważności wszystkich zachowań nie potwierdzono. Krótkie benchmarki wykazały podobne czasy klatek, nieco wyższy koszt obsługi IPC w B6 i zmienne opóźnienia klienta.
 
-[Macierz](docs/V0.5.0-TEST-COVERAGE.md) · [Walidacja](docs/V0.5.0-RUNTIME-VALIDATION.md) · [Instalacja](README.md#szybki-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
+[Macierz](docs/archive/v0.5.0/V0.5.0-TEST-COVERAGE.md) · [Walidacja](docs/archive/v0.5.0/V0.5.0-RUNTIME-VALIDATION.md) · [Instalacja](README.md#szybki-start) · [ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/ZenGinDevBridge-0.5.0-win32.zip) · [Sumy](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v0.5.0/SHA256SUMS-v0.5.0.txt)
 
 SHA-256 DLL B6 CE7D0EED7F54734DC81345C89FFB8E678A468D7C7874E8157F5402C0C406DDA2.
 
@@ -199,7 +199,7 @@ W izolowanym Gothic II przetestowano DLL wskazaną poniżej. W kontrolowanych pr
 
 Silny śmiertelny NPC dał mieszane wyniki. Z bohaterem o 300 HP i sile 60 jedna próba zakończyła się zwycięstwem, a druga przez `no_progress`. Dwie dalsze próby zablokował stan gry. Nie potwierdzono niezawodnej skuteczności przeciwko silnym NPC.
 
-Blokowanie, parowanie i uniki pozostają eksperymentalne. Nie potwierdzono ich niezawodnego działania. Nawigacja zależy od geometrii i WayNetu, a natywny strafing pozostaje niepotwierdzony. W zapisanych decyzjach nie zaobserwowano `weapon_not_ready`. Szczegóły znajdują się w [raporcie testbedu](docs/TESTBED-STATUS.md).
+Blokowanie, parowanie i uniki pozostają eksperymentalne. Nie potwierdzono ich niezawodnego działania. Nawigacja zależy od geometrii i WayNetu, a natywny strafing pozostaje niepotwierdzony. W zapisanych decyzjach nie zaobserwowano `weapon_not_ready`. Szczegóły znajdują się w [raporcie testbedu](docs/archive/testbed/TESTBED-STATUS.md).
 ## Kompilacja wydania
 
 SHA-256 DLL x86 Release `FC889DF90B0ADA0A8315AD0110D08CB48B45D33A9062273396E742A68535CD1D`. Instalację i konfigurację opisuje [README.md](README.md). Pozostałe prace są w [planie rozwoju](docs/ROADMAP.md).
