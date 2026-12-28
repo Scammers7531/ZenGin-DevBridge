@@ -18,4 +18,11 @@ if ($trace -notmatch 'max_duration_ms' -or $trace -notmatch 'max_calls' -or $tra
 if ($diagnostics -notmatch '(?s)json codeMasterTriggeredSlaves\(.*?flags\.orderRelevant\s*\?.*?:\s*MAX_SLAVES') {
     throw 'Unordered CodeMaster slots must be inspected independently of the ordered counter.'
 }
+# The game scrolls long talks; the old engine constant cut them at six options.
+$lifecycle = Get-Content -LiteralPath (Join-Path $root 'src/Lifecycle.ipp') -Raw
+$rows = [regex]::Match($lifecycle, '(?s)json dialogueChoiceRows\(oCInformationManager\* manager\) \{.*?\n\}').Value
+if (!$rows -or $rows -match 'INF_ANSWER_MAX' -or [regex]::Matches($rows, 'kMaximumDialogueChoices').Count -ne 2 -or
+    $lifecycle -notmatch 'constexpr int kMaximumDialogueChoices = 64;') {
+    throw 'dialogue_choices must return every option, not only the first six.'
+}
 Write-Output 'PASS: 97 unique client commands, diagnostic routes, defaults and bounds (source contracts only).'
