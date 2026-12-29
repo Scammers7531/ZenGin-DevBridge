@@ -191,7 +191,7 @@ Starsze pole tekstowe `error` jest zachowane. Klient powinien podejmować decyzj
 | unknown_command | Nazwa komendy nie jest obsługiwana. |
 | unsupported_scenario | Nazwa scenariusza nie występuje w lokalnej mapie `scenario_dispatch.scenarios`. |
 | scan_failed | Ogólny błąd wykonania `raycast_batch` lub `surface_grid`; szczegóły są w `error`. |
-| parser_unavailable | Parser Daedalusa jest niedostępny podczas obsługi scenariusza. |
+| parser_unavailable | Parser Daedalusa jest niedostępny. Dla `script_trace` także wtedy, gdy kod interpretera w grze różni się od obsługiwanej wersji; śledzenie nie zmienia wtedy niczego. |
 | configured_symbol_missing | Skonfigurowanej nazwy symbolu nie znaleziono w parserze Daedalusa. |
 | configured_symbol_unavailable | Parser znalazł symbol, ale nie zwrócił dostępnego obiektu symbolu. |
 | configured_symbol_type_mismatch | Symbol skonfigurowany do odczytu lub zapisu nie jest skalarną zmienną całkowitą Daedalusa. |

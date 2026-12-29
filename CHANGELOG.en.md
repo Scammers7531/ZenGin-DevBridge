@@ -1,5 +1,14 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.1.1 — candidate, not published
+
+[Cause and test report](docs/V1.1.1-PARSER-COMPATIBILITY.en.md)
+
+- Fixed a crash of the game when starting the world and loading a save in mods with the Ikarus and LeGo libraries (`zCParser::DoStack()+2980`). It also occurred with permissions disabled.
+- The `script_trace` hook exists only during a trace. It does not change the start of the script interpreter or the stack layout, so tracing also works in such mods.
+- `script_trace` refuses with `parser_unavailable` when the interpreter code differs from the supported game version.
+- 97 commands, protocol 1, permissions and existing clients are unchanged.
+
 ## v1.1.0 — stable release
 
 [Download Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Validation report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md) · [Feature matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)

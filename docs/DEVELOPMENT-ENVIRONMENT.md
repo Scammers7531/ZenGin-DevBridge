@@ -14,8 +14,8 @@ Skrypt kompilacji sam odczytuje lokalny toolchain, CMake i Ninja. Przed kompilac
 
 ```powershell
 pwsh -NoProfile -File .\scripts\build.ps1
-pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
-pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
+pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.1
+pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.1
 ```
 
 Checkpointy trafiają do `build/testbed/_devbridge_backups/rotation`. Próg wolnego miejsca wynosi domyślnie 2 GiB i można go zmienić przez `DEVBRIDGE_MIN_FREE_GIB`. Zapis prywatnej ścieżki toolchainu, buildy, testbed i wyniki lokalne nie trafiają do commita.

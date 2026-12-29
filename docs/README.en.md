@@ -17,6 +17,10 @@ The current stable release is v1.1.0 for Gothic II: Night of the Raven. It provi
 - [Script and quest diagnostics](SCRIPT-DIAGNOSTICS.en.md) and [visual and audio diagnostics](VISUAL-AUDIO-DIAGNOSTICS.en.md).
 - [Development environment](DEVELOPMENT-ENVIRONMENT.en.md), [contributing and packaging](../CONTRIBUTING.en.md), and [reporting vulnerabilities](../SECURITY.en.md).
 
+## Compatibility with mods
+
+- [v1.1.1: the crash with mods that use Ikarus and LeGo](V1.1.1-PARSER-COMPATIBILITY.en.md). Cause, fix and tests of the candidate.
+
 ## v1.1.0 validation
 
 - [Implementation and test report](V1.1.0-IMPLEMENTATION-REPORT.en.md). Results, DLL revisions, accepted deviations and limitations.

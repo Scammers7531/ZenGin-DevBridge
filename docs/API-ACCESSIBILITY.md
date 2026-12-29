@@ -2,13 +2,13 @@
 
 # Dostęp do API — przewodnik dla agentów i integratorów
 
-Dystrybucja v1.1.0 zawiera natywny plugin v1.1.0, protokół 1 i 97 komend. Narzędzia dostępu do API, dodane w v0.8.5, działają po stronie klienta. Wersję pluginu odczytuje się z odpowiedzi, niezależnie od wersji dystrybucji.
+Dystrybucja v1.1.1 zawiera natywny plugin v1.1.1, protokół 1 i 97 komend. Narzędzia dostępu do API, dodane w v0.8.5, działają po stronie klienta. Wersję pluginu odczytuje się z odpowiedzi, niezależnie od wersji dystrybucji.
 
 ## Pierwsze połączenie
 
 Uruchom Gothic II: Noc Kruka z pluginem w System/Autorun. W PowerShell 7 podaj katalog właściwej instalacji. Diagnostyka domyślnie odczytuje pliki i procesy. -Probe wysyła dodatkowo ping, jeżeli nie ma konfliktu IPC.
 
-Dystrybucja 1.1.0 zawiera DLL 1.1.0. Diagnostyka domyślnie oczekuje wersji pluginu 1.1.0, a inną podaje się w -ExpectedPluginVersion. Parametr -ExpectedDllSha256 pozwala sprawdzić tożsamość pliku, a -RequiredPermission wskazuje uprawnienia potrzebne do planowanej operacji. Ostrzeżenie o blokadzie może wskazywać aktywnego lub nieczynnego właściciela. Narzędzie niczego nie usuwa.
+Dystrybucja 1.1.1 zawiera DLL 1.1.1. Diagnostyka domyślnie oczekuje wersji pluginu 1.1.1, a inną podaje się w -ExpectedPluginVersion. Parametr -ExpectedDllSha256 pozwala sprawdzić tożsamość pliku, a -RequiredPermission wskazuje uprawnienia potrzebne do planowanej operacji. Ostrzeżenie o blokadzie może wskazywać aktywnego lub nieczynnego właściciela. Narzędzie niczego nie usuwa.
 
 ~~~powershell
 $game = 'D:\GothicII'

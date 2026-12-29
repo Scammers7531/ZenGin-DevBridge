@@ -2,13 +2,13 @@
 
 # API access — guide for agents and integrators
 
-The v1.1.0 distribution contains the native v1.1.0 plugin, protocol 1 and 97 commands. The API access tools, added in v0.8.5, run on the client side. Read the plugin version from the response independently of the distribution version.
+The v1.1.1 distribution contains the native v1.1.1 plugin, protocol 1 and 97 commands. The API access tools, added in v0.8.5, run on the client side. Read the plugin version from the response independently of the distribution version.
 
 ## First connection
 
 Start Gothic II: Night of the Raven with the plugin in System/Autorun. In PowerShell 7, specify the correct installation root. Diagnostics read files and processes by default. -Probe also sends ping when there is no IPC conflict.
 
-Distribution 1.1.0 contains the 1.1.0 DLL. Diagnostics expect plugin version 1.1.0 by default, and -ExpectedPluginVersion sets another one. -ExpectedDllSha256 checks file identity, and -RequiredPermission identifies permissions needed for a planned operation. A lock warning may identify a running or stale owner. The tool removes nothing.
+Distribution 1.1.1 contains the 1.1.1 DLL. Diagnostics expect plugin version 1.1.1 by default, and -ExpectedPluginVersion sets another one. -ExpectedDllSha256 checks file identity, and -RequiredPermission identifies permissions needed for a planned operation. A lock warning may identify a running or stale owner. The tool removes nothing.
 
 ~~~powershell
 $game = 'D:\GothicII'

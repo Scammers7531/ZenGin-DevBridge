@@ -14,8 +14,8 @@ The build script reads the local toolchain, CMake and Ninja paths. It checks fre
 
 ```powershell
 pwsh -NoProfile -File .\scripts\build.ps1
-pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
-pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.0
+pwsh -NoProfile -File .\tests\Invoke-RuntimeSmokeTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.1
+pwsh -NoProfile -File .\tests\Invoke-PlayerControlTests.ps1 -GameRoot .\build\testbed -ExpectedPluginVersion 1.1.1
 ```
 
 Checkpoints are stored in `build/testbed/_devbridge_backups/rotation`. The default free-space threshold is 2 GiB and can be changed through `DEVBRIDGE_MIN_FREE_GIB`. Private toolchain paths, build outputs, the testbed and local results are not committed.

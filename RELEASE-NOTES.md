@@ -1,4 +1,16 @@
-[🇵🇱 Polski](#polski-v110) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v110)
+[🇵🇱 Polski](#polski-v111) | [🇬🇧 English](RELEASE-NOTES.en.md#english-v111)
+
+<a id="polski-v111"></a>
+
+## v1.1.1 — kandydat, nieopublikowany
+
+**Windows x86 · natywna DLL 1.1.1 · protokół 1 · 97 komend**
+
+Poprawka dla modów z bibliotekami skryptowymi Ikarus i LeGo. W v1.1.0 gra zamykała się przy uruchamianiu świata lub wczytywaniu zapisu takiego moda, nawet przy wyłączonych uprawnieniach. Powodem był stały hook interpretera skryptów, potrzebny tylko do `script_trace`.
+
+Hook powstaje teraz dopiero podczas śledzenia i nie przeszkadza tym bibliotekom. Śledzenie funkcji działa także w modach. Komendy, uprawnienia i klienty pozostają bez zmian, więc wystarczy podmienić DLL.
+
+[Raport przyczyny i testów](docs/V1.1.1-PARSER-COMPATIBILITY.md) · [Lista zmian](CHANGELOG.md)
 
 <a id="polski-v110"></a>
 

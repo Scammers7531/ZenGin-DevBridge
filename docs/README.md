@@ -17,6 +17,10 @@ Aktualne wydanie stabilne to v1.1.0 dla Gothic II: Noc Kruka. Udostępnia 97 kom
 - [Diagnostyka skryptów i zadań](SCRIPT-DIAGNOSTICS.md) oraz [diagnostyka obrazu i dźwięku](VISUAL-AUDIO-DIAGNOSTICS.md).
 - [Środowisko programistyczne](DEVELOPMENT-ENVIRONMENT.md), [współtworzenie i pakowanie](../CONTRIBUTING.md) oraz [zgłaszanie luk](../SECURITY.md).
 
+## Zgodność z modami
+
+- [v1.1.1: awaria z modami używającymi Ikarusa i LeGo](V1.1.1-PARSER-COMPATIBILITY.md). Przyczyna, poprawka i testy kandydata.
+
 ## Walidacja v1.1.0
 
 - [Raport implementacji i testów](V1.1.0-IMPLEMENTATION-REPORT.md). Wyniki, rewizje DLL, zaakceptowane odstępstwa i ograniczenia.

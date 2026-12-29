@@ -30,7 +30,7 @@ Monitor dziennika próbkuje nie częściej niż raz na sekundę i przechowuje do
 
 ## Śledzenie funkcji
 
-`script_trace` wymaga lokalnego `allow_script_tracing:true` i jest domyślnie wyłączone. Hook `zCParser::DoStack` rejestruje wejścia do interpretera. Nazwy są mapowane z pozycji stosu parsera. Nie każdy wewnętrzny skok musi przechodzić przez hook. Stos opisuje zaobserwowane zagnieżdżenia. Sprawdź `active` po `start`, ponieważ indeksowanie trwa kilka klatek. Limit wywołań obejmuje również wywołania spoza filtra.
+`script_trace` wymaga lokalnego `allow_script_tracing:true` i jest domyślnie wyłączone. Hook wewnątrz `zCParser::DoStack` rejestruje wejścia do interpretera i powroty z niego. Istnieje tylko podczas śledzenia: powstaje przy `start`, a znika przy `stop`, po limicie, zmianie świata i wczytaniu zapisu. Nie zmienia początku funkcji ani układu stosu, od których zależą biblioteki skryptowe Ikarus i LeGo. Nazwy są mapowane z pozycji stosu parsera. Nie każdy wewnętrzny skok musi przechodzić przez hook. Stos opisuje zaobserwowane zagnieżdżenia. Sprawdź `active` po `start`, ponieważ indeksowanie trwa kilka klatek. Limit wywołań obejmuje również wywołania spoza filtra.
 
 ```json
 {"command":"script_trace","action":"start","prefixes":["MY_QUEST_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}

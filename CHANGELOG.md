@@ -1,5 +1,14 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
+## v1.1.1 — kandydat, nieopublikowany
+
+[Raport przyczyny i testów](docs/V1.1.1-PARSER-COMPATIBILITY.md)
+
+- Poprawiono awarię gry przy uruchamianiu świata i wczytywaniu zapisu w modach z bibliotekami Ikarus i LeGo (`zCParser::DoStack()+2980`). Występowała także przy wyłączonych uprawnieniach.
+- Hook `script_trace` istnieje tylko podczas śledzenia. Nie zmienia początku interpretera skryptów ani układu stosu, więc śledzenie działa także w takich modach.
+- `script_trace` odmawia z `parser_unavailable`, gdy kod interpretera różni się od obsługiwanej wersji gry.
+- 97 komend, protokół 1, uprawnienia i dotychczasowe klienty bez zmian.
+
 ## v1.1.0 — wydanie stabilne
 
 [Pobierz Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Raport walidacji](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz funkcji](docs/V1.1.0-FEATURE-MATRIX.md)

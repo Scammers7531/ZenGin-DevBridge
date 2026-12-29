@@ -1,4 +1,16 @@
-[🇵🇱 Polski](RELEASE-NOTES.md#polski-v110) | [🇬🇧 English](#english-v110)
+[🇵🇱 Polski](RELEASE-NOTES.md#polski-v111) | [🇬🇧 English](#english-v111)
+
+<a id="english-v111"></a>
+
+## v1.1.1 — candidate, not published
+
+**Windows x86 · native DLL 1.1.1 · protocol 1 · 97 commands**
+
+A fix for mods with the Ikarus and LeGo script libraries. In v1.1.0 the game closed when starting the world or loading a save of such a mod, even with permissions disabled. The reason was a permanent hook of the script interpreter, which only `script_trace` needs.
+
+The hook is now created only during a trace and does not disturb these libraries. Function tracing also works in mods. The commands, permissions and clients are unchanged, so replacing the DLL is enough.
+
+[Cause and test report](docs/V1.1.1-PARSER-COMPATIBILITY.en.md) · [Changelog](CHANGELOG.en.md)
 
 <a id="english-v110"></a>
 

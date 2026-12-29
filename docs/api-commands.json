@@ -1,8 +1,8 @@
 {
   "catalog_version": 1,
   "protocol_version": 1,
-  "native_version": "1.1.0",
-  "notes": "Catalog annotations describe the native v1.1.0 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
+  "native_version": "1.1.1",
+  "notes": "Catalog annotations describe the native v1.1.1 contract. Parameters can be conditional or shared by handlers. Open fields preserve compatibility. Examples show envelope excerpts, not proof of success. Capability permissions describe configuration gates; some actions have additional conditions.",
   "commands": [
     {
       "name": "audio_diagnostics",
@@ -38,7 +38,7 @@
         "id": "example-1",
         "command": "audio_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -87,7 +87,7 @@
         "id": "example-1",
         "command": "camera_get",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -195,7 +195,7 @@
         "id": "example-1",
         "command": "camera_restore",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -286,7 +286,7 @@
         "id": "example-1",
         "command": "camera_set",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -372,7 +372,7 @@
         "id": "example-1",
         "command": "combat_attack",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -486,7 +486,7 @@
         "id": "example-1",
         "command": "combat_block",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -589,7 +589,7 @@
         "id": "example-1",
         "command": "combat_cancel",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -676,7 +676,7 @@
         "id": "example-1",
         "command": "combat_dodge",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -892,7 +892,7 @@
         "id": "example-1",
         "command": "combat_engage",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1098,7 +1098,7 @@
         "id": "example-1",
         "command": "combat_finish",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "completed",
         "target_dead": true
@@ -1193,7 +1193,7 @@
         "id": "example-1",
         "command": "combat_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1299,7 +1299,7 @@
         "id": "example-1",
         "command": "combat_status",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1364,7 +1364,7 @@
         "id": "example-1",
         "command": "container_close",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "closed",
         "open": false
@@ -1410,7 +1410,7 @@
         "id": "example-1",
         "command": "container_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "open": true,
         "kind": "chest",
@@ -1500,7 +1500,7 @@
         "id": "example-1",
         "command": "container_transfer",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "completed",
         "result_confirmed": true
@@ -1617,7 +1617,7 @@
         "id": "example-1",
         "command": "daedalus_read",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1725,7 +1725,7 @@
         "id": "example-1",
         "command": "daedalus_search",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1819,7 +1819,7 @@
         "id": "example-1",
         "command": "damage_history",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1882,7 +1882,7 @@
         "id": "example-1",
         "command": "dialogue_advance",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -1969,7 +1969,7 @@
         "id": "example-1",
         "command": "dialogue_choices",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2043,7 +2043,7 @@
         "id": "example-1",
         "command": "dialogue_history",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2094,7 +2094,7 @@
         "id": "example-1",
         "command": "dialogue_select",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2173,7 +2173,7 @@
         "id": "example-1",
         "command": "dialogue_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2328,7 +2328,7 @@
         "id": "example-1",
         "command": "document_close",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "closed",
         "open": false
@@ -2394,7 +2394,7 @@
         "id": "example-1",
         "command": "document_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "open": true
       },
@@ -2460,7 +2460,7 @@
         "id": "example-1",
         "command": "events_read",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2539,7 +2539,7 @@
         "id": "example-1",
         "command": "events_start",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2612,7 +2612,7 @@
         "id": "example-1",
         "command": "events_stop",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2698,7 +2698,7 @@
         "id": "example-1",
         "command": "game_options",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "section": "GAME",
         "values": {}
@@ -2773,7 +2773,7 @@
         "id": "example-1",
         "command": "game_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -2909,7 +2909,7 @@
         "id": "example-1",
         "command": "inventory_equip",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3020,7 +3020,7 @@
         "id": "example-1",
         "command": "inventory_list",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3101,7 +3101,7 @@
         "id": "example-1",
         "command": "inventory_unequip",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3214,7 +3214,7 @@
         "id": "example-1",
         "command": "inventory_use",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3326,7 +3326,7 @@
         "id": "example-1",
         "command": "item_drop",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3442,7 +3442,7 @@
         "id": "example-1",
         "command": "item_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "instance": "ITMW_1H_MIL_SWORD",
         "category_name": "melee_weapon",
@@ -3538,7 +3538,7 @@
         "id": "example-1",
         "command": "item_pickup",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3637,7 +3637,7 @@
         "id": "example-1",
         "command": "journal_read",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3727,7 +3727,7 @@
         "id": "example-1",
         "command": "lock_pick",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "outcome": "correct",
         "unlocked": false
@@ -3807,7 +3807,7 @@
         "id": "example-1",
         "command": "lock_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -3968,7 +3968,7 @@
         "id": "example-1",
         "command": "menu_back",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4040,7 +4040,7 @@
         "id": "example-1",
         "command": "menu_list",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4124,7 +4124,7 @@
         "id": "example-1",
         "command": "menu_open",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4224,7 +4224,7 @@
         "id": "example-1",
         "command": "menu_select",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4293,7 +4293,7 @@
         "id": "example-1",
         "command": "menu_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4371,7 +4371,7 @@
         "id": "example-1",
         "command": "mob_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4640,7 +4640,7 @@
         "id": "example-1",
         "command": "monitor",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4804,7 +4804,7 @@
         "id": "example-1",
         "command": "mover_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -4978,7 +4978,7 @@
         "id": "example-1",
         "command": "npc_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5056,7 +5056,7 @@
         "id": "example-1",
         "command": "npc_interact",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5148,7 +5148,7 @@
         "id": "example-1",
         "command": "npc_loot",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "opened"
       },
@@ -5271,7 +5271,7 @@
         "id": "example-1",
         "command": "npc_search",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "results": [],
         "matches_scanned": 0
@@ -5351,7 +5351,7 @@
         "id": "example-1",
         "command": "ping",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "plugin": "ZenGinDevBridge",
         "world_ready": true,
@@ -5408,7 +5408,7 @@
         "id": "example-1",
         "command": "player_collision",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5517,7 +5517,7 @@
         "id": "example-1",
         "command": "player_move",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5645,7 +5645,7 @@
         "id": "example-1",
         "command": "player_navigate",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5733,7 +5733,7 @@
         "id": "example-1",
         "command": "player_sneak",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "completed",
         "sneaking": true
@@ -5805,7 +5805,7 @@
         "id": "example-1",
         "command": "player_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -5910,7 +5910,7 @@
         "id": "example-1",
         "command": "player_teleport",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6023,7 +6023,7 @@
         "id": "example-1",
         "command": "player_turn",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6131,7 +6131,7 @@
         "id": "example-1",
         "command": "player_walk_to",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6250,7 +6250,7 @@
         "id": "example-1",
         "command": "raycast",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6403,7 +6403,7 @@
         "id": "example-1",
         "command": "raycast_batch",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6465,7 +6465,7 @@
         "id": "example-1",
         "command": "resource_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6560,7 +6560,7 @@
         "id": "example-1",
         "command": "save_create",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6620,7 +6620,7 @@
         "id": "example-1",
         "command": "save_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6694,7 +6694,7 @@
         "id": "example-1",
         "command": "save_list",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6782,7 +6782,7 @@
         "id": "example-1",
         "command": "save_load",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6846,7 +6846,7 @@
         "id": "example-1",
         "command": "save_status",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -6920,7 +6920,7 @@
         "id": "example-1",
         "command": "scenario_start",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7007,7 +7007,7 @@
         "id": "example-1",
         "command": "scenario_status",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7073,7 +7073,7 @@
         "id": "example-1",
         "command": "screenshot",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7172,7 +7172,7 @@
         "id": "example-1",
         "command": "script_trace",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7321,7 +7321,7 @@
         "id": "example-1",
         "command": "surface_grid",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7554,7 +7554,7 @@
         "id": "example-1",
         "command": "test_setup",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7860,7 +7860,7 @@
         "id": "example-1",
         "command": "trade_cancel",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -7948,7 +7948,7 @@
         "id": "example-1",
         "command": "trade_commit",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8087,7 +8087,7 @@
         "id": "example-1",
         "command": "trade_items",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8128,7 +8128,7 @@
         "id": "example-1",
         "command": "trade_state",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8274,7 +8274,7 @@
         "id": "example-1",
         "command": "trade_transfer",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8412,7 +8412,7 @@
         "id": "example-1",
         "command": "transform_end",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true,
         "status": "completed",
         "transformed": false
@@ -8496,7 +8496,7 @@
         "id": "example-1",
         "command": "trigger_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8585,7 +8585,7 @@
         "id": "example-1",
         "command": "trigger_search",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8744,7 +8744,7 @@
         "id": "example-1",
         "command": "visual_diagnostics",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -8907,7 +8907,7 @@
         "id": "example-1",
         "command": "vob",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9000,7 +9000,7 @@
         "id": "example-1",
         "command": "vob_focus",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9094,7 +9094,7 @@
         "id": "example-1",
         "command": "vob_hierarchy",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9184,7 +9184,7 @@
         "id": "example-1",
         "command": "vob_interact",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9327,7 +9327,7 @@
         "id": "example-1",
         "command": "vob_search",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9429,7 +9429,7 @@
         "id": "example-1",
         "command": "waynet_check",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9524,7 +9524,7 @@
         "id": "example-1",
         "command": "waynet_local_graph",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9618,7 +9618,7 @@
         "id": "example-1",
         "command": "waynet_nearest",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9704,7 +9704,7 @@
         "id": "example-1",
         "command": "waynet_route",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9782,7 +9782,7 @@
         "id": "example-1",
         "command": "waypoint_inspect",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9853,7 +9853,7 @@
         "id": "example-1",
         "command": "waypoint_search",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -9935,7 +9935,7 @@
         "id": "example-1",
         "command": "weapon_draw",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [
@@ -10035,7 +10035,7 @@
         "id": "example-1",
         "command": "weapon_sheath",
         "protocol_version": 1,
-        "plugin_version": "1.1.0",
+        "plugin_version": "1.1.1",
         "ok": true
       },
       "typical_errors": [

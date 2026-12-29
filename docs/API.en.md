@@ -191,7 +191,7 @@ The legacy error string is preserved. Clients should branch on error_code. Since
 | unknown_command | The command name is unsupported. |
 | unsupported_scenario | The scenario name is not present in the local `scenario_dispatch.scenarios` map. |
 | scan_failed | General `raycast_batch` or `surface_grid` execution failure; details are in `error`. |
-| parser_unavailable | The Daedalus parser is unavailable while handling a scenario command. |
+| parser_unavailable | The Daedalus parser is unavailable. For `script_trace` also when the interpreter code in the game differs from the supported version; the trace then changes nothing. |
 | configured_symbol_missing | The configured symbol name was not found in the Daedalus parser. |
 | configured_symbol_unavailable | The parser found the symbol index but did not return an available symbol object. |
 | configured_symbol_type_mismatch | A configured symbol is not a scalar Daedalus integer variable. |

@@ -30,7 +30,7 @@ The journal watch samples at most once per second and stores up to 16 changes. I
 
 ## Function tracing
 
-`script_trace` requires local `allow_script_tracing:true` and is disabled by default. The `zCParser::DoStack` hook records interpreter entries. Names are mapped from parser stack positions. Internal jumps need not pass through the hook. The stack describes observed nesting. Check `active` after `start` because indexing takes several frames. The call limit includes calls outside the filter.
+`script_trace` requires local `allow_script_tracing:true` and is disabled by default. A hook inside `zCParser::DoStack` records entries to the interpreter and returns from it. It exists only during a trace: `start` creates it, and `stop`, a limit, a world change or loading a save removes it. It does not change the start of the function or the stack layout, on which the Ikarus and LeGo script libraries depend. Names are mapped from parser stack positions. Internal jumps need not pass through the hook. The stack describes observed nesting. Check `active` after `start` because indexing takes several frames. The call limit includes calls outside the filter.
 
 ```json
 {"command":"script_trace","action":"start","prefixes":["MY_QUEST_"],"max_duration_ms":30000,"max_calls":10000,"record_recent":true}

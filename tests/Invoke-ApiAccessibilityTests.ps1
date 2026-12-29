@@ -56,7 +56,7 @@ foreach ($bad in @('{"allow_block":true}','{"tactics":"legacy","combo_max_steps"
 }
 # An engine refusal as the plugin sends it (src/ipc/OperationResults.cpp), and incomplete ones.
 $use = $responses.oneOf | Where-Object { $_.properties.command.const -eq 'inventory_use' } | ConvertTo-Json -Depth 40 -Compress
-$refusal = @{ id='x'; command='inventory_use'; protocol_version=1; plugin_version='1.1.0'; ok=$false; status='rejected'
+$refusal = @{ id='x'; command='inventory_use'; protocol_version=1; plugin_version='1.1.1'; ok=$false; status='rejected'
     engine_accepted=$false; result_confirmed=$false; reason='engine_can_use_rejected'; error_code='operation_rejected'; error='the operation did not succeed' }
 if (-not (Test-Json -Json (ConvertTo-Json $refusal -Compress) -Schema $use -ErrorAction SilentlyContinue)) { throw 'An engine refusal was rejected.' }
 foreach ($field in 'error_code','error','protocol_version','ok','id','command','plugin_version') {
