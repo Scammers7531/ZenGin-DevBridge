@@ -25,4 +25,11 @@ if (!$rows -or $rows -match 'INF_ANSWER_MAX' -or [regex]::Matches($rows, 'kMaxim
     $lifecycle -notmatch 'constexpr int kMaximumDialogueChoices = 64;') {
     throw 'dialogue_choices must return every option, not only the first six.'
 }
+# Script libraries replace bytes at the start of the interpreter and walk its stack frames. A permanent detour there crashed mods in v1.1.0.
+$sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'src') -Recurse -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join "`n"
+if ($sources -match 'SIGNATURE_OF\(&zCParser::') { throw 'The script interpreter must not have a detour at its start.' }
+if ($trace -notmatch '(?s)void stopScriptTrace\(const char\* reason\) \{.*?removeParserHook\(\).*?\n\}' -or
+    $trace -notmatch '(?s)action == "start".*?!settings\.allowScriptTracing.*?installParserHook\(') {
+    throw 'The interpreter hook must exist only during an allowed trace.'
+}
 Write-Output 'PASS: 97 unique client commands, diagnostic routes, defaults and bounds (source contracts only).'

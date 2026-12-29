@@ -16,6 +16,8 @@
 #include "navigation/LocalAvoidance.hpp"
 #include "navigation/Ledge.hpp"
 #include "navigation/NavigationCoordinates.hpp"
+#include "script/ParserFrames.hpp"
+#include "script/ParserHook.hpp"
 #include "script/ScriptTrace.hpp"
 #include "visual/VisualFindings.hpp"
 #include "visual/ResourceName.hpp"

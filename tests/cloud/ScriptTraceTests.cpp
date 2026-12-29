@@ -1,3 +1,4 @@
+#include "script/ParserFrames.hpp"
 #include "script/ScriptTrace.hpp"
 
 #include <cstdio>
@@ -116,6 +117,18 @@ int main() {
         check(t.totalCalls() == 0 && t.functions().empty() && t.hits().empty(), "reset clears statistics");
         t.enter(2, 0, 0);
         check(t.hits().size() == 1, "reset keeps tracepoints");
+    }
+    {   // machine stack frames: nested calls have lower addresses
+        ParserFrames frames;
+        int position = 0;
+        frames.enter(1000, 1); frames.enter(912, 2); frames.enter(824, 3);
+        check(frames.leave(824, position) && position == 3 && frames.leave(912, position) && position == 2, "nested returns match");
+        check(!frames.leave(912, position) && frames.depth() == 1, "an unknown return changes nothing below it");
+        frames.enter(912, 4); frames.enter(824, 5);              // both are abandoned by an exception
+        check(frames.leave(1000, position) && position == 1 && frames.depth() == 0, "an outer return drops abandoned calls");
+        frames.enter(912, 6); frames.enter(912, 7);              // the same place on the stack is reused
+        check(frames.depth() == 1 && frames.leave(912, position) && position == 7, "a reused address replaces the abandoned call");
+        check(!frames.leave(2000, position), "a return of a call from before the trace is ignored");
     }
     std::printf("ScriptTrace tests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

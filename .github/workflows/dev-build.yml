@@ -3,7 +3,7 @@ name: dev-build
 
 on:
   push:
-    branches: ['main', 'development/**', 'codex/**', 'claude/**', 'docs/public-audit-2026-12-21']
+    branches: ['main', 'development/**', 'codex/**', 'claude/**', 'fix/**', 'docs/public-audit-2026-12-21']
   pull_request:
     branches: ['main']
   workflow_dispatch:
@@ -59,6 +59,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'The exchange file tests did not compile.' }
           & build/ipc-tests/WindowsFilesTests.exe
           if ($LASTEXITCODE -ne 0) { throw 'The exchange file tests failed.' }
+      - name: Script interpreter hook next to a script library that changes the same function
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build/script-tests | Out-Null
+          & cl /nologo /std:c++20 /EHsc /W4 /permissive- /I src /Fobuild/script-tests/ /Febuild/script-tests/ParserHookTests.exe `
+            tests/script/ParserHookTests.cpp src/script/ParserHook.cpp
+          if ($LASTEXITCODE -ne 0) { throw 'The interpreter hook tests did not compile.' }
+          & build/script-tests/ParserHookTests.exe
+          if ($LASTEXITCODE -ne 0) { throw 'The interpreter hook tests failed.' }
       - name: Python integration example tests
         run: python -m unittest discover -s tests -p test_devbridge_read_example.py
       - name: Source and client regression tests

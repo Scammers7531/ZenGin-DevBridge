@@ -1,5 +1,7 @@
 // Engine adapter for bounded, explicitly enabled Daedalus tracing.
+constexpr std::uintptr_t kParserDoStack = 0x00791960;
 devbridge::script::ScriptTrace scriptTraceData;
+devbridge::script::ParserFrames scriptTraceFrames;
 std::map<int, std::string> scriptTraceNames;
 std::set<int> scriptTraceFilter;
 std::vector<std::string> scriptTracePrefixes;
@@ -7,7 +9,7 @@ zCWorld* scriptTraceWorld = nullptr;
 zCParser* scriptTraceParser = nullptr;
 bool scriptTraceActive = false, scriptTracePreparing = false;
 int scriptTraceIndex = 0, scriptTraceSymbolCount = 0;
-std::uint64_t scriptTraceDeadline = 0, scriptTraceSession = 0;
+std::uint64_t scriptTraceDeadline = 0;
 std::uint64_t scriptTraceWorldGeneration = 0;
 std::uint64_t scriptTraceMaxCalls = 10000;
 std::uint64_t scriptTraceMaxDuration = 60000;
@@ -24,7 +26,8 @@ void stopScriptTrace(const char* reason) {
     scriptTraceStopReason = reason;
     scriptTraceWorld = nullptr;
     scriptTraceParser = nullptr;
-    ++scriptTraceSession;
+    // Without a trace the interpreter runs its original machine code.
+    if (!devbridge::script::removeParserHook()) writeDiagnostic("script_trace_unhook_error");
 }
 
 bool scriptFunctionPosition(zCPar_Symbol* symbol, int& position) {
@@ -34,40 +37,32 @@ bool scriptFunctionPosition(zCPar_Symbol* symbol, int& position) {
     return position > 0;
 }
 
-void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position);
-auto ParserDoStackHook = Union::CreateHook(
-    SIGNATURE_OF(&zCParser::DoStack), &BridgeParserDoStack, Union::HookType::Hook_Detours);
-
-void __fastcall BridgeParserDoStack(zCParser* self, void* edx, int position) {
-    if (!scriptTraceActive || self != scriptTraceParser) {
-        ParserDoStackHook(self, edx, position);
-        return;
-    }
-    if (GetTickCount64() >= scriptTraceDeadline || scriptTraceData.totalCalls() >= scriptTraceMaxCalls ||
-        currentWorld() != scriptTraceWorld || scriptTraceWorldGeneration != vobHandleRegistry.worldGeneration) {
-        stopScriptTrace("limit_or_world_changed");
-        ParserDoStackHook(self, edx, position);
-        return;
-    }
-    const auto session = scriptTraceSession;
-    bool entered = false;
+void onScriptFunctionEnter(void* self, int position, std::uintptr_t frame) noexcept {
+    if (!scriptTraceActive || self != scriptTraceParser) return;
     try {
+        if (GetTickCount64() >= scriptTraceDeadline || scriptTraceData.totalCalls() >= scriptTraceMaxCalls ||
+            currentWorld() != scriptTraceWorld || scriptTraceWorldGeneration != vobHandleRegistry.worldGeneration) {
+            stopScriptTrace("limit_or_world_changed");
+            return;
+        }
         RuntimePerfScope timing(RuntimePerfMetric::ScriptTraceHook);
+        scriptTraceFrames.enter(frame, position);
         scriptTraceData.enter(position, unixTimeMs(), scriptTraceMicros());
-        entered = true;
     } catch (...) {
         stopScriptTrace("trace_error");
     }
-    ParserDoStackHook(self, edx, position);
-    if (entered && session == scriptTraceSession) {
-        try {
-            RuntimePerfScope timing(RuntimePerfMetric::ScriptTraceHook);
-            scriptTraceData.exit(position, scriptTraceMicros());
-        }
-        catch (...) { stopScriptTrace("trace_error"); }
-    }
 }
 
+void onScriptFunctionLeave(std::uintptr_t frame) noexcept {
+    if (!scriptTraceActive) return;
+    try {
+        RuntimePerfScope timing(RuntimePerfMetric::ScriptTraceHook);
+        int position = 0;
+        if (scriptTraceFrames.leave(frame, position)) scriptTraceData.exit(position, scriptTraceMicros());
+    } catch (...) {
+        stopScriptTrace("trace_error");
+    }
+}
 // Resolve names in small batches outside the interpreter hook. The parser is never
 // retained across a world change, and no script condition is executed here.
 void pumpScriptTrace() {
@@ -144,6 +139,9 @@ json scriptTraceResponse(const json& request) {
         if (count < 0 || count > 200000) fail("symbol_table_limit", "symbol table exceeds trace indexing limit");
         if (request.contains("record_recent") && !request["record_recent"].is_boolean())
             fail("invalid_request", "record_recent must be a boolean");
+        if (!devbridge::script::installParserHook(kParserDoStack, {&onScriptFunctionEnter, &onScriptFunctionLeave}))
+            fail("parser_unavailable", "the script interpreter code differs from the supported game version");
+        scriptTraceFrames.clear();
         scriptTraceData.reset();
         scriptTraceData.setTracepoints(tracepoints);
         scriptTraceData.setRecordRecent(request.value("record_recent", false));
@@ -157,7 +155,6 @@ json scriptTraceResponse(const json& request) {
         scriptTraceMaxDuration = static_cast<std::uint64_t>(duration);
         scriptTraceStopReason.clear();
         scriptTracePreparing = true;
-        ++scriptTraceSession;
     } else if (action != "status" && action != "read") {
         fail("invalid_request", "script_trace action must be status, start, stop, or read");
     }

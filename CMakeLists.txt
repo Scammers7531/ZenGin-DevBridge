@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 project(ZenGinDevBridge
-    VERSION 1.1.0
+    VERSION 1.1.1
     DESCRIPTION "Local diagnostic bridge for Gothic II: Night of the Raven"
     LANGUAGES CXX
 )
@@ -55,6 +55,7 @@ add_library(ZenGinDevBridge SHARED
     src/navigation/Follow.cpp
     src/navigation/LocalPlanner.cpp
     src/navigation/LocalAvoidance.cpp
+    src/script/ParserHook.cpp
     src/script/ScriptTrace.cpp
     src/visual/VisualFindings.cpp
 )
