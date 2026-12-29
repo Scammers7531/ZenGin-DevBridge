@@ -2,7 +2,7 @@
 
 # Dokumentacja ZenGin DevBridge
 
-Aktualne wydanie stabilne to v1.1.0 dla Gothic II: Noc Kruka. Udostępnia 97 komend API i używa protokołu 1.
+Aktualne wydanie stabilne to v1.1.1 dla Gothic II: Noc Kruka. Udostępnia 97 komend API i używa protokołu 1. Wydanie naprawia konflikt hooka interpretera z Ikarusem i LeGo.
 
 ## Użytkowanie
 
@@ -17,9 +17,9 @@ Aktualne wydanie stabilne to v1.1.0 dla Gothic II: Noc Kruka. Udostępnia 97 kom
 - [Diagnostyka skryptów i zadań](SCRIPT-DIAGNOSTICS.md) oraz [diagnostyka obrazu i dźwięku](VISUAL-AUDIO-DIAGNOSTICS.md).
 - [Środowisko programistyczne](DEVELOPMENT-ENVIRONMENT.md), [współtworzenie i pakowanie](../CONTRIBUTING.md) oraz [zgłaszanie luk](../SECURITY.md).
 
-## Zgodność z modami
+## v1.1.1 — zgodność z modami
 
-- [v1.1.1: awaria z modami używającymi Ikarusa i LeGo](V1.1.1-PARSER-COMPATIBILITY.md). Przyczyna, poprawka i testy kandydata.
+- [v1.1.1: awaria z modami używającymi Ikarusa i LeGo](V1.1.1-PARSER-COMPATIBILITY.md). Przyczyna, poprawka i testy wydania; zakres obejmuje jedną modyfikację z Ikarusem i LeGo, nie wszystkie mody.
 
 ## Walidacja v1.1.0
 

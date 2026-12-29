@@ -6,9 +6,9 @@
 
 ZenGin DevBridge to otwartoźródłowa wtyczka Union dla **Gothic II: Noc Kruka** (Gothic 2). Udostępnia stan gry i polecenia sterujące przez lokalne API JSON. Skrypty, narzędzia modderskie i agenci AI mogą obserwować rozgrywkę, sterować bohaterem i sprawdzać działanie modyfikacji.
 
-**v1.1.0 — aktualne wydanie stabilne:** 97 komend API, protokół 1, natywna DLL v1.1.0 dla Windows x86.
+**v1.1.1 — aktualne wydanie stabilne:** 97 komend API, protokół 1, natywna DLL v1.1.1 dla Windows x86.
 
-[Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Informacje o wydaniu](RELEASE-NOTES.md#polski-v110)
+[Pobierz ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/ZenGinDevBridge-1.1.1-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt) · [Informacje o wydaniu](RELEASE-NOTES.md#polski-v111)
 
 ## Co potrafi DevBridge
 
@@ -70,7 +70,7 @@ Komendy zmieniające stan wymagają jawnych uprawnień, domyślnie wyłączonych
 
 ## Znane ograniczenia
 
-Nawigacja może odmówić dojścia w trudnym terenie, a obrona w walce nie gwarantuje uniknięcia obrażeń. Rozmowa domownika może przerwać korzystanie ze skrzyni. Spadek zapasu powietrza pod wodą, wyszukiwanie przedmiotów przez błędnego ognika i odtwarzanie filmów pozostają niepotwierdzone. Wyniki testów rozróżniają kompilacje DLL i opisują zaakceptowane odstępstwa. [Raport testów v1.1.0](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz mechanik](docs/V1.1.0-FEATURE-MATRIX.md)
+Nawigacja może odmówić dojścia w trudnym terenie, a obrona w walce nie gwarantuje uniknięcia obrażeń. Rozmowa domownika może przerwać korzystanie ze skrzyni. Spadek zapasu powietrza pod wodą, wyszukiwanie przedmiotów przez błędnego ognika i odtwarzanie filmów pozostają niepotwierdzone. Wyniki testów rozróżniają kompilacje DLL i opisują zaakceptowane odstępstwa. [Naprawa zgodności parsera v1.1.1](docs/V1.1.1-PARSER-COMPATIBILITY.md) · [Raport testów v1.1.0](docs/V1.1.0-IMPLEMENTATION-REPORT.md) · [Macierz mechanik](docs/V1.1.0-FEATURE-MATRIX.md)
 
 ## Dokumentacja, ZenBridge i współtworzenie
 
@@ -79,4 +79,4 @@ Nawigacja może odmówić dojścia w trudnym terenie, a obrona w walce nie gwara
 - ZenBridge to osobny edytor światów Gothic II przeznaczony m.in. dla agentów AI. DevBridge uzupełnia go dostępem do działającej gry. Każde narzędzie działa samodzielnie. [ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge)
 - Projekt jest dostępny na licencji MIT. [Współtworzenie](CONTRIBUTING.md) · [Zgłaszanie luk](SECURITY.md) · [Licencja MIT](LICENSE) · [Noty stron trzecich](THIRD_PARTY_NOTICES.md)
 
-Do kompilacji stabilnej wersji użyj rewizji `git checkout v1.1.0`. Wymagania i polecenia opisuje [przewodnik środowiska programistycznego](docs/DEVELOPMENT-ENVIRONMENT.md).
+Do kompilacji stabilnej wersji użyj rewizji `git checkout v1.1.1`. Wymagania i polecenia opisuje [przewodnik środowiska programistycznego](docs/DEVELOPMENT-ENVIRONMENT.md).

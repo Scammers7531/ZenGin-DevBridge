@@ -1,13 +1,14 @@
 [🇵🇱 Polski](CHANGELOG.md) | [🇬🇧 English](CHANGELOG.en.md)
 
-## v1.1.1 — kandydat, nieopublikowany
+## v1.1.1 — wydanie stabilne
 
-[Raport przyczyny i testów](docs/V1.1.1-PARSER-COMPATIBILITY.md)
+[Pobierz Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/ZenGinDevBridge-1.1.1-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt) · [Raport przyczyny i testów](docs/V1.1.1-PARSER-COMPATIBILITY.md)
 
 - Poprawiono awarię gry przy uruchamianiu świata i wczytywaniu zapisu w modach z bibliotekami Ikarus i LeGo (`zCParser::DoStack()+2980`). Występowała także przy wyłączonych uprawnieniach.
 - Hook `script_trace` istnieje tylko podczas śledzenia. Nie zmienia początku interpretera skryptów ani układu stosu, więc śledzenie działa także w takich modach.
 - `script_trace` odmawia z `parser_unavailable`, gdy kod interpretera różni się od obsługiwanej wersji gry.
 - 97 komend, protokół 1, uprawnienia i dotychczasowe klienty bez zmian.
+- Testy potwierdziły uruchamianie i wczytywanie zapisów w Gothic II: Noc Kruka oraz w jednej modyfikacji GO3 używającej Ikarusa i LeGo 2.3.2. Nie stanowi to deklaracji zgodności ze wszystkimi modami.
 
 ## v1.1.0 — wydanie stabilne
 

@@ -6,9 +6,9 @@
 
 ZenGin DevBridge is an open-source Union plugin for **Gothic II: Night of the Raven** (Gothic 2). It exposes game state and controls through a local JSON API. Scripts, modding tools and AI agents can observe gameplay, control the hero and test mods.
 
-**v1.1.0 — current stable release:** 97 API commands, protocol 1, native DLL v1.1.0 for Windows x86.
+**v1.1.1 — current stable release:** 97 API commands, protocol 1, native DLL v1.1.1 for Windows x86.
 
-[Download ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/ZenGinDevBridge-1.1.0-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.0/SHA256SUMS-v1.1.0.txt) · [Release notes](RELEASE-NOTES.en.md#english-v110)
+[Download ZIP](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/ZenGinDevBridge-1.1.1-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt) · [Release notes](RELEASE-NOTES.en.md#english-v111)
 
 ## What DevBridge can do
 
@@ -70,7 +70,7 @@ State-changing commands require explicit permissions that are off by default. En
 
 ## Known limitations
 
-Navigation can fail to reach targets in difficult terrain, and combat defense cannot guarantee avoiding damage. A resident's dialogue can interrupt chest use. Underwater breath depletion, item search by the will-o'-the-wisp, and video playback remain unconfirmed. The test results identify the DLL builds and document accepted deviations. [v1.1.0 test report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md) · [Mechanics matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)
+Navigation can fail to reach targets in difficult terrain, and combat defense cannot guarantee avoiding damage. A resident's dialogue can interrupt chest use. Underwater breath depletion, item search by the will-o'-the-wisp, and video playback remain unconfirmed. The test results identify the DLL builds and document accepted deviations. [v1.1.1 parser compatibility fix](docs/V1.1.1-PARSER-COMPATIBILITY.en.md) · [v1.1.0 report](docs/V1.1.0-IMPLEMENTATION-REPORT.en.md) · [Mechanics matrix](docs/V1.1.0-FEATURE-MATRIX.en.md)
 
 ## Documentation, ZenBridge and contributing
 
@@ -79,4 +79,4 @@ Navigation can fail to reach targets in difficult terrain, and combat defense ca
 - ZenBridge is a separate Gothic II world editor that also supports AI agents. DevBridge complements it with access to the running game. Each tool works independently. [ZenGin ZenBridge](https://github.com/Scammers7531/ZenGin-ZenBridge)
 - The project is available under the MIT license. [Contributing](CONTRIBUTING.en.md) · [Reporting vulnerabilities](SECURITY.en.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.en.md)
 
-To build the stable version, select the revision with `git checkout v1.1.0`. The [development environment guide](docs/DEVELOPMENT-ENVIRONMENT.en.md) lists the requirements and commands.
+To build the stable version, select the revision with `git checkout v1.1.1`. The [development environment guide](docs/DEVELOPMENT-ENVIRONMENT.en.md) lists the requirements and commands.

@@ -2,13 +2,15 @@
 
 <a id="polski-v111"></a>
 
-## v1.1.1 — kandydat, nieopublikowany
+## v1.1.1 — stabilne wydanie naprawcze
 
 **Windows x86 · natywna DLL 1.1.1 · protokół 1 · 97 komend**
 
 Poprawka dla modów z bibliotekami skryptowymi Ikarus i LeGo. W v1.1.0 gra zamykała się przy uruchamianiu świata lub wczytywaniu zapisu takiego moda, nawet przy wyłączonych uprawnieniach. Powodem był stały hook interpretera skryptów, potrzebny tylko do `script_trace`.
 
-Hook powstaje teraz dopiero podczas śledzenia i nie przeszkadza tym bibliotekom. Śledzenie funkcji działa także w modach. Komendy, uprawnienia i klienty pozostają bez zmian, więc wystarczy podmienić DLL.
+Hook powstaje teraz dopiero podczas śledzenia i nie przeszkadza tym bibliotekom. Śledzenie funkcji działa także w modach. Komendy, uprawnienia i klienty pozostają bez zmian, więc wystarczy podmienić DLL. Testy potwierdziły uruchamianie GO3 oraz podstawowej gry Gothic II: Noc Kruka; sprawdzono jedną modyfikację korzystającą z Ikarusa i LeGo 2.3.2, co nie oznacza uniwersalnej zgodności z każdym modem.
+
+[Pobierz paczkę Windows x86](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/ZenGinDevBridge-1.1.1-win32.zip) · [Sumy SHA-256](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt)
 
 [Raport przyczyny i testów](docs/V1.1.1-PARSER-COMPATIBILITY.md) · [Lista zmian](CHANGELOG.md)
 

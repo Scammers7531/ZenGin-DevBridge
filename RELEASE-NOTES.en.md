@@ -2,13 +2,15 @@
 
 <a id="english-v111"></a>
 
-## v1.1.1 — candidate, not published
+## v1.1.1 — stable maintenance release
 
 **Windows x86 · native DLL 1.1.1 · protocol 1 · 97 commands**
 
 A fix for mods with the Ikarus and LeGo script libraries. In v1.1.0 the game closed when starting the world or loading a save of such a mod, even with permissions disabled. The reason was a permanent hook of the script interpreter, which only `script_trace` needs.
 
-The hook is now created only during a trace and does not disturb these libraries. Function tracing also works in mods. The commands, permissions and clients are unchanged, so replacing the DLL is enough.
+The hook is now created only during a trace and does not disturb these libraries. Function tracing also works in mods. The commands, permissions and clients are unchanged, so replacing the DLL is enough. Tests confirmed GO3 and base Gothic II: Night of the Raven startup; one mod using Ikarus and LeGo 2.3.2 was tested, which does not imply universal compatibility with every mod.
+
+[Download the Windows x86 package](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/ZenGinDevBridge-1.1.1-win32.zip) · [SHA-256 sums](https://github.com/Scammers7531/ZenGin-DevBridge/releases/download/v1.1.1/SHA256SUMS-v1.1.1.txt)
 
 [Cause and test report](docs/V1.1.1-PARSER-COMPATIBILITY.en.md) · [Changelog](CHANGELOG.en.md)
 

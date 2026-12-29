@@ -2,7 +2,7 @@
 
 # ZenGin DevBridge documentation
 
-The current stable release is v1.1.0 for Gothic II: Night of the Raven. It provides 97 API commands and uses protocol 1.
+The current stable release is v1.1.1 for Gothic II: Night of the Raven. It provides 97 API commands and uses protocol 1. The release fixes an interpreter-hook conflict with Ikarus and LeGo.
 
 ## Using DevBridge
 
@@ -17,9 +17,9 @@ The current stable release is v1.1.0 for Gothic II: Night of the Raven. It provi
 - [Script and quest diagnostics](SCRIPT-DIAGNOSTICS.en.md) and [visual and audio diagnostics](VISUAL-AUDIO-DIAGNOSTICS.en.md).
 - [Development environment](DEVELOPMENT-ENVIRONMENT.en.md), [contributing and packaging](../CONTRIBUTING.en.md), and [reporting vulnerabilities](../SECURITY.en.md).
 
-## Compatibility with mods
+## v1.1.1 — compatibility with mods
 
-- [v1.1.1: the crash with mods that use Ikarus and LeGo](V1.1.1-PARSER-COMPATIBILITY.en.md). Cause, fix and tests of the candidate.
+- [v1.1.1: the crash with mods that use Ikarus and LeGo](V1.1.1-PARSER-COMPATIBILITY.en.md). Cause, fix and release tests; coverage is one mod with Ikarus and LeGo, not all mods.
 
 ## v1.1.0 validation
 
